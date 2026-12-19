@@ -1,0 +1,16 @@
+{
+  "round": 1,
+  "verdict": "fail",
+  "corpus_apps": 197,
+  "corpus_apps_agree": 195,
+  "corpus_unexplained": 2,
+  "corpus_disagree": [
+    "multidb",
+    "ticketing"
+  ],
+  "corpus_seed_sensitive": 196,
+  "corpus_seed_insensitive": [
+    "migrations"
+  ],
+  "corpus_seed_check_errors": []
+}

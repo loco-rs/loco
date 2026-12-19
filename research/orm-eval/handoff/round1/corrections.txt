@@ -1,0 +1,4 @@
+Round 1 corrections (hand-run). Original rows and results files are left unchanged.
+- multidb sqlite (plain and --seed 889009914738395832): the original failure was a job-env artifact. The job exported DATABASE_URL, which round.sh does not set, and multidb's AR side (ActiveRecord::Base.configurations) merges it into its primary config, so it connected to postgres. Re-run with `env -u DATABASE_URL`: 0 differences each. Logs: logs/corpus-sqlite-multidb-rerun.log, logs/corpus-sqlite-multidb-seed889009914738395832-rerun.log. The correction rows are appended to steps.jsonl.
+- No other instrument reads DATABASE_URL: qgen's AR side uses ar_connect with an explicit hash, and no Rust instrument reads it. J3-J8 run without DATABASE_URL.
+- Remaining genuine corpus failure: ticketing postgres (section_stats row 3, loco 7 vs ar 6).

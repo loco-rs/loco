@@ -1,0 +1,17 @@
+{
+ "instrument": "qgen",
+ "dialect": "postgres",
+ "round": 1,
+ "seed": "bcced0be133bdab1",
+ "version": "qgen 0.2.0",
+ "volume": {
+  "read_trees": 238000,
+  "write_sequences": 23800
+ },
+ "units": 147250,
+ "cases_run": 147250,
+ "cases_failed": 0,
+ "seconds": 3087.36,
+ "truncated": true,
+ "known_divergences": {}
+}

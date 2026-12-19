@@ -1,0 +1,1002 @@
+2026-12-19T09:46:48Z	J1 start HEAD=11023395abe4e806913b499f66712455a7295648
+2026-12-19T09:46:48Z	seeds.json (round.sh prologue python) rc=0
+2026-12-19T09:46:49Z	/tmp/claude-0/s/849992829058/scratchpad/wt-r1/scripts/orm/cargo.sh build -q -p loco-orm-corpus --bins rc=0
+2026-12-19T09:46:50Z	corpus_diff.py advquery  rc=0
+2026-12-19T09:46:50Z	corpus_diff.py aggregatesx  rc=0
+2026-12-19T09:46:51Z	corpus_diff.py aliases  rc=0
+2026-12-19T09:47:04Z	corpus_diff.py analytics  rc=0
+2026-12-19T09:47:05Z	corpus_diff.py archive  rc=0
+2026-12-19T09:47:06Z	corpus_diff.py arrayjson  rc=0
+2026-12-19T09:47:07Z	corpus_diff.py assocext  rc=0
+2026-12-19T09:47:08Z	corpus_diff.py associationcache  rc=0
+2026-12-19T09:47:09Z	corpus_diff.py associationsx3  rc=0
+2026-12-19T09:47:10Z	corpus_diff.py asyncq  rc=0
+2026-12-19T09:47:11Z	corpus_diff.py asyncx2  rc=0
+2026-12-19T09:47:12Z	corpus_diff.py attrapi2  rc=0
+2026-12-19T09:47:12Z	corpus_diff.py attrassign  rc=0
+2026-12-19T09:47:13Z	corpus_diff.py attributes  rc=0
+2026-12-19T09:47:14Z	corpus_diff.py attrtypes  rc=0
+2026-12-19T09:47:15Z	corpus_diff.py attrtypes2  rc=0
+2026-12-19T09:47:17Z	corpus_diff.py auction  rc=0
+2026-12-19T09:47:18Z	corpus_diff.py auditlog  rc=0
+2026-12-19T09:47:19Z	corpus_diff.py autosavex  rc=0
+2026-12-19T09:47:20Z	corpus_diff.py billing  rc=0
+2026-12-19T09:47:51Z	corpus_diff.py booking  rc=0
+2026-12-19T09:47:52Z	corpus_diff.py bulkops  rc=0
+2026-12-19T09:47:53Z	corpus_diff.py bulkwrites  rc=0
+2026-12-19T09:47:54Z	corpus_diff.py cachekeyx  rc=0
+2026-12-19T09:47:54Z	corpus_diff.py calcs  rc=0
+2026-12-19T09:47:55Z	corpus_diff.py calcx3  rc=0
+2026-12-19T09:47:56Z	corpus_diff.py callbackhalt  rc=0
+2026-12-19T09:47:57Z	corpus_diff.py callbacks  rc=0
+2026-12-19T09:47:58Z	corpus_diff.py callbackscope  rc=0
+2026-12-19T09:47:58Z	corpus_diff.py callbacksorderx  rc=0
+2026-12-19T09:47:59Z	corpus_diff.py callbacksx3  rc=0
+2026-12-19T09:48:00Z	corpus_diff.py catalog  rc=0
+2026-12-19T09:48:01Z	corpus_diff.py clinic  rc=0
+2026-12-19T09:48:07Z	corpus_diff.py cms  rc=0
+2026-12-19T09:48:08Z	corpus_diff.py collections  rc=0
+2026-12-19T09:48:14Z	corpus_diff.py commerce  rc=0
+2026-12-19T09:48:15Z	corpus_diff.py composedof  rc=0
+2026-12-19T09:48:16Z	corpus_diff.py concurrency  rc=0
+2026-12-19T09:48:17Z	corpus_diff.py conference  rc=0
+2026-12-19T09:48:17Z	corpus_diff.py countercachex  rc=0
+2026-12-19T09:48:18Z	corpus_diff.py counters  rc=0
+2026-12-19T09:48:19Z	corpus_diff.py countersx2  rc=0
+2026-12-19T09:48:20Z	corpus_diff.py cpk  rc=0
+2026-12-19T09:48:21Z	corpus_diff.py cpkx2  rc=0
+2026-12-19T09:48:21Z	corpus_diff.py datetimes  rc=0
+2026-12-19T09:48:22Z	corpus_diff.py datetimex  rc=0
+2026-12-19T09:48:23Z	corpus_diff.py dbcascade  rc=0
+2026-12-19T09:48:24Z	corpus_diff.py dbdefaults  rc=0
+2026-12-19T09:48:24Z	corpus_diff.py decimalx  rc=0
+2026-12-19T09:48:25Z	corpus_diff.py defaults  rc=0
+2026-12-19T09:48:26Z	corpus_diff.py delegatedtype  rc=0
+2026-12-19T09:48:27Z	corpus_diff.py dependentx  rc=0
+2026-12-19T09:48:28Z	corpus_diff.py dependentx2  rc=0
+2026-12-19T09:48:29Z	corpus_diff.py dirty  rc=0
+2026-12-19T09:48:30Z	corpus_diff.py dirtyx2  rc=0
+2026-12-19T09:48:31Z	corpus_diff.py dupclone  rc=0
+2026-12-19T09:48:33Z	corpus_diff.py eagerx  rc=0
+2026-12-19T09:48:36Z	corpus_diff.py encrypt  rc=0
+2026-12-19T09:48:37Z	corpus_diff.py enumprefix  rc=0
+2026-12-19T09:48:38Z	corpus_diff.py enumsx  rc=0
+2026-12-19T09:48:38Z	corpus_diff.py enumx2  rc=0
+2026-12-19T09:48:39Z	corpus_diff.py errors  rc=0
+2026-12-19T09:48:40Z	corpus_diff.py errorsapi  rc=0
+2026-12-19T09:48:42Z	corpus_diff.py estate  rc=0
+2026-12-19T09:48:43Z	corpus_diff.py explain  rc=0
+2026-12-19T09:48:44Z	corpus_diff.py findcreate  rc=0
+2026-12-19T09:48:44Z	corpus_diff.py finders  rc=0
+2026-12-19T09:48:46Z	corpus_diff.py findersx2  rc=0
+2026-12-19T09:48:47Z	corpus_diff.py fixtures  rc=0
+2026-12-19T09:48:48Z	corpus_diff.py fleet  rc=0
+2026-12-19T09:48:49Z	corpus_diff.py franchise  rc=0
+2026-12-19T09:48:50Z	corpus_diff.py geodata  rc=0
+2026-12-19T09:48:51Z	corpus_diff.py groupcalc  rc=0
+2026-12-19T09:48:52Z	corpus_diff.py groupx  rc=0
+2026-12-19T09:48:53Z	corpus_diff.py guild  rc=0
+2026-12-19T09:48:54Z	corpus_diff.py habtm  rc=0
+2026-12-19T09:48:55Z	corpus_diff.py habtmx2  rc=0
+2026-12-19T09:48:56Z	corpus_diff.py hasone  rc=0
+2026-12-19T09:48:57Z	corpus_diff.py i18nerr  rc=0
+2026-12-19T09:48:58Z	corpus_diff.py i18nerr2  rc=0
+2026-12-19T09:48:59Z	corpus_diff.py inheritance  rc=0
+2026-12-19T09:49:00Z	corpus_diff.py inheritance2  rc=0
+2026-12-19T09:49:00Z	corpus_diff.py insertallx2  rc=0
+2026-12-19T09:49:01Z	corpus_diff.py inventory  rc=0
+2026-12-19T09:49:02Z	corpus_diff.py inverses  rc=0
+2026-12-19T09:52:05Z	corpus_diff.py jobs  rc=0
+2026-12-19T09:52:06Z	corpus_diff.py joinsx  rc=0
+2026-12-19T09:52:07Z	corpus_diff.py joinsx2  rc=0
+2026-12-19T09:52:07Z	corpus_diff.py json  rc=0
+2026-12-19T09:52:08Z	corpus_diff.py jsonx2  rc=0
+2026-12-19T09:52:10Z	corpus_diff.py largedata  rc=0
+2026-12-19T09:52:13Z	corpus_diff.py ledger  rc=0
+2026-12-19T09:52:30Z	corpus_diff.py legacy  rc=0
+2026-12-19T09:52:31Z	corpus_diff.py library  rc=0
+2026-12-19T09:52:32Z	corpus_diff.py lifecycle  rc=0
+2026-12-19T09:52:32Z	corpus_diff.py listings  rc=0
+2026-12-19T09:52:33Z	corpus_diff.py lms  rc=0
+2026-12-19T09:52:34Z	corpus_diff.py lockingx  rc=0
+2026-12-19T09:52:35Z	corpus_diff.py locks  rc=0
+2026-12-19T09:52:36Z	corpus_diff.py logistics  rc=0
+2026-12-19T09:52:37Z	corpus_diff.py marketplace  rc=0
+2026-12-19T09:52:38Z	corpus_diff.py medrecords  rc=0
+2026-12-19T09:53:28Z	corpus_diff.py messaging  rc=0
+2026-12-19T09:53:29Z	corpus_diff.py migrations  rc=0
+2026-12-19T09:53:30Z	corpus_diff.py migrationsx  rc=0
+2026-12-19T09:53:31Z	corpus_diff.py migrationsx2  rc=0
+2026-12-19T09:53:33Z	corpus_diff.py multidb  rc=1
+2026-12-19T09:53:34Z	corpus_diff.py museum  rc=0
+2026-12-19T09:53:35Z	corpus_diff.py nested  rc=0
+2026-12-19T09:53:36Z	corpus_diff.py nestedattrsx2  rc=0
+2026-12-19T09:53:36Z	corpus_diff.py newsdesk  rc=0
+2026-12-19T09:53:37Z	corpus_diff.py newsroom  rc=0
+2026-12-19T09:53:39Z	corpus_diff.py normalizes  rc=0
+2026-12-19T09:53:40Z	corpus_diff.py normalizesx  rc=0
+2026-12-19T09:53:41Z	corpus_diff.py nplusone  rc=0
+2026-12-19T09:53:42Z	corpus_diff.py nplusonex  rc=0
+2026-12-19T09:53:43Z	corpus_diff.py nullrel  rc=0
+2026-12-19T09:53:44Z	corpus_diff.py observatory  rc=0
+2026-12-19T09:53:44Z	corpus_diff.py ordering  rc=0
+2026-12-19T09:53:45Z	corpus_diff.py ordersx  rc=0
+2026-12-19T09:53:46Z	corpus_diff.py pagination  rc=0
+2026-12-19T09:53:47Z	corpus_diff.py payments  rc=0
+2026-12-19T09:53:48Z	corpus_diff.py payroll  rc=0
+2026-12-19T09:53:49Z	corpus_diff.py persistx  rc=0
+2026-12-19T09:53:50Z	corpus_diff.py pgfeaturesx  rc=0
+2026-12-19T09:53:50Z	corpus_diff.py pgtypes  rc=0
+2026-12-19T09:53:51Z	corpus_diff.py pluckx  rc=0
+2026-12-19T09:53:52Z	corpus_diff.py polymorphic  rc=0
+2026-12-19T09:53:53Z	corpus_diff.py polymorphicx3  rc=0
+2026-12-19T09:53:57Z	corpus_diff.py pool  rc=0
+2026-12-19T09:53:58Z	corpus_diff.py predicates  rc=0
+2026-12-19T09:53:59Z	corpus_diff.py preload  rc=0
+2026-12-19T09:53:59Z	corpus_diff.py querycache  rc=0
+2026-12-19T09:54:00Z	corpus_diff.py querylogs  rc=0
+2026-12-19T09:54:01Z	corpus_diff.py querymethods  rc=0
+2026-12-19T09:54:02Z	corpus_diff.py rawsql  rc=0
+2026-12-19T09:54:03Z	corpus_diff.py readonlyx  rc=0
+2026-12-19T09:54:03Z	corpus_diff.py readsx  rc=0
+2026-12-19T09:54:04Z	corpus_diff.py recruiting  rc=0
+2026-12-19T09:54:05Z	corpus_diff.py rentals  rc=0
+2026-12-19T09:54:06Z	corpus_diff.py replicas  rc=0
+2026-12-19T09:54:07Z	corpus_diff.py reporting  rc=0
+2026-12-19T09:54:08Z	corpus_diff.py saas  rc=0
+2026-12-19T09:54:09Z	corpus_diff.py sanitize  rc=0
+2026-12-19T09:54:10Z	corpus_diff.py schemacache  rc=0
+2026-12-19T09:54:11Z	corpus_diff.py schemadumpx  rc=0
+2026-12-19T09:54:12Z	corpus_diff.py school  rc=0
+2026-12-19T09:54:13Z	corpus_diff.py scopes  rc=0
+2026-12-19T09:54:14Z	corpus_diff.py scopesx2  rc=0
+2026-12-19T09:54:15Z	corpus_diff.py scopesx3  rc=0
+2026-12-19T09:54:15Z	corpus_diff.py scopingx  rc=0
+2026-12-19T09:54:18Z	corpus_diff.py secrets  rc=0
+2026-12-19T09:54:19Z	corpus_diff.py securepass2  rc=0
+2026-12-19T09:54:20Z	corpus_diff.py selectx  rc=0
+2026-12-19T09:54:21Z	corpus_diff.py selfref  rc=0
+2026-12-19T09:54:22Z	corpus_diff.py serialize  rc=0
+2026-12-19T09:54:22Z	corpus_diff.py serializex2  rc=0
+2026-12-19T09:54:23Z	corpus_diff.py shapes  rc=0
+2026-12-19T09:54:24Z	corpus_diff.py shards  rc=0
+2026-12-19T09:56:34Z	corpus_diff.py social  rc=0
+2026-12-19T09:56:34Z	corpus_diff.py sqllog  rc=0
+2026-12-19T09:56:35Z	corpus_diff.py statements  rc=0
+2026-12-19T09:56:36Z	corpus_diff.py sti  rc=0
+2026-12-19T09:56:37Z	corpus_diff.py stiassoc  rc=0
+2026-12-19T09:56:38Z	corpus_diff.py stinames  rc=0
+2026-12-19T09:56:39Z	corpus_diff.py stockroom  rc=0
+2026-12-19T09:56:39Z	corpus_diff.py storedproc  rc=0
+2026-12-19T09:56:40Z	corpus_diff.py storex  rc=0
+2026-12-19T09:56:41Z	corpus_diff.py telemetry  rc=0
+2026-12-19T09:56:42Z	corpus_diff.py tenancy  rc=0
+2026-12-19T09:56:43Z	corpus_diff.py throughx  rc=0
+2026-12-19T09:56:44Z	corpus_diff.py ticketing  rc=0
+2026-12-19T09:56:45Z	corpus_diff.py timekeeper  rc=0
+2026-12-19T09:56:46Z	corpus_diff.py timestampsx  rc=0
+2026-12-19T09:56:47Z	corpus_diff.py tokens  rc=0
+2026-12-19T09:56:48Z	corpus_diff.py tokensx2  rc=0
+2026-12-19T09:56:49Z	corpus_diff.py touch  rc=0
+2026-12-19T09:56:50Z	corpus_diff.py touchx  rc=0
+2026-12-19T09:56:51Z	corpus_diff.py transactionsx3  rc=0
+2026-12-19T09:56:52Z	corpus_diff.py trial_xj  rc=0
+2026-12-19T09:56:53Z	corpus_diff.py txcallbacks  rc=0
+2026-12-19T09:56:54Z	corpus_diff.py txcallbacksx2  rc=0
+2026-12-19T09:56:55Z	corpus_diff.py txn  rc=0
+2026-12-19T09:56:56Z	corpus_diff.py typecast  rc=0
+2026-12-19T09:56:57Z	corpus_diff.py uniqueness  rc=0
+2026-12-19T09:56:57Z	corpus_diff.py upsertx  rc=0
+2026-12-19T09:56:58Z	corpus_diff.py uuid  rc=0
+2026-12-19T09:56:59Z	corpus_diff.py uuidx2  rc=0
+2026-12-19T09:57:00Z	corpus_diff.py validatesx3  rc=0
+2026-12-19T09:57:01Z	corpus_diff.py validations  rc=0
+2026-12-19T09:57:02Z	corpus_diff.py validationsx2  rc=0
+2026-12-19T09:57:04Z	corpus_diff.py vault  rc=0
+2026-12-19T09:57:05Z	corpus_diff.py views  rc=0
+2026-12-19T09:57:07Z	corpus_diff.py warehouse  rc=0
+2026-12-19T09:57:08Z	corpus_diff.py whereassoc  rc=0
+2026-12-19T09:57:09Z	corpus_diff.py wherex  rc=0
+2026-12-19T09:57:10Z	corpus_diff.py workflow  rc=0
+2026-12-19T09:57:12Z	corpus_diff.py advquery --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:13Z	corpus_diff.py aggregatesx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:15Z	corpus_diff.py aliases --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:50Z	corpus_diff.py analytics --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:51Z	corpus_diff.py archive --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:53Z	corpus_diff.py arrayjson --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:54Z	corpus_diff.py assocext --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:56Z	corpus_diff.py associationcache --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:57Z	corpus_diff.py associationsx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:57:59Z	corpus_diff.py asyncq --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:00Z	corpus_diff.py asyncx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:02Z	corpus_diff.py attrapi2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:03Z	corpus_diff.py attrassign --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:04Z	corpus_diff.py attributes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:06Z	corpus_diff.py attrtypes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:07Z	corpus_diff.py attrtypes2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:10Z	corpus_diff.py auction --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:11Z	corpus_diff.py auditlog --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:13Z	corpus_diff.py autosavex --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:15Z	corpus_diff.py billing --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:57Z	corpus_diff.py booking --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:58:58Z	corpus_diff.py bulkops --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:00Z	corpus_diff.py bulkwrites --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:02Z	corpus_diff.py cachekeyx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:03Z	corpus_diff.py calcs --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:05Z	corpus_diff.py calcx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:07Z	corpus_diff.py callbackhalt --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:08Z	corpus_diff.py callbacks --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:10Z	corpus_diff.py callbackscope --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:11Z	corpus_diff.py callbacksorderx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:13Z	corpus_diff.py callbacksx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:15Z	corpus_diff.py catalog --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:17Z	corpus_diff.py clinic --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:28Z	corpus_diff.py cms --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:30Z	corpus_diff.py collections --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:42Z	corpus_diff.py commerce --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:44Z	corpus_diff.py composedof --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:46Z	corpus_diff.py concurrency --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:48Z	corpus_diff.py conference --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:50Z	corpus_diff.py countercachex --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:51Z	corpus_diff.py counters --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:53Z	corpus_diff.py countersx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:55Z	corpus_diff.py cpk --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:56Z	corpus_diff.py cpkx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:58Z	corpus_diff.py datetimes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T09:59:59Z	corpus_diff.py datetimex --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:01Z	corpus_diff.py dbcascade --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:02Z	corpus_diff.py dbdefaults --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:03Z	corpus_diff.py decimalx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:05Z	corpus_diff.py defaults --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:06Z	corpus_diff.py delegatedtype --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:08Z	corpus_diff.py dependentx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:10Z	corpus_diff.py dependentx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:11Z	corpus_diff.py dirty --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:13Z	corpus_diff.py dirtyx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:14Z	corpus_diff.py dupclone --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:16Z	corpus_diff.py eagerx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:19Z	corpus_diff.py encrypt --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:21Z	corpus_diff.py enumprefix --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:23Z	corpus_diff.py enumsx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:24Z	corpus_diff.py enumx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:26Z	corpus_diff.py errors --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:28Z	corpus_diff.py errorsapi --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:30Z	corpus_diff.py estate --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:32Z	corpus_diff.py explain --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:34Z	corpus_diff.py findcreate --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:35Z	corpus_diff.py finders --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:37Z	corpus_diff.py findersx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:39Z	corpus_diff.py fixtures --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:40Z	corpus_diff.py fleet --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:43Z	corpus_diff.py franchise --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:44Z	corpus_diff.py geodata --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:46Z	corpus_diff.py groupcalc --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:47Z	corpus_diff.py groupx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:49Z	corpus_diff.py guild --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:51Z	corpus_diff.py habtm --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:52Z	corpus_diff.py habtmx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:54Z	corpus_diff.py hasone --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:55Z	corpus_diff.py i18nerr --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:57Z	corpus_diff.py i18nerr2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:00:59Z	corpus_diff.py inheritance --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:01:00Z	corpus_diff.py inheritance2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:01:02Z	corpus_diff.py insertallx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:01:03Z	corpus_diff.py inventory --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:01:05Z	corpus_diff.py inverses --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:14Z	corpus_diff.py jobs --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:16Z	corpus_diff.py joinsx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:18Z	corpus_diff.py joinsx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:19Z	corpus_diff.py json --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:21Z	corpus_diff.py jsonx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:23Z	corpus_diff.py largedata --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:05:42Z	corpus_diff.py ledger --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:06Z	corpus_diff.py legacy --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:08Z	corpus_diff.py library --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:10Z	corpus_diff.py lifecycle --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:12Z	corpus_diff.py listings --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:13Z	corpus_diff.py lms --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:15Z	corpus_diff.py lockingx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:17Z	corpus_diff.py locks --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:18Z	corpus_diff.py logistics --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:20Z	corpus_diff.py marketplace --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:06:23Z	corpus_diff.py medrecords --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:29Z	corpus_diff.py messaging --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:31Z	corpus_diff.py migrations --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:33Z	corpus_diff.py migrationsx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:35Z	corpus_diff.py migrationsx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:37Z	corpus_diff.py multidb --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:38Z	corpus_diff.py museum --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:40Z	corpus_diff.py nested --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:42Z	corpus_diff.py nestedattrsx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:46Z	corpus_diff.py newsdesk --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:48Z	corpus_diff.py newsroom --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:50Z	corpus_diff.py normalizes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:53Z	corpus_diff.py normalizesx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:54Z	corpus_diff.py nplusone --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:56Z	corpus_diff.py nplusonex --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:57Z	corpus_diff.py nullrel --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:07:59Z	corpus_diff.py observatory --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:00Z	corpus_diff.py ordering --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:02Z	corpus_diff.py ordersx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:03Z	corpus_diff.py pagination --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:05Z	corpus_diff.py payments --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:07Z	corpus_diff.py payroll --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:09Z	corpus_diff.py persistx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:10Z	corpus_diff.py pgfeaturesx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:12Z	corpus_diff.py pgtypes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:14Z	corpus_diff.py pluckx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:15Z	corpus_diff.py polymorphic --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:17Z	corpus_diff.py polymorphicx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:23Z	corpus_diff.py pool --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:24Z	corpus_diff.py predicates --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:26Z	corpus_diff.py preload --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:28Z	corpus_diff.py querycache --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:29Z	corpus_diff.py querylogs --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:31Z	corpus_diff.py querymethods --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:32Z	corpus_diff.py rawsql --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:34Z	corpus_diff.py readonlyx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:36Z	corpus_diff.py readsx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:38Z	corpus_diff.py recruiting --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:40Z	corpus_diff.py rentals --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:43Z	corpus_diff.py replicas --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:45Z	corpus_diff.py reporting --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:49Z	corpus_diff.py saas --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:51Z	corpus_diff.py sanitize --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:53Z	corpus_diff.py schemacache --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:55Z	corpus_diff.py schemadumpx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:57Z	corpus_diff.py school --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:08:59Z	corpus_diff.py scopes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:01Z	corpus_diff.py scopesx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:03Z	corpus_diff.py scopesx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:04Z	corpus_diff.py scopingx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:08Z	corpus_diff.py secrets --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:09Z	corpus_diff.py securepass2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:11Z	corpus_diff.py selectx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:12Z	corpus_diff.py selfref --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:14Z	corpus_diff.py serialize --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:15Z	corpus_diff.py serializex2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:18Z	corpus_diff.py shapes --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:09:20Z	corpus_diff.py shards --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:11:51Z	corpus_diff.py social --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:11:53Z	corpus_diff.py sqllog --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:11:55Z	corpus_diff.py statements --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:11:56Z	corpus_diff.py sti --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:11:58Z	corpus_diff.py stiassoc --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:11:59Z	corpus_diff.py stinames --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:01Z	corpus_diff.py stockroom --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:03Z	corpus_diff.py storedproc --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:04Z	corpus_diff.py storex --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:07Z	corpus_diff.py telemetry --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:09Z	corpus_diff.py tenancy --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:11Z	corpus_diff.py throughx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:13Z	corpus_diff.py ticketing --pg postgres://orm:orm@localhost/postgres rc=1
+2026-12-19T10:12:15Z	corpus_diff.py timekeeper --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:17Z	corpus_diff.py timestampsx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:19Z	corpus_diff.py tokens --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:20Z	corpus_diff.py tokensx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:23Z	corpus_diff.py touch --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:25Z	corpus_diff.py touchx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:26Z	corpus_diff.py transactionsx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:28Z	corpus_diff.py trial_xj --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:30Z	corpus_diff.py txcallbacks --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:32Z	corpus_diff.py txcallbacksx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:33Z	corpus_diff.py txn --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:35Z	corpus_diff.py typecast --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:36Z	corpus_diff.py uniqueness --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:38Z	corpus_diff.py upsertx --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:39Z	corpus_diff.py uuid --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:41Z	corpus_diff.py uuidx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:42Z	corpus_diff.py validatesx3 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:44Z	corpus_diff.py validations --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:45Z	corpus_diff.py validationsx2 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:49Z	corpus_diff.py vault --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:51Z	corpus_diff.py views --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:54Z	corpus_diff.py warehouse --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:56Z	corpus_diff.py whereassoc --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:57Z	corpus_diff.py wherex --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:59Z	corpus_diff.py workflow --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:12:59Z	corpus_diff.py advquery --seed-check 889009914738395832 -> yes
+2026-12-19T10:12:59Z	corpus_diff.py aggregatesx --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:00Z	corpus_diff.py aliases --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:00Z	corpus_diff.py analytics --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:00Z	corpus_diff.py archive --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:01Z	corpus_diff.py arrayjson --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:01Z	corpus_diff.py assocext --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:01Z	corpus_diff.py associationcache --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:02Z	corpus_diff.py associationsx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:02Z	corpus_diff.py asyncq --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:02Z	corpus_diff.py asyncx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:02Z	corpus_diff.py attrapi2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:03Z	corpus_diff.py attrassign --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:03Z	corpus_diff.py attributes --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:03Z	corpus_diff.py attrtypes --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:04Z	corpus_diff.py attrtypes2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:04Z	corpus_diff.py auction --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:04Z	corpus_diff.py auditlog --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:05Z	corpus_diff.py autosavex --seed-check 889009914738395832 -> yes
+2026-12-19T10:13:05Z	corpus_diff.py billing --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:25Z	corpus_diff.py booking --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:25Z	corpus_diff.py bulkops --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:26Z	corpus_diff.py bulkwrites --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:26Z	corpus_diff.py cachekeyx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:26Z	corpus_diff.py calcs --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:26Z	corpus_diff.py calcx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:27Z	corpus_diff.py callbackhalt --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:27Z	corpus_diff.py callbacks --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:27Z	corpus_diff.py callbackscope --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:28Z	corpus_diff.py callbacksorderx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:28Z	corpus_diff.py callbacksx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:28Z	corpus_diff.py catalog --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:29Z	corpus_diff.py clinic --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:36Z	corpus_diff.py cms --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:36Z	corpus_diff.py collections --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:43Z	corpus_diff.py commerce --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:44Z	corpus_diff.py composedof --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:44Z	corpus_diff.py concurrency --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:44Z	corpus_diff.py conference --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:45Z	corpus_diff.py countercachex --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:45Z	corpus_diff.py counters --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:45Z	corpus_diff.py countersx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:46Z	corpus_diff.py cpk --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:46Z	corpus_diff.py cpkx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:46Z	corpus_diff.py datetimes --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:47Z	corpus_diff.py datetimex --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:47Z	corpus_diff.py dbcascade --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:47Z	corpus_diff.py dbdefaults --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:47Z	corpus_diff.py decimalx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:47Z	corpus_diff.py defaults --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:48Z	corpus_diff.py delegatedtype --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:48Z	corpus_diff.py dependentx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:48Z	corpus_diff.py dependentx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:49Z	corpus_diff.py dirty --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:49Z	corpus_diff.py dirtyx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:49Z	corpus_diff.py dupclone --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:50Z	corpus_diff.py eagerx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:50Z	corpus_diff.py encrypt --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:50Z	corpus_diff.py enumprefix --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:51Z	corpus_diff.py enumsx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:51Z	corpus_diff.py enumx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:51Z	corpus_diff.py errors --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:52Z	corpus_diff.py errorsapi --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:52Z	corpus_diff.py estate --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:52Z	corpus_diff.py explain --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:52Z	corpus_diff.py findcreate --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:53Z	corpus_diff.py finders --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:53Z	corpus_diff.py findersx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:53Z	corpus_diff.py fixtures --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:54Z	corpus_diff.py fleet --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:54Z	corpus_diff.py franchise --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:54Z	corpus_diff.py geodata --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:55Z	corpus_diff.py groupcalc --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:55Z	corpus_diff.py groupx --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:55Z	corpus_diff.py guild --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:56Z	corpus_diff.py habtm --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:56Z	corpus_diff.py habtmx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:56Z	corpus_diff.py hasone --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:57Z	corpus_diff.py i18nerr --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:57Z	corpus_diff.py i18nerr2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:57Z	corpus_diff.py inheritance --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:57Z	corpus_diff.py inheritance2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:58Z	corpus_diff.py insertallx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:58Z	corpus_diff.py inventory --seed-check 889009914738395832 -> yes
+2026-12-19T10:14:58Z	corpus_diff.py inverses --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:43Z	corpus_diff.py jobs --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:44Z	corpus_diff.py joinsx --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:44Z	corpus_diff.py joinsx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:44Z	corpus_diff.py json --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:44Z	corpus_diff.py jsonx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:45Z	corpus_diff.py largedata --seed-check 889009914738395832 -> yes
+2026-12-19T10:15:46Z	corpus_diff.py ledger --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:29Z	corpus_diff.py legacy --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:30Z	corpus_diff.py library --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:30Z	corpus_diff.py lifecycle --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:30Z	corpus_diff.py listings --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:31Z	corpus_diff.py lms --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:31Z	corpus_diff.py lockingx --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:31Z	corpus_diff.py locks --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:32Z	corpus_diff.py logistics --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:32Z	corpus_diff.py marketplace --seed-check 889009914738395832 -> yes
+2026-12-19T10:16:32Z	corpus_diff.py medrecords --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:24Z	corpus_diff.py messaging --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:24Z	corpus_diff.py migrations --seed-check 889009914738395832 -> no
+2026-12-19T10:18:25Z	corpus_diff.py migrationsx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:25Z	corpus_diff.py migrationsx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:25Z	corpus_diff.py multidb --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:26Z	corpus_diff.py museum --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:26Z	corpus_diff.py nested --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:26Z	corpus_diff.py nestedattrsx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:27Z	corpus_diff.py newsdesk --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:27Z	corpus_diff.py newsroom --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:27Z	corpus_diff.py normalizes --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:28Z	corpus_diff.py normalizesx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:28Z	corpus_diff.py nplusone --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:28Z	corpus_diff.py nplusonex --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:29Z	corpus_diff.py nullrel --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:29Z	corpus_diff.py observatory --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:29Z	corpus_diff.py ordering --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:29Z	corpus_diff.py ordersx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:30Z	corpus_diff.py pagination --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:30Z	corpus_diff.py payments --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:31Z	corpus_diff.py payroll --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:31Z	corpus_diff.py persistx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:31Z	corpus_diff.py pgfeaturesx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:31Z	corpus_diff.py pgtypes --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:32Z	corpus_diff.py pluckx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:32Z	corpus_diff.py polymorphic --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:32Z	corpus_diff.py polymorphicx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:33Z	corpus_diff.py pool --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:33Z	corpus_diff.py predicates --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:33Z	corpus_diff.py preload --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:34Z	corpus_diff.py querycache --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:34Z	corpus_diff.py querylogs --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:34Z	corpus_diff.py querymethods --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:34Z	corpus_diff.py rawsql --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:35Z	corpus_diff.py readonlyx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:35Z	corpus_diff.py readsx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:35Z	corpus_diff.py recruiting --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:36Z	corpus_diff.py rentals --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:36Z	corpus_diff.py replicas --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:36Z	corpus_diff.py reporting --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:37Z	corpus_diff.py saas --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:37Z	corpus_diff.py sanitize --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:37Z	corpus_diff.py schemacache --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:38Z	corpus_diff.py schemadumpx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:38Z	corpus_diff.py school --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:38Z	corpus_diff.py scopes --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:39Z	corpus_diff.py scopesx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:39Z	corpus_diff.py scopesx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:39Z	corpus_diff.py scopingx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:39Z	corpus_diff.py secrets --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:40Z	corpus_diff.py securepass2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:40Z	corpus_diff.py selectx --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:40Z	corpus_diff.py selfref --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:41Z	corpus_diff.py serialize --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:41Z	corpus_diff.py serializex2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:41Z	corpus_diff.py shapes --seed-check 889009914738395832 -> yes
+2026-12-19T10:18:42Z	corpus_diff.py shards --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:29Z	corpus_diff.py social --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:29Z	corpus_diff.py sqllog --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:29Z	corpus_diff.py statements --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:30Z	corpus_diff.py sti --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:30Z	corpus_diff.py stiassoc --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:30Z	corpus_diff.py stinames --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:31Z	corpus_diff.py stockroom --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:31Z	corpus_diff.py storedproc --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:31Z	corpus_diff.py storex --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:32Z	corpus_diff.py telemetry --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:32Z	corpus_diff.py tenancy --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:32Z	corpus_diff.py throughx --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:33Z	corpus_diff.py ticketing --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:33Z	corpus_diff.py timekeeper --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:33Z	corpus_diff.py timestampsx --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:34Z	corpus_diff.py tokens --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:34Z	corpus_diff.py tokensx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:34Z	corpus_diff.py touch --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:35Z	corpus_diff.py touchx --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:35Z	corpus_diff.py transactionsx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:35Z	corpus_diff.py trial_xj --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:35Z	corpus_diff.py txcallbacks --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:36Z	corpus_diff.py txcallbacksx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:36Z	corpus_diff.py txn --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:36Z	corpus_diff.py typecast --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:37Z	corpus_diff.py uniqueness --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:37Z	corpus_diff.py upsertx --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:37Z	corpus_diff.py uuid --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:37Z	corpus_diff.py uuidx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:37Z	corpus_diff.py validatesx3 --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:38Z	corpus_diff.py validations --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:38Z	corpus_diff.py validationsx2 --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:38Z	corpus_diff.py vault --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:39Z	corpus_diff.py views --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:39Z	corpus_diff.py warehouse --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:39Z	corpus_diff.py whereassoc --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:40Z	corpus_diff.py wherex --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:40Z	corpus_diff.py workflow --seed-check 889009914738395832 -> yes
+2026-12-19T10:21:41Z	corpus_diff.py advquery --seed 889009914738395832  rc=0
+2026-12-19T10:21:41Z	corpus_diff.py aggregatesx --seed 889009914738395832  rc=0
+2026-12-19T10:21:42Z	corpus_diff.py aliases --seed 889009914738395832  rc=0
+2026-12-19T10:21:54Z	corpus_diff.py analytics --seed 889009914738395832  rc=0
+2026-12-19T10:21:55Z	corpus_diff.py archive --seed 889009914738395832  rc=0
+2026-12-19T10:21:56Z	corpus_diff.py arrayjson --seed 889009914738395832  rc=0
+2026-12-19T10:21:57Z	corpus_diff.py assocext --seed 889009914738395832  rc=0
+2026-12-19T10:21:57Z	corpus_diff.py associationcache --seed 889009914738395832  rc=0
+2026-12-19T10:21:58Z	corpus_diff.py associationsx3 --seed 889009914738395832  rc=0
+2026-12-19T10:21:59Z	corpus_diff.py asyncq --seed 889009914738395832  rc=0
+2026-12-19T10:22:00Z	corpus_diff.py asyncx2 --seed 889009914738395832  rc=0
+2026-12-19T10:22:00Z	corpus_diff.py attrapi2 --seed 889009914738395832  rc=0
+2026-12-19T10:22:01Z	corpus_diff.py attrassign --seed 889009914738395832  rc=0
+2026-12-19T10:22:02Z	corpus_diff.py attributes --seed 889009914738395832  rc=0
+2026-12-19T10:22:03Z	corpus_diff.py attrtypes --seed 889009914738395832  rc=0
+2026-12-19T10:22:03Z	corpus_diff.py attrtypes2 --seed 889009914738395832  rc=0
+2026-12-19T10:22:06Z	corpus_diff.py auction --seed 889009914738395832  rc=0
+2026-12-19T10:22:06Z	corpus_diff.py auditlog --seed 889009914738395832  rc=0
+2026-12-19T10:22:07Z	corpus_diff.py autosavex --seed 889009914738395832  rc=0
+2026-12-19T10:22:08Z	corpus_diff.py billing --seed 889009914738395832  rc=0
+2026-12-19T10:22:40Z	corpus_diff.py booking --seed 889009914738395832  rc=0
+2026-12-19T10:22:41Z	corpus_diff.py bulkops --seed 889009914738395832  rc=0
+2026-12-19T10:22:42Z	corpus_diff.py bulkwrites --seed 889009914738395832  rc=0
+2026-12-19T10:22:43Z	corpus_diff.py cachekeyx --seed 889009914738395832  rc=0
+2026-12-19T10:22:43Z	corpus_diff.py calcs --seed 889009914738395832  rc=0
+2026-12-19T10:22:44Z	corpus_diff.py calcx3 --seed 889009914738395832  rc=0
+2026-12-19T10:22:45Z	corpus_diff.py callbackhalt --seed 889009914738395832  rc=0
+2026-12-19T10:22:46Z	corpus_diff.py callbacks --seed 889009914738395832  rc=0
+2026-12-19T10:22:47Z	corpus_diff.py callbackscope --seed 889009914738395832  rc=0
+2026-12-19T10:22:47Z	corpus_diff.py callbacksorderx --seed 889009914738395832  rc=0
+2026-12-19T10:22:48Z	corpus_diff.py callbacksx3 --seed 889009914738395832  rc=0
+2026-12-19T10:22:49Z	corpus_diff.py catalog --seed 889009914738395832  rc=0
+2026-12-19T10:22:50Z	corpus_diff.py clinic --seed 889009914738395832  rc=0
+2026-12-19T10:22:55Z	corpus_diff.py cms --seed 889009914738395832  rc=0
+2026-12-19T10:22:56Z	corpus_diff.py collections --seed 889009914738395832  rc=0
+2026-12-19T10:23:02Z	corpus_diff.py commerce --seed 889009914738395832  rc=0
+2026-12-19T10:23:03Z	corpus_diff.py composedof --seed 889009914738395832  rc=0
+2026-12-19T10:23:04Z	corpus_diff.py concurrency --seed 889009914738395832  rc=0
+2026-12-19T10:23:04Z	corpus_diff.py conference --seed 889009914738395832  rc=0
+2026-12-19T10:23:05Z	corpus_diff.py countercachex --seed 889009914738395832  rc=0
+2026-12-19T10:23:06Z	corpus_diff.py counters --seed 889009914738395832  rc=0
+2026-12-19T10:23:07Z	corpus_diff.py countersx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:08Z	corpus_diff.py cpk --seed 889009914738395832  rc=0
+2026-12-19T10:23:08Z	corpus_diff.py cpkx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:09Z	corpus_diff.py datetimes --seed 889009914738395832  rc=0
+2026-12-19T10:23:10Z	corpus_diff.py datetimex --seed 889009914738395832  rc=0
+2026-12-19T10:23:11Z	corpus_diff.py dbcascade --seed 889009914738395832  rc=0
+2026-12-19T10:23:11Z	corpus_diff.py dbdefaults --seed 889009914738395832  rc=0
+2026-12-19T10:23:12Z	corpus_diff.py decimalx --seed 889009914738395832  rc=0
+2026-12-19T10:23:13Z	corpus_diff.py defaults --seed 889009914738395832  rc=0
+2026-12-19T10:23:14Z	corpus_diff.py delegatedtype --seed 889009914738395832  rc=0
+2026-12-19T10:23:15Z	corpus_diff.py dependentx --seed 889009914738395832  rc=0
+2026-12-19T10:23:15Z	corpus_diff.py dependentx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:16Z	corpus_diff.py dirty --seed 889009914738395832  rc=0
+2026-12-19T10:23:17Z	corpus_diff.py dirtyx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:18Z	corpus_diff.py dupclone --seed 889009914738395832  rc=0
+2026-12-19T10:23:18Z	corpus_diff.py eagerx --seed 889009914738395832  rc=0
+2026-12-19T10:23:21Z	corpus_diff.py encrypt --seed 889009914738395832  rc=0
+2026-12-19T10:23:22Z	corpus_diff.py enumprefix --seed 889009914738395832  rc=0
+2026-12-19T10:23:22Z	corpus_diff.py enumsx --seed 889009914738395832  rc=0
+2026-12-19T10:23:23Z	corpus_diff.py enumx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:24Z	corpus_diff.py errors --seed 889009914738395832  rc=0
+2026-12-19T10:23:25Z	corpus_diff.py errorsapi --seed 889009914738395832  rc=0
+2026-12-19T10:23:26Z	corpus_diff.py estate --seed 889009914738395832  rc=0
+2026-12-19T10:23:26Z	corpus_diff.py explain --seed 889009914738395832  rc=0
+2026-12-19T10:23:27Z	corpus_diff.py findcreate --seed 889009914738395832  rc=0
+2026-12-19T10:23:28Z	corpus_diff.py finders --seed 889009914738395832  rc=0
+2026-12-19T10:23:29Z	corpus_diff.py findersx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:29Z	corpus_diff.py fixtures --seed 889009914738395832  rc=0
+2026-12-19T10:23:30Z	corpus_diff.py fleet --seed 889009914738395832  rc=0
+2026-12-19T10:23:31Z	corpus_diff.py franchise --seed 889009914738395832  rc=0
+2026-12-19T10:23:32Z	corpus_diff.py geodata --seed 889009914738395832  rc=0
+2026-12-19T10:23:32Z	corpus_diff.py groupcalc --seed 889009914738395832  rc=0
+2026-12-19T10:23:33Z	corpus_diff.py groupx --seed 889009914738395832  rc=0
+2026-12-19T10:23:34Z	corpus_diff.py guild --seed 889009914738395832  rc=0
+2026-12-19T10:23:35Z	corpus_diff.py habtm --seed 889009914738395832  rc=0
+2026-12-19T10:23:36Z	corpus_diff.py habtmx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:37Z	corpus_diff.py hasone --seed 889009914738395832  rc=0
+2026-12-19T10:23:37Z	corpus_diff.py i18nerr --seed 889009914738395832  rc=0
+2026-12-19T10:23:38Z	corpus_diff.py i18nerr2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:39Z	corpus_diff.py inheritance --seed 889009914738395832  rc=0
+2026-12-19T10:23:40Z	corpus_diff.py inheritance2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:40Z	corpus_diff.py insertallx2 --seed 889009914738395832  rc=0
+2026-12-19T10:23:41Z	corpus_diff.py inventory --seed 889009914738395832  rc=0
+2026-12-19T10:23:42Z	corpus_diff.py inverses --seed 889009914738395832  rc=0
+2026-12-19T10:26:14Z	corpus_diff.py jobs --seed 889009914738395832  rc=0
+2026-12-19T10:26:15Z	corpus_diff.py joinsx --seed 889009914738395832  rc=0
+2026-12-19T10:26:16Z	corpus_diff.py joinsx2 --seed 889009914738395832  rc=0
+2026-12-19T10:26:17Z	corpus_diff.py json --seed 889009914738395832  rc=0
+2026-12-19T10:26:17Z	corpus_diff.py jsonx2 --seed 889009914738395832  rc=0
+2026-12-19T10:26:19Z	corpus_diff.py largedata --seed 889009914738395832  rc=0
+2026-12-19T10:26:22Z	corpus_diff.py ledger --seed 889009914738395832  rc=0
+2026-12-19T10:26:38Z	corpus_diff.py legacy --seed 889009914738395832  rc=0
+2026-12-19T10:26:39Z	corpus_diff.py library --seed 889009914738395832  rc=0
+2026-12-19T10:26:40Z	corpus_diff.py lifecycle --seed 889009914738395832  rc=0
+2026-12-19T10:26:40Z	corpus_diff.py listings --seed 889009914738395832  rc=0
+2026-12-19T10:26:41Z	corpus_diff.py lms --seed 889009914738395832  rc=0
+2026-12-19T10:26:42Z	corpus_diff.py lockingx --seed 889009914738395832  rc=0
+2026-12-19T10:26:43Z	corpus_diff.py locks --seed 889009914738395832  rc=0
+2026-12-19T10:26:44Z	corpus_diff.py logistics --seed 889009914738395832  rc=0
+2026-12-19T10:26:44Z	corpus_diff.py marketplace --seed 889009914738395832  rc=0
+2026-12-19T10:26:46Z	corpus_diff.py medrecords --seed 889009914738395832  rc=0
+2026-12-19T10:27:33Z	corpus_diff.py messaging --seed 889009914738395832  rc=0
+2026-12-19T10:27:34Z	corpus_diff.py migrationsx --seed 889009914738395832  rc=0
+2026-12-19T10:27:35Z	corpus_diff.py migrationsx2 --seed 889009914738395832  rc=0
+2026-12-19T10:27:36Z	corpus_diff.py multidb --seed 889009914738395832  rc=1
+2026-12-19T10:27:37Z	corpus_diff.py museum --seed 889009914738395832  rc=0
+2026-12-19T10:27:38Z	corpus_diff.py nested --seed 889009914738395832  rc=0
+2026-12-19T10:27:39Z	corpus_diff.py nestedattrsx2 --seed 889009914738395832  rc=0
+2026-12-19T10:27:39Z	corpus_diff.py newsdesk --seed 889009914738395832  rc=0
+2026-12-19T10:27:40Z	corpus_diff.py newsroom --seed 889009914738395832  rc=0
+2026-12-19T10:27:42Z	corpus_diff.py normalizes --seed 889009914738395832  rc=0
+2026-12-19T10:27:43Z	corpus_diff.py normalizesx --seed 889009914738395832  rc=0
+2026-12-19T10:27:44Z	corpus_diff.py nplusone --seed 889009914738395832  rc=0
+2026-12-19T10:27:45Z	corpus_diff.py nplusonex --seed 889009914738395832  rc=0
+2026-12-19T10:27:46Z	corpus_diff.py nullrel --seed 889009914738395832  rc=0
+2026-12-19T10:27:47Z	corpus_diff.py observatory --seed 889009914738395832  rc=0
+2026-12-19T10:27:47Z	corpus_diff.py ordering --seed 889009914738395832  rc=0
+2026-12-19T10:27:48Z	corpus_diff.py ordersx --seed 889009914738395832  rc=0
+2026-12-19T10:27:49Z	corpus_diff.py pagination --seed 889009914738395832  rc=0
+2026-12-19T10:27:50Z	corpus_diff.py payments --seed 889009914738395832  rc=0
+2026-12-19T10:27:51Z	corpus_diff.py payroll --seed 889009914738395832  rc=0
+2026-12-19T10:27:52Z	corpus_diff.py persistx --seed 889009914738395832  rc=0
+2026-12-19T10:27:52Z	corpus_diff.py pgfeaturesx --seed 889009914738395832  rc=0
+2026-12-19T10:27:53Z	corpus_diff.py pgtypes --seed 889009914738395832  rc=0
+2026-12-19T10:27:54Z	corpus_diff.py pluckx --seed 889009914738395832  rc=0
+2026-12-19T10:27:55Z	corpus_diff.py polymorphic --seed 889009914738395832  rc=0
+2026-12-19T10:27:55Z	corpus_diff.py polymorphicx3 --seed 889009914738395832  rc=0
+2026-12-19T10:27:59Z	corpus_diff.py pool --seed 889009914738395832  rc=0
+2026-12-19T10:28:00Z	corpus_diff.py predicates --seed 889009914738395832  rc=0
+2026-12-19T10:28:01Z	corpus_diff.py preload --seed 889009914738395832  rc=0
+2026-12-19T10:28:02Z	corpus_diff.py querycache --seed 889009914738395832  rc=0
+2026-12-19T10:28:02Z	corpus_diff.py querylogs --seed 889009914738395832  rc=0
+2026-12-19T10:28:03Z	corpus_diff.py querymethods --seed 889009914738395832  rc=0
+2026-12-19T10:28:04Z	corpus_diff.py rawsql --seed 889009914738395832  rc=0
+2026-12-19T10:28:05Z	corpus_diff.py readonlyx --seed 889009914738395832  rc=0
+2026-12-19T10:28:06Z	corpus_diff.py readsx --seed 889009914738395832  rc=0
+2026-12-19T10:28:07Z	corpus_diff.py recruiting --seed 889009914738395832  rc=0
+2026-12-19T10:28:07Z	corpus_diff.py rentals --seed 889009914738395832  rc=0
+2026-12-19T10:28:08Z	corpus_diff.py replicas --seed 889009914738395832  rc=0
+2026-12-19T10:28:09Z	corpus_diff.py reporting --seed 889009914738395832  rc=0
+2026-12-19T10:28:10Z	corpus_diff.py saas --seed 889009914738395832  rc=0
+2026-12-19T10:28:11Z	corpus_diff.py sanitize --seed 889009914738395832  rc=0
+2026-12-19T10:28:12Z	corpus_diff.py schemacache --seed 889009914738395832  rc=0
+2026-12-19T10:28:13Z	corpus_diff.py schemadumpx --seed 889009914738395832  rc=0
+2026-12-19T10:28:14Z	corpus_diff.py school --seed 889009914738395832  rc=0
+2026-12-19T10:28:15Z	corpus_diff.py scopes --seed 889009914738395832  rc=0
+2026-12-19T10:28:16Z	corpus_diff.py scopesx2 --seed 889009914738395832  rc=0
+2026-12-19T10:28:16Z	corpus_diff.py scopesx3 --seed 889009914738395832  rc=0
+2026-12-19T10:28:17Z	corpus_diff.py scopingx --seed 889009914738395832  rc=0
+2026-12-19T10:28:20Z	corpus_diff.py secrets --seed 889009914738395832  rc=0
+2026-12-19T10:28:20Z	corpus_diff.py securepass2 --seed 889009914738395832  rc=0
+2026-12-19T10:28:21Z	corpus_diff.py selectx --seed 889009914738395832  rc=0
+2026-12-19T10:28:22Z	corpus_diff.py selfref --seed 889009914738395832  rc=0
+2026-12-19T10:28:23Z	corpus_diff.py serialize --seed 889009914738395832  rc=0
+2026-12-19T10:28:24Z	corpus_diff.py serializex2 --seed 889009914738395832  rc=0
+2026-12-19T10:28:25Z	corpus_diff.py shapes --seed 889009914738395832  rc=0
+2026-12-19T10:28:25Z	corpus_diff.py shards --seed 889009914738395832  rc=0
+2026-12-19T10:30:34Z	corpus_diff.py social --seed 889009914738395832  rc=0
+2026-12-19T10:30:35Z	corpus_diff.py sqllog --seed 889009914738395832  rc=0
+2026-12-19T10:30:36Z	corpus_diff.py statements --seed 889009914738395832  rc=0
+2026-12-19T10:30:37Z	corpus_diff.py sti --seed 889009914738395832  rc=0
+2026-12-19T10:30:37Z	corpus_diff.py stiassoc --seed 889009914738395832  rc=0
+2026-12-19T10:30:38Z	corpus_diff.py stinames --seed 889009914738395832  rc=0
+2026-12-19T10:30:39Z	corpus_diff.py stockroom --seed 889009914738395832  rc=0
+2026-12-19T10:30:40Z	corpus_diff.py storedproc --seed 889009914738395832  rc=0
+2026-12-19T10:30:41Z	corpus_diff.py storex --seed 889009914738395832  rc=0
+2026-12-19T10:30:42Z	corpus_diff.py telemetry --seed 889009914738395832  rc=0
+2026-12-19T10:30:43Z	corpus_diff.py tenancy --seed 889009914738395832  rc=0
+2026-12-19T10:30:44Z	corpus_diff.py throughx --seed 889009914738395832  rc=0
+2026-12-19T10:30:45Z	corpus_diff.py ticketing --seed 889009914738395832  rc=0
+2026-12-19T10:30:46Z	corpus_diff.py timekeeper --seed 889009914738395832  rc=0
+2026-12-19T10:30:47Z	corpus_diff.py timestampsx --seed 889009914738395832  rc=0
+2026-12-19T10:30:48Z	corpus_diff.py tokens --seed 889009914738395832  rc=0
+2026-12-19T10:30:48Z	corpus_diff.py tokensx2 --seed 889009914738395832  rc=0
+2026-12-19T10:30:49Z	corpus_diff.py touch --seed 889009914738395832  rc=0
+2026-12-19T10:30:50Z	corpus_diff.py touchx --seed 889009914738395832  rc=0
+2026-12-19T10:30:51Z	corpus_diff.py transactionsx3 --seed 889009914738395832  rc=0
+2026-12-19T10:30:52Z	corpus_diff.py trial_xj --seed 889009914738395832  rc=0
+2026-12-19T10:30:52Z	corpus_diff.py txcallbacks --seed 889009914738395832  rc=0
+2026-12-19T10:30:53Z	corpus_diff.py txcallbacksx2 --seed 889009914738395832  rc=0
+2026-12-19T10:30:54Z	corpus_diff.py txn --seed 889009914738395832  rc=0
+2026-12-19T10:30:55Z	corpus_diff.py typecast --seed 889009914738395832  rc=0
+2026-12-19T10:30:56Z	corpus_diff.py uniqueness --seed 889009914738395832  rc=0
+2026-12-19T10:30:56Z	corpus_diff.py upsertx --seed 889009914738395832  rc=0
+2026-12-19T10:30:57Z	corpus_diff.py uuid --seed 889009914738395832  rc=0
+2026-12-19T10:30:58Z	corpus_diff.py uuidx2 --seed 889009914738395832  rc=0
+2026-12-19T10:30:59Z	corpus_diff.py validatesx3 --seed 889009914738395832  rc=0
+2026-12-19T10:31:00Z	corpus_diff.py validations --seed 889009914738395832  rc=0
+2026-12-19T10:31:00Z	corpus_diff.py validationsx2 --seed 889009914738395832  rc=0
+2026-12-19T10:31:03Z	corpus_diff.py vault --seed 889009914738395832  rc=0
+2026-12-19T10:31:04Z	corpus_diff.py views --seed 889009914738395832  rc=0
+2026-12-19T10:31:06Z	corpus_diff.py warehouse --seed 889009914738395832  rc=0
+2026-12-19T10:31:06Z	corpus_diff.py whereassoc --seed 889009914738395832  rc=0
+2026-12-19T10:31:07Z	corpus_diff.py wherex --seed 889009914738395832  rc=0
+2026-12-19T10:31:08Z	corpus_diff.py workflow --seed 889009914738395832  rc=0
+2026-12-19T10:31:10Z	corpus_diff.py advquery --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:11Z	corpus_diff.py aggregatesx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:12Z	corpus_diff.py aliases --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:44Z	corpus_diff.py analytics --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:46Z	corpus_diff.py archive --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:47Z	corpus_diff.py arrayjson --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:48Z	corpus_diff.py assocext --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:50Z	corpus_diff.py associationcache --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:51Z	corpus_diff.py associationsx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:53Z	corpus_diff.py asyncq --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:54Z	corpus_diff.py asyncx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:55Z	corpus_diff.py attrapi2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:57Z	corpus_diff.py attrassign --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:31:58Z	corpus_diff.py attributes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:00Z	corpus_diff.py attrtypes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:01Z	corpus_diff.py attrtypes2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:03Z	corpus_diff.py auction --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:05Z	corpus_diff.py auditlog --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:06Z	corpus_diff.py autosavex --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:08Z	corpus_diff.py billing --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:49Z	corpus_diff.py booking --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:51Z	corpus_diff.py bulkops --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:52Z	corpus_diff.py bulkwrites --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:53Z	corpus_diff.py cachekeyx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:55Z	corpus_diff.py calcs --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:56Z	corpus_diff.py calcx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:58Z	corpus_diff.py callbackhalt --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:32:59Z	corpus_diff.py callbacks --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:01Z	corpus_diff.py callbackscope --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:02Z	corpus_diff.py callbacksorderx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:03Z	corpus_diff.py callbacksx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:05Z	corpus_diff.py catalog --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:07Z	corpus_diff.py clinic --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:16Z	corpus_diff.py cms --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:18Z	corpus_diff.py collections --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:28Z	corpus_diff.py commerce --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:30Z	corpus_diff.py composedof --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:32Z	corpus_diff.py concurrency --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:33Z	corpus_diff.py conference --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:35Z	corpus_diff.py countercachex --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:36Z	corpus_diff.py counters --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:38Z	corpus_diff.py countersx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:39Z	corpus_diff.py cpk --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:41Z	corpus_diff.py cpkx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:42Z	corpus_diff.py datetimes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:44Z	corpus_diff.py datetimex --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:45Z	corpus_diff.py dbcascade --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:46Z	corpus_diff.py dbdefaults --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:48Z	corpus_diff.py decimalx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:49Z	corpus_diff.py defaults --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:50Z	corpus_diff.py delegatedtype --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:52Z	corpus_diff.py dependentx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:54Z	corpus_diff.py dependentx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:55Z	corpus_diff.py dirty --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:57Z	corpus_diff.py dirtyx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:58Z	corpus_diff.py dupclone --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:33:59Z	corpus_diff.py eagerx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:03Z	corpus_diff.py encrypt --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:04Z	corpus_diff.py enumprefix --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:06Z	corpus_diff.py enumsx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:07Z	corpus_diff.py enumx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:09Z	corpus_diff.py errors --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:10Z	corpus_diff.py errorsapi --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:12Z	corpus_diff.py estate --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:13Z	corpus_diff.py explain --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:15Z	corpus_diff.py findcreate --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:16Z	corpus_diff.py finders --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:17Z	corpus_diff.py findersx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:19Z	corpus_diff.py fixtures --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:21Z	corpus_diff.py fleet --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:22Z	corpus_diff.py franchise --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:24Z	corpus_diff.py geodata --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:25Z	corpus_diff.py groupcalc --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:27Z	corpus_diff.py groupx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:28Z	corpus_diff.py guild --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:30Z	corpus_diff.py habtm --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:31Z	corpus_diff.py habtmx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:33Z	corpus_diff.py hasone --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:34Z	corpus_diff.py i18nerr --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:36Z	corpus_diff.py i18nerr2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:37Z	corpus_diff.py inheritance --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:39Z	corpus_diff.py inheritance2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:40Z	corpus_diff.py insertallx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:42Z	corpus_diff.py inventory --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:34:43Z	corpus_diff.py inverses --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:18Z	corpus_diff.py jobs --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:19Z	corpus_diff.py joinsx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:21Z	corpus_diff.py joinsx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:22Z	corpus_diff.py json --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:24Z	corpus_diff.py jsonx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:26Z	corpus_diff.py largedata --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:38:41Z	corpus_diff.py ledger --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:03Z	corpus_diff.py legacy --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:05Z	corpus_diff.py library --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:06Z	corpus_diff.py lifecycle --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:08Z	corpus_diff.py listings --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:10Z	corpus_diff.py lms --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:11Z	corpus_diff.py lockingx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:13Z	corpus_diff.py locks --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:14Z	corpus_diff.py logistics --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:16Z	corpus_diff.py marketplace --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:39:19Z	corpus_diff.py medrecords --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:21Z	corpus_diff.py messaging --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:23Z	corpus_diff.py migrationsx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:25Z	corpus_diff.py migrationsx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:27Z	corpus_diff.py multidb --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:28Z	corpus_diff.py museum --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:30Z	corpus_diff.py nested --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:32Z	corpus_diff.py nestedattrsx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:36Z	corpus_diff.py newsdesk --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:38Z	corpus_diff.py newsroom --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:40Z	corpus_diff.py normalizes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:42Z	corpus_diff.py normalizesx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:44Z	corpus_diff.py nplusone --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:45Z	corpus_diff.py nplusonex --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:47Z	corpus_diff.py nullrel --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:49Z	corpus_diff.py observatory --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:50Z	corpus_diff.py ordering --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:52Z	corpus_diff.py ordersx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:53Z	corpus_diff.py pagination --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:55Z	corpus_diff.py payments --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:57Z	corpus_diff.py payroll --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:40:59Z	corpus_diff.py persistx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:00Z	corpus_diff.py pgfeaturesx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:02Z	corpus_diff.py pgtypes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:03Z	corpus_diff.py pluckx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:05Z	corpus_diff.py polymorphic --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:06Z	corpus_diff.py polymorphicx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:12Z	corpus_diff.py pool --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:14Z	corpus_diff.py predicates --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:15Z	corpus_diff.py preload --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:17Z	corpus_diff.py querycache --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:18Z	corpus_diff.py querylogs --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:20Z	corpus_diff.py querymethods --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:21Z	corpus_diff.py rawsql --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:22Z	corpus_diff.py readonlyx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:24Z	corpus_diff.py readsx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:26Z	corpus_diff.py recruiting --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:27Z	corpus_diff.py rentals --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:30Z	corpus_diff.py replicas --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:32Z	corpus_diff.py reporting --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:36Z	corpus_diff.py saas --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:38Z	corpus_diff.py sanitize --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:39Z	corpus_diff.py schemacache --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:41Z	corpus_diff.py schemadumpx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:43Z	corpus_diff.py school --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:45Z	corpus_diff.py scopes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:46Z	corpus_diff.py scopesx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:47Z	corpus_diff.py scopesx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:49Z	corpus_diff.py scopingx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:52Z	corpus_diff.py secrets --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:54Z	corpus_diff.py securepass2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:55Z	corpus_diff.py selectx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:56Z	corpus_diff.py selfref --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:58Z	corpus_diff.py serialize --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:41:59Z	corpus_diff.py serializex2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:42:01Z	corpus_diff.py shapes --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:42:03Z	corpus_diff.py shards --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:40Z	corpus_diff.py social --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:42Z	corpus_diff.py sqllog --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:44Z	corpus_diff.py statements --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:45Z	corpus_diff.py sti --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:47Z	corpus_diff.py stiassoc --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:48Z	corpus_diff.py stinames --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:50Z	corpus_diff.py stockroom --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:52Z	corpus_diff.py storedproc --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:53Z	corpus_diff.py storex --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:56Z	corpus_diff.py telemetry --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:44:58Z	corpus_diff.py tenancy --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:00Z	corpus_diff.py throughx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:02Z	corpus_diff.py ticketing --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:05Z	corpus_diff.py timekeeper --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:07Z	corpus_diff.py timestampsx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:09Z	corpus_diff.py tokens --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:10Z	corpus_diff.py tokensx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:13Z	corpus_diff.py touch --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:14Z	corpus_diff.py touchx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:16Z	corpus_diff.py transactionsx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:18Z	corpus_diff.py trial_xj --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:20Z	corpus_diff.py txcallbacks --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:21Z	corpus_diff.py txcallbacksx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:23Z	corpus_diff.py txn --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:24Z	corpus_diff.py typecast --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:26Z	corpus_diff.py uniqueness --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:27Z	corpus_diff.py upsertx --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:29Z	corpus_diff.py uuid --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:30Z	corpus_diff.py uuidx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:32Z	corpus_diff.py validatesx3 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:34Z	corpus_diff.py validations --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:36Z	corpus_diff.py validationsx2 --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:39Z	corpus_diff.py vault --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:41Z	corpus_diff.py views --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:45Z	corpus_diff.py warehouse --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:47Z	corpus_diff.py whereassoc --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:49Z	corpus_diff.py wherex --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:51Z	corpus_diff.py workflow --seed 889009914738395832 --pg postgres://orm:orm@localhost/postgres rc=0
+2026-12-19T10:45:51Z	J1 end
+2026-12-19T10:47:08Z	J qgen sqlite start: (cd $L && /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/instruments/qgen/run --round 1 --dialect sqlite --seed 4281dcf4e75e409d --out /tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/maturity/rounds/1/qgen/sqlite --round-toml /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/round.toml --budget-seconds 3085 )
+2026-12-19T10:49:32Z	CORRECTION: corpus_diff.py multidb (env -u DATABASE_URL) rc=0 pass — original sqlite leg failed because the job env exported DATABASE_URL, which round.sh does not set; multidb's AR side reads it
+2026-12-19T10:49:33Z	CORRECTION: corpus_diff.py multidb --seed 889009914738395832 (env -u DATABASE_URL) rc=0 pass
+2026-12-19T11:38:45Z	J qgen sqlite end rc=1
+2026-12-19T11:39:27Z	J qgen postgres start: (cd $L && /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/instruments/qgen/run --round 1 --dialect postgres --seed bcced0be133bdab1 --out /tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/maturity/rounds/1/qgen/postgres --round-toml /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/round.toml --budget-seconds 3085 --pg-url postgres://orm:orm@localhost/postgres)
+2026-12-19T12:30:54Z	J qgen postgres end rc=1
+2026-12-19T12:31:31Z	J edge sqlite start: (cd $L && /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/instruments/edge/run --round 1 --dialect sqlite --seed b293e537a8a7d839 --out /tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/maturity/rounds/1/edge/sqlite --round-toml /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/round.toml --budget-seconds 3085 )
+2026-12-19T12:31:34Z	J edge sqlite end rc=1
+2026-12-19T12:32:48Z	J edge postgres start: (cd $L && /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/instruments/edge/run --round 1 --dialect postgres --seed c8b6cc8290167cb9 --out /tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/maturity/rounds/1/edge/postgres --round-toml /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/round.toml --budget-seconds 3085 --pg-url postgres://orm:orm@localhost/postgres)
+2026-12-19T12:32:53Z	J edge postgres end rc=1
+2026-12-19T12:38:11Z	J fault sqlite start: (cd $L && /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/instruments/fault/run --round 1 --dialect sqlite --seed af310134951e54b5 --out /tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/maturity/rounds/1/fault/sqlite --round-toml /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/round.toml --budget-seconds 3085 )
+2026-12-19T12:38:59Z	J fault sqlite end rc=2
+2026-12-19T12:39:00Z	J fault postgres start: (cd $L && /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/instruments/fault/run --round 1 --dialect postgres --seed ee7450e5b2d6c72f --out /tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/maturity/rounds/1/fault/postgres --round-toml /tmp/claude-0/s/849992829058/scratchpad/wt-r1/loco-orm-corpus/maturity/round.toml --budget-seconds 3085 --pg-url postgres://orm:orm@localhost/postgres)
+2026-12-19T12:39:02Z	J fault postgres end rc=2
+2026-12-19T13:01:43Z	J8 start HEAD=11023395abe4e806913b499f66712455a7295648

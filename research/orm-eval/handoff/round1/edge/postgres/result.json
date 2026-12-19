@@ -1,0 +1,16 @@
+{
+ "instrument": "edge",
+ "dialect": "postgres",
+ "round": 1,
+ "seed": "c8b6cc8290167cb9",
+ "version": "edge 0.1.0",
+ "volume": {
+  "matrix": "designated-3way",
+  "members": "all"
+ },
+ "units": 2245,
+ "cases_run": 2245,
+ "cases_failed": 5,
+ "seconds": 4.639,
+ "truncated": false
+}

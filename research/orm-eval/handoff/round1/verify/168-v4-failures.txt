@@ -1,0 +1,41 @@
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt----- transaction_isolation::transaction_isolation__test_repeatable_read stdout ----
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt:thread 'transaction_isolation::transaction_isolation__test_repeatable_read' (9268) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1360:13:
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-oracle: value mismatch in `transaction_isolation__test_repeatable_read` at L236 (assert_equal, postgres), first difference at (root)
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt---- Rails recorded
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-"jon"
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-+++ loco-orm produced
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-"emily"
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt----- transaction_isolation::transaction_isolation__test_with_transaction_isolation_level_explicit_transaction stdout ----
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt:thread 'transaction_isolation::transaction_isolation__test_with_transaction_isolation_level_explicit_transaction' (9684) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1360:13:
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-oracle: value mismatch in `transaction_isolation__test_with_transaction_isolation_level_explicit_transaction` at L298 (assert_equal, postgres), first difference at (root)
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt---- Rails recorded
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-2
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-+++ loco-orm produced
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-1
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-failures:
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-    transaction_isolation::transaction_isolation__test_repeatable_read
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-    transaction_isolation::transaction_isolation__test_with_transaction_isolation_level_explicit_transaction
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-conformance-postgres.txt-test result: FAILED. 125 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 39.75s
+--
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt----- grp_in_m::kpi12_elock::e_lock_timeout stdout ----
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt:thread 'grp_in_m::kpi12_elock::e_lock_timeout' (19568) panicked at loco-orm/tests/suite_g/grp_in_m/kpi12_elock.rs:511:17:
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-251.201492ms
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-failures:
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-    grp_in_m::kpi12_elock::e_lock_timeout
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-test result: FAILED. 322 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 105.70s
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-loco_orm_units: suite_g-2292050ed2167c97 grp_in_m:: exited 101
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-     Running /tmp/claude-0/s/849992829058/scratchpad/wt-r1/target/debug/deps/suite_h-45a69dc8c382233d (grp_e3_filter::)
+/tmp/claude-0/s/849992829058/scratchpad/wt-r1/research/orm-eval/state/verify/168/tests-loco-orm-postgres.txt-

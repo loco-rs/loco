@@ -1,0 +1,89 @@
+{
+ "errors": [],
+ "levels": {
+  "1": {
+   "applicable": 303,
+   "cells": 303,
+   "covered": 175,
+   "missing_sample": [
+    "A=A.holdout1",
+    "A=A.holdout2",
+    "C=C.cancel",
+    "C=C.rt.current_thread",
+    "C=C.sqlite.memory",
+    "C=C.sqlite.wal",
+    "C=C.stmt_cache.evict",
+    "C=C.stream.interleaved",
+    "E=E.conn.blackhole",
+    "E=E.conn.drop_before_stmt",
+    "E=E.conn.drop_during_commit",
+    "E=E.conn.drop_mid_result",
+    "E=E.conn.drop_mid_stmt",
+    "E=E.migration.concurrent_runner",
+    "E=E.migration.failed_stmt",
+    "E=E.migration.interrupted",
+    "E=E.net.delay",
+    "E=E.pool.closed",
+    "E=E.race.fk",
+    "E=E.serialization_failure"
+   ]
+  },
+  "2": {
+   "applicable": 7650,
+   "cells": 27755,
+   "covered": 957,
+   "missing_sample": [
+    "C=C.cancel \u00d7 A=A.jobs",
+    "C=C.cancel \u00d7 E=E.conn.blackhole",
+    "C=C.cancel \u00d7 E=E.deadlock",
+    "C=C.cancel \u00d7 E=E.lock_timeout",
+    "C=C.cancel \u00d7 E=E.migration.interrupted",
+    "C=C.cancel \u00d7 E=E.net.delay",
+    "C=C.cancel \u00d7 E=E.none",
+    "C=C.cancel \u00d7 E=E.pool.exhausted",
+    "C=C.cancel \u00d7 E=E.sqlite.busy",
+    "C=C.conc.2 \u00d7 A=A.booking",
+    "C=C.conc.2 \u00d7 A=A.jobs",
+    "C=C.conc.2 \u00d7 A=A.ledger",
+    "C=C.conc.2 \u00d7 A=A.messaging",
+    "C=C.conc.2 \u00d7 E=E.conn.blackhole",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_before_stmt",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_during_commit",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_mid_result",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_mid_stmt",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_mid_tx",
+    "C=C.conc.2 \u00d7 E=E.migration.concurrent_runner"
+   ]
+  },
+  "3": {
+   "applicable": 4140,
+   "cells": 20178,
+   "covered": 741,
+   "missing_sample": [
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.dec.precision",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.float.special",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.ident.odd",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.ident.reserved",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.in.null_member",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.json.null",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.null.all",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.null.heavy",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.empty",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.large_1e5",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.large_1e6",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.sort.nulls",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.dec.precision",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.float.special",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.ident.odd",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.ident.reserved",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.in.null_member",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.json.null",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.null.all",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.null.heavy"
+   ]
+  }
+ },
+ "taxonomy_version": "1.0.0-draft",
+ "trace_lines": 115627,
+ "unknown_values": []
+}

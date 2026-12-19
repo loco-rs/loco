@@ -1,0 +1,17 @@
+{
+ "instrument": "qgen",
+ "dialect": "sqlite",
+ "round": 1,
+ "seed": "4281dcf4e75e409d",
+ "version": "qgen 0.2.0",
+ "volume": {
+  "read_trees": 238000,
+  "write_sequences": 23800
+ },
+ "units": 243600,
+ "cases_run": 243600,
+ "cases_failed": 0,
+ "seconds": 3096.53,
+ "truncated": true,
+ "known_divergences": {}
+}

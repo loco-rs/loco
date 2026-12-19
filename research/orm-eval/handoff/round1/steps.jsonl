@@ -1,0 +1,16 @@
+{"step":1,"instrument":"corpus","dialect":"sqlite","status":"fail","rc":1,"seconds":621,"units":197}
+{"step":1,"instrument":"corpus","dialect":"postgres","status":"fail","rc":1,"seconds":949,"units":197}
+{"step":1,"instrument":"corpus-seed-check","dialect":"sqlite","status":"pass","rc":0,"seconds":521,"units":197}
+{"step":1,"instrument":"corpus-data-seeds","dialect":"sqlite","status":"fail","rc":1,"seconds":568,"units":196}
+{"step":1,"instrument":"corpus-data-seeds","dialect":"postgres","status":"pass","rc":0,"seconds":883,"units":196}
+{"step":1,"instrument":"corpus","dialect":"sqlite","status":"pass","rc":0,"seconds":2,"units":1,"correction":"multidb re-run without DATABASE_URL (job env leak); with it, all 197 sqlite apps pass"}
+{"step":1,"instrument":"corpus-data-seeds","dialect":"sqlite","status":"pass","rc":0,"seconds":1,"units":1,"correction":"multidb --seed 889009914738395832 re-run without DATABASE_URL; with it, all 196 sqlite seed runs pass"}
+{"step":2,"instrument":"qgen","dialect":"sqlite","status":"fail","rc":1,"seconds":3097,"units":243600}
+{"step":2,"instrument":"qgen","dialect":"postgres","status":"fail","rc":1,"seconds":3087,"units":147250}
+{"step":4,"instrument":"edge","dialect":"sqlite","status":"fail","rc":1,"seconds":3,"units":2235}
+{"step":4,"instrument":"edge","dialect":"postgres","status":"fail","rc":1,"seconds":5,"units":2245}
+{"step":3,"instrument":"fault","dialect":"sqlite","status":"fail","rc":2,"seconds":48,"units":0}
+{"step":3,"instrument":"fault","dialect":"postgres","status":"fail","rc":2,"seconds":2,"units":0}
+{"step":5,"instrument":"novelty-none","dialect":"all","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":6,"instrument":"traces","dialect":"all","status":"fail","rc":2,"seconds":0,"units":0}
+{"step":7,"instrument":"curve","dialect":"all","status":"fail","rc":1,"seconds":4,"units":0}

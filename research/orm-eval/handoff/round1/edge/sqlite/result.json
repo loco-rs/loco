@@ -1,0 +1,16 @@
+{
+ "instrument": "edge",
+ "dialect": "sqlite",
+ "round": 1,
+ "seed": "b293e537a8a7d839",
+ "version": "edge 0.1.0",
+ "volume": {
+  "matrix": "designated-3way",
+  "members": "all"
+ },
+ "units": 2235,
+ "cases_run": 2235,
+ "cases_failed": 1,
+ "seconds": 2.185,
+ "truncated": false
+}

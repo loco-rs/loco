@@ -1,0 +1,61 @@
+psql: psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1); pg_dump: pg_dump (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+=== suite_b grp_a1_au::ag_structure_options::postgres_schemas_flags_env_and_failures
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 232 filtered out; finished in 0.88s
+
+rc 0
+=== suite_d grp_st_w4::st_structure::postgres_structure_round_trip
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.54s
+
+rc 0
+=== suite_d grp_st_w4::st_structure_flags::postgres_schema_selection_and_driver_flags
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 171 filtered out; finished in 1.50s
+
+rc 0
+=== suite_a grp_qgen_sr::qr_pg_integrity::adapters__postgresql__referential_integrity__test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 251 filtered out; finished in 7.98s
+
+rc 0
+=== suite_a grp_qgen_sr::qr_pg_integrity::adapters__postgresql__referential_integrity__test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 251 filtered out; finished in 0.70s
+
+rc 0
+=== suite_a grp_qgen_sr::qr_pg_integrity::adapters__postgresql__referential_integrity__test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 251 filtered out; finished in 0.58s
+
+rc 0
+=== suite_a grp_qgen_sr::qr_pg_integrity::adapters__postgresql__referential_integrity__test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 251 filtered out; finished in 0.50s
+
+rc 0
+=== suite_a grp_qgen_sr::qr_pg_integrity::adapters__postgresql__referential_integrity__test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 251 filtered out; finished in 0.48s
+
+rc 0
+=== suite_a whole
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.14s
+rc 0
+RERUNS exit 0
