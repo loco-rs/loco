@@ -40,13 +40,13 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
             let renaming = block.trait_.is_some();
             let mut items = Vec::new();
             for mut item in block.items.drain(..) {
-                if let ImplItem::Fn(f) = &mut item {
-                    if renaming || matches!(f.vis, Visibility::Public(_)) {
-                        let body = f.sig.asyncness.is_some().then(|| f.block.clone());
-                        let vis = f.vis.clone();
-                        let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
-                        items.extend(wrapper.map(syn::parse2).transpose()?);
-                    }
+                if let ImplItem::Fn(f) = &mut item
+                    && (renaming || matches!(f.vis, Visibility::Public(_)))
+                {
+                    let body = f.sig.asyncness.is_some().then(|| f.block.clone());
+                    let vis = f.vis.clone();
+                    let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
+                    items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
                 items.push(item);
             }
@@ -216,11 +216,6 @@ impl Terminal {
             }
         }
         wrapper.inputs = inputs;
-        if self.sends && sig.asyncness.is_none() {
-            // The original builds part of its future before it awaits, and may hold an argument
-            // only by reference there; the wrapper carries every argument into its future.
-            sendable(&mut wrapper, ty);
-        }
         let turbofish: Vec<Tokens> = sig
             .generics
             .params
@@ -246,6 +241,11 @@ impl Terminal {
                 .filter(|p| !matches!(p, WherePredicate::Type(t) if is_ident(&t.bounded_ty, ty)))
                 .cloned()
                 .collect();
+        }
+        if self.sends && sig.asyncness.is_none() {
+            // The original builds part of its future before it awaits, and may hold an argument
+            // only by reference there; the wrapper carries every argument into its future.
+            sendable(&mut wrapper, ty);
         }
         if !self.carried.is_empty() {
             let carried = &self.carried;
@@ -324,8 +324,17 @@ fn sendable(wrapper: &mut Signature, db: &Ident) {
             }
         }
     }
+    let mut rest = Vec::new();
+    for g in wrapper.generics.type_params_mut() {
+        if !held.contains(&g.ident) {
+        } else if g.bounds.is_empty() {
+            rest.push(g.ident.clone());
+        } else {
+            g.bounds.push(syn::parse_quote!(::core::marker::Send));
+        }
+    }
     let wc = wrapper.generics.make_where_clause();
-    for g in held {
+    for g in rest {
         wc.predicates
             .push(syn::parse_quote!(#g: ::core::marker::Send));
     }
