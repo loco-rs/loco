@@ -34,7 +34,7 @@ def med(be, who, kind):
     runs = [load(f"{out}/{be}_{who}_{kind}.{p}") for p in range(1, n + 1)]
     return {k: st.median(r[k] for r in runs) for k in runs[0]}
 key = lambda k: k.split('_')[0]
-print(f"| backend | cell | loco-orm us | raw sqlx us | ratio |\n|---|---|---|---|---|")
+print(f"| backend | cell | loco-orm us | raw sqlx us | loco/raw time (<1 = loco faster) |\n|---|---|---|---|---|")
 for be in ("sqlite", "pg"):
     for kind in ("b", "c"):
         l, r = med(be, "loco", kind), med(be, "raw", kind)
