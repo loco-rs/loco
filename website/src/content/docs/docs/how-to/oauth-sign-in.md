@@ -239,7 +239,7 @@ impl SessionUser for User {
         let Ok(pid) = Uuid::parse_str(id) else {
             return Ok(None);
         };
-        Ok(Self::find_by(Self::pid.eq(pid), &ctx.db).await?)
+        Ok(Self::find_by(Self::pid.eq(pid)).on(&ctx.db).await?)
     }
 }
 

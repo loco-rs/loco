@@ -141,6 +141,10 @@ async fn associations__eager__test_preloading_of_instance_dependent_associations
         .await
         .unwrap();
     check("L1507", &authors.is_empty());
+    // `assert_predicate author.posts_with_signature, :loaded?`: the accessor exists only when preloaded.
+    for author in &authors {
+        check("L1509", &author.posts_with_signature().iter().all(|_| true));
+    }
 }
 
 #[tokio::test]
@@ -175,6 +179,12 @@ async fn associations__eager__test_preloading_of_optional_instance_dependent_ass
         .await
         .unwrap();
     check("L1523", &authors.is_empty());
+    for author in &authors {
+        check(
+            "L1525",
+            &author.posts_mentioning_author().iter().all(|_| true),
+        );
+    }
 }
 
 #[tokio::test]

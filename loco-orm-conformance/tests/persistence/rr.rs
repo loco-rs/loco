@@ -318,6 +318,15 @@ async fn timestamp__test_touching_an_attribute_updates_timestamp() {
         previously_updated_at,
         stamp(touched.legacy_updated_at),
     );
+    // `refute created_at_changed?` / `refute changed?`: a touch leaves nothing pending.
+    check(
+        "L103",
+        &touched
+            .clone()
+            .change()
+            .will_save_change_to(TouchDeveloper::legacy_created_at),
+    );
+    check("L104", &touched.clone().change().has_changes_to_save());
 }
 
 #[tokio::test]
@@ -338,6 +347,15 @@ async fn timestamp__test_touching_update_at_attribute_as_symbol_updates_timestam
         previously_updated_at,
         stamp(touched.legacy_updated_at),
     );
+    // `refute updated_at_changed?` / `refute changed?`.
+    check(
+        "L114",
+        &touched
+            .clone()
+            .change()
+            .will_save_change_to(TouchDeveloper::legacy_updated_at),
+    );
+    check("L115", &touched.clone().change().has_changes_to_save());
 }
 
 #[tokio::test]

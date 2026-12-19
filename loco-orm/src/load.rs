@@ -5411,7 +5411,20 @@ where
         (pooled, unique)
     }
 
+    /// One copy of the body per relation, whatever the executor: `db` is erased here.
     fn load_with<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: Option<&Fetched>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            let db = crate::exec::Erased::new(db);
+            self.load_erased(parents, fetched, &db).await
+        }
+    }
+
+    fn load_erased<E: Executor>(
         &self,
         parents: &[R::Source],
         fetched: Option<&Fetched>,

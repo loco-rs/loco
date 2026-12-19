@@ -132,6 +132,15 @@ async fn associations__eager__test_loading_with_one_association() {
         .unwrap();
     let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
     check("L73", &post.comments().len());
+    // `assert_includes post.comments, comments(:greetings)` records the collection (unordered: by id).
+    let by_id = |mut rows: Vec<Comment>| {
+        rows.sort_by_key(|c| *c.id.get());
+        rows
+    };
+    check(
+        "L74",
+        &relation("Comment", &Ok(by_id(post.comments().to_vec()))),
+    );
     let by_title = Post::query()
         .filter(Post::title.eq("Welcome to the weblog"))
         .includes(Post::comments)
@@ -141,6 +150,10 @@ async fn associations__eager__test_loading_with_one_association() {
         .unwrap()
         .unwrap();
     check("L77", &by_title.comments().len());
+    check(
+        "L78",
+        &relation("Comment", &Ok(by_id(by_title.comments().to_vec()))),
+    );
 }
 
 #[tokio::test]
@@ -1493,6 +1506,24 @@ async fn associations__eager__test_eager_loading_with_conditions_on_string_joine
             .on(&tx)
             .await
             .unwrap();
+        // `assert_queries_count(2)`: the posts and the preload of their authors.
+        let (_, sql) = capture(async {
+            j1::Post::query()
+                .distinct()
+                .joins(j1::Post::comments)
+                .filter(j1::Comment::body.like("Thank you%"))
+                .includes(j1::Post::author)
+                .order(j1::Post::id)
+                .all()
+                .on(&tx)
+                .await
+                .unwrap()
+        })
+        .await;
+        check(
+            if nth == 0 { "L1222" } else { "L1228" },
+            &sql.statements.len(),
+        );
         if nth == 0 {
             check("L1225", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
             check("L1226#1", &posts[0].author().cloned());
