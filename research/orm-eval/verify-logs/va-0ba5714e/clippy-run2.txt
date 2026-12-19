@@ -1,0 +1,92 @@
+   Compiling rust_decimal v1.43.0
+   Compiling loco-inflector v0.1.0 (/home/user/loco/loco-inflector)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking chrono-tz v0.10.4
+error: used `expect()` on a `Result` value
+  --> loco-inflector/src/lib.rs:43:6
+   |
+43 |     (Regex::new(pattern).expect("inflection rule"), out)
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: if this value is an `Err`, it will panic
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#expect_used
+   = note: requested on the command line with `-D clippy::expect-used`
+
+error: used `expect()` on a `Result` value
+   --> loco-inflector/src/lib.rs:164:22
+    |
+164 |         uncountable: Regex::new(&format!(r"(?i)\b(?:{words})\z")).expect("uncountables"),
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: if this value is an `Err`, it will panic
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#expect_used
+
+error: this function could have a `#[must_use]` attribute
+   --> loco-inflector/src/lib.rs:186:8
+    |
+186 | pub fn pluralize(word: &str) -> String {
+    |        ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+    = note: `-D clippy::must-use-candidate` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::must_use_candidate)]`
+help: add the attribute
+    |
+186 + #[must_use]
+187 | pub fn pluralize(word: &str) -> String {
+    |
+
+error: this function could have a `#[must_use]` attribute
+   --> loco-inflector/src/lib.rs:191:8
+    |
+191 | pub fn singularize(word: &str) -> String {
+    |        ^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+    |
+191 + #[must_use]
+192 | pub fn singularize(word: &str) -> String {
+    |
+
+error: could not compile `loco-inflector` (lib) due to 4 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `loco-inflector` (lib) due to 4 previous errors
+    Checking sqlx-core v0.9.1
+    Checking futures-channel v0.3.34
+    Checking flume v0.12.0
+    Checking futures-executor v0.3.34
+   Compiling loco-inflector v0.1.0 (/home/user/loco/loco-inflector)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling proc-macro2 v1.0.107
+error: this function could have a `#[must_use]` attribute
+   --> loco-inflector/src/lib.rs:186:8
+    |
+186 | pub fn pluralize(word: &str) -> String {
+    |        ^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+    = note: `-D clippy::must-use-candidate` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::must_use_candidate)]`
+help: add the attribute
+    |
+186 + #[must_use]
+187 | pub fn pluralize(word: &str) -> String {
+    |
+
+error: this function could have a `#[must_use]` attribute
+   --> loco-inflector/src/lib.rs:191:8
+    |
+191 | pub fn singularize(word: &str) -> String {
+    |        ^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#must_use_candidate
+help: add the attribute
+    |
+191 + #[must_use]
+192 | pub fn singularize(word: &str) -> String {
+    |
+
+error: could not compile `loco-inflector` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `loco-inflector` (lib) due to 2 previous errors
