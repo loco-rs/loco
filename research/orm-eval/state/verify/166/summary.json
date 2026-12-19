@@ -1,9 +1,26 @@
 {
+ "api_scan": "0 violations over 5375 public items",
+ "bench": "rc 0 (rerun after a container restart; bench-interrupted.log)",
+ "fmt": "pass",
+ "kpi12_apps": "pass (sqlite+pg; 197 apps, 394 runs, 0 known-failing still failing, 0 XPASS)",
+ "loco_rs": "sqlite 1524/0/49, pg 1524/0/49",
+ "mutation": {
+  "caught": 38,
+  "missed": 0,
+  "shard": "0/50",
+  "timeout": 0,
+  "total": 38,
+  "unviable": 12
+ },
+ "repeat_identical": true,
+ "sha": "0af645eec (integration)",
+ "strict_clippy": "pass (rc 0: loco-orm --all-features, loco-orm-conformance, loco-rs, loco-gen, loco-gen --all-features)",
  "tiers": {
   "V0": "pass",
   "V1": "pass",
   "V2": "pass",
   "V3": "pass",
-  "V4": "pass"
+  "V4": "pass",
+  "V5": "pass"
  }
 }

@@ -1,3 +1,78 @@
     Finished `release` profile [optimized] target(s) in 7.14s
 running sqlite (loco-orm, sqlx, sea-orm, diesel)
   sqlite b1 find by pk x10,000
+  sqlite b2 list 100 ordered x1,000
+  sqlite b3 insert one x5,000
+  sqlite b4 update one column x5,000
+  sqlite b5 eager 100 users+posts x200
+  diesel/postgres: skipped: built without the `diesel-postgres` feature (needs libpq)
+running postgres (loco-orm, sqlx, sea-orm)
+  postgres b1 find by pk x10,000
+  postgres b2 list 100 ordered x1,000
+  postgres b3 insert one x5,000
+  postgres b4 update one column x5,000
+  postgres b5 eager 100 users+posts x200
+
+sqlite (median of 10 runs, microseconds per op; ratio = contender / sqlx)
+
+operation                                   loco-orm                sqlx             sea-orm              diesel
+----------------------------------------------------------------------------------------------------------------
+b1 find by pk x10,000                    2.0 (0.06x)                34.3        86.7 (2.52x)         1.9 (0.05x)
+b2 list 100 ordered x1,000              31.8 (0.06x)               544.4       551.2 (1.01x)        36.2 (0.07x)
+b3 insert one x5,000                    17.6 (0.15x)               118.6        89.4 (0.75x)        15.6 (0.13x)
+b4 update one column x5,000             10.0 (0.15x)                66.9        85.0 (1.27x)        15.2 (0.23x)
+b5 eager 100 users+posts x200         1979.8 (0.36x)              5528.0      6092.6 (1.10x)      2135.2 (0.39x)
+
+postgres (median of 10 runs, microseconds per op; ratio = contender / sqlx)
+
+operation                                   loco-orm                sqlx             sea-orm
+--------------------------------------------------------------------------------------------
+b1 find by pk x10,000                   54.8 (0.85x)                64.6        79.2 (1.23x)
+b2 list 100 ordered x1,000             137.3 (0.76x)               180.1       197.7 (1.10x)
+b3 insert one x5,000                   143.0 (0.43x)               331.0       377.8 (1.14x)
+b4 update one column x5,000            114.3 (0.40x)               282.9       328.4 (1.16x)
+b5 eager 100 users+posts x200        11737.6 (0.93x)             12628.2     13080.6 (1.04x)
+
+skipped diesel/postgres: skipped: built without the `diesel-postgres` feature (needs libpq)
+  sqlite find by pk x8 tasks
+  sqlite find by pk x32 tasks
+  sqlite find by pk x128 tasks
+  sqlite list 100 ordered x8 tasks
+  sqlite list 100 ordered x32 tasks
+  sqlite list 100 ordered x128 tasks
+  sqlite insert one x8 tasks
+  sqlite insert one x32 tasks
+  sqlite insert one x128 tasks
+  sqlite update one column x8 tasks
+  sqlite update one column x32 tasks
+  sqlite update one column x128 tasks
+  sqlite bulk insert 1000 rows
+  postgres find by pk x8 tasks
+  postgres find by pk x32 tasks
+  postgres find by pk x128 tasks
+  postgres list 100 ordered x8 tasks
+  postgres list 100 ordered x32 tasks
+  postgres list 100 ordered x128 tasks
+  postgres insert one x8 tasks
+  postgres insert one x32 tasks
+  postgres insert one x128 tasks
+  postgres update one column x8 tasks
+  postgres update one column x32 tasks
+  postgres update one column x128 tasks
+  postgres bulk insert 1000 rows
+{
+ "sqlite": {
+  "b1_find_by_pk": 0.058,
+  "b2_list_100": 0.058,
+  "b3_insert": 0.148,
+  "b4_update_one_column": 0.149,
+  "b5_eager_100x10": 0.358
+ },
+ "postgres": {
+  "b1_find_by_pk": 0.849,
+  "b2_list_100": 0.762,
+  "b3_insert": 0.432,
+  "b4_update_one_column": 0.404,
+  "b5_eager_100x10": 0.929
+ }
+} compile_time_s 4.44

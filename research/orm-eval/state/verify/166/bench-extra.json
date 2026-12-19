@@ -1,0 +1,351 @@
+{
+  "sqlite": {
+    "concurrent": {
+      "b1_find_by_pk": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 272871.1,
+            "p50_us": 7.3,
+            "p99_us": 58.4
+          },
+          "sqlx": {
+            "ops_per_s": 58621.3,
+            "p50_us": 99.4,
+            "p99_us": 611.8
+          },
+          "throughput_ratio": 4.655
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 450362.2,
+            "p50_us": 2.5,
+            "p99_us": 77.4
+          },
+          "sqlx": {
+            "ops_per_s": 76090.0,
+            "p50_us": 389.7,
+            "p99_us": 871.6
+          },
+          "throughput_ratio": 5.919
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 351743.9,
+            "p50_us": 6.0,
+            "p99_us": 58.5
+          },
+          "sqlx": {
+            "ops_per_s": 74058.8,
+            "p50_us": 1682.9,
+            "p99_us": 2495.0
+          },
+          "throughput_ratio": 4.75
+        }
+      },
+      "b2_list_100": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 65095.5,
+            "p50_us": 37.3,
+            "p99_us": 179.9
+          },
+          "sqlx": {
+            "ops_per_s": 3132.6,
+            "p50_us": 2240.3,
+            "p99_us": 6060.3
+          },
+          "throughput_ratio": 20.78
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 67741.1,
+            "p50_us": 41.3,
+            "p99_us": 183.5
+          },
+          "sqlx": {
+            "ops_per_s": 2883.2,
+            "p50_us": 10851.5,
+            "p99_us": 16006.5
+          },
+          "throughput_ratio": 23.496
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 78631.3,
+            "p50_us": 38.0,
+            "p99_us": 144.2
+          },
+          "sqlx": {
+            "ops_per_s": 2789.3,
+            "p50_us": 45278.7,
+            "p99_us": 55516.3
+          },
+          "throughput_ratio": 28.191
+        }
+      },
+      "b3_insert": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 17942.0,
+            "p50_us": 13.8,
+            "p99_us": 1427.2
+          },
+          "sqlx": {
+            "ops_per_s": 5559.0,
+            "p50_us": 170.7,
+            "p99_us": 18556.4
+          },
+          "throughput_ratio": 3.228
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 11916.7,
+            "p50_us": 1247.1,
+            "p99_us": 21937.1
+          },
+          "sqlx": {
+            "ops_per_s": 7969.8,
+            "p50_us": 2230.0,
+            "p99_us": 35426.9
+          },
+          "throughput_ratio": 1.495
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 11784.3,
+            "p50_us": 9330.9,
+            "p99_us": 33245.0
+          },
+          "sqlx": {
+            "ops_per_s": 7784.3,
+            "p50_us": 15145.9,
+            "p99_us": 47442.4
+          },
+          "throughput_ratio": 1.514
+        }
+      },
+      "b4_update_one_column": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 16794.9,
+            "p50_us": 94.9,
+            "p99_us": 3720.1
+          },
+          "sqlx": {
+            "ops_per_s": 7491.8,
+            "p50_us": 250.6,
+            "p99_us": 8614.7
+          },
+          "throughput_ratio": 2.242
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 13286.9,
+            "p50_us": 1654.4,
+            "p99_us": 10232.4
+          },
+          "sqlx": {
+            "ops_per_s": 10142.9,
+            "p50_us": 2045.1,
+            "p99_us": 20202.7
+          },
+          "throughput_ratio": 1.31
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 12345.0,
+            "p50_us": 9791.7,
+            "p99_us": 19559.0
+          },
+          "sqlx": {
+            "ops_per_s": 9772.1,
+            "p50_us": 12086.2,
+            "p99_us": 30144.9
+          },
+          "throughput_ratio": 1.263
+        }
+      }
+    },
+    "bulk_insert_1000": {
+      "loco-orm": 767.5,
+      "sqlx": 1000.1,
+      "ratio": 0.767
+    }
+  },
+  "postgres": {
+    "concurrent": {
+      "b1_find_by_pk": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 67152.7,
+            "p50_us": 68.6,
+            "p99_us": 598.3
+          },
+          "sqlx": {
+            "ops_per_s": 29272.4,
+            "p50_us": 119.9,
+            "p99_us": 784.2
+          },
+          "throughput_ratio": 2.294
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 65634.1,
+            "p50_us": 201.3,
+            "p99_us": 2947.0
+          },
+          "sqlx": {
+            "ops_per_s": 44770.5,
+            "p50_us": 631.2,
+            "p99_us": 2018.1
+          },
+          "throughput_ratio": 1.466
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 87972.5,
+            "p50_us": 1331.5,
+            "p99_us": 3033.5
+          },
+          "sqlx": {
+            "ops_per_s": 39649.5,
+            "p50_us": 3008.6,
+            "p99_us": 5505.2
+          },
+          "throughput_ratio": 2.219
+        }
+      },
+      "b2_list_100": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 18354.4,
+            "p50_us": 370.6,
+            "p99_us": 1224.8
+          },
+          "sqlx": {
+            "ops_per_s": 14408.8,
+            "p50_us": 445.4,
+            "p99_us": 1757.6
+          },
+          "throughput_ratio": 1.274
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 20416.2,
+            "p50_us": 1452.3,
+            "p99_us": 3620.2
+          },
+          "sqlx": {
+            "ops_per_s": 16947.1,
+            "p50_us": 1796.8,
+            "p99_us": 3291.7
+          },
+          "throughput_ratio": 1.205
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 19056.8,
+            "p50_us": 6612.2,
+            "p99_us": 9454.2
+          },
+          "sqlx": {
+            "ops_per_s": 15851.5,
+            "p50_us": 7901.8,
+            "p99_us": 11277.4
+          },
+          "throughput_ratio": 1.202
+        }
+      },
+      "b3_insert": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 15006.7,
+            "p50_us": 465.2,
+            "p99_us": 1690.2
+          },
+          "sqlx": {
+            "ops_per_s": 8926.6,
+            "p50_us": 632.8,
+            "p99_us": 2561.8
+          },
+          "throughput_ratio": 1.681
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 15812.7,
+            "p50_us": 1714.3,
+            "p99_us": 6095.8
+          },
+          "sqlx": {
+            "ops_per_s": 17414.3,
+            "p50_us": 1739.0,
+            "p99_us": 3251.9
+          },
+          "throughput_ratio": 0.908
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 18653.5,
+            "p50_us": 6609.0,
+            "p99_us": 11572.5
+          },
+          "sqlx": {
+            "ops_per_s": 15741.2,
+            "p50_us": 7888.4,
+            "p99_us": 12800.5
+          },
+          "throughput_ratio": 1.185
+        }
+      },
+      "b4_update_one_column": {
+        "8": {
+          "loco-orm": {
+            "ops_per_s": 13913.1,
+            "p50_us": 491.2,
+            "p99_us": 1486.3
+          },
+          "sqlx": {
+            "ops_per_s": 10731.8,
+            "p50_us": 668.8,
+            "p99_us": 1847.9
+          },
+          "throughput_ratio": 1.296
+        },
+        "32": {
+          "loco-orm": {
+            "ops_per_s": 18033.1,
+            "p50_us": 1576.3,
+            "p99_us": 4157.1
+          },
+          "sqlx": {
+            "ops_per_s": 12153.6,
+            "p50_us": 2418.2,
+            "p99_us": 5961.9
+          },
+          "throughput_ratio": 1.484
+        },
+        "128": {
+          "loco-orm": {
+            "ops_per_s": 19039.3,
+            "p50_us": 6270.1,
+            "p99_us": 15199.4
+          },
+          "sqlx": {
+            "ops_per_s": 12267.5,
+            "p50_us": 10078.3,
+            "p99_us": 16170.3
+          },
+          "throughput_ratio": 1.552
+        }
+      }
+    },
+    "bulk_insert_1000": {
+      "loco-orm": 7704.6,
+      "sqlx": 8134.5,
+      "ratio": 0.947
+    }
+  },
+  "pool_connections": 16,
+  "calls_per_task": 200,
+  "bulk_rows": 1000
+}

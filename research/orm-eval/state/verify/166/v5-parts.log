@@ -25,3 +25,17 @@
 2026-12-18T23:22:10Z part bench start at f0b9b4db9
 2026-12-18T23:27:44Z part bench interrupted by a container restart (bench-interrupted.log); PostgreSQL restarted, bench rerun from the start
 2026-12-18T23:27:52Z part bench start at 7eb8c9f52
+2026-12-18T23:35:55Z   - bench rc=0
+2026-12-18T23:35:55Z part bench end
+2026-12-18T23:35:55Z part kpi12 start at 44c291bd3
+2026-12-18T23:52:01Z   - kpi12 apps rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 105 filtered out; finished in 652.11s 
+2026-12-18T23:52:01Z   - kpi12_apps: dialects sqlite+pg; 197 apps, 394 runs, 0 known-failing still failing, 0 retried, 0 XPASS
+2026-12-18T23:52:01Z part kpi12 end
+2026-12-18T23:52:01Z part clippy start at 44c291bd3
+2026-12-18T23:53:21Z   - clippy loco-orm --all-features rc=0
+2026-12-18T23:57:39Z   - clippy loco-orm-conformance rc=0
+2026-12-18T23:59:07Z   - clippy loco-rs rc=0
+2026-12-18T23:59:15Z   - clippy loco-gen rc=0
+2026-12-18T23:59:16Z   - clippy loco-gen --all-features rc=0
+2026-12-18T23:59:24Z   - fmt check rc=0
+2026-12-18T23:59:24Z part clippy end
