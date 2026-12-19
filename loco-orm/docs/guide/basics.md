@@ -1203,6 +1203,17 @@ let book = db.scope(cheapest()).await?; // the same call inside db.transaction(.
 # Ok(()) }
 ```
 
+Code that cannot await uses `db.sync_scope(|| ..)`: the closure runs with `db` as the database statements use
+when none is named, and joins a transaction block open on it.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# fn run(db: &Db) {
+let current = db.sync_scope(Current::get);
+# let _ = current;
+# }
+```
+
 ## 11. Connecting
 
 In a Loco app the pool is `ctx.db` and is built from `config/<env>.yaml`. Outside one:
