@@ -296,8 +296,8 @@ fn float_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::F32(_) | Bind::F64(_) if dialect == Dialect::Sqlite => {
             return Err(unsupported("a non-finite float in DDL", dialect));
         }
-        Bind::F32(v) => crate::raw::quoting::non_finite(f64::from(*v)),
-        Bind::F64(v) => crate::raw::quoting::non_finite(*v),
+        Bind::F32(v) => non_finite(f64::from(*v)),
+        Bind::F64(v) => non_finite(*v),
         _ => return Err(misrouted_literal()),
     })
 }
@@ -1899,6 +1899,16 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
 
 fn misrouted_op() -> Error {
     Error::Configuration("an operation was routed to the wrong renderer".to_owned())
+}
+
+pub(crate) fn non_finite(v: f64) -> String {
+    if v.is_nan() {
+        "'NaN'".to_owned()
+    } else if v > 0.0 {
+        "'Infinity'".to_owned()
+    } else {
+        "'-Infinity'".to_owned()
+    }
 }
 
 #[cfg(test)]
