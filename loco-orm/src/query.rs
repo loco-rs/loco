@@ -906,6 +906,19 @@ pub(crate) fn soft_term<M: Model>() -> Option<Node> {
 
 pub(crate) use crate::ast::plain_join;
 
+/// The forward joins of `R` without the target's default scope, `LEFT` as asked.
+fn join_unscoped_of<R: Relation>(ast: &mut SelectAst, left: bool) {
+    ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+    crate::load::push_forward_joins::<R>(
+        ast,
+        left,
+        true,
+        Some(crate::load::Deleted::Unscoped),
+        None,
+        None,
+    );
+}
+
 /// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
 /// explicit-condition join: the condition is the caller's, the filter is the model's).
 pub(crate) fn with_soft_term<N: Model>(on: Node, name: &'static str) -> Node {
@@ -1519,15 +1532,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(
-            &mut self.ast,
-            false,
-            true,
-            Some(crate::load::Deleted::Unscoped),
-            None,
-            None,
-        );
+        join_unscoped_of::<R>(&mut self.ast, false);
         self.rescope()
     }
 
@@ -1541,15 +1546,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(
-            &mut self.ast,
-            true,
-            true,
-            Some(crate::load::Deleted::Unscoped),
-            None,
-            None,
-        );
+        join_unscoped_of::<R>(&mut self.ast, true);
         self.rescope()
     }
 
@@ -3454,18 +3451,6 @@ fn key_bind_of(
         L::BigInt => row.get_i64(index)?.map(Bind::I64),
         L::Text => row.get_string(index)?.map(Bind::Text),
         L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
-        _ => return key_bind_of_temporal(row, index, logical),
-    })
-}
-
-/// [`key_bind_of`] for the date, decimal and timestamp keys.
-fn key_bind_of_temporal(
-    row: &Row,
-    index: usize,
-    logical: crate::types::LogicalType,
-) -> Result<Option<Bind>> {
-    use crate::types::LogicalType as L;
-    Ok(match logical {
         L::Date => row.get_date(index)?.map(Bind::Date),
         L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
         L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
@@ -3885,15 +3870,9 @@ impl<S, M, K> Grouped<S, M, K> {
     /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
     /// conditions, order and `HAVING` it had.
     #[must_use]
-    pub fn unscope_group(self) -> Query<M, S> {
-        let mut ast = self.ast;
-        ast.group_by.clear();
-        Query {
-            ast,
-            loads: (),
-            create_with: Vec::new(),
-            _marker: PhantomData,
-        }
+    pub fn unscope_group(mut self) -> Query<M, S> {
+        self.ast.group_by.clear();
+        self.records()
     }
 
     /// The grouped query as a query of whole records (Rails `Post.group(:id)`: `SELECT posts.* ..
@@ -4886,14 +4865,6 @@ fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
         crate::types::Value::F64(v) => Bind::F64(*v),
         crate::types::Value::Text(v) => Bind::Text(v.clone()),
         crate::types::Value::Bytes(v) => Bind::Bytes(v.clone()),
-        _ => return bind_of_other(value),
-    })
-}
-
-/// [`bind_of`] for the time, uuid, decimal and structured values.
-fn bind_of_other(value: &crate::types::Value) -> Option<crate::types::Bind> {
-    use crate::types::Bind;
-    Some(match value {
         crate::types::Value::Timestamp(v) => Bind::Timestamp(*v),
         crate::types::Value::NaiveDateTime(v) => Bind::NaiveDateTime(*v),
         crate::types::Value::Date(v) => Bind::Date(*v),

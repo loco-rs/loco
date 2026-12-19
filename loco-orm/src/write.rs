@@ -747,11 +747,9 @@ pub fn validate_new_rules<M: Model>(
 ) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
-    match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
-        Err(Error::Validation(errors)) => Err(errors),
-        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
-        _ => Ok(()),
-    }
+    rule_errors(check_rules::<M>(
+        &Draft::creating(&mut values).in_contexts(contexts),
+    ))
 }
 
 /// Rails `valid?` on a stored record: every rule over every column (no query rules).
@@ -819,6 +817,15 @@ fn protected_encryption_rule<M: Model>(
     }
 }
 
+/// The write a draft belongs to: a create until it holds a stored record.
+fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
+    if draft.record().is_none() {
+        Op::Create
+    } else {
+        Op::Update
+    }
+}
+
 /// `Ok` for no errors, else the (strict) validation failure.
 fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     if errors.is_empty() {
@@ -830,6 +837,15 @@ fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
         })
     } else {
         Err(Error::Validation(errors))
+    }
+}
+
+/// The errors of a failed [`check_rules`], or none when it passed (or failed otherwise).
+fn rule_errors(checked: Result<()>) -> Result<(), crate::error::ValidationErrors> {
+    match checked {
+        Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
+        _ => Ok(()),
     }
 }
 
@@ -852,15 +868,6 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     validation_result(errors)
 }
 
-/// The hooks' name for a draft's write: a create without a stored row.
-const fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
-    if draft.record().is_none() {
-        Op::Create
-    } else {
-        Op::Update
-    }
-}
-
 /// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
 /// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
 fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
@@ -871,11 +878,7 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
     {
         return Err(crate::error::ValidationErrors::new());
     }
-    let outcome = match check_rules::<M>(draft) {
-        Err(Error::Validation(errors)) => Err(errors),
-        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
-        _ => Ok(()),
-    };
+    let outcome = rule_errors(check_rules::<M>(draft));
     // Rails runs `after_validation` whether or not the rules passed (D1118).
     if let Some(chain) = chain {
         let _ = chain.run_after_validation(draft, op);
@@ -1412,24 +1415,25 @@ where
     touch_parent_cols::<P, E>(&[], new, old, db).await
 }
 
-/// Whether the delete in progress is working on this row (a `dependent` cascade from it). Rails' `touch_later` of
-/// the child finds the parent destroyed when it is sent, and does nothing.
-fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
-    db.__deleting().is_some_and(|rows| {
+/// Whether `rows` (a transaction's deleted-row list) holds this row.
+fn holds_row(rows: Option<&crate::exec::DeletingRows>, table: &'static str, key: &Bind) -> bool {
+    rows.is_some_and(|rows| {
         rows.lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains(&(table, format!("{key:?}")))
     })
 }
 
+/// Whether the delete in progress is working on this row (a `dependent` cascade from it). Rails' `touch_later` of
+/// the child finds the parent destroyed when it is sent, and does nothing.
+fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
+    holds_row(db.__deleting(), table, key)
+}
+
 /// Whether this transaction deleted the row (a parent destroyed earlier: Rails' loaded parent is
 /// not `persisted?`, so its child's `touch` sends nothing).
 fn destroyed_here<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
-    db.__destroyed().is_some_and(|rows| {
-        rows.lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .contains(&(table, format!("{key:?}")))
-    })
+    holds_row(db.__destroyed(), table, key)
 }
 
 /// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
@@ -4633,6 +4637,26 @@ where
     decode_returned::<M>(&rows)
 }
 
+/// The columns a touch stamps with `now`: `UPDATED_AT` and `named`, and what a `touch_later` of
+/// the record (queued under `key`) still waiting had named.
+fn touch_sets<M: Model, E: Executor>(
+    key: &str,
+    mut named: Vec<&'static str>,
+    now: Timestamp,
+    db: &E,
+) -> Vec<(&'static str, Node)> {
+    if let Some(waiting) = db.__take_later(key) {
+        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
+    }
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for column in M::UPDATED_AT.iter().copied().chain(named) {
+        if !sets.iter().any(|(name, _)| *name == column) {
+            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+        }
+    }
+    sets
+}
+
 /// `touch(time: t)` (D219): the stamps are `time` instead of the clock's reading.
 pub(crate) async fn touch_record_at<M, E>(
     record: &M,
@@ -4669,18 +4693,9 @@ where
     if db.__no_touch(M::TABLE) {
         return Ok(record.clone());
     }
-    let now = time.unwrap_or_else(|| db.now());
     // A `touch_later` of this record still waiting stamps what it named with this touch.
-    let mut named = named;
-    if let Some(waiting) = db.__take_later(&format!("{}:{:?}", M::TABLE, record.key())) {
-        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
-    }
-    let mut sets: Vec<(&'static str, Node)> = Vec::new();
-    for column in M::UPDATED_AT.iter().copied().chain(named) {
-        if !sets.iter().any(|(name, _)| *name == column) {
-            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
-        }
-    }
+    let key = format!("{}:{:?}", M::TABLE, record.key());
+    let mut sets = touch_sets::<M, E>(&key, named, time.unwrap_or_else(|| db.now()), db);
     if sets.is_empty() {
         // Nothing of its own to stamp: the touched record still touches what it points at.
         if M::TOUCHES {
@@ -4737,20 +4752,10 @@ where
     if !db.__in_transaction() {
         return touch_record_at(record, named, None, db).await;
     }
-    let now = db.now();
     // Rails ORs the attributes of repeated `touch_later`s into one `UPDATE` stamped with the latest
     // reading: an earlier ask still waiting is taken and sent again with what this one names.
     let key = format!("{}:{:?}", M::TABLE, record.key());
-    let mut named = named;
-    if let Some(waiting) = db.__take_later(&key) {
-        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
-    }
-    let mut sets: Vec<(&'static str, Node)> = Vec::new();
-    for column in M::UPDATED_AT.iter().copied().chain(named) {
-        if !sets.iter().any(|(name, _)| *name == column) {
-            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
-        }
-    }
+    let mut sets = touch_sets::<M, E>(&key, named, db.now(), db);
     if sets.is_empty() {
         return Ok(record.clone());
     }

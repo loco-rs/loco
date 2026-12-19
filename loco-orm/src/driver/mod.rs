@@ -90,48 +90,41 @@ pub(crate) type PgPool = slots::SlotPool<sqlx::PgConnection>;
 #[cfg(feature = "postgres")]
 pub(crate) type PgLease = slots::Lease<sqlx::PgConnection>;
 
-#[cfg(feature = "sqlite")]
-impl slots::SlotConn for sqlx::SqliteConnection {
-    fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
-        let sql = sql.to_owned();
-        Box::pin(async move {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                .execute(&mut *self)
-                .await
-                .map(|_| ())
-                .map_err(|e| translate(e, Dialect::Sqlite))
-        })
-    }
-    fn ping(&mut self) -> slots::Fut<'_, bool> {
-        Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
-    }
-    fn close(self) -> slots::Fut<'static, ()> {
-        Box::pin(async move {
-            let _ = sqlx::Connection::close(self).await;
-        })
-    }
+/// `slots::SlotConn` for a sqlx connection: `execute`, `ping` and `close` are the same on every
+/// backend but the dialect errors are translated for; `extra` adds a backend's own methods.
+macro_rules! slot_conn {
+    ($conn:ty, $dialect:expr $(, $extra:item)?) => {
+        impl slots::SlotConn for $conn {
+            fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
+                let sql = sql.to_owned();
+                Box::pin(async move {
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *self)
+                        .await
+                        .map(|_| ())
+                        .map_err(|e| translate(e, $dialect))
+                })
+            }
+            fn ping(&mut self) -> slots::Fut<'_, bool> {
+                Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
+            }
+            fn close(self) -> slots::Fut<'static, ()> {
+                Box::pin(async move {
+                    let _ = sqlx::Connection::close(self).await;
+                })
+            }
+            $($extra)?
+        }
+    };
 }
 
+#[cfg(feature = "sqlite")]
+slot_conn!(sqlx::SqliteConnection, Dialect::Sqlite);
+
 #[cfg(feature = "postgres")]
-impl slots::SlotConn for sqlx::PgConnection {
-    fn execute<'a>(&'a mut self, sql: &'a str) -> slots::Fut<'a, Result<()>> {
-        let sql = sql.to_owned();
-        Box::pin(async move {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                .execute(&mut *self)
-                .await
-                .map(|_| ())
-                .map_err(|e| translate(e, Dialect::Postgres))
-        })
-    }
-    fn ping(&mut self) -> slots::Fut<'_, bool> {
-        Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
-    }
-    fn close(self) -> slots::Fut<'static, ()> {
-        Box::pin(async move {
-            let _ = sqlx::Connection::close(self).await;
-        })
-    }
+slot_conn!(
+    sqlx::PgConnection,
+    Dialect::Postgres,
     fn backend_pid(&mut self) -> slots::Fut<'_, Option<i64>> {
         Box::pin(async move {
             sqlx::query_scalar::<_, i32>("SELECT pg_backend_pid()")
@@ -141,7 +134,7 @@ impl slots::SlotConn for sqlx::PgConnection {
                 .map(i64::from)
         })
     }
-}
+);
 
 /// Rails' `configure_connection`: what runs on every new connection once it is open. Its error fails the
 /// checkout (`ConnectionFailed`); nothing of the connection is kept.
@@ -897,7 +890,7 @@ impl Conn {
                 let key =
                     sqlx::query_scalar("SELECT pg_backend_pid()::int8").fetch_one(&mut **conn);
                 let out = bounded(o.timeout, Phase::BeforeSend, async {
-                    key.await.map_err(|_| gone())
+                    key.await.map_err(|_| not_begun())
                 });
                 let out = out.await;
                 discard_if_lost(conn, &out);
@@ -943,7 +936,7 @@ impl Conn {
             {
                 Some(plan) => {
                     let copy = copy_at.clone();
-                    let mut conn = slot.take().ok_or_else(gone)?;
+                    let mut conn = slot.take().ok_or_else(not_begun)?;
                     let (conn, result) = detached(async move {
                         let result = postgres::copy_or_run(&mut conn, plan, statement, &copy).await;
                         (conn, result)
@@ -991,7 +984,7 @@ impl Tx {
             }
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
-                let conn = conn.ok_or_else(gone)?;
+                let conn = conn.ok_or_else(not_begun)?;
                 // Under the deadline like any round-trip: on expiry the half-begun
                 // transaction is dropped, and its drop rolls back or closes the connection.
                 let deadline = copy_at.timeout.map(|d| (d, copy_at.lost.clone()));
@@ -1088,7 +1081,7 @@ impl Tx {
             {
                 Some(plan) => {
                     let copy = copy_at.clone();
-                    let mut tx = slot.take().ok_or_else(gone)?;
+                    let mut tx = slot.take().ok_or_else(not_begun)?;
                     let (tx, result) = detached(async move {
                         let result = postgres::copy_or_run(&mut tx, plan, statement, &copy).await;
                         (tx, result)
@@ -1126,7 +1119,7 @@ impl Tx {
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::Commit, async move {
-                    tx.ok_or_else(gone)?
+                    tx.ok_or_else(not_begun)?
                         .end(sql)
                         .await
                         .map_err(|e| commit_error(e, Dialect::Postgres))
@@ -1150,7 +1143,7 @@ impl Tx {
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::InTransaction, async move {
-                    tx.ok_or_else(gone)?
+                    tx.ok_or_else(not_begun)?
                         .end(sql)
                         .await
                         .map_err(|e| translate(e, Dialect::Postgres))
@@ -1183,16 +1176,9 @@ fn begin_error(e: Error) -> Error {
     }
 }
 
-/// A statement reached a transaction whose `BEGIN` was never sent or failed.
+/// A statement reached a transaction whose `BEGIN` was never sent or failed, or a connection a
+/// cancelled `COPY` left on its task (see [`detached`]).
 fn not_begun() -> Error {
-    Error::ConnectionLost {
-        phase: Phase::InTransaction,
-    }
-}
-
-/// The connection or transaction a cancelled `COPY` left on its task (see [`detached`]).
-#[cfg(feature = "postgres")]
-fn gone() -> Error {
     Error::ConnectionLost {
         phase: Phase::InTransaction,
     }
@@ -1200,7 +1186,7 @@ fn gone() -> Error {
 
 #[cfg(feature = "postgres")]
 fn live<T>(slot: &mut Option<T>) -> Result<&mut T> {
-    slot.as_mut().ok_or_else(gone)
+    slot.as_mut().ok_or_else(not_begun)
 }
 
 /// Run `work` on a task of its own and wait for it. If the caller is dropped while waiting
