@@ -55,7 +55,7 @@ cargo loco generate model comments content:text! post:references user:references
 use super::users::User;
 use loco_rs::prelude::*;
 
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 #[belongs_to(user: User)]
 pub struct Post {
@@ -68,8 +68,6 @@ pub struct Post {
     pub content: Option<String>,
     pub published: Option<bool>,
     pub published_at: Option<Timestamp>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
 }
 ```
 
