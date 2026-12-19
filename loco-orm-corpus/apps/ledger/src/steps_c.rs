@@ -211,6 +211,7 @@ async fn g38(db: &Db) -> Value {
     let group: Decimal =
         Account::filter(Account::book_id.eq(book) & Account::code.starts_with("W-JOINT-"))
             .all()
+            .on(&db)
             .await
             .unwrap()
             .iter()
@@ -298,6 +299,7 @@ async fn g40(db: &Db) -> Value {
     outs.sort_unstable();
     let journals = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq("race-1"))
         .count()
+        .on(&db)
         .await
         .unwrap();
     json!({
@@ -442,13 +444,18 @@ async fn g43(db: &Db) -> Value {
 
 /// The ledger invariants: every journal sums to zero and has legs, and every account's balance
 /// is the sum of its posted entries (the cached balance ignores a pending journal, inv04).
-async fn ledger_check(_db: &Db) -> Value {
+async fn ledger_check(db: &Db) -> Value {
     use std::collections::{BTreeMap, BTreeSet};
-    let entries = Entry::filter(Entry::line_no.gt(0_i16)).all().await.unwrap();
+    let entries = Entry::filter(Entry::line_no.gt(0_i16))
+        .all()
+        .on(db)
+        .await
+        .unwrap();
     let mut per_journal: BTreeMap<i64, (Decimal, usize)> = BTreeMap::new();
     let mut per_account: BTreeMap<i64, Decimal> = BTreeMap::new();
     let all_journals = Journal::filter(Journal::book_id.gt(0_i64))
         .all()
+        .on(db)
         .await
         .unwrap();
     let posted: BTreeSet<i64> = all_journals
@@ -512,9 +519,10 @@ async fn period_of(tx: &impl Executor, book: i64) -> i64 {
     .get()
 }
 
-async fn count_ref(_db: &Db, book: i64, r: &str) -> i64 {
+async fn count_ref(db: &Db, book: i64, r: &str) -> i64 {
     Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
         .count()
+        .on(db)
         .await
         .unwrap()
 }

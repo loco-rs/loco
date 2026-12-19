@@ -30,7 +30,8 @@ area = "querying"
 ruby = "test_type_cast_is_not_evaluated_at_relation_build_time"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D3840"
 
 [[test]]
 id = "relation__where__test_where_copies_bind_params"

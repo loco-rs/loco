@@ -81,14 +81,23 @@ use crate::{dtos::reports::ReportDto, models::reports::Report};
 
 pub async fn list(Extension(multi_db): Extension<MultiDb>) -> Result<Response> {
     let third_db = multi_db.get("third_db")?;
-    let reports = Report::query().all(third_db).await?;
+    let reports = Report::query().all().on(third_db).await?;
     format::json(reports.into_iter().map(ReportDto::from).collect::<Vec<_>>())
 }
 ```
 
-Every loco-orm query and write takes the connection as its last argument, so the same model runs against whichever `&Db` you hand it.
+A query or write names no database by default (see [how a query finds its database](/docs/explanation/finding-the-database)); `.on(..)` before the `.await` runs it on whichever `&Db` you hand it, so the same model works against any of your connections.
 
 `multi_db.get(name)` returns an error if that key isn't configured — no silent `None`/panic.
+
+## Reads from a replica, shards and migrations
+
+A `Db` is one database, and a query names it with `.on(&db)` when it is not the app's own (see [How a query finds its database](/docs/explanation/finding-the-database)), so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
+
+- **Read replicas.** `ConnectOptions::replica_url(..)` adds a replica pool to a `Db`; `db.replica()` is an executor that reads from it and does not compile for writes or row locks. Choose per call whether a read may be stale: `Post::count().on(&db.replica())` against `Post::count().on(&db)`. The `multi_db` initializer above opens plain `Db` values from config and has no replica key, so a `Db` with a replica is one you connect yourself.
+- **Sharding.** A shard is a `Db`: pick it with an ordinary value, such as `shards[tenant.shard]`.
+- **Migrations for a second database.** A `Db` never migrates on its own; apply a separate `migrations!` list with `Migrator::new(&analytics, analytics_migrations).up()`.
+- **Joins across databases.** A relation lives in one database. Load one side, then filter the other with `in_list(ids)`.
 
 ## Result
 
