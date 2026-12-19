@@ -131,5 +131,5 @@ pub struct Raced {
 }
 
 fn active_rows(_: &Draft<'_, ByActive>) -> Cond<ByActive> {
-    ByActive::active.eq(true).into()
+    ByActive::active.eq(true)
 }

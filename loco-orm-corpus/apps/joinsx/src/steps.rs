@@ -66,7 +66,8 @@ async fn j02(_db: &Db) -> Value {
 
 /// J03 three levels, the last back to `authors`: `Author.joins(posts: { comments: :commenter })`.
 async fn j03(_db: &Db) -> Value {
-    let rows: Vec<(Id<Author>, Id<Post>, Id<Comment>, String)> = Author::query()
+    type JoinRow = (Id<Author>, Id<Post>, Id<Comment>, String);
+    let rows: Vec<JoinRow> = Author::query()
         .joins(Author::posts)
         .joins(Post::comments)
         .join_alias::<Commenter, _, _>(Comment::commenter)

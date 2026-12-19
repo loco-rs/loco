@@ -239,19 +239,19 @@ async fn o05(db: &Db) -> Value {
         .partition_by(Bucket::station_id)
         .order(Bucket::span.lower_bound());
     let by_size = Window::new().order(Bucket::total.desc());
-    let rows: Vec<(String, Option<i32>, Option<i64>, Option<i32>, i64)> =
-        Bucket::filter(Bucket::n.is_not_null())
-            .select((
-                Bucket::label,
-                Bucket::n,
-                sum(Bucket::n).over(by_start.clone()),
-                lag(Bucket::n).over(by_start),
-                rank().over(by_size),
-            ))
-            .order(Bucket::span.lower_bound())
-            .all()
-            .await
-            .unwrap();
+    type StatRow = (String, Option<i32>, Option<i64>, Option<i32>, i64);
+    let rows: Vec<StatRow> = Bucket::filter(Bucket::n.is_not_null())
+        .select((
+            Bucket::label,
+            Bucket::n,
+            sum(Bucket::n).over(by_start.clone()),
+            lag(Bucket::n).over(by_start),
+            rank().over(by_size),
+        ))
+        .order(Bucket::span.lower_bound())
+        .all()
+        .await
+        .unwrap();
     Value::Array(
         rows.iter()
             .map(|(l, n, run, prev, rk)| json!({"label": l, "n": n, "running": run, "prev": prev, "rank": rk}))
@@ -293,7 +293,7 @@ async fn o07(db: &Db) -> Value {
     // reach: a point is asked as the closed range `[n,n]` (GAPS-PP: pg-range-infinitable-value).
     let at = |n: i64| {
         let p = Infinitable::Finite(Decimal::new(n, 0));
-        PgRange::new(Included(p.clone()), Included(p))
+        PgRange::new(Included(p), Included(p))
     };
     let pick = |c: Cond<Bucket>| async move {
         let v: Vec<Id<Bucket>> = Bucket::filter(c)
