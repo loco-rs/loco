@@ -1620,31 +1620,44 @@ impl Current {
         F: AsyncFnOnce(&Current) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.transaction_with(TxOptions::default(), f).await
+        let prevent = self.__preventing_writes();
+        if let Some(at) = self.__tx_ref() {
+            let view = at.view();
+            return view
+                .transaction(async |sp| enter(&Transaction::of_savepoint(sp), prevent, f).await)
+                .await;
+        }
+        let Some(db) = self.pool_behind() else {
+            return Err(no_pool().into());
+        };
+        db.transaction(async |tx| enter(tx, prevent, f).await).await
     }
 
     /// [`Transaction::transaction_with`]: [`Current::transaction`] with `options`.
     ///
     /// # Errors
-    /// As [`Current::transaction`]; inside a transaction, as [`Transaction::transaction_with`].
+    /// As [`Current::transaction`]; inside a transaction, as [`Transaction::transaction_with`],
+    /// outside one as [`Db::transaction_with`] (whose `retry` runs `f` again, hence `AsyncFn`).
+    // Whether the future is `Send` is the caller's block's to say.
+    #[allow(clippy::future_not_send)]
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
     where
-        F: AsyncFnOnce(&Current) -> Result<T, Er>,
-        Er: From<Error>,
+        F: AsyncFn(&Current) -> Result<T, Er>,
+        Er: From<Error> + AsDbError,
     {
         let prevent = self.__preventing_writes();
         if let Some(at) = self.__tx_ref() {
             let view = at.view();
             return view
                 .transaction_with(options, async |sp| {
-                    enter(&Transaction::of_savepoint(sp), prevent, f).await
+                    enter(&Transaction::of_savepoint(sp), prevent, &f).await
                 })
                 .await;
         }
         let Some(db) = self.pool_behind() else {
             return Err(no_pool().into());
         };
-        db.transaction_with(options, async |tx| enter(tx, prevent, f).await)
+        db.transaction_with(options, async |tx| enter(tx, prevent, &f).await)
             .await
     }
 }

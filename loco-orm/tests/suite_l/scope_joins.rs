@@ -392,6 +392,27 @@ async fn prelude_block_has_a_transactions_surface(db: Db) {
     .unwrap();
     assert!(committed.load(Ordering::Relaxed));
     assert_eq!(logged(&db).await, 2);
+    // `transaction_with` on the prelude block: a savepoint inside, a new transaction outside.
+    db.scope(async {
+        loco_orm::transaction(async |c| {
+            c.transaction_with(TxOptions::new().joinable(false), async |inner| {
+                log().await?;
+                inner.set_rollback_only();
+                Ok::<_, Error>(())
+            })
+            .await
+        })
+        .await?;
+        Current::get()?
+            .transaction_with(TxOptions::default(), async |c| {
+                assert!(c.transaction_uuid().is_some());
+                log().await
+            })
+            .await
+    })
+    .await
+    .unwrap();
+    assert_eq!(logged(&db).await, 3);
 
     let registry = Registry::new().connect(Base("primary"), ShardKey::DEFAULT, db.clone());
     let prevented = registry
@@ -403,7 +424,7 @@ async fn prelude_block_has_a_transactions_surface(db: Db) {
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
-    assert_eq!(logged(&db).await, 2);
+    assert_eq!(logged(&db).await, 3);
 }
 
 #[tokio::test]
