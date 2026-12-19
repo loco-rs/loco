@@ -236,7 +236,8 @@ pub(crate) async fn resolve<E: Executor>(
     };
     let mut ids = vec![disabled.owner.clone()];
     for link in before {
-        let next = next_ids(link, &ids, db).await?;
+        // Boxed: inline, this fetch would size the future of every count, exists and read.
+        let next = Box::pin(next_ids(link, &ids, db)).await?;
         if next.is_empty() {
             // Rails: `where(key: [])` is `none`: the last statement is not sent.
             ast.and_filter(Node::Const(false));

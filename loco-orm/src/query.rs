@@ -465,7 +465,8 @@ pub(crate) async fn exists_rows<E: Executor>(
         return Ok(false);
     }
     if !ast.set_ops.is_empty() {
-        return Ok(count_rows::<E>(ast, db).await? > 0);
+        // Boxed: this rare branch would size every `exists` future.
+        return Ok(Box::pin(count_rows::<E>(ast, db)).await? > 0);
     }
     // `DISTINCT` with an `OFFSET` counts distinct whole rows, so the select list is
     // what is skipped over (Rails keeps it too, and drops the order); otherwise the
