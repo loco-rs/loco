@@ -304,7 +304,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 
     if config.dangerously_truncate {
         tracing::info!("truncating tables");
-        H::truncate(ctx).await?;
+        ctx.db_scope(|| H::truncate(ctx)).await?;
     }
     Ok(())
 }
