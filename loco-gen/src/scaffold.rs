@@ -119,12 +119,28 @@ fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
 }
 
 /// The request test is injected into `tests/requests/mod.rs`; an app written
-/// before request tests existed gets the (empty) file here.
+/// before request tests existed gets the (empty) file here, and its
+/// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
 fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     if !rrgen.exists("tests/requests/mod.rs") {
         let dir = appinfo.working_dir.join("tests/requests");
         std::fs::create_dir_all(&dir)?;
         std::fs::write(dir.join("mod.rs"), "")?;
+    }
+    let tests_mod = appinfo.working_dir.join("tests/mod.rs");
+    if let Ok(content) = std::fs::read_to_string(&tests_mod) {
+        let declared = content.lines().any(|l| {
+            let l = l.split("//").next().unwrap_or_default().trim();
+            l.strip_prefix("pub ").unwrap_or(l) == "mod requests;"
+        });
+        if !declared {
+            let sep = if content.is_empty() || content.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            std::fs::write(&tests_mod, format!("{content}{sep}mod requests;\n"))?;
+        }
     }
     Ok(())
 }
@@ -497,6 +513,10 @@ fn build_api_context(
         .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
         "has_owner": has_owner,
+        // rustfmt sorts `use` trees alphabetically, so the template has to
+        // emit them in that order or `cargo fmt --check` fails.
+        "dtos_before_common": snake_plural.as_str() < "common",
+        "model_after_users": snake_plural.as_str() > "users",
         "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,
