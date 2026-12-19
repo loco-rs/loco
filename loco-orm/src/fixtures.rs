@@ -1476,7 +1476,10 @@ macro_rules! fixture_accessors {
             pub fn load(
                 &self,
             ) -> $crate::exec::Run<
-                impl ::core::future::Future<Output = $crate::error::Result<usize>> + Send + '_,
+                impl ::core::future::IntoFuture<
+                    Output = $crate::error::Result<usize>,
+                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<usize>> + Send + '_,
+                > + '_,
                 $crate::exec::PrimaryOnly,
             > {
                 self.0.load()
@@ -1488,7 +1491,10 @@ macro_rules! fixture_accessors {
                     &'a self,
                     label: &'a str,
                 ) -> $crate::exec::Run<
-                    impl ::core::future::Future<Output = $crate::error::Result<$model>> + Send + 'a,
+                    impl ::core::future::IntoFuture<
+                    Output = $crate::error::Result<$model>,
+                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<$model>> + Send + 'a,
+                > + 'a,
                     $crate::exec::AnyExec,
                 > {
                     self.0.get::<$model>(label)

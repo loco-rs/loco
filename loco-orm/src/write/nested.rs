@@ -1196,7 +1196,10 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
         self,
         new: N,
     ) -> crate::exec::Run<
-        impl std::future::Future<Output = Result<M>>,
+        impl std::future::IntoFuture<
+            Output = Result<M>,
+            IntoFuture = impl std::future::Future<Output = Result<M>>,
+        >,
         crate::exec::PrimaryOnly<crate::exec::MultiStatement>,
     >
     where
@@ -1223,7 +1226,10 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
         condition: C,
         new: N,
     ) -> crate::exec::Run<
-        impl std::future::Future<Output = Result<(M, bool)>>,
+        impl std::future::IntoFuture<
+            Output = Result<(M, bool)>,
+            IntoFuture = impl std::future::Future<Output = Result<(M, bool)>>,
+        >,
         crate::exec::PrimaryOnly<crate::exec::MultiStatement>,
     >
     where

@@ -171,7 +171,8 @@ impl Backend for Database {
         )
         .portable()
         .bind(sid)
-        .first(&self.db)
+        .first()
+        .on(&self.db)
         .await?;
         let Some((user, data, expires_at)) = row else {
             return Ok(None);
@@ -263,7 +264,8 @@ impl Backend for Database {
         )
         .portable()
         .bind(series)
-        .first(&self.db)
+        .first()
+        .on(&self.db)
         .await?;
         let Some((user, generation, rotated_at, expires_at)) = row else {
             return Ok(None);

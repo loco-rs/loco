@@ -21,7 +21,7 @@
 //! `autosave` as `ship.name` (`birds[1].name` with `index_errors`), otherwise as the
 //! relation's own `is invalid`. A record queued for destruction is not validated.
 
-use std::future::Future;
+use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
 
 use super::assoc::{
@@ -1334,8 +1334,13 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
-    pub fn save(self) -> Run<impl Future<Output = Result<M>>, PrimaryOnly<MultiStatement>> {
-        Run::__new(async move { self.in_scope().await.map(Saved::into_record) })
+    pub fn save(
+        self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
+        PrimaryOnly<MultiStatement>,
+    > {
+        Run::__lazy(move || async move { self.in_scope().await.map(Saved::into_record) })
     }
 
     #[doc(hidden)]
@@ -1375,7 +1380,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     ///
     /// # Errors
     /// As [`save`](Self::save).
-    pub fn save_ref(&self) -> Run<impl Future<Output = Result<M>>, PrimaryOnly<MultiStatement>>
+    pub fn save_ref(
+        &self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
+        PrimaryOnly<MultiStatement>,
+    >
     where
         Self: Clone,
     {
@@ -1389,8 +1399,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// As [`save`](Self::save).
     pub fn save_saved(
         self,
-    ) -> Run<impl Future<Output = Result<Saved<M>>>, PrimaryOnly<MultiStatement>> {
-        Run::__new(self.in_scope())
+    ) -> Run<
+        impl IntoFuture<Output = Result<Saved<M>>, IntoFuture = impl Future<Output = Result<Saved<M>>>>,
+        PrimaryOnly<MultiStatement>,
+    > {
+        Run::__lazy(move || self.in_scope())
     }
 
     #[doc(hidden)]

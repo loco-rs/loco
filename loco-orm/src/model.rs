@@ -2732,12 +2732,18 @@ pub trait Record: Keyed {
     fn with_lock<F, T, Er>(
         &self,
         f: F,
-    ) -> crate::exec::Run<impl Future<Output = std::result::Result<T, Er>>, crate::exec::PrimaryOnly>
+    ) -> crate::exec::Run<
+        impl std::future::IntoFuture<
+            Output = std::result::Result<T, Er>,
+            IntoFuture = impl Future<Output = std::result::Result<T, Er>>,
+        >,
+        crate::exec::PrimaryOnly,
+    >
     where
         F: AsyncFnOnce(&crate::exec::Transaction<'_>, Self) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
-        crate::exec::Run::__new(async move {
+        crate::exec::Run::__lazy(move || async move {
             let cur = crate::exec::Current::get()?;
             let db = cur.__as_db().ok_or_else(|| {
                 Error::Configuration(

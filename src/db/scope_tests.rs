@@ -371,7 +371,8 @@ async fn spawn_runs_on_the_spawning_database_postgres() {
 /// affected-row count.
 async fn probe_rows(current: &Current) -> u64 {
     loco_orm::raw::execute(&format!("UPDATE {PROBE} SET id = id"))
-        .run(current)
+        .run()
+        .on(current)
         .await
         .expect("count the probe rows")
 }
@@ -394,7 +395,8 @@ async fn spawn_in_a_transaction_runs_on_its_pool(backend: Backend) {
         .db
         .scope(loco_orm::transaction(async |cur| {
             loco_orm::raw::execute(&format!("INSERT INTO {PROBE} (id) VALUES (1)"))
-                .run(cur)
+                .run()
+                .on(cur)
                 .await?;
             let task = crate::spawn(spawned_view());
             if matches!(backend, Backend::Postgres) {

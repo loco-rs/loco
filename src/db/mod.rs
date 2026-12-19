@@ -110,7 +110,7 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
     }
     let db = Db::connect_with(options).await?;
     if let Some(run_on_start) = &config.run_on_start {
-        loco_orm::raw::execute(run_on_start).run(&db).await?;
+        loco_orm::raw::execute(run_on_start).run().on(&db).await?;
     }
     Ok(db)
 }
@@ -294,6 +294,7 @@ pub async fn dump_schema(db: &Db) -> Result<String> {
 pub async fn truncate<M: Writable>(db: &Db) -> Result<u64>
 where
     Db: loco_orm::Writes<M>,
+    loco_orm::Current: loco_orm::Writes<M>,
 {
     Ok(M::query().all_rows().delete_all().on(db).await?)
 }
@@ -312,6 +313,7 @@ where
     M::Key: loco_orm::expr::KeyType,
     <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
     Db: loco_orm::Writes<M>,
+    loco_orm::Current: loco_orm::Writes<M>,
 {
     let text = std::fs::read_to_string(path)?;
     let rows: Vec<M> = serde_yaml::from_str(&text)?;

@@ -276,11 +276,17 @@ impl Terminal {
             None => quote!(AnyExec),
         };
         wrapper.output = syn::parse_quote! {
-            -> #p::exec::Run<impl ::core::future::Future<Output = #output> #send, #p::exec::#kind>
+            -> #p::exec::Run<
+                impl ::core::future::IntoFuture<
+                    Output = #output,
+                    IntoFuture = impl ::core::future::Future<Output = #output> #send,
+                >,
+                #p::exec::#kind,
+            >
         };
         if let Some(block) = inline {
             let body = quote! {
-                #p::exec::Run::__new(async move {
+                #p::exec::Run::__lazy(move || async move {
                     #[allow(dead_code)]
                     type #ty = #p::Current;
                     let __db = #p::Current::get()?;
@@ -293,7 +299,7 @@ impl Terminal {
         }
         let twin = format_ident!("__in_{}", sig.ident);
         let body = quote! {
-            #p::exec::Run::__new(async move {
+            #p::exec::Run::__lazy(move || async move {
                 let __db = #p::Current::get()?;
                 Self::#twin::<#(#turbofish),*>(#(#args),*).await
             })

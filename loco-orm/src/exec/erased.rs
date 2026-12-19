@@ -197,51 +197,78 @@ pub struct PrimaryOnly<W = super::SingleStatement>(PhantomData<W>);
 /// [`Run`]'s marker for a row-locking read: only a [`Lockable`](Lockable) executor runs it.
 pub struct Locking;
 
-impl<F: Future, K> Run<F, K> {
+impl<F: IntoFuture, K> Run<F, K> {
     #[doc(hidden)]
     pub const fn __new(fut: F) -> Self {
         Self(fut, PhantomData)
     }
 
-    fn scoped(self, slot: Slotted) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, K> {
-        Run(super::SCOPED.scope(slot.0, self.0), PhantomData)
+    fn scoped(self, slot: Slotted) -> Run<On<F>, K> {
+        Run(On(self.0, slot), PhantomData)
     }
 }
 
-impl<F: Future> Run<F, AnyExec> {
+impl<C: FnOnce() -> T, T: Future, K> Run<Lazy<C>, K> {
+    /// A statement whose body `start` builds only when it is awaited, so the statement holds
+    /// its arguments, not the whole future, until then (debug builds copy it at every move).
+    #[doc(hidden)]
+    pub const fn __lazy(start: C) -> Self {
+        Self(Lazy(start), PhantomData)
+    }
+}
+
+impl<F: IntoFuture> Run<F, AnyExec> {
     /// Run on `on` instead of the executor in scope. A database whose transaction block is
     /// open around this call runs in that transaction (Rails).
-    #[allow(private_interfaces)] // the scope's slot type; callers never name it
-    pub fn on<E: Executor>(self, on: &E) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>> {
+    pub fn on<E: Executor>(self, on: &E) -> Run<On<F>> {
         self.scoped(on.__share())
     }
 }
 
-impl<F: Future, W> Run<F, PrimaryOnly<W>> {
+impl<F: IntoFuture, W> Run<F, PrimaryOnly<W>> {
     /// Run on `on` instead of the executor in scope. A database whose transaction block is
     /// open around this call runs in that transaction (Rails).
-    #[allow(private_interfaces)] // the scope's slot type; callers never name it
-    pub fn on<E: super::Suits<W>>(
-        self,
-        on: &E,
-    ) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, PrimaryOnly<W>> {
+    pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
         self.scoped(on.__share())
     }
 }
 
-impl<F: Future> Run<F, Locking> {
+impl<F: IntoFuture> Run<F, Locking> {
     /// Run on `on` instead of the executor in scope; `on` must be able to take row locks.
-    #[allow(private_interfaces)] // the scope's slot type; callers never name it
-    pub fn on<E: Lockable>(self, on: &E) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, Locking> {
+    pub fn on<E: Lockable>(self, on: &E) -> Run<On<F>, Locking> {
         self.scoped(on.__share())
     }
 }
 
-impl<F: Future, K> IntoFuture for Run<F, K> {
+impl<F: IntoFuture, K> IntoFuture for Run<F, K> {
     type Output = F::Output;
-    type IntoFuture = F;
-    fn into_future(self) -> F {
-        self.0
+    type IntoFuture = F::IntoFuture;
+    fn into_future(self) -> F::IntoFuture {
+        self.0.into_future()
+    }
+}
+
+/// A [`Run`] body built when awaited.
+#[doc(hidden)]
+pub struct Lazy<C>(C);
+
+impl<C: FnOnce() -> T, T: Future> IntoFuture for Lazy<C> {
+    type Output = T::Output;
+    type IntoFuture = T;
+    fn into_future(self) -> T {
+        (self.0)()
+    }
+}
+
+/// A [`Run`] body and the executor [`Run::on`] named: awaited, the body runs in its scope.
+#[doc(hidden)]
+pub struct On<F>(F, Slotted);
+
+impl<F: IntoFuture> IntoFuture for On<F> {
+    type Output = F::Output;
+    type IntoFuture = TaskLocalFuture<Arc<dyn DynExec>, F::IntoFuture>;
+    fn into_future(self) -> Self::IntoFuture {
+        super::SCOPED.scope((self.1).0, self.0.into_future())
     }
 }
 
