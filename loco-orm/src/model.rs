@@ -447,11 +447,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// composite key ([`Keyed::query_constraints_list`]).
     #[must_use]
     fn declared_query_constraints() -> Option<&'static [&'static str]> {
-        if Self::CONSTRAINTS.is_empty() {
-            None
-        } else {
-            Some(Self::CONSTRAINTS)
-        }
+        (!Self::CONSTRAINTS.is_empty()).then_some(Self::CONSTRAINTS)
     }
 
     /// This record's address when the model declares `query_constraints`: each constraint
