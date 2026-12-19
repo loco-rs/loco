@@ -149,10 +149,11 @@ impl Post {
 ```rust
 use crate::models::posts::PostScopes; // brings the chaining methods into scope
 
-let latest = Post::published().newest().limit(5).all().await?;
+let latest = Post::published().newest().limit(5).all().on(&db).await?;
 let mine = Post::filter(Post::user_id.eq(user.id))
     .published()
     .count()
+    .on(&db)
     .await?;
 ```
 
@@ -171,6 +172,7 @@ let rows = Post::query()
         reindex(&post).await?; // your own function
         Ok(())
     })
+    .on(&db)
     .await?;
 
 Post::query()
@@ -179,6 +181,7 @@ Post::query()
         println!("got {} posts", posts.len());
         Ok(())
     })
+    .on(&db)
     .await?;
 ```
 
@@ -188,6 +191,7 @@ Post::query()
 let archived = Post::filter(Post::status.eq(PostStatus::Draft))
     .in_batches()
     .update_all(|c| c.set(Post::status, PostStatus::Archived))
+    .on(&db)
     .await?;
 ```
 

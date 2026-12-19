@@ -313,11 +313,18 @@ async fn query_scopes_and_batches() {
                 .unwrap();
         }
     }
-    let latest = Post::published().newest().limit(5).all().await.unwrap();
+    let latest = Post::published()
+        .newest()
+        .limit(5)
+        .all()
+        .on(db)
+        .await
+        .unwrap();
     assert_eq!(latest.len(), 3);
     let mine = Post::filter(Post::user_id.eq(u.id))
         .published()
         .count()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(mine, 3);
@@ -330,6 +337,7 @@ async fn query_scopes_and_batches() {
             seen += 1;
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     assert_eq!((rows, seen), (5, 5));
@@ -342,6 +350,7 @@ async fn query_scopes_and_batches() {
             batches += 1;
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     assert_eq!(batches, 3);
@@ -349,6 +358,7 @@ async fn query_scopes_and_batches() {
     let archived = Post::filter(Post::status.eq(PostStatus::Draft))
         .in_batches()
         .update_all(|c| c.set(Post::status, PostStatus::Archived))
+        .on(db)
         .await
         .unwrap();
     assert_eq!(archived, 2);
