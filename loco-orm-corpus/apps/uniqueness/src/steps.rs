@@ -89,68 +89,68 @@ macro_rules! fresh {
 }
 
 /// U01 plain `uniqueness: true`: a duplicate, a fresh value, the record itself, a change to a taken value, case.
-async fn u01(db: &Db) -> Value {
-    let bob = ByEmail::find(Id::new(2), db).await.unwrap();
+async fn u01(_db: &Db) -> Value {
+    let bob = ByEmail::find(Id::new(2)).await.unwrap();
     json!({
-        "duplicate": check(fresh!(ByEmail, P { email: "ann@example.com", ..P::new() }).validate_with(db).await),
-        "fresh": check(fresh!(ByEmail, P::new()).validate_with(db).await),
-        "self_update": check(ByEmail::find(Id::new(1), db).await.unwrap().change().validate_with(db).await),
-        "changed_to_taken": check(bob.change().set(ByEmail::email, "ann@example.com").validate_with(db).await),
-        "case_differs": check(fresh!(ByEmail, P { email: "ANN@example.com", ..P::new() }).validate_with(db).await),
+        "duplicate": check(fresh!(ByEmail, P { email: "ann@example.com", ..P::new() }).validate_with().await),
+        "fresh": check(fresh!(ByEmail, P::new()).validate_with().await),
+        "self_update": check(ByEmail::find(Id::new(1)).await.unwrap().change().validate_with().await),
+        "changed_to_taken": check(bob.change().set(ByEmail::email, "ann@example.com").validate_with().await),
+        "case_differs": check(fresh!(ByEmail, P { email: "ANN@example.com", ..P::new() }).validate_with().await),
     })
 }
 
 /// U02 `scope: :org`.
-async fn u02(db: &Db) -> Value {
+async fn u02(_db: &Db) -> Value {
     json!({
-        "same_org": check(fresh!(ByHandle, P { handle: "ann", org: 1, ..P::new() }).validate_with(db).await),
-        "other_org": check(fresh!(ByHandle, P { handle: "ann", org: 3, ..P::new() }).validate_with(db).await),
-        "taken_elsewhere": check(fresh!(ByHandle, P { handle: "bob", org: 2, ..P::new() }).validate_with(db).await),
-        "existing": check(ByHandle::find(Id::new(3), db).await.unwrap().change().validate_with(db).await),
+        "same_org": check(fresh!(ByHandle, P { handle: "ann", org: 1, ..P::new() }).validate_with().await),
+        "other_org": check(fresh!(ByHandle, P { handle: "ann", org: 3, ..P::new() }).validate_with().await),
+        "taken_elsewhere": check(fresh!(ByHandle, P { handle: "bob", org: 2, ..P::new() }).validate_with().await),
+        "existing": check(ByHandle::find(Id::new(3)).await.unwrap().change().validate_with().await),
     })
 }
 
 /// U03 `case_sensitive: false`.
-async fn u03(db: &Db) -> Value {
+async fn u03(_db: &Db) -> Value {
     json!({
-        "same_case": check(fresh!(ByNick, P { nick: "Annie", ..P::new() }).validate_with(db).await),
-        "other_case": check(fresh!(ByNick, P { nick: "annie", ..P::new() }).validate_with(db).await),
-        "upper": check(fresh!(ByNick, P { nick: "ANNIE", ..P::new() }).validate_with(db).await),
-        "fresh": check(fresh!(ByNick, P { nick: "Zed", ..P::new() }).validate_with(db).await),
-        "unicode": check(fresh!(ByNick, P { nick: "annIE", ..P::new() }).validate_with(db).await),
+        "same_case": check(fresh!(ByNick, P { nick: "Annie", ..P::new() }).validate_with().await),
+        "other_case": check(fresh!(ByNick, P { nick: "annie", ..P::new() }).validate_with().await),
+        "upper": check(fresh!(ByNick, P { nick: "ANNIE", ..P::new() }).validate_with().await),
+        "fresh": check(fresh!(ByNick, P { nick: "Zed", ..P::new() }).validate_with().await),
+        "unicode": check(fresh!(ByNick, P { nick: "annIE", ..P::new() }).validate_with().await),
     })
 }
 
 /// U04 `allow_nil`.
-async fn u04(db: &Db) -> Value {
+async fn u04(_db: &Db) -> Value {
     json!({
-        "taken": check(fresh!(ByCode, P { code: Some("c1"), ..P::new() }).validate_with(db).await),
-        "nil_code": check(fresh!(ByCode, P::new()).validate_with(db).await),
-        "two_nils": check(fresh!(ByCode, P { email: "x@example.com", ..P::new() }).validate_with(db).await),
-        "fresh": check(fresh!(ByCode, P { code: Some("c9"), ..P::new() }).validate_with(db).await),
+        "taken": check(fresh!(ByCode, P { code: Some("c1"), ..P::new() }).validate_with().await),
+        "nil_code": check(fresh!(ByCode, P::new()).validate_with().await),
+        "two_nils": check(fresh!(ByCode, P { email: "x@example.com", ..P::new() }).validate_with().await),
+        "fresh": check(fresh!(ByCode, P { code: Some("c9"), ..P::new() }).validate_with().await),
     })
 }
 
 /// U05 `conditions:`: only rows that match count.
-async fn u05(db: &Db) -> Value {
+async fn u05(_db: &Db) -> Value {
     json!({
-        "among_active": check(fresh!(ByActive, P { handle: "ann", ..P::new() }).validate_with(db).await),
-        "only_inactive": check(fresh!(ByActive, P { handle: "bob", ..P::new() }).validate_with(db).await),
-        "inactive_dup": check(ByActive::find(Id::new(3), db).await.unwrap().change().set(ByActive::handle, "ann").validate_with(db).await),
+        "among_active": check(fresh!(ByActive, P { handle: "ann", ..P::new() }).validate_with().await),
+        "only_inactive": check(fresh!(ByActive, P { handle: "bob", ..P::new() }).validate_with().await),
+        "inactive_dup": check(ByActive::find(Id::new(3)).await.unwrap().change().set(ByActive::handle, "ann").validate_with().await),
     })
 }
 
 /// U06 `on: :create`: runs on a new record, not on an update.
-async fn u06(db: &Db) -> Value {
-    let existing = OnCreate::find(Id::new(2), db).await.unwrap();
+async fn u06(_db: &Db) -> Value {
+    let existing = OnCreate::find(Id::new(2)).await.unwrap();
     json!({
-        "on_create_new": check(fresh!(OnCreate, P { email: "ann@example.com", ..P::new() }).validate_with(db).await),
-        "on_create_update": check(existing.change().set(OnCreate::email, "ann@example.com").validate_with(db).await),
+        "on_create_new": check(fresh!(OnCreate, P { email: "ann@example.com", ..P::new() }).validate_with().await),
+        "on_create_update": check(existing.change().set(OnCreate::email, "ann@example.com").validate_with().await),
     })
 }
 
 /// U07 the race: no validation rule, the unique index refuses the second insert.
-async fn u07(db: &Db) -> Value {
+async fn u07(_db: &Db) -> Value {
     let first = fresh!(
         Raced,
         P {
@@ -159,7 +159,7 @@ async fn u07(db: &Db) -> Value {
             ..P::new()
         }
     )
-    .create(db)
+    .create()
     .await;
     let second = fresh!(
         Raced,
@@ -169,7 +169,7 @@ async fn u07(db: &Db) -> Value {
             ..P::new()
         }
     )
-    .create(db)
+    .create()
     .await;
     json!({
         "first": first.is_ok(),

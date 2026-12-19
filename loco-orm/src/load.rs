@@ -1748,7 +1748,7 @@ fn fresh_alias(table: &'static str, used: &[&'static str]) -> &'static str {
 }
 
 /// A name that lives as long as the program, one copy per spelling.
-fn intern(name: String) -> &'static str {
+pub(crate) fn intern(name: String) -> &'static str {
     static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
         std::sync::OnceLock::new();
     let mut names = NAMES
