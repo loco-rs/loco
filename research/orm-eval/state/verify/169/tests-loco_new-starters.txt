@@ -4268,3 +4268,6 @@ test wizard::new::test_starter_combinations::case_5 ... FAILED
       Adding matchit v0.8.4 (available: v0.8.6)
       Adding serial_test v3.5.0 (available: v4.0.1)
    Compiling loco-rs v1.4.0 (/home/user/loco)
+    Checking test-loco-template v0.1.0 (/tmp/31bWj)
+    Finished `dev` profile [unoptimized] target(s) in 19.80s
+   Compiling loco-rs v1.4.0 (/home/user/loco)
