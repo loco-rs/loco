@@ -6682,17 +6682,13 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     load_by_keys_scoped::<M, E>(keys, |q| q, db).await
 }
 
-/// A polymorphic key's row: moved out when each key was asked for once (the flag), else cloned.
+/// A polymorphic key `k`'s row: moved out of `m` when each key was asked for once (`o`), else cloned.
 #[doc(hidden)]
 pub fn morph_take<K: Hash + Eq, M: Clone, S: std::hash::BuildHasher>(
-    (once, rows): &mut (bool, std::collections::HashMap<K, M, S>),
-    key: &K,
+    (o, m): &mut (bool, std::collections::HashMap<K, M, S>),
+    k: &K,
 ) -> Option<M> {
-    if *once {
-        rows.remove(key)
-    } else {
-        rows.get(key).cloned()
-    }
+    m.get(k).filter(|_| !*o).cloned().or_else(|| m.remove(k))
 }
 
 /// [`load_by_keys`] through a `#[polymorphic(.., scope = f)]` scope on the target query.
