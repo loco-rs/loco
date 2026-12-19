@@ -1189,9 +1189,6 @@ impl<M: Keyed + Writable, S, K> ScopedGraph<M, S, K> {
 impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     /// Insert a row: `new`'s values over the query's scope, then the nested entries, in one
     /// transaction (Rails `relation.create!`). Validations of both sides run.
-    ///
-    /// # Errors
-    /// As [`Graph::save`].
     pub fn create<N>(
         self,
         new: N,
@@ -1218,9 +1215,6 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     /// The first row matching `condition`, else the row `new` creates with the nested entries;
     /// `true` when created (Rails `create_with(..).find_or_create_by!(..)`). The nested entries
     /// are written only for a created row.
-    ///
-    /// # Errors
-    /// As [`Graph::save`], or the read's.
     pub fn find_or_create_by<N, C, I>(
         self,
         condition: C,

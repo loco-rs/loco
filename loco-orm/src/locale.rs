@@ -164,17 +164,11 @@ impl Locales {
     }
 
     /// The catalogue of the locale in force ([`Locales::current`]).
-    ///
-    /// # Errors
-    /// [`UnknownLocale`] when the scoped or default tag has no catalogue.
     pub fn current_messages(&self) -> Result<Messages, UnknownLocale> {
         self.in_locale(&self.current())
     }
 
     /// [`Messages::translate`] in the locale in force.
-    ///
-    /// # Errors
-    /// [`UnknownLocale`] as [`Locales::current_messages`].
     pub fn translate<M: Model>(
         &self,
         errors: &ValidationErrors,
@@ -183,9 +177,6 @@ impl Locales {
     }
 
     /// [`Messages::translate`] in `tag`, whatever the locale in force.
-    ///
-    /// # Errors
-    /// [`UnknownLocale`] when `tag` has no catalogue.
     pub fn translate_in<M: Model>(
         &self,
         tag: &str,
@@ -195,9 +186,6 @@ impl Locales {
     }
 
     /// [`Messages::record_invalid_message`] in the locale in force.
-    ///
-    /// # Errors
-    /// [`UnknownLocale`] as [`Locales::current_messages`].
     pub fn record_invalid_message(
         &self,
         errors: &ValidationErrors,

@@ -2490,13 +2490,19 @@ pub trait Record: Keyed {
         R::__proxy(self)
     }
 
-    /// Whether the stored record passes every `#[validate]` rule and model-level validator
-    /// (Rails `valid?` on a loaded record: all columns, not only the changed ones). Rules that
-    /// query (`unique`) are not run.
-    ///
-    /// # Errors
-    /// The rules that failed.
-    fn valid(&self) -> std::result::Result<(), crate::error::ValidationErrors>
+    /// Whether the stored record passes every rule (Rails `valid?` on a loaded record: all
+    /// columns, not only the changed ones), the `unique` rules included: they query, leaving the
+    /// record's own row out. `Error::Validation` carries the failures. For code that cannot
+    /// await, [`valid_without_queries`](Self::valid_without_queries) skips the rules that query.
+    fn valid<E: Executor>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record_with(self, 0, db)
+    }
+
+    /// [`valid`](Self::valid) without the rules that query (`unique`): no executor, no await.
+    fn valid_without_queries(&self) -> std::result::Result<(), crate::error::ValidationErrors>
     where
         Self: Writable,
     {
@@ -2506,9 +2512,6 @@ pub trait Record: Keyed {
     /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
     /// `validates_size_of` over the loaded or built children): the record's own failures, then the
     /// children's filed under their relation.
-    ///
-    /// # Errors
-    /// Everything that failed.
     fn valid_with(
         &self,
         children: impl crate::validate::ChildCheck,
@@ -2516,7 +2519,7 @@ pub trait Record: Keyed {
     where
         Self: Writable,
     {
-        let mut errors = self.valid().err().unwrap_or_default();
+        let mut errors = self.valid_without_queries().err().unwrap_or_default();
         errors.children(children);
         if errors.is_empty() {
             Ok(())
@@ -2527,9 +2530,6 @@ pub trait Record: Keyed {
 
     /// [`valid_in`](Self::valid_in) and the owner's children checked in the same context (Rails
     /// `valid?(:name)` with `validates_associated .., on: :name`, D249).
-    ///
-    /// # Errors
-    /// Everything that failed.
     fn valid_in_with(
         &self,
         context: impl crate::validate::ValidationContext,
@@ -2553,11 +2553,8 @@ pub trait Record: Keyed {
         }
     }
 
-    /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
-    /// `on` and the rules of that context.
-    ///
-    /// # Errors
-    /// The rules that failed.
+    /// [`valid_without_queries`](Self::valid_without_queries) in a named context (Rails
+    /// `valid?(:name)`): the rules without `on` and the rules of that context.
     fn valid_in(
         &self,
         context: impl crate::validate::ValidationContext,
@@ -3430,6 +3427,45 @@ impl crate::exec::Transaction<'_> {
     {
         self.core.check_nested(&options)?;
         lock_in(&self.core, record, 1, options.is_joinable(), f).await
+    }
+}
+
+impl crate::exec::Current {
+    /// [`Transaction::with_lock`](crate::exec::Transaction::with_lock) in the transaction
+    /// statements run in, or in a new one outside it: `f` gets the savepoint as a
+    /// [`Current`](crate::exec::Current), under the same write guard as this one.
+    ///
+    /// # Errors
+    /// As `Transaction::with_lock`; `Error::Configuration` when there is no pool to open on.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Current, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        use crate::exec::{enter, Transaction};
+        let prevent = self.__preventing_writes();
+        let block = async |sp: &crate::exec::Savepoint<'_>, locked: M| {
+            enter(&Transaction::of_savepoint(sp), prevent, async |c| {
+                f(c, locked).await
+            })
+            .await
+        };
+        if let Some(at) = self.__tx_ref() {
+            return at.view().with_lock(record, options, block).await;
+        }
+        self.transaction(async |c| {
+            let at = c.__tx_ref().ok_or_else(|| {
+                Error::Configuration("with_lock found no transaction to lock in".into())
+            })?;
+            at.view().with_lock(record, options, block).await
+        })
+        .await
     }
 }
 

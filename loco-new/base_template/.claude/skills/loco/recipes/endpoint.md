@@ -116,8 +116,8 @@ async fn list(State(ctx): State<AppContext>) -> Result<Response> {
 }
 
 #[debug_handler]
-async fn show(Path(id): Path<i64>, State(ctx): State<AppContext>) -> Result<Response> {
-    let post = Post::find(id, &ctx.db).await?;
+async fn show(Path(id): Path<i64>) -> Result<Response> {
+    let post = Post::find(id).await?;
     format::json(PostResponse::from(&post))
 }
 
@@ -133,9 +133,9 @@ async fn create(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(show))
+        .get("/", list)
+        .post("/", create)
+        .get("/{id}", show)
 }
 ```
 
@@ -263,13 +263,10 @@ it is an extractor:
 
 ```rust
 #[debug_handler]
-async fn list(
-    State(ctx): State<AppContext>,
-    Query(p): Query<PaginationQuery>,
-) -> Result<Response> {
+async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
     let page = Post::query()
         .order(Post::id.desc())
-        .paginate(p.page, p.page_size, &ctx.db)
+        .paginate(p.page, p.page_size)
         .await?;
     format::json(Pager::from(page.map(|post| PostResponse::from(&post))))
 }
@@ -382,9 +379,8 @@ async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,
     Path(id): Path<i64>,
-    State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let post = Post::find(id, &ctx.db).await?;
+    let post = Post::find(id).await?;
     format::respond_to(&respond_to)
         .html(|| format::render().view(&v, "posts/show.html", data!({ "post": PostResponse::from(&post) })))
         .json(|| format::json(PostResponse::from(&post)))
@@ -472,7 +468,7 @@ the `Option` by hand; `OrNotFound` (in the prelude) turns `None` into a 404 and
 passes a real database error through as a 500:
 
 ```rust
-let post = Post::find_by(Post::slug.eq(&slug), &ctx.db).await.or_404()?;
+let post = Post::find_by(Post::slug.eq(&slug)).await.or_404()?;
 let user = maybe_user.or_404()?;            // works on a plain Option too
 ```
 
@@ -644,7 +640,7 @@ async fn create(
 - `unique` is a courtesy to the caller, not the guarantee: two requests can
   both pass it. **Keep the unique index.** The request that loses the race
   gets `ModelError::EntityAlreadyExists` (`409`) from the insert.
-- A hand-written `Post::filter(..).count(db)` in a handler to check
+- A hand-written `Post::filter(..).count()` in a handler to check
   uniqueness is the smell this replaces.
 - `ValidWith<Json<T>>` on a type without `ValidateWith` does not compile; the
   message says to use `Valid`.

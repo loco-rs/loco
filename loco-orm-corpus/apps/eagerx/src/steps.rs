@@ -65,7 +65,7 @@ async fn x01(db: &Db) -> Value {
         .eager_load(Author::posts)
         .order(Author::id)
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     out(json!(shape!(a, posts)))
@@ -78,7 +78,7 @@ async fn x02(db: &Db) -> Value {
         .order(Author::id)
         .limit(2)
         .offset(1)
-        .all(db)
+        .all()
         .await
         .unwrap();
     out(json!(shape!(a, posts)))
@@ -91,7 +91,7 @@ async fn x03(db: &Db) -> Value {
         .filter(Post::status.eq("draft"))
         .order(Author::id)
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     out(json!(shape!(a, posts)))
@@ -103,7 +103,7 @@ async fn x04(db: &Db) -> Value {
         .eager_load(Author::posts)
         .order(Author::name.desc())
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     out(json!(shape!(a, posts)))
@@ -115,7 +115,7 @@ async fn x05(db: &Db) -> Value {
         .eager_load(Author::published_posts)
         .order(Author::id)
         .limit(3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     out(json!(shape!(a, published_posts)))
@@ -126,7 +126,7 @@ async fn x06(db: &Db) -> Value {
     let a = Author::query()
         .eager_load(Author::posts)
         .order(Author::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -142,7 +142,7 @@ async fn x07(db: &Db) -> Value {
         .eager_load(Author::posts)
         .order(Post::title)
         .limit(2)
-        .all(db)
+        .all()
         .await;
     match r {
         Ok(a) => out(json!(shape!(a, posts))),

@@ -31,13 +31,13 @@ fn cell(c: &Cast) -> Value {
 }
 
 /// R01 `find_by_sql(["... WHERE qty > ? AND name LIKE ?", 4, "b%"])`.
-async fn r01(db: &Db) -> Value {
+async fn r01(_db: &Db) -> Value {
     let rows: Vec<(i64, String)> =
         raw::query("SELECT id, name FROM items WHERE qty > ? AND name LIKE ? ORDER BY id")
             .bind(4)
             .bind("b%".to_owned())
             .portable()
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!(rows
@@ -47,9 +47,9 @@ async fn r01(db: &Db) -> Value {
 }
 
 /// R02 `select_all`.
-async fn r02(db: &Db) -> Value {
+async fn r02(_db: &Db) -> Value {
     let rs = raw::select_all("SELECT id, name, note, price FROM items ORDER BY id")
-        .run(db)
+        .run()
         .await
         .unwrap();
     let rows: Vec<Vec<Value>> = rs
@@ -61,17 +61,17 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// R03 `select_value`, `select_values`, `select_rows`.
-async fn r03(db: &Db) -> Value {
+async fn r03(_db: &Db) -> Value {
     let count = raw::select_all("SELECT COUNT(*) FROM items")
-        .run(db)
+        .run()
         .await
         .unwrap();
     let names = raw::select_all("SELECT name FROM items ORDER BY id")
-        .run(db)
+        .run()
         .await
         .unwrap();
     let rows = raw::select_all("SELECT id, qty FROM items WHERE qty > 0 ORDER BY id")
-        .run(db)
+        .run()
         .await
         .unwrap();
     json!({
@@ -82,9 +82,9 @@ async fn r03(db: &Db) -> Value {
 }
 
 /// R04 an empty `exec_query` keeps its columns.
-async fn r04(db: &Db) -> Value {
+async fn r04(_db: &Db) -> Value {
     let rs = raw::exec_query("SELECT id, name FROM items WHERE 1 = 0")
-        .run(db)
+        .run()
         .await
         .unwrap();
     json!({"columns": rs.columns(), "rows": rs.rows().len()})
@@ -125,20 +125,20 @@ async fn r06(db: &Db) -> Value {
 }
 
 /// R07 `exec_update`, `exec_delete`, `insert`.
-async fn r07(db: &Db) -> Value {
+async fn r07(_db: &Db) -> Value {
     let updated = raw::execute("UPDATE items SET qty = qty + 1 WHERE qty > 5")
-        .run(db)
+        .run()
         .await
         .unwrap();
     let deleted = raw::execute("DELETE FROM items WHERE qty = 0")
-        .run(db)
+        .run()
         .await
         .unwrap();
     // Rails `connection.insert(sql, nil, "id")` is `INSERT .. RETURNING "id"` on SQLite and PostgreSQL alike.
     let id = raw::insert("INSERT INTO items (name, qty) VALUES ('omega', 9)").returning("id");
-    let id = id.run(db).await.unwrap();
+    let id = id.run().await.unwrap();
     let read =
         raw::insert("INSERT INTO items (name, qty) VALUES ('sigma', 3)").read_back("items", "id");
-    let read = read.run(db).await.unwrap();
+    let read = read.run().await.unwrap();
     json!({"updated": updated, "deleted": deleted, "insert_id": id, "read_back_id": read})
 }

@@ -12,9 +12,6 @@ impl Db {
     /// Rails `schema_cache.columns_hash(table)`: the table's columns, read once and kept until
     /// [`Db::reset_column_information`], a `create_table` / `drop_table` / `rename_table`, or
     /// [`Db::clear_schema_cache`]. An `ALTER TABLE .. ADD COLUMN` does not refresh it.
-    ///
-    /// # Errors
-    /// The read of the table's columns failed.
     pub async fn columns_hash(&self, table: impl AsRef<str>) -> Result<Arc<Vec<CachedColumn>>> {
         let table = table.as_ref();
         if let Some(hit) = self.cached_table_columns(table) {
@@ -41,9 +38,6 @@ impl Db {
 
     /// Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then
     /// answers the schema version the database is at (`0` when no migration ran).
-    ///
-    /// # Errors
-    /// The version read failed.
     pub async fn schema_cache_version(&self) -> Result<i64> {
         self.load_schema_cache_file();
         let (exists, newest) = if self.dialect() == crate::error::Dialect::Postgres {
@@ -81,9 +75,6 @@ impl Db {
 
     /// Rails `schema_cache.add_all`, which `dump_to` runs first: read the columns of every table
     /// into the cache, so [`Db::dump_schema_cache`] holds the whole schema.
-    ///
-    /// # Errors
-    /// A read of the table list or of a table's columns failed.
     pub async fn add_all_to_schema_cache(&self) -> Result<()> {
         for table in super::reflect::Reflect::schema(self).tables().await? {
             self.columns_hash(&table).await?;
@@ -92,9 +83,6 @@ impl Db {
     }
 
     /// Rails `Model.column_names` over a table: the names of [`Db::columns_hash`].
-    ///
-    /// # Errors
-    /// The read of the table's columns failed.
     pub async fn column_names(&self, table: impl AsRef<str>) -> Result<Vec<String>> {
         let table = table.as_ref();
         Ok(self
@@ -173,9 +161,6 @@ impl SchemaCache {
     /// Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type map gives its
     /// declared type (`string` for `varchar`). SQLite looks the string up with no statement; PostgreSQL resolves the
     /// declared type against the catalog first (one `SCHEMA` statement, as Rails' `lookup_cast_type` does).
-    ///
-    /// # Errors
-    /// The columns of `table` could not be read, or the PostgreSQL catalog lookup failed.
     pub async fn fetch_cast_type(
         &mut self,
         db: &Db,
@@ -243,9 +228,6 @@ impl SchemaCache {
     }
 
     /// Rails `primary_keys(table)`: the key columns, `None` for a table that does not exist or has none.
-    ///
-    /// # Errors
-    /// The read failed.
     pub async fn primary_keys(&mut self, db: &Db, table: &str) -> Result<Option<Vec<String>>> {
         if let Some(hit) = self.file.primary_keys.get(table) {
             return Ok(hit.clone());
@@ -264,9 +246,6 @@ impl SchemaCache {
     }
 
     /// Rails `indexes(table)`: empty for a table that does not exist or is ignored.
-    ///
-    /// # Errors
-    /// The read failed.
     pub async fn indexes(&mut self, db: &Db, table: &str) -> Result<Vec<CachedIndex>> {
         if let Some(hit) = self.file.indexes.get(table) {
             return Ok(hit.clone());
@@ -291,9 +270,6 @@ impl SchemaCache {
     }
 
     /// Rails `data_source_exists?(name)`: `None` for an ignored table.
-    ///
-    /// # Errors
-    /// The read failed.
     pub async fn data_source_exists(&mut self, db: &Db, table: &str) -> Result<Option<bool>> {
         if self.ignored_table(table) {
             return Ok(None);
@@ -309,9 +285,6 @@ impl SchemaCache {
     }
 
     /// Rails `add(table)`: read everything about one table into the cache.
-    ///
-    /// # Errors
-    /// A read failed.
     pub async fn add(&mut self, db: &Db, table: &str) -> Result<()> {
         if self.ignored_table(table) {
             return Ok(());
@@ -324,9 +297,6 @@ impl SchemaCache {
     }
 
     /// Rails `add_all`: [`add`](Self::add) every table the database has.
-    ///
-    /// # Errors
-    /// A read failed.
     pub async fn add_all(&mut self, db: &Db) -> Result<()> {
         for table in super::reflect::Reflect::schema(db).data_sources().await? {
             self.add(db, &table).await?;
@@ -336,9 +306,6 @@ impl SchemaCache {
 
     /// Rails `dump_to(filename)`: fill the cache from `db` ([`add_all`](Self::add_all)) and write it to `path`,
     /// creating the directory; gzip when the path ends in `.gz` (the same bytes every time).
-    ///
-    /// # Errors
-    /// A read or the write failed.
     pub async fn dump_to(&mut self, db: &Db, path: &Path) -> Result<()> {
         self.add_all(db).await?;
         let mut file = self.file.clone();

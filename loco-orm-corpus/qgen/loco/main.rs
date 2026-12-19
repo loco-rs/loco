@@ -181,16 +181,16 @@ macro_rules! tables {
                     let mut ids: Vec<i64> = Vec::new();
                     if op == "batched" {
                         let q = mk()?.batch_size(size);
-                        q.find_in_batches(db, async |batch: Vec<super::$model>| {
+                        q.find_in_batches(async |batch: Vec<super::$model>| {
                             ids.extend(batch.iter().map(|r| r.id.into_inner()));
                             Ok(())
-                        }).await.map_err(|e| e.to_string())?;
+                        }).on(db).await.map_err(|e| e.to_string())?;
                     } else {
                         let ks = if t["dir"] == "desc" { Keyset::by((super::$model::id.desc(),)) } else { Keyset::by((super::$model::id.asc(),)) };
                         let mut after = None;
                         loop {
                             let page = mk()?.keyset(&ks).after(after.clone()).limit(size)
-                                .page(db, |r: &super::$model| (r.id.clone(),)).await.map_err(|e| e.to_string())?;
+                                .page(|r: &super::$model| (r.id.clone(),)).on(db).await.map_err(|e| e.to_string())?;
                             ids.extend(page.items.iter().map(|r| r.id.into_inner()));
                             match page.next { Some(n) => after = Some(n), None => break }
                         }
@@ -239,43 +239,45 @@ macro_rules! tables {
                 }
                 exec!(q, op, db)
             }
+            #[allow(unused_variables)]
             pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
             where E: loco_orm::exec::Transact {
                 let n = super::$model::new();
                 $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
-                Ok(n.create(db).await.map_err(|e| e.to_string())?.id.into_inner())
+                Ok(n.create().on(db).await.map_err(|e| e.to_string())?.id.into_inner())
             }
+            #[allow(unused_variables)]
             pub async fn update<E>(w: &Value, db: &E) -> Res<u64>
             where E: loco_orm::exec::Transact {
                 let c = super::$model::filter(filter_of(&w["where"])?).all_rows().change();
                 $( let c = match w["set"].get(stringify!($col)) { Some(v) => upd_arm!(c, $model, $col, $kind, v)?, None => c }; )*
-                c.update_all(db).await.map_err(|e| e.to_string())
+                c.update_all().on(db).await.map_err(|e| e.to_string())
             }
             pub async fn delete<E>(w: &Value, db: &E) -> Res<u64>
             where E: loco_orm::exec::Transact {
-                super::$model::filter(filter_of(&w["where"])?).all_rows().delete_all(db).await.map_err(|e| e.to_string())
+                super::$model::filter(filter_of(&w["where"])?).all_rows().delete_all().on(db).await.map_err(|e| e.to_string())
             }
             pub async fn destroy<E>(w: &Value, db: &E) -> Res<u64>
             where E: loco_orm::exec::Transact {
-                super::$model::filter(filter_of(&w["where"])?).all_rows().destroy_all(db).await.map(|v| v.len() as u64).map_err(|e| e.to_string())
+                super::$model::filter(filter_of(&w["where"])?).all_rows().destroy_all().on(db).await.map(|v| v.len() as u64).map_err(|e| e.to_string())
             }
             /// For every row matching `where` (by id): how many records its association holds, read
             /// through the association itself so cascades and through paths are observed.
             pub async fn assoc<E: Executor>(w: &Value, db: &E) -> Res<Value> {
                 let rel = w["rel"].as_str().unwrap_or("");
-                let rows = super::$model::filter(filter_of(&w["where"])?).order(super::$model::id.asc()).all(db).await.map_err(|e| e.to_string())?;
+                let rows = super::$model::filter(filter_of(&w["where"])?).order(super::$model::id.asc()).all().on(db).await.map_err(|e| e.to_string())?;
                 let mut out = Vec::new();
                 match rel {
-                    $( $rname => { for r in &rows { out.push(r.related(super::$model::$rel).all(db).await.map_err(|e| e.to_string())?.len()); } } )*
+                    $( $rname => { for r in &rows { out.push(r.related(super::$model::$rel).all().on(db).await.map_err(|e| e.to_string())?.len()); } } )*
                     other => return Err(format!("{}: no relation {other}", $tname)),
                 }
                 Ok(json!(out))
             }
             pub async fn count<E: Executor>(w: &Value, db: &E) -> Res<i64> {
-                super::$model::filter(filter_of(&w["where"])?).count(db).await.map_err(|e| e.to_string())
+                super::$model::filter(filter_of(&w["where"])?).count().on(db).await.map_err(|e| e.to_string())
             }
             pub async fn dump<E: Executor>(db: &E) -> Res<Value> {
-                let rows = super::$model::query().order(super::$model::id.asc()).all(db).await.map_err(|e| e.to_string())?;
+                let rows = super::$model::query().order(super::$model::id.asc()).all().on(db).await.map_err(|e| e.to_string())?;
                 Ok(Value::Array(rows.iter().map(row).collect()))
             }
             pub fn row(r: &super::$model) -> Value {
@@ -381,7 +383,8 @@ macro_rules! exec {
         let q = $q;
         match $op {
             "rows" => Ok(Value::Array(
-                q.all($db)
+                q.all()
+                    .on($db)
                     .await
                     .map_err(|e| e.to_string())?
                     .iter()
@@ -389,15 +392,16 @@ macro_rules! exec {
                     .collect(),
             )),
             "ids" => Ok(Value::Array(
-                q.all($db)
+                q.all()
+                    .on($db)
                     .await
                     .map_err(|e| e.to_string())?
                     .iter()
                     .map(|r| json!(r.id.into_inner()))
                     .collect(),
             )),
-            "count" => Ok(json!(q.count($db).await.map_err(|e| e.to_string())?)),
-            "exists" => Ok(json!(q.exists($db).await.map_err(|e| e.to_string())?)),
+            "count" => Ok(json!(q.count().on($db).await.map_err(|e| e.to_string())?)),
+            "exists" => Ok(json!(q.exists().on($db).await.map_err(|e| e.to_string())?)),
             other => Err(format!("op {other}")),
         }
     }};
@@ -405,7 +409,7 @@ macro_rules! exec {
 
 macro_rules! preload_arm {
     ($q:expr, $db:expr, $m:ty, $rel:ident, many) => {{
-        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        let rows = $q.includes(<$m>::$rel).all().on($db).await.map_err(|e| e.to_string())?;
         Ok(Value::Array(rows.iter().map(|r| {
             let mut ids: Vec<i64> = r.$rel().iter().map(|c| c.id.into_inner()).collect();
             ids.sort_unstable();
@@ -413,14 +417,14 @@ macro_rules! preload_arm {
         }).collect()))
     }};
     ($q:expr, $db:expr, $m:ty, $rel:ident, opt) => {{
-        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        let rows = $q.includes(<$m>::$rel).all().on($db).await.map_err(|e| e.to_string())?;
         Ok(Value::Array(rows.iter().map(|r| {
             let ids: Vec<i64> = r.$rel().map(|a| a.id.into_inner()).into_iter().collect();
             json!({"id": r.id.into_inner(), "ids": ids})
         }).collect()))
     }};
     ($q:expr, $db:expr, $m:ty, $rel:ident, one) => {{
-        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        let rows = $q.includes(<$m>::$rel).all().on($db).await.map_err(|e| e.to_string())?;
         Ok(Value::Array(rows.iter().map(|r| {
             let ids: Vec<i64> = vec![r.$rel().id.into_inner()];
             json!({"id": r.id.into_inner(), "ids": ids})
@@ -545,6 +549,9 @@ macro_rules! row_arm {
 
 /// Rounds an average to six places: sqlite and postgres agree to far more than that.
 fn r6(x: f64) -> Value {
+    // 6 places is 16 significant digits at ~1e9, past what an f64 holds: round to 14 significant digits first
+    // (the same step as `avg6` in ar.rb) so both sides agree on the last place.
+    let x: f64 = format!("{x:.13e}").parse().unwrap_or(x);
     json!((x * 1e6).round() / 1e6)
 }
 /// A group key on the wire: stored text for an enum, the plain value otherwise.
@@ -592,11 +599,12 @@ macro_rules! agg_plain {
     ($q:expr, $db:expr, $c:expr, $f:expr) => {{
         let e = |e: loco_orm::Error| e.to_string();
         match $f {
-            "sum" => Ok(json!($q.sum($c, $db).await.map_err(e)?)),
-            "min" => Ok(json!(Flat::flat($q.minimum($c, $db).await.map_err(e)?))),
-            "max" => Ok(json!(Flat::flat($q.maximum($c, $db).await.map_err(e)?))),
+            "sum" => Ok(json!($q.sum($c).on($db).await.map_err(e)?)),
+            "min" => Ok(json!(Flat::flat($q.minimum($c).on($db).await.map_err(e)?))),
+            "max" => Ok(json!(Flat::flat($q.maximum($c).on($db).await.map_err(e)?))),
             "avg" => Ok($q
-                .average($c, $db)
+                .average($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .map_or(Value::Null, r6)),
@@ -609,28 +617,32 @@ macro_rules! agg_grouped {
         let e = |e: loco_orm::Error| e.to_string();
         let mut v: Vec<Value> = match $f {
             "sum" => $g
-                .sum($c, $db)
+                .sum($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
                 .map(|(k, n)| json!([kj(&k), n]))
                 .collect(),
             "min" => $g
-                .minimum($c, $db)
+                .minimum($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
                 .map(|(k, n)| json!([kj(&k), Flat::flat(n)]))
                 .collect(),
             "max" => $g
-                .maximum($c, $db)
+                .maximum($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
                 .map(|(k, n)| json!([kj(&k), Flat::flat(n)]))
                 .collect(),
             "avg" => $g
-                .average($c, $db)
+                .average($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
@@ -685,8 +697,13 @@ macro_rules! group_arm {
     ($q:expr, $db:expr, $c:expr, $k:ident, $m:expr) => {{
         let g = $q.group($c);
         let counts = match $m {
-            Some(n) => g.having(loco_orm::expr::count().ge(n)).count($db).await,
-            None => g.count($db).await,
+            Some(n) => {
+                g.having(loco_orm::expr::count().ge(n))
+                    .count()
+                    .on($db)
+                    .await
+            }
+            None => g.count().on($db).await,
         }
         .map_err(|e| e.to_string())?;
         let mut v: Vec<Value> = counts
@@ -778,13 +795,15 @@ where
     let to = idv(&s["to"], made)?;
     let rows = Post::filter(posts::filter_of(&s["where"])?)
         .order(Post::id.asc())
-        .all(db)
+        .all()
+        .on(db)
         .await
         .map_err(|e| e.to_string())?;
     for r in &rows {
         r.change()
             .set(Post::author_id, Id::<Author>::from(to))
-            .update(db)
+            .update()
+            .on(db)
             .await
             .map_err(|e| e.to_string())?;
     }

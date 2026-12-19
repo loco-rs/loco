@@ -376,7 +376,7 @@ async fn unique_email_is_validated_by_the_model() {
         .set(User::password, "x")
         .set(User::api_key, "lo-other")
         .set(User::name, "framework")
-        .create(&boot.app_context.db)
+        .create().on(&boot.app_context.db)
         .await;
 
     let errors = match res {

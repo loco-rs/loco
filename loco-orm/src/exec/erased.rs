@@ -171,6 +171,7 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __no_touch dyn_no_touch(table: &str) -> bool;
     sync __suppressed dyn_suppressed(table: &str) -> bool;
     sync __preventing_writes dyn_preventing_writes() -> bool;
+    sync __bare_conn dyn_bare_conn() -> bool;
     async __savepoint dyn_savepoint() -> Option<Savepoint<'_>>;
     sync __report dyn_report(uses: &[AssociationUse]) -> Result<()>;
     sync __instantiated dyn_instantiated(model: &'static str, count: usize) -> ();
@@ -266,9 +267,9 @@ pub struct On<F>(F, Slotted);
 
 impl<F: IntoFuture> IntoFuture for On<F> {
     type Output = F::Output;
-    type IntoFuture = TaskLocalFuture<Arc<dyn DynExec>, F::IntoFuture>;
+    type IntoFuture = TaskLocalFuture<super::TaskScope, F::IntoFuture>;
     fn into_future(self) -> Self::IntoFuture {
-        super::SCOPED.scope((self.1).0, self.0.into_future())
+        super::on_scope((self.1).0, self.0.into_future())
     }
 }
 

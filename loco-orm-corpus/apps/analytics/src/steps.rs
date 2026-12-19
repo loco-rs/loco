@@ -136,10 +136,10 @@ fn visits_in_r() -> Query<Visit> {
 }
 
 /// analytics.01 overview.
-async fn a01(db: &impl Executor) -> Value {
+async fn a01(_db: &impl Executor) -> Value {
     let pageviews = events_in_r()
         .filter(Event::name.eq("pageview"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let (visits, visitors): (i64, i64) = events_in_r()
@@ -147,17 +147,17 @@ async fn a01(db: &impl Executor) -> Value {
             count_distinct(Event::visit_id),
             count_distinct(Event::visitor_id),
         ))
-        .one(db)
+        .one()
         .await
         .unwrap();
     let bounced = visits_in_r()
         .filter(Visit::bounced.eq(true))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let closed = visits_in_r()
         .filter(Visit::ended_at.is_not_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"pageviews": pageviews, "visits": visits, "visitors": visitors,
@@ -165,7 +165,7 @@ async fn a01(db: &impl Executor) -> Value {
 }
 
 /// analytics.02 pageviews_by_day: typed `date()` group-by (D941).
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let rows: Vec<(Date, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
         .group(date(Event::occurred_at))
@@ -175,7 +175,7 @@ async fn a02(db: &Db) -> Value {
             count_distinct(Event::visitor_id),
         ))
         .order(date(Event::occurred_at))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -186,14 +186,14 @@ async fn a02(db: &Db) -> Value {
 }
 
 /// analytics.07 top_pages.
-async fn a07(db: &Db) -> Value {
+async fn a07(_db: &Db) -> Value {
     let rows: Vec<(String, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
         .group(Event::path)
         .select((Event::path, count(), count_distinct(Event::visitor_id)))
         .order((count().desc(), Event::path.asc()))
         .limit(10)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -204,12 +204,12 @@ async fn a07(db: &Db) -> Value {
 }
 
 /// analytics.08 top_referrers.
-async fn a08(db: &Db) -> Value {
+async fn a08(_db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> = visits_in_r()
         .group(Visit::referrer_host)
         .select((Visit::referrer_host, count()))
         .order((count().desc(), Visit::referrer_host.asc().nulls_first()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -220,7 +220,7 @@ async fn a08(db: &Db) -> Value {
 }
 
 /// analytics.09 utm_breakdown.
-async fn a09(db: &Db) -> Value {
+async fn a09(_db: &Db) -> Value {
     type UtmRow = (Option<String>, Option<String>, Option<String>, i64);
     let rows: Vec<UtmRow> = visits_in_r()
         .group((Visit::utm_source, Visit::utm_medium, Visit::utm_campaign))
@@ -236,7 +236,7 @@ async fn a09(db: &Db) -> Value {
             Visit::utm_medium.asc().nulls_first(),
             Visit::utm_campaign.asc().nulls_first(),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -248,13 +248,13 @@ async fn a09(db: &Db) -> Value {
 
 /// analytics.23 json_property_filter: events whose `properties` has a string value for a key;
 /// the dotted key `a.b` is one key (D945 `json_text`).
-async fn a23(db: &Db) -> Value {
+async fn a23(_db: &Db) -> Value {
     let plan = Event::filter(json_text(Event::properties, "plan").eq("pro"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let dotted = Event::filter(json_text(Event::properties, "a.b").eq("pro"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"plan": plan, "dotted": dotted})
@@ -262,14 +262,14 @@ async fn a23(db: &Db) -> Value {
 
 /// analytics.24 exists_and_count.
 async fn a24(db: &Db) -> Value {
-    async fn one(db: &Db, property: i64) -> Value {
+    async fn one(_db: &Db, property: i64) -> Value {
         let any = Event::filter(Event::property_id.eq(property))
-            .exists(db)
+            .exists()
             .await
             .unwrap();
         let capped = Event::filter(Event::property_id.eq(property))
             .limit(1001)
-            .count(db)
+            .count()
             .await
             .unwrap();
         json!({"any": any, "capped_count": capped})
@@ -278,10 +278,10 @@ async fn a24(db: &Db) -> Value {
 }
 
 /// analytics.25 distinct_paths_large.
-async fn a25(db: &Db) -> Value {
+async fn a25(_db: &Db) -> Value {
     let distinct: i64 = Event::filter(Event::property_id.eq(1))
         .select(count_distinct(Event::path))
-        .one(db)
+        .one()
         .await
         .unwrap();
     let first: Vec<String> = Event::filter(Event::property_id.eq(1))
@@ -289,25 +289,25 @@ async fn a25(db: &Db) -> Value {
         .distinct()
         .order(Event::path)
         .limit(5)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"distinct": distinct, "first": first})
 }
 
 /// analytics.17 goal_conversion_rates.
-async fn a17(db: &Db) -> Value {
+async fn a17(_db: &Db) -> Value {
     let goals: Vec<Goal> = Goal::filter(Goal::property_id.eq(1))
         .order(Goal::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let total = visits_in_r().count(db).await.unwrap();
+    let total = visits_in_r().count().await.unwrap();
     let mut out = Vec::new();
     for g in goals {
         let n = GoalConversion::filter(GoalConversion::goal_id.eq(*g.id.get()))
             .filter(GoalConversion::visit_id.in_query(visits_in_r().select(Visit::id)))
-            .count(db)
+            .count()
             .await
             .unwrap();
         out.push(json!({"goal": g.display_name, "conversions": n, "visits": total}));
@@ -316,10 +316,10 @@ async fn a17(db: &Db) -> Value {
 }
 
 /// analytics.18 promo_goal_like_escape: goal 4's pattern with `ESCAPE '\\'`.
-async fn a18(db: &Db) -> Value {
+async fn a18(_db: &Db) -> Value {
     let pattern = Goal::filter(Goal::id.eq(Id::new(4)))
         .select(Goal::path_pattern)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .flatten()
@@ -330,19 +330,19 @@ async fn a18(db: &Db) -> Value {
             .filter(Event::name.eq("pageview"))
             .filter(Event::path.like(loco_orm::LikePattern::new(pattern.clone()).escape('\\')))
     };
-    let n = q().count(db).await.unwrap();
+    let n = q().count().await.unwrap();
     let paths: Vec<String> = q()
         .select(Event::path)
         .distinct()
         .order(Event::path)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"pageviews": n, "paths": paths})
 }
 
 /// analytics.12 visit_gaps: LAG over visitor 1's visits; the gap is computed in the application.
-async fn a12(db: &Db) -> Value {
+async fn a12(_db: &Db) -> Value {
     let rows: Vec<(Id<Visit>, Timestamp, Option<Timestamp>)> =
         Visit::filter(Visit::visitor_id.eq(Id::new(1)))
             .select((
@@ -351,7 +351,7 @@ async fn a12(db: &Db) -> Value {
                 lag(Visit::started_at).over(Window::new().order((Visit::started_at, Visit::id))),
             ))
             .order((Visit::started_at, Visit::id))
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(
@@ -365,7 +365,7 @@ async fn a12(db: &Db) -> Value {
 }
 
 /// analytics.13 running_revenue: `SUM(SUM(revenue)) OVER (ORDER BY day)`.
-async fn a13(db: &Db) -> Value {
+async fn a13(_db: &Db) -> Value {
     let rows: Vec<(Date, Option<Decimal>, Option<Decimal>)> = events_in_r()
         .filter(Event::revenue.is_not_null())
         .group(date(Event::occurred_at))
@@ -375,7 +375,7 @@ async fn a13(db: &Db) -> Value {
             sum(sum(Event::revenue)).over(Window::new().order(date(Event::occurred_at))),
         ))
         .order(date(Event::occurred_at))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -390,7 +390,7 @@ async fn a13(db: &Db) -> Value {
 }
 
 /// analytics.14 page_rank_dense: DENSE_RANK over page counts, ranks <= 5 kept by a derived table.
-async fn a14(db: &Db) -> Value {
+async fn a14(_db: &Db) -> Value {
     let ranked = Query::<RankedPath>::derived(
         events_in_r()
             .filter(Event::name.eq("pageview"))
@@ -407,7 +407,7 @@ async fn a14(db: &Db) -> Value {
         .filter(RankedPath::rnk.le(5))
         .order((RankedPath::rnk, RankedPath::path))
         .select((RankedPath::path, RankedPath::pageviews, RankedPath::rnk))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -418,9 +418,9 @@ async fn a14(db: &Db) -> Value {
 }
 
 /// analytics.15 median_duration: ROW_NUMBER picks the middle row(s); the mean is in the app.
-async fn a15(db: &Db) -> Value {
+async fn a15(_db: &Db) -> Value {
     let closed = || visits_in_r().filter(Visit::ended_at.is_not_null());
-    let n = closed().count(db).await.unwrap() as i64;
+    let n = closed().count().await.unwrap() as i64;
     if n == 0 {
         return json!({"visits": 0, "median": null});
     }
@@ -441,7 +441,7 @@ async fn a15(db: &Db) -> Value {
         .filter(DurRow::rn.in_list(mids.clone()))
         .order(DurRow::rn)
         .select(DurRow::duration_s)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let total: Decimal = picked.iter().map(|d| Decimal::from(*d)).sum();
@@ -450,11 +450,11 @@ async fn a15(db: &Db) -> Value {
 }
 
 /// analytics.26 float_roundtrip.
-async fn a26(db: &Db) -> Value {
+async fn a26(_db: &Db) -> Value {
     let rows: Vec<(Id<Visitor>, Option<f64>)> = Visitor::filter(Visitor::id.le(Id::new(6)))
         .order(Visitor::id)
         .select((Visitor::id, Visitor::screen_scale))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -465,7 +465,7 @@ async fn a26(db: &Db) -> Value {
 }
 
 /// analytics.27 device_mix_with_nulls: visitors with a visit in R by device and country known.
-async fn a27(db: &Db) -> Value {
+async fn a27(_db: &Db) -> Value {
     let rows: Vec<(String, Option<bool>, i64)> =
         Visitor::filter(Visitor::id.in_query(visits_in_r().select(Visit::visitor_id)))
             .group((Visitor::device, Visitor::country_code.is_not_null()))
@@ -474,7 +474,7 @@ async fn a27(db: &Db) -> Value {
                 Visitor::country_code.is_not_null(),
                 count(),
             ))
-            .all(db)
+            .all()
             .await
             .unwrap();
     let order = ["desktop", "mobile", "tablet", "bot", "other"];
@@ -493,7 +493,7 @@ async fn a27(db: &Db) -> Value {
 }
 
 /// analytics.28 latest_event_per_visitor: ROW_NUMBER = 1 through a derived table.
-async fn a28(db: &Db) -> Value {
+async fn a28(_db: &Db) -> Value {
     let latest = Query::<LatestEvent>::derived(
         Event::filter(Event::property_id.eq(1)).select((
             Event::id.as_(LatestEvent::event_id),
@@ -517,7 +517,7 @@ async fn a28(db: &Db) -> Value {
             LatestEvent::event_id,
             LatestEvent::name,
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -528,7 +528,7 @@ async fn a28(db: &Db) -> Value {
 }
 
 /// analytics.29 rollup_vs_raw: the 7 UTC days before NOW's day.
-async fn a29(db: &Db) -> Value {
+async fn a29(_db: &Db) -> Value {
     let mut out = Vec::new();
     for back in (1..=7).rev() {
         let day = now().date_naive() - chrono::Duration::days(back);
@@ -537,14 +537,14 @@ async fn a29(db: &Db) -> Value {
             .filter(Rollup::metric.eq("pageviews"))
             .filter(Rollup::dimension.eq(""))
             .select(Rollup::value)
-            .first(db)
+            .first()
             .await
             .unwrap();
         let raw = Event::filter(Event::property_id.eq(1))
             .filter(Event::is_bot.eq(false))
             .filter(Event::name.eq("pageview"))
             .filter(Event::occurred_on.eq(day))
-            .count(db)
+            .count()
             .await
             .unwrap();
         out.push(json!({"day": day.to_string(), "rollup": rollup, "raw": raw}));
@@ -553,10 +553,10 @@ async fn a29(db: &Db) -> Value {
 }
 
 /// analytics.30 visitors_by_ids_in_list: empty, single, over the bind limit, and uuid strings.
-async fn a30(db: &Db) -> Value {
+async fn a30(_db: &Db) -> Value {
     let by_ids = |ids: Vec<i64>| async move {
         Visitor::filter(Visitor::id.in_list(ids.into_iter().map(Id::new).collect::<Vec<_>>()))
-            .count(db)
+            .count()
             .await
             .unwrap()
     };
@@ -567,7 +567,7 @@ async fn a30(db: &Db) -> Value {
         .map(|k| format!("00000000-0000-4000-8000-{:012}", k))
         .collect();
     let by_uuid = Visitor::filter(Visitor::anonymous_id.in_list(uuids))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"empty": empty, "one": one, "huge": huge, "by_uuid": by_uuid})
@@ -576,7 +576,7 @@ async fn a30(db: &Db) -> Value {
 /// analytics.05 local_day_buckets. America/Los_Angeles bounds are fixed in UTC (no tz crate):
 /// 2024-11-02 and 11-03 start at 07:00Z (PDT, -7); 2024-11-03 ends at 08:00Z next day (PST, -8),
 /// so it lasts 25 hours.
-async fn a05(db: &Db) -> Value {
+async fn a05(_db: &Db) -> Value {
     let days = [
         ("2024-11-02", (2024, 11, 2, 7), (2024, 11, 3, 7)),
         ("2024-11-03", (2024, 11, 3, 7), (2024, 11, 4, 8)),
@@ -591,7 +591,7 @@ async fn a05(db: &Db) -> Value {
             .filter(Event::name.eq("pageview"))
             .filter(Event::occurred_at.ge(start))
             .filter(Event::occurred_at.lt(end))
-            .count(db)
+            .count()
             .await
             .unwrap();
         out.push(
@@ -602,19 +602,19 @@ async fn a05(db: &Db) -> Value {
 }
 
 /// analytics.10 first_touch_attribution.
-async fn a10(db: &Db) -> Value {
+async fn a10(_db: &Db) -> Value {
     let convs: Vec<(Id<Visit>, Option<Decimal>)> =
         GoalConversion::filter(GoalConversion::goal_id.eq(2))
             .filter(GoalConversion::converted_at.ge(r_start()))
             .filter(GoalConversion::converted_at.lt(now()))
             .select((GoalConversion::visit_id, GoalConversion::revenue))
-            .all(db)
+            .all()
             .await
             .unwrap();
     let ids: Vec<Id<Visit>> = convs.iter().map(|c| c.0).collect();
     let visitor_of: Vec<(Id<Visit>, Id<Visitor>)> = Visit::filter(Visit::id.in_list(ids))
         .select((Visit::id, Visit::visitor_id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let visitors: Vec<Id<Visitor>> = visitor_of.iter().map(|v| v.1).collect();
@@ -622,7 +622,7 @@ async fn a10(db: &Db) -> Value {
         Visit::filter(Visit::visitor_id.in_list(visitors))
             .select((Visit::visitor_id, Visit::referrer_host))
             .order((Visit::started_at, Visit::id))
-            .all(db)
+            .all()
             .await
             .unwrap();
     let mut first: std::collections::HashMap<i64, Option<String>> = Default::default();
@@ -646,7 +646,7 @@ async fn a10(db: &Db) -> Value {
 }
 
 /// analytics.11 retention_cohorts.
-async fn a11(db: &Db) -> Value {
+async fn a11(_db: &Db) -> Value {
     let month = |y: i32, m: u32| {
         Utc.with_ymd_and_hms(y + (m as i32 - 1) / 12, (m - 1) % 12 + 1, 1, 0, 0, 0)
             .unwrap()
@@ -659,7 +659,7 @@ async fn a11(db: &Db) -> Value {
                 .filter(Visitor::first_seen_at.ge(start))
                 .filter(Visitor::first_seen_at.lt(end))
         };
-        let size = cohort().count(db).await.unwrap();
+        let size = cohort().count().await.unwrap();
         let mut ret = Vec::new();
         for k in [1u32, 2] {
             let (a, b) = (month(2024, m + k), month(2024, m + k + 1));
@@ -673,7 +673,7 @@ async fn a11(db: &Db) -> Value {
                 .select(Visit::visitor_id);
             ret.push(json!(cohort()
                 .filter(Visitor::id.in_query(later))
-                .count(db)
+                .count()
                 .await
                 .unwrap()));
         }
@@ -685,18 +685,18 @@ async fn a11(db: &Db) -> Value {
 }
 
 /// analytics.16 funnel_conversion.
-async fn a16(db: &Db) -> Value {
+async fn a16(_db: &Db) -> Value {
     use crate::schema::{Funnel, FunnelStep};
     let window = Funnel::filter(Funnel::id.eq(Id::new(1)))
         .select(Funnel::window_minutes)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let steps: Vec<(i32, i64)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
         .select((FunnelStep::position, FunnelStep::goal_id))
         .order(FunnelStep::position)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut prev: Option<std::collections::HashMap<i64, Timestamp>> = None;
@@ -711,7 +711,7 @@ async fn a16(db: &Db) -> Value {
                     Goal::event_name,
                     Goal::display_name,
                 ))
-                .one(db)
+                .one()
                 .await
                 .unwrap();
         let q = if kind == "pageview" {
@@ -724,7 +724,7 @@ async fn a16(db: &Db) -> Value {
         let times: Vec<(Id<Visit>, Option<Timestamp>)> = q
             .group(Event::visit_id)
             .select((Event::visit_id, min(Event::occurred_at)))
-            .all(db)
+            .all()
             .await
             .unwrap();
         let times: std::collections::HashMap<i64, Timestamp> = times
@@ -765,12 +765,13 @@ async fn a19(db: &Db) -> Value {
     Event::filter(Event::property_id.eq(1))
         .batch_size(10_000)
         .in_batches()
-        .each_record(db, async |e| {
+        .each_record(async |e| {
             rows += 1;
             revenue += e.revenue.unwrap_or_default();
             value_int += e.value_int.unwrap_or(0) as i128;
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     json!({"rows": rows, "revenue_sum": dec(revenue, 4), "value_int_sum": value_int.to_string()})
@@ -805,7 +806,7 @@ async fn a20(db: &Db) -> Value {
     Event::filter(Event::property_id.eq(1))
         .batch_size(10_000)
         .in_batches()
-        .each_record(db, async |e| {
+        .each_record(async |e| {
             rows += 1;
             let s = |v: &String| v.clone();
             let n = |v: &i16| v.to_string();
@@ -848,6 +849,7 @@ async fn a20(db: &Db) -> Value {
             hasher.update(b"\n");
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     let digest: String = hasher
@@ -882,7 +884,7 @@ async fn a22(db: &Db) -> Value {
         .set(Event::path, "/replica")
         .set(Event::device, "desktop")
         .set(Event::is_bot, false);
-    let r = r.create(&db.preventing_writes()).await;
+    let r = r.create().on(&db.preventing_writes()).await;
     json!({"error": r.unwrap_err().label()})
 }
 
@@ -894,7 +896,7 @@ pub struct DaySeries {
 
 /// analytics.03 gap_filled_series: a typed recursive CTE generates the days (`add_days`, D948),
 /// LEFT JOINed to the events with the filters in the ON clause; empty days give 0.
-async fn a03(db: &Db) -> Value {
+async fn a03(_db: &Db) -> Value {
     let days = Query::<DaySeries>::recursive_cte(select(val(r_start().date_naive())), |d| {
         d.filter(DaySeries::day.lt(now().date_naive()))
             .select(add_days(DaySeries::day, 1))
@@ -915,7 +917,7 @@ async fn a03(db: &Db) -> Value {
             count_of(Event::id),
             count_distinct(Event::visitor_id),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -926,7 +928,7 @@ async fn a03(db: &Db) -> Value {
 }
 
 /// analytics.04 hourly_buckets: grouped by UTC day and hour (`date_trunc` hour bucket).
-async fn a04(db: &Db) -> Value {
+async fn a04(_db: &Db) -> Value {
     let from = Utc.with_ymd_and_hms(2024, 12, 31, 0, 0, 0).unwrap();
     let rows: Vec<(Timestamp, i64)> = Event::filter(Event::property_id.eq(1))
         .filter(Event::is_bot.eq(false))
@@ -935,7 +937,7 @@ async fn a04(db: &Db) -> Value {
         .group(date_trunc(TruncUnit::Hour, Event::occurred_at))
         .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
         .order(date_trunc(TruncUnit::Hour, Event::occurred_at))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -947,7 +949,7 @@ async fn a04(db: &Db) -> Value {
 
 /// analytics.06 iso_week_buckets. The week is computed in the application (the SPEC allows it):
 /// pageviews are counted per UTC day in SQL, then folded into ISO weeks.
-async fn a06(db: &Db) -> Value {
+async fn a06(_db: &Db) -> Value {
     let from = Utc.with_ymd_and_hms(2024, 12, 16, 0, 0, 0).unwrap();
     let to = Utc.with_ymd_and_hms(2025, 1, 6, 0, 0, 0).unwrap();
     let rows: Vec<(Date, i64)> = Event::filter(Event::property_id.eq(1))
@@ -957,7 +959,7 @@ async fn a06(db: &Db) -> Value {
         .filter(Event::occurred_at.lt(to))
         .group(date(Event::occurred_at))
         .select((date(Event::occurred_at), count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut weeks: std::collections::BTreeMap<String, i64> = Default::default();
@@ -1037,7 +1039,8 @@ where
 async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
     let deleted = Rollup::filter(Rollup::property_id.eq(1))
         .filter(Rollup::day.eq(day))
-        .delete_all(tx)
+        .delete_all()
+        .on(tx)
         .await?;
     let base = || {
         Event::filter(Event::property_id.eq(1))
@@ -1053,7 +1056,12 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
     );
     let mut inserted = 0;
     // An aggregate with no GROUP BY returns one row even over nothing: only insert a total that exists.
-    if base().filter(Event::name.eq("pageview")).exists(tx).await? {
+    if base()
+        .filter(Event::name.eq("pageview"))
+        .exists()
+        .on(tx)
+        .await?
+    {
         inserted += Rollup::insert_select(
             cols,
             base().filter(Event::name.eq("pageview")).select((
@@ -1064,7 +1072,8 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count(),
             )),
         )
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
     }
     inserted += Rollup::insert_select(
@@ -1080,13 +1089,15 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count(),
             )),
     )
-    .run(tx)
+    .run()
+    .on(tx)
     .await?;
     // Revenue is scaled by 10^4 into an integer exactly, so it is summed as decimals here.
     let rev: Vec<(String, Option<Decimal>)> = base()
         .filter(Event::revenue.is_not_null())
         .select((Event::path, Event::revenue))
-        .all(tx)
+        .all()
+        .on(tx)
         .await?;
     if !rev.is_empty() {
         let scaled = |d: Decimal| {
@@ -1119,9 +1130,9 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                     .set(Rollup::value, scaled(r)),
             );
         }
-        inserted += Rollup::insert_all(rows).run(tx).await?;
+        inserted += Rollup::insert_all(rows).run().on(tx).await?;
     }
-    if base().exists(tx).await? {
+    if base().exists().on(tx).await? {
         inserted += Rollup::insert_select(
             cols,
             base().select((
@@ -1132,7 +1143,8 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count_distinct(Event::visit_id),
             )),
         )
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
         inserted += Rollup::insert_select(
             cols,
@@ -1144,13 +1156,14 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count_distinct(Event::visitor_id),
             )),
         )
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
     }
     Ok((deleted, inserted))
 }
 
-async fn bump(db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<(), E> {
+async fn bump(_db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<(), E> {
     Rollup::upsert(
         Rollup::new()
             .set(Rollup::property_id, 1)
@@ -1166,28 +1179,28 @@ async fn bump(db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<()
         Rollup::dimension,
     ))
     .set(Rollup::value, Rollup::value + excluded(Rollup::value))
-    .run(db)
+    .run()
     .await?;
     Ok(())
 }
 
-async fn rollup_value(db: &Db, day: Date, metric: &str, dim: &str) -> Option<i64> {
+async fn rollup_value(_db: &Db, day: Date, metric: &str, dim: &str) -> Option<i64> {
     Rollup::filter(Rollup::property_id.eq(1))
         .filter(Rollup::day.eq(day))
         .filter(Rollup::metric.eq(metric))
         .filter(Rollup::dimension.eq(dim))
         .select(Rollup::value)
-        .first(db)
+        .first()
         .await
         .unwrap()
 }
 
 /// analytics.32 visitor_upsert.
-async fn a32(db: &Db) -> Value {
+async fn a32(_db: &Db) -> Value {
     let ids: Vec<String> = (1..=20).map(anon).collect();
     let existing = Visitor::filter(Visitor::property_id.eq(1))
         .filter(Visitor::anonymous_id.in_list(ids.clone()))
-        .count(db)
+        .count()
         .await
         .unwrap() as i64;
     let rows: Vec<_> = ids
@@ -1208,7 +1221,7 @@ async fn a32(db: &Db) -> Value {
             Visitor::last_seen_at,
             greatest(Visitor::last_seen_at, now()),
         )
-        .run(db)
+        .run()
         .await
         .unwrap();
     json!({"inserted": 20 - existing, "updated": existing})
@@ -1250,7 +1263,8 @@ async fn a35(db: &Db) -> Value {
 async fn backfill_goal(tx: &Transaction<'_>, goal_id: i64) -> Result<u64, E> {
     let (pattern,): (Option<String>,) = Goal::filter(Goal::id.eq(Id::new(goal_id)))
         .select((Goal::path_pattern,))
-        .one(tx)
+        .one()
+        .on(tx)
         .await?;
     let pattern = pattern.expect("pageview goal");
     let missing = not_exists(
@@ -1279,7 +1293,8 @@ async fn backfill_goal(tx: &Transaction<'_>, goal_id: i64) -> Result<u64, E> {
                 null::<Decimal>(),
             )),
     )
-    .run(tx)
+    .run()
+    .on(tx)
     .await
 }
 
@@ -1288,7 +1303,7 @@ async fn a38(db: &Db) -> Value {
     let n = db
         .transaction(async |tx| {
             GoalConversion::filter(GoalConversion::goal_id.eq(3))
-                .delete_all(tx)
+                .delete_all()
                 .await?;
             backfill_goal(tx, 3).await
         })
@@ -1300,7 +1315,7 @@ async fn a38(db: &Db) -> Value {
 /// analytics.39 concurrent_goal_backfill: two tasks; a `unique_violation` retries once.
 async fn a39(db: &Db) -> Value {
     GoalConversion::filter(GoalConversion::goal_id.eq(3))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let dbc = db.clone();
@@ -1321,7 +1336,7 @@ async fn a39(db: &Db) -> Value {
         r.unwrap();
     }
     let rows = GoalConversion::filter(GoalConversion::goal_id.eq(3))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"rows": rows})
@@ -1330,36 +1345,36 @@ async fn a39(db: &Db) -> Value {
 /// analytics.43 merge_visitor_identity: visitor 3 into visitor 2.
 async fn a43(db: &Db) -> Value {
     let (visits, events, count) = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let seen: Vec<(Timestamp, Timestamp)> =
                 Visitor::filter(Visitor::id.in_list([Id::new(2), Id::new(3)]))
                     .select((Visitor::first_seen_at, Visitor::last_seen_at))
-                    .all(tx)
+                    .all()
                     .await?;
             let first = seen.iter().map(|s| s.0).min().unwrap();
             let last = seen.iter().map(|s| s.1).max().unwrap();
             let visits = Visit::filter(Visit::visitor_id.eq(Id::new(3)))
                 .change()
                 .set(Visit::visitor_id, Id::new(2))
-                .update_all(tx)
+                .update_all()
                 .await?;
             let events = Event::filter(Event::visitor_id.eq(Id::new(3)))
                 .change()
                 .set(Event::visitor_id, Id::new(2))
-                .update_all(tx)
+                .update_all()
                 .await?;
             let count = Visit::filter(Visit::visitor_id.eq(Id::new(2)))
-                .count(tx)
+                .count()
                 .await? as i64;
             Visitor::filter(Visitor::id.eq(Id::new(2)))
                 .change()
                 .set(Visitor::first_seen_at, first)
                 .set(Visitor::last_seen_at, last)
                 .set(Visitor::visits_count, count as i32)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Visitor::filter(Visitor::id.eq(Id::new(3)))
-                .delete_all(tx)
+                .delete_all()
                 .await?;
             Ok::<_, E>((visits, events, count))
         })
@@ -1371,25 +1386,23 @@ async fn a43(db: &Db) -> Value {
 /// analytics.44 delete_property_manual_cascade: property 3.
 async fn a44(db: &Db) -> Value {
     let (events, visitors) = db
-        .transaction(async |tx| {
-            let events = Event::filter(Event::property_id.eq(3)).count(tx).await? as i64;
-            let visitors = Visitor::filter(Visitor::property_id.eq(3))
-                .count(tx)
-                .await? as i64;
+        .transaction(async |_tx| {
+            let events = Event::filter(Event::property_id.eq(3)).count().await? as i64;
+            let visitors = Visitor::filter(Visitor::property_id.eq(3)).count().await? as i64;
             loop {
                 let ids: Vec<Id<Event>> = Event::filter(Event::property_id.eq(3))
                     .order(Event::id)
                     .limit(5000)
                     .select(Event::id)
-                    .all(tx)
+                    .all()
                     .await?;
                 if ids.is_empty() {
                     break;
                 }
-                Event::filter(Event::id.in_list(ids)).delete_all(tx).await?;
+                Event::filter(Event::id.in_list(ids)).delete_all().await?;
             }
             Property::filter(Property::id.eq(Id::new(3)))
-                .delete_all(tx)
+                .delete_all()
                 .await?;
             Ok::<_, E>((events, visitors))
         })
@@ -1398,11 +1411,11 @@ async fn a44(db: &Db) -> Value {
     json!({"events_deleted": events, "visitors_deleted": visitors})
 }
 
-async fn funnel_steps(db: &Db) -> Value {
+async fn funnel_steps(_db: &Db) -> Value {
     let rows: Vec<(i32, i64)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
         .order(FunnelStep::position)
         .select((FunnelStep::position, FunnelStep::goal_id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -1414,17 +1427,17 @@ async fn funnel_steps(db: &Db) -> Value {
 
 /// analytics.45 funnel_reorder: step ids `[3, 1, 2]` through negative positions.
 async fn a45(db: &Db) -> Value {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         FunnelStep::filter(FunnelStep::funnel_id.eq(1))
             .change()
             .set(FunnelStep::position, val(0i32) - FunnelStep::position)
-            .update_all(tx)
+            .update_all()
             .await?;
         for (i, id) in [3i64, 1, 2].into_iter().enumerate() {
             FunnelStep::filter(FunnelStep::id.eq(Id::new(id)))
                 .change()
                 .set(FunnelStep::position, i as i32 + 1)
-                .update_all(tx)
+                .update_all()
                 .await?;
         }
         Ok::<_, E>(())
@@ -1436,25 +1449,25 @@ async fn a45(db: &Db) -> Value {
 
 /// analytics.46 funnel_insert_step: goal 5 at position 2, shifting from the highest position.
 async fn a46(db: &Db) -> Value {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let steps: Vec<(Id<FunnelStep>, i32)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
             .filter(FunnelStep::position.ge(2))
             .order(FunnelStep::position.desc())
             .select((FunnelStep::id, FunnelStep::position))
-            .all(tx)
+            .all()
             .await?;
         for (id, position) in steps {
             FunnelStep::filter(FunnelStep::id.eq(id))
                 .change()
                 .set(FunnelStep::position, position + 1)
-                .update_all(tx)
+                .update_all()
                 .await?;
         }
         FunnelStep::new()
             .set(FunnelStep::funnel_id, 1)
             .set(FunnelStep::position, 2)
             .set(FunnelStep::goal_id, 5)
-            .create(tx)
+            .create()
             .await?;
         Ok::<_, E>(())
     })
@@ -1464,7 +1477,7 @@ async fn a46(db: &Db) -> Value {
 }
 
 /// analytics.47 ingest_float_specials: NaN and +inf are rejected before the database.
-async fn a47(db: &Db) -> Value {
+async fn a47(_db: &Db) -> Value {
     let mut out = Vec::new();
     for v in [f64::NAN, f64::INFINITY, 1e-320] {
         // The application's own rule (SPEC): non-finite floats never reach the database.
@@ -1475,14 +1488,14 @@ async fn a47(db: &Db) -> Value {
         let r = Visitor::filter(Visitor::id.eq(Id::new(1)))
             .change()
             .set(Visitor::screen_scale, Some(v))
-            .update_all(db)
+            .update_all()
             .await;
         out.push(match r {
             Err(e) => json!({"error": e.label()}),
             Ok(_) => {
                 let stored: Option<f64> = Visitor::filter(Visitor::id.eq(Id::new(1)))
                     .select(Visitor::screen_scale)
-                    .one(db)
+                    .one()
                     .await
                     .unwrap();
                 json!({"screen_scale": stored})
@@ -1494,7 +1507,7 @@ async fn a47(db: &Db) -> Value {
 
 /// analytics.36 close_stale_visits: one UPDATE closes open visits whose last event is over 30 minutes
 /// before NOW; `ended_at` is the correlated MAX, `duration_s` the whole seconds since the start.
-async fn a36(db: &Db) -> Value {
+async fn a36(_db: &Db) -> Value {
     let last_event = || {
         Event::query()
             .correlate::<Visit>()
@@ -1519,7 +1532,7 @@ async fn a36(db: &Db) -> Value {
                 )
                 .otherwise(false),
         )
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!({"closed": closed})
@@ -1537,15 +1550,15 @@ async fn a37(db: &Db) -> Value {
                 .order(Event::id)
                 .limit(5000)
                 .select(Event::id)
-                .all(db)
+                .all()
                 .await
                 .unwrap();
             if ids.is_empty() {
                 break;
             }
             events += db
-                .transaction(async |tx| {
-                    let n = Event::filter(Event::id.in_list(ids)).delete_all(tx).await?;
+                .transaction(async |_tx| {
+                    let n = Event::filter(Event::id.in_list(ids)).delete_all().await?;
                     Ok::<_, E>(n)
                 })
                 .await
@@ -1558,7 +1571,7 @@ async fn a37(db: &Db) -> Value {
                     .correlate::<Visit>()
                     .filter(Event::visit_id.eq(Visit::id)),
             ))
-            .delete_all(db)
+            .delete_all()
             .await
             .unwrap();
         Visitor::filter(Visitor::property_id.eq(property))
@@ -1575,12 +1588,12 @@ async fn a37(db: &Db) -> Value {
                     val(0i32),
                 ),
             )
-            .update_all(db)
+            .update_all()
             .await
             .unwrap();
         rollups += Rollup::filter(Rollup::property_id.eq(property))
             .filter(Rollup::day.lt(cutoff.date_naive()))
-            .delete_all(db)
+            .delete_all()
             .await
             .unwrap();
     }
@@ -1622,7 +1635,8 @@ async fn import_chunk(
             .set(Visit::pageviews, 1)
             .set(Visit::events_count, 1)
             .set(Visit::revenue, Decimal::ZERO)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
         Event::new()
             .set(Event::property_id, 2)
@@ -1636,7 +1650,8 @@ async fn import_chunk(
             .set(Event::device, "desktop")
             .set(Event::screen_width, Some(width))
             .set(Event::is_bot, false)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
     }
     ImportJob::filter(ImportJob::id.eq(Id::new(2)))
@@ -1646,7 +1661,8 @@ async fn import_chunk(
             ImportJob::imported_rows,
             ImportJob::imported_rows + (to - from + 1) as i32,
         )
-        .update_all(tx)
+        .update_all()
+        .on(tx)
         .await?;
     Ok(())
 }
@@ -1674,10 +1690,10 @@ async fn a40(db: &Db) -> Value {
         .change()
         .set(ImportJob::status, "completed")
         .set(ImportJob::finished_at, Some(now()))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    let job = ImportJob::find(Id::new(2), db).await.unwrap();
+    let job = ImportJob::find(Id::new(2)).await.unwrap();
     json!({"chunks": chunks, "imported_rows": job.imported_rows, "status": job.status})
 }
 
@@ -1687,11 +1703,11 @@ async fn a41(db: &Db) -> Value {
             .change()
             .set(ImportJob::status, "failed")
             .set(ImportJob::error, Some(format!("chunk {n}: {label}")))
-            .update_all(db)
+            .update_all()
             .await
             .unwrap();
     }
-    let job = ImportJob::find(Id::new(2), db).await.unwrap();
+    let job = ImportJob::find(Id::new(2)).await.unwrap();
     json!({"status": job.status, "cursor": job.cursor, "imported_rows": job.imported_rows, "error": job.error})
 }
 
@@ -1710,12 +1726,12 @@ async fn a42(db: &Db) -> Value {
                 .set(Visit::pageviews, 0)
                 .set(Visit::events_count, 0)
                 .set(Visit::revenue, Decimal::ZERO)
-                .create(tx)
+                .create()
                 .await?;
             let (mut inserted, mut errors) = (0i64, Vec::new());
             for i in 0..5usize {
                 let r = tx
-                    .transaction(async |sp| {
+                    .transaction(async |_sp| {
                         let value_int = if i == 2 {
                             i64::try_from(1i128 << 63)
                         } else {
@@ -1742,7 +1758,7 @@ async fn a42(db: &Db) -> Value {
                             .set(Event::value_int, Some(value_int))
                             .set(Event::scroll_depth, Some(scroll))
                             .set(Event::is_bot, false)
-                            .create(sp)
+                            .create()
                             .await?;
                         Ok::<_, ImportErr>(())
                     })
@@ -1759,7 +1775,7 @@ async fn a42(db: &Db) -> Value {
                 .change()
                 .set(Visit::events_count, inserted as i32)
                 .set(Visit::pageviews, inserted as i32)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Ok::<_, E>((inserted, errors))
         })
@@ -1780,7 +1796,7 @@ async fn a31(db: &Db) -> Value {
         revenue: Option<Decimal>,
     }
     let out = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let end = now();
             // per visitor: the open visit its next event may join, and that visit's last event
             let mut open: std::collections::BTreeMap<i64, Option<(Id<Visit>, Timestamp)>> =
@@ -1788,13 +1804,13 @@ async fn a31(db: &Db) -> Value {
             for v in 1..=3i64 {
                 let latest = Visit::filter(Visit::visitor_id.eq(Id::<Visitor>::new(v)))
                     .order((Visit::started_at.desc(), Visit::id.desc()))
-                    .first(tx)
+                    .first()
                     .await?;
                 let state = match latest {
                     Some(visit) if visit.ended_at.is_none() => {
                         let last: Option<Timestamp> = Event::filter(Event::visit_id.eq(visit.id))
                             .select(max(Event::occurred_at))
-                            .first(tx)
+                            .first()
                             .await?
                             .flatten();
                         last.map(|t| (visit.id, t))
@@ -1825,7 +1841,7 @@ async fn a31(db: &Db) -> Value {
                         .set(Visit::pageviews, 0)
                         .set(Visit::events_count, 0)
                         .set(Visit::revenue, Decimal::ZERO)
-                        .create(tx)
+                        .create()
                         .await?;
                     *new_visits.entry(visitor).or_default() += 1;
                     v.id
@@ -1862,7 +1878,7 @@ async fn a31(db: &Db) -> Value {
                             .set(Event::is_bot, false)
                     })
                     .collect();
-                inserted += Event::insert_all(rows).run(tx).await?;
+                inserted += Event::insert_all(rows).run().await?;
             }
             // visit counters, revenue: SQL increments per touched visit
             let mut per_visit: std::collections::BTreeMap<i64, (i32, i32, Decimal)> =
@@ -1879,7 +1895,7 @@ async fn a31(db: &Db) -> Value {
                     .set(Visit::pageviews, Visit::pageviews + *pv)
                     .set(Visit::events_count, Visit::events_count + *n)
                     .set(Visit::revenue, Visit::revenue + *rev)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
             }
             for v in 1..=3i64 {
@@ -1896,7 +1912,7 @@ async fn a31(db: &Db) -> Value {
                         Visitor::visits_count + new_visits.get(&v).copied().unwrap_or(0),
                     )
                     .set(Visitor::last_seen_at, latest)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
             }
             Ok::<_, E>(json!({
@@ -1927,17 +1943,17 @@ async fn a48(db: &Db) -> Value {
                 .order(Event::occurred_on)
                 .group(Event::occurred_on)
                 .select(Event::occurred_on)
-                .all(tx)
+                .all()
                 .await?;
             let visitors = chosen()
                 .change()
                 .set(Visitor::device, "bot")
-                .update_all(tx)
+                .update_all()
                 .await?;
             let events = theirs()
                 .change()
                 .set(Event::is_bot, true)
-                .update_all(tx)
+                .update_all()
                 .await?;
             for d in &days {
                 rebuild_day(tx, *d).await?;
@@ -1958,7 +1974,7 @@ async fn a49(db: &Db) -> Value {
                 .filter(Event::occurred_on.lt(day_of("2025-01-01")))
                 .order(Event::id)
                 .limit(4)
-                .all(tx)
+                .all()
                 .await?;
             for e in &originals {
                 Event::new()
@@ -1972,7 +1988,7 @@ async fn a49(db: &Db) -> Value {
                     .set(Event::path, e.path.clone())
                     .set(Event::device, e.device.clone())
                     .set(Event::is_bot, false)
-                    .create(tx)
+                    .create()
                     .await?;
                 // the retrying client also counted the duplicate on its visit
                 Visit::filter(Visit::id.eq(e.visit_id))
@@ -1982,7 +1998,7 @@ async fn a49(db: &Db) -> Value {
                         Visit::pageviews,
                         Visit::pageviews + i32::from(e.name == "pageview"),
                     )
-                    .update_all(tx)
+                    .update_all()
                     .await?;
             }
             let ranked = Query::<DupRow>::derived(
@@ -2008,26 +2024,26 @@ async fn a49(db: &Db) -> Value {
                 .filter(DupRow::rn.gt(1))
                 .order(DupRow::event_id)
                 .select((DupRow::event_id, DupRow::visit_id, DupRow::occurred_on))
-                .all(tx)
+                .all()
                 .await?;
             let deleted =
                 Event::filter(Event::id.in_list(dups.iter().map(|d| d.0).collect::<Vec<_>>()))
-                    .delete_all(tx)
+                    .delete_all()
                     .await?;
             let visits: std::collections::BTreeSet<i64> = dups.iter().map(|d| *d.1.get()).collect();
             for v in &visits {
                 let events_count = Event::filter(Event::visit_id.eq(Id::new(*v)))
-                    .count(tx)
+                    .count()
                     .await? as i32;
                 let pageviews = Event::filter(Event::visit_id.eq(Id::new(*v)))
                     .filter(Event::name.eq("pageview"))
-                    .count(tx)
+                    .count()
                     .await? as i32;
                 Visit::filter(Visit::id.eq(Id::new(*v)))
                     .change()
                     .set(Visit::events_count, events_count)
                     .set(Visit::pageviews, pageviews)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
             }
             let days: std::collections::BTreeSet<Date> = dups

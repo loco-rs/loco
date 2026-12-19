@@ -1086,14 +1086,43 @@ async fn update_attribute_with_one_updated(keys: [&str; 2]) {
     check(keys[1], &updated.reload().on(&tx).await.map(|t| t.title));
 }
 
+/// `assert_not t.changed?` / `t.title_changed?` / `assert_nil t.title_change` after
+/// `update_attribute`: the stored row has nothing pending.
+async fn update_attribute_is_clean(keys: [&str; 3]) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let updated = first_topic(&tx)
+        .await
+        .unwrap()
+        .change()
+        .set(Topic::title, "super_title")
+        .update()
+        .on(&tx)
+        .await
+        .unwrap();
+    let pending = updated.change();
+    check(keys[0], &pending.has_changes_to_save());
+    check(keys[1], &pending.will_save_change_to(Topic::title));
+    check(
+        keys[2],
+        &pending
+            .changes()
+            .into_iter()
+            .find(|c| c.column().name() == "title")
+            .map(|c| c.now(Topic::title)),
+    );
+}
+
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated() {
     update_attribute_with_one_updated(["L1071", "L1077"]).await;
+    update_attribute_is_clean(["L1072", "L1073", "L1074"]).await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated_2() {
     update_attribute_with_one_updated(["L1114", "L1120"]).await;
+    update_attribute_is_clean(["L1115", "L1116", "L1117"]).await;
 }
 
 #[tokio::test]

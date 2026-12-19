@@ -55,12 +55,12 @@ Tenant resolution and permissions remain application policy. A resolver might us
 ```rust
 let documents = Document::query()
     .in_tenant(tenant_id)
-    .all(&ctx.db)
+    .all()
     .await?;
 
 let document = Document::query()
     .in_tenant(tenant_id)
-    .find(Id::new(document_id), &ctx.db)
+    .find(Id::new(document_id))
     .await?;
 ```
 
@@ -73,7 +73,7 @@ Create through a scoped query, the way Rails' `where(..).create` works. The quer
 ```rust
 let document = Document::query()
     .in_tenant(tenant_id)
-    .create(Document::new().set(Document::title, params.title), &ctx.db)
+    .create(Document::new().set(Document::title, params.title))
     .await?;
 ```
 
@@ -81,19 +81,19 @@ A value you set explicitly on the new row wins over the scope, so never copy a t
 
 ## 6. Scope updates and deletes
 
-Use scoped bulk writes when changing or deleting an existing tenant-owned row. Loading a row and calling `.change()...update(db)` or `.destroy(db)` on it scopes only by its primary key, which is safe only if the row was loaded through `in_tenant`.
+Use scoped bulk writes when changing or deleting an existing tenant-owned row. Loading a row and calling `.change()...update()` or `.destroy()` on it scopes only by its primary key, which is safe only if the row was loaded through `in_tenant`.
 
 ```rust
 let updated = Document::filter(Document::id.eq(Id::new(document_id)))
     .in_tenant(tenant_id)
     .change()
     .set(Document::title, params.title)
-    .update_all(&ctx.db)
+    .update_all()
     .await?;
 
 let deleted = Document::filter(Document::id.eq(Id::new(document_id)))
     .in_tenant(tenant_id)
-    .delete_all(&ctx.db)
+    .delete_all()
     .await?;
 ```
 
