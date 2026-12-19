@@ -1,0 +1,865 @@
+diff --git a/loco-orm/src/driver/postgres.rs b/loco-orm/src/driver/postgres.rs
+index 45bf7924..b0763b3d 100644
+--- a/loco-orm/src/driver/postgres.rs
++++ b/loco-orm/src/driver/postgres.rs
+@@ -359,12 +359,12 @@ fn warn_unknown_oids(row: &PgRow) {
+ pub struct TypeCache(std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>);
+ 
+ impl TypeCache {
++    fn map(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, ColumnTypes>> {
++        self.0.lock().unwrap_or_else(|p| p.into_inner())
++    }
++
+     fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
+-        self.0
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .get(table)
+-            .cloned()
++        self.map().get(table).cloned()
+     }
+ 
+     fn put(
+@@ -373,22 +373,16 @@ impl TypeCache {
+         types: Vec<(String, String)>,
+     ) -> std::sync::Arc<Vec<(String, String)>> {
+         let types = std::sync::Arc::new(types);
+-        self.0
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .insert(table.to_owned(), types.clone());
++        self.map().insert(table.to_owned(), types.clone());
+         types
+     }
+ 
+     fn forget(&self, table: &str) {
+-        self.0
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .remove(table);
++        self.map().remove(table);
+     }
+ 
+     pub(crate) fn clear(&self) {
+-        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
++        self.map().clear();
+     }
+ }
+ 
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index d78f1300..62a2ede0 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -546,19 +546,12 @@ pub(super) fn get_key(row: &SRow, index: usize) -> Result<Option<Bind>> {
+     let Some(name) = row.kind_at(index)? else {
+         return Ok(None);
+     };
++    let null = || fail(index, "a key column read as NULL");
+     Ok(Some(match &*name {
+-        "TEXT" => Bind::Text(
+-            get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+-        ),
+-        "REAL" | "FLOAT" | "DOUBLE" => {
+-            Bind::F64(get_f64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+-        }
+-        "BLOB" => Bind::Bytes(
+-            get_bytes(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+-        ),
+-        _ => {
+-            Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+-        }
++        "TEXT" => Bind::Text(get_string(row, index)?.ok_or_else(null)?),
++        "REAL" | "FLOAT" | "DOUBLE" => Bind::F64(get_f64(row, index)?.ok_or_else(null)?),
++        "BLOB" => Bind::Bytes(get_bytes(row, index)?.ok_or_else(null)?),
++        _ => Bind::I64(get_i64(row, index)?.ok_or_else(null)?),
+     }))
+ }
+ 
+@@ -566,22 +559,19 @@ pub(super) fn get_bool(row: &SRow, index: usize) -> Result<Option<bool>> {
+     Ok(get_i64(row, index)?.map(|v| v != 0))
+ }
+ 
++/// An integer cell narrowed to `T` (`name`), or a decode error when it does not fit.
++fn narrow<T: TryFrom<i64>>(row: &SRow, index: usize, name: &str) -> Result<Option<T>> {
++    (get_i64(row, index)?)
++        .map(|v| T::try_from(v).map_err(|_| fail(index, format!("{v} does not fit {name}"))))
++        .transpose()
++}
++
+ pub(super) fn get_i16(row: &SRow, index: usize) -> Result<Option<i16>> {
+-    match get_i64(row, index)? {
+-        None => Ok(None),
+-        Some(v) => i16::try_from(v)
+-            .map(Some)
+-            .map_err(|_| fail(index, format!("{v} does not fit i16"))),
+-    }
++    narrow(row, index, "i16")
+ }
+ 
+ pub(super) fn get_i32(row: &SRow, index: usize) -> Result<Option<i32>> {
+-    match get_i64(row, index)? {
+-        None => Ok(None),
+-        Some(v) => i32::try_from(v)
+-            .map(Some)
+-            .map_err(|_| fail(index, format!("{v} does not fit i32"))),
+-    }
++    narrow(row, index, "i32")
+ }
+ 
+ pub(super) fn get_f64(row: &SRow, index: usize) -> Result<Option<f64>> {
+@@ -726,19 +716,27 @@ pub(super) fn get_timestamp(row: &SRow, index: usize, local: bool) -> Result<Opt
+ }
+ 
+ pub(super) fn get_naive_datetime(row: &SRow, index: usize) -> Result<Option<NaiveDateTime>> {
+-    match text_ref(row, index)? {
+-        None => Ok(None),
+-        Some(value) => Ok(Some(parse_naive(index, &value)?)),
+-    }
++    (text_ref(row, index)?)
++        .map(|value| parse_naive(index, &value))
++        .transpose()
++}
++
++/// A text cell run through `parse`; its `Err` text becomes the decode error.
++fn parsed<T>(
++    row: &SRow,
++    index: usize,
++    parse: impl FnOnce(&str) -> std::result::Result<T, String>,
++) -> Result<Option<T>> {
++    (text_ref(row, index)?)
++        .map(|value| parse(&value).map_err(|message| fail(index, message)))
++        .transpose()
+ }
+ 
+ pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
+-    match text(row, index)? {
+-        None => Ok(None),
+-        Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
+-            .map(Some)
+-            .map_err(|e| fail(index, format!("`{value}` is not a date: {e}"))),
+-    }
++    parsed(row, index, |value| {
++        Date::parse_from_str(value, DATE_FORMAT)
++            .map_err(|e| format!("`{value}` is not a date: {e}"))
++    })
+ }
+ 
+ /// SQLite has no array type (SPEC §13).
+@@ -775,25 +773,20 @@ pub(super) const fn get_array_dims(
+ }
+ 
+ pub(super) fn get_time(row: &SRow, index: usize) -> Result<Option<Time>> {
+-    match text(row, index)? {
+-        None => Ok(None),
+-        // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
+-        Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
++    // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
++    parsed(row, index, |value| {
++        Time::parse_from_str(value, "%H:%M:%S%.f")
+             .or_else(|_| {
+-                NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time())
++                NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time())
+             })
+-            .map(Some)
+-            .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
+-    }
++            .map_err(|e| format!("`{value}` is not a time: {e}"))
++    })
+ }
+ 
+ pub(super) fn get_uuid(row: &SRow, index: usize) -> Result<Option<Uuid>> {
+-    match text(row, index)? {
+-        None => Ok(None),
+-        Some(value) => Uuid::parse_str(&value)
+-            .map(Some)
+-            .map_err(|e| fail(index, format!("`{value}` is not a UUID: {e}"))),
+-    }
++    parsed(row, index, |value| {
++        Uuid::parse_str(value).map_err(|e| format!("`{value}` is not a UUID: {e}"))
++    })
+ }
+ 
+ /// A decimal SQLite compares correctly against a numeric expression such as `SUM(..)`: bound as
+@@ -848,13 +841,11 @@ pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
+                 .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
+         }
+     }
+-    match text(row, index)? {
+-        None => Ok(None),
+-        Some(value) => Decimal::from_str(&value)
+-            .or_else(|_| Decimal::from_scientific(&value))
+-            .map(Some)
+-            .map_err(|e| fail(index, format!("`{value}` is not a decimal: {e}"))),
+-    }
++    parsed(row, index, |value| {
++        Decimal::from_str(value)
++            .or_else(|_| Decimal::from_scientific(value))
++            .map_err(|e| format!("`{value}` is not a decimal: {e}"))
++    })
+ }
+ 
+ pub(super) fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
+@@ -865,12 +856,9 @@ pub(super) fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
+ }
+ 
+ pub(super) fn get_json(row: &SRow, index: usize) -> Result<Option<serde_json::Value>> {
+-    match text(row, index)? {
+-        None => Ok(None),
+-        Some(value) => serde_json::from_str(&value)
+-            .map(Some)
+-            .map_err(|e| fail(index, format!("stored text is not JSON: {e}"))),
+-    }
++    parsed(row, index, |value| {
++        serde_json::from_str(value).map_err(|e| format!("stored text is not JSON: {e}"))
++    })
+ }
+ 
+ #[cfg(test)]
+diff --git a/loco-orm/src/write/assoc.rs b/loco-orm/src/write/assoc.rs
+index 85761ff7..1b054029 100644
+--- a/loco-orm/src/write/assoc.rs
++++ b/loco-orm/src/write/assoc.rs
+@@ -9,6 +9,7 @@
+ use std::collections::HashSet;
+ use std::marker::PhantomData;
+ 
++use super::graph::{self, Member, NewValues};
+ use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
+ use crate::ast::{BinOp, DeleteAst, Node, SelectAst};
+ use crate::error::{Error, Op, Result};
+@@ -102,7 +103,7 @@ impl<M: Model> Built<M> {
+     /// record from `new`); `None` when the shape gives none, or NULL.
+     #[must_use]
+     pub fn get<C: crate::model::Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+-        super::graph::NewValues::<M>::of(&self.values).get(column)
++        NewValues::<M>::of(&self.values).get(column)
+     }
+ 
+     /// The value the unsaved row reads for the column, as Rails reads an attribute of a record
+@@ -367,7 +368,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
+         }
+         moved |= old != new;
+         sets.push((*t, Node::Bind(new)));
+-        let condition = Node::column(table, t).binary(BinOp::Eq, Node::Bind(old));
++        let condition = col_eq(table, t, old);
+         filter = Some(match filter {
+             Some(previous) => previous.and(condition),
+             None => condition,
+@@ -379,8 +380,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
+     if let Some((extra_table, column, stored)) = hop.extra
+         && extra_table == table
+     {
+-        let kind = Node::column(table, column)
+-            .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())));
++        let kind = col_eq(table, column, Bind::Text(stored.to_owned()));
+         filter = filter.map(|f| f.and(kind));
+     }
+     if let Some(scope) = hop.scope.filter.clone() {
+@@ -422,6 +422,23 @@ pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
+     )
+ }
+ 
++/// `table.column = bind`.
++fn col_eq(table: &'static str, column: &'static str, bind: Bind) -> Node {
++    Node::column(table, column).binary(BinOp::Eq, Node::Bind(bind))
++}
++
++/// A create shape for `R`'s target with the owner's `key` linked in; nothing is written.
++fn build_linked<R: Owns, N: PartialRow<R::Target>>(new: N, key: &R::Key) -> Built<R::Target>
++where
++    R::Target: Keyed + Writable,
++{
++    let mut values = new.__partial();
++    values.extend(link_values::<R>(&one_hop::<R>(), key));
++    let values = with_scope_defaults::<R>(values);
++    run_after_build::<R::Target>(&values);
++    Built::new(values)
++}
++
+ /// Run `body` inside a transaction when `db` is a pool, else on `db` itself (D87).
+ macro_rules! in_tx {
+     ($db:expr, $body:expr ; $($arg:expr),*) => {
+@@ -778,11 +795,7 @@ where
+ 
+     /// A create shape with this owner's key set (`post.comments.build`); nothing is written.
+     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
+-        let mut values = new.__partial();
+-        values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
+-        let values = with_scope_defaults::<R>(values);
+-        run_after_build::<R::Target>(&values);
+-        Built::new(values)
++        build_linked::<R, N>(new, &self.key())
+     }
+ 
+     /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
+@@ -791,7 +804,7 @@ where
+         let built = self.build(new);
+         let mut values = built.values.clone();
+         super::scope_defaults::<R::Target>(&mut values);
+-        super::graph::added_new::<R>(self.owner, &values)?;
++        graph::added_new::<R>(self.owner, &values)?;
+         Ok(built)
+     }
+ 
+@@ -811,13 +824,10 @@ where
+         {
+             let mut values = built.values;
+             super::scope_defaults::<R::Target>(&mut values);
+-            super::graph::before_add::<R>(
+-                owner,
+-                super::graph::Member::New(super::graph::NewValues::of(&values)),
+-            )?;
++            graph::before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
+             let made = insert_in::<R::Target, E>(values, db).await?;
+             move_owner_counter::<R, E>(owner, 1, db).await?;
+-            super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
++            graph::after_add::<R>(owner, Member::Stored(&made))?;
+             Ok(made)
+         }
+         let built = self.build(new);
+@@ -882,9 +892,9 @@ where
+             R::Target: Keyed + Writable,
+             E: Executor,
+         {
+-            super::graph::before_add::<R>(owner, super::graph::Member::Stored(child))?;
++            graph::before_add::<R>(owner, Member::Stored(child))?;
+             let saved = write_columns(child, sets, false, db).await?;
+-            super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
++            graph::after_add::<R>(owner, Member::Stored(&saved))?;
+             Ok(saved)
+         }
+         in_tx!(db, run::<R, _>; self.owner, child, sets)
+@@ -930,13 +940,13 @@ where
+             {
+                 let found = members::<R, E>(key, Some(keys), db).await?;
+                 for child in &found {
+-                    super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
++                    graph::before_remove::<R>(owner, Member::Stored(child))?;
+                 }
+                 let mut ast = related_query::<R>(key).into_ast();
+                 ast.and_filter(crate::model::keys_filter::<R::Target>(keys.iter()));
+                 let deleted = crate::write::delete_matching::<R::Target, E>(ast, db).await?;
+                 for child in &found {
+-                    super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
++                    graph::after_remove::<R>(owner, Member::Stored(child))?;
+                 }
+                 Ok(deleted)
+             }
+@@ -1131,9 +1141,9 @@ where
+             for child in children {
+                 if !current.iter().any(|c| c.key() == child.key()) {
+                     let sets = link_values::<R>(hop, key);
+-                    super::graph::before_add::<R>(owner, super::graph::Member::Stored(child))?;
++                    graph::before_add::<R>(owner, Member::Stored(child))?;
+                     let saved = write_columns::<R::Target, E>(child, sets, false, db).await?;
+-                    super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
++                    graph::after_add::<R>(owner, Member::Stored(&saved))?;
+                     added += 1;
+                 }
+             }
+@@ -1156,10 +1166,7 @@ where
+             for built in fresh {
+                 let mut values = built.values.clone();
+                 super::scope_defaults::<R::Target>(&mut values);
+-                super::graph::before_add::<R>(
+-                    owner,
+-                    super::graph::Member::New(super::graph::NewValues::of(&values)),
+-                )?;
++                graph::before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
+                 let made = match insert_in::<R::Target, E>(values, db).await {
+                     Err(Error::Validation(_) | Error::Aborted { .. }) => {
+                         return Err(Error::ReplaceNotSaved {
+@@ -1169,7 +1176,7 @@ where
+                     other => other?,
+                 };
+                 move_owner_counter::<R, E>(owner, 1, db).await?;
+-                super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
++                graph::after_add::<R>(owner, Member::Stored(&made))?;
+                 wanted.push(made.key());
+                 added += 1;
+             }
+@@ -1255,7 +1262,7 @@ where
+     E: Executor,
+ {
+     for child in found {
+-        super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
++        graph::before_remove::<R>(owner, Member::Stored(child))?;
+     }
+     let hop = one_hop::<R>();
+     for child in found {
+@@ -1279,7 +1286,7 @@ where
+         }
+     }
+     for child in found {
+-        super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
++        graph::after_remove::<R>(owner, Member::Stored(child))?;
+     }
+     Ok(())
+ }
+@@ -1326,11 +1333,7 @@ where
+     /// A create shape with this owner's key set (`build_account`); nothing is written and
+     /// the current target stays.
+     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
+-        let mut values = new.__partial();
+-        values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
+-        let values = with_scope_defaults::<R>(values);
+-        run_after_build::<R::Target>(&values);
+-        Built::new(values)
++        build_linked::<R, N>(new, &self.key())
+     }
+ 
+     /// [`build`](Self::build) that reports the use of a deprecated association (`build_account`
+@@ -1768,13 +1771,7 @@ where
+         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+         let hop = one_hop::<R>();
+         let sets = linked_sets::<R>(&hop, target);
+-        match db.__pool() {
+-            Some(pool) => {
+-                pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
+-                    .await
+-            }
+-            None => write_columns(self.owner, sets, false, db).await,
+-        }
++        in_tx!(db, write_columns; self.owner, sets, false)
+     }
+ 
+     /// [`set`](Self::set), and the result also says what the write changed (Rails
+@@ -1853,13 +1850,7 @@ where
+             .filter(|c| !hop.is_composite() || !<R::Source as Keyed>::KEY_COLUMNS.contains(c))
+             .map(|c| (c, null_bind::<R::Source>(c)))
+             .collect::<Vec<_>>();
+-        match db.__pool() {
+-            Some(pool) => {
+-                pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
+-                    .await
+-            }
+-            None => write_columns(self.owner, sets, false, db).await,
+-        }
++        in_tx!(db, write_columns; self.owner, sets, false)
+     }
+ }
+ 
+@@ -1955,10 +1946,7 @@ where
+     let mut ast = crate::query::Query::<R::Join>::new().into_ast();
+     ast.and_filter(to_join.to_eq(to_join.to_table, owner.to_bind()));
+     if let Some((table, column, stored)) = to_join.extra {
+-        ast.and_filter(
+-            Node::column(table, column)
+-                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+-        );
++        ast.and_filter(col_eq(table, column, Bind::Text(stored.to_owned())));
+     }
+     if let Some(target) = target {
+         ast.and_filter(to_target.source_eq(to_join.to_table, target));
+@@ -1967,10 +1955,7 @@ where
+     if let Some((table, column, stored)) = to_target.extra
+         && table == to_join.to_table
+     {
+-        ast.and_filter(
+-            Node::column(table, column)
+-                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+-        );
++        ast.and_filter(col_eq(table, column, Bind::Text(stored.to_owned())));
+     }
+     // Rails reads the through link with its scope (`has_one :current_membership` is
+     // `type = 1`): a writer only touches the join rows the link itself reaches.
+@@ -2125,7 +2110,7 @@ where
+     /// `after_add` callbacks run on it as a new record; nothing is written (D460).
+     pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
+         let values = new.__partial();
+-        super::graph::added_new::<R>(self.owner, &values)?;
++        graph::added_new::<R>(self.owner, &values)?;
+         Ok(Built::new(values))
+     }
+ 
+@@ -2133,7 +2118,7 @@ where
+     /// an unsaved member): the relation's `before_remove` / `after_remove` run on it as a new
+     /// record; nothing is written (D460).
+     pub fn discard_built(&self, built: &Built<R::Target>) -> Result<()> {
+-        super::graph::removed_new::<R>(self.owner, built.values())
++        graph::removed_new::<R>(self.owner, built.values())
+     }
+ 
+     /// Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
+@@ -2157,10 +2142,7 @@ where
+             R::Target: Keyed + Writable,
+             E: Executor,
+         {
+-            super::graph::before_add::<R>(
+-                owner_row,
+-                super::graph::Member::New(super::graph::NewValues::of(&values)),
+-            )?;
++            graph::before_add::<R>(owner_row, Member::New(NewValues::of(&values)))?;
+             let target = insert_in::<R::Target, E>(values, db).await?;
+             let join = join_values::<R>(
+                 &hops.0,
+@@ -2168,16 +2150,10 @@ where
+                 owner,
+                 join_target_bind::<R>(&hops.1, &target)?,
+             );
+-            super::graph::before_add::<R::JoinRel>(
+-                owner_row,
+-                super::graph::Member::New(super::graph::NewValues::of(&join)),
+-            )?;
++            graph::before_add::<R::JoinRel>(owner_row, Member::New(NewValues::of(&join)))?;
+             insert_in::<R::Join, E>(join.clone(), db).await?;
+-            super::graph::after_add::<R::JoinRel>(
+-                owner_row,
+-                super::graph::Member::New(super::graph::NewValues::of(&join)),
+-            )?;
+-            super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
++            graph::after_add::<R::JoinRel>(owner_row, Member::New(NewValues::of(&join)))?;
++            graph::after_add::<R>(owner_row, Member::Stored(&target))?;
+             Ok(target)
+         }
+         let hops = (to_join, to_target);
+@@ -2230,18 +2206,12 @@ where
+             R::Target: Keyed + Writable,
+             E: Executor,
+         {
+-            super::graph::before_add::<R>(owner, super::graph::Member::Stored(target))?;
++            graph::before_add::<R>(owner, Member::Stored(target))?;
+             super::scope_defaults::<R::Join>(&mut values);
+-            super::graph::before_add::<R::JoinRel>(
+-                owner,
+-                super::graph::Member::New(super::graph::NewValues::of(&values)),
+-            )?;
++            graph::before_add::<R::JoinRel>(owner, Member::New(NewValues::of(&values)))?;
+             let joined = insert_in::<R::Join, E>(values.clone(), db).await?;
+-            super::graph::after_add::<R::JoinRel>(
+-                owner,
+-                super::graph::Member::New(super::graph::NewValues::of(&values)),
+-            )?;
+-            super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))?;
++            graph::after_add::<R::JoinRel>(owner, Member::New(NewValues::of(&values)))?;
++            graph::after_add::<R>(owner, Member::Stored(target))?;
+             Ok(joined)
+         }
+         if R::AFTER_ADD.is_empty() && <R::JoinRel as Relation>::AFTER_ADD.is_empty() {
+@@ -2293,10 +2263,7 @@ where
+             R::Target: Keyed + Writable,
+             E: Executor,
+         {
+-            super::graph::before_add::<R>(
+-                owner_row,
+-                super::graph::Member::New(super::graph::NewValues::of(&values)),
+-            )?;
++            graph::before_add::<R>(owner_row, Member::New(NewValues::of(&values)))?;
+             let target = insert_in::<R::Target, E>(values, db).await?;
+             extend_missing(
+                 &mut join,
+@@ -2308,7 +2275,7 @@ where
+                 ),
+             );
+             insert_in::<R::Join, E>(join, db).await?;
+-            super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
++            graph::after_add::<R>(owner_row, Member::Stored(&target))?;
+             Ok(target)
+         }
+         let hops = (to_join, to_target);
+@@ -2406,12 +2373,12 @@ where
+                 Vec::new()
+             };
+             for gone in &leaving {
+-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
++                graph::before_remove::<R>(owner_row, Member::Stored(gone))?;
+             }
+             remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, how, db).await?;
+             move_counter::<R, E>(counted, rows.len(), how, db).await?;
+             for gone in &leaving {
+-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
++                graph::after_remove::<R>(owner_row, Member::Stored(gone))?;
+             }
+             Ok(rows.len() as u64)
+         }
+@@ -2511,18 +2478,12 @@ where
+                         .iter()
+                         .find(|t| join_target_bind::<R>(&hops.1, t).is_ok_and(|b| b == bind));
+                     if let Some(target) = member {
+-                        super::graph::before_add::<R>(
+-                            owner_row,
+-                            super::graph::Member::Stored(target),
+-                        )?;
++                        graph::before_add::<R>(owner_row, Member::Stored(target))?;
+                     }
+                     let join = join_values::<R>(&hops.0, &hops.1, owner, bind);
+                     insert_in::<R::Join, E>(join, db).await?;
+                     if let Some(target) = member {
+-                        super::graph::after_add::<R>(
+-                            owner_row,
+-                            super::graph::Member::Stored(target),
+-                        )?;
++                        graph::after_add::<R>(owner_row, Member::Stored(target))?;
+                     }
+                     added += 1;
+                 }
+@@ -2551,7 +2512,7 @@ where
+             let (have, leaving) = split_links::<R>(current, &wanted, &hops.1);
+             let gone = leaving_targets::<R, E>(&hops.1, &leaving, db).await?;
+             for target in &gone {
+-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::before_remove::<R>(owner_row, Member::Stored(target))?;
+             }
+             remove_join_rows::<R::Join, E>(
+                 &leaving,
+@@ -2563,7 +2524,7 @@ where
+             .await?;
+             move_counter::<R, E>(counted, leaving.len(), <R as ThroughJoin>::DEPENDENT, db).await?;
+             for target in &gone {
+-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::after_remove::<R>(owner_row, Member::Stored(target))?;
+             }
+             link_missing::<R, E>(owner_row, hops, owner, targets, wanted, &have, db).await
+         }
+@@ -3445,9 +3406,7 @@ pub fn habtm_keys_ast(hops: &(Hop, Hop), owner: &Bind) -> crate::ast::SelectAst
+         hops.0.to_table,
+         vec![Node::column(hops.0.to_table, hops.1.from_col)],
+     );
+-    ast.and_filter(
+-        Node::column(hops.0.to_table, hops.0.to_col).binary(BinOp::Eq, Node::Bind(owner.clone())),
+-    );
++    ast.and_filter(col_eq(hops.0.to_table, hops.0.to_col, owner.clone()));
+     ast
+ }
+ 
+@@ -3468,10 +3427,7 @@ where
+     let owner = owner.to_bind();
+     if !fresh {
+         let mut ast = habtm_keys_ast(&hops, &owner);
+-        ast.and_filter(
+-            Node::column(hops.0.to_table, hops.1.from_col)
+-                .binary(BinOp::Eq, Node::Bind(target.clone())),
+-        );
++        ast.and_filter(col_eq(hops.0.to_table, hops.1.from_col, target.clone()));
+         ast.limit = Some(1);
+         if !db
+             .__fetch(crate::render::select(&ast, db.dialect())?)
+@@ -3503,8 +3459,7 @@ pub(super) async fn habtm_unlink<E: Executor>(
+     targets: Option<Vec<Bind>>,
+     db: &E,
+ ) -> Result<u64> {
+-    let mut filter =
+-        Node::column(hops.0.to_table, hops.0.to_col).binary(BinOp::Eq, Node::Bind(owner.clone()));
++    let mut filter = col_eq(hops.0.to_table, hops.0.to_col, owner.clone());
+     if let Some(targets) = targets {
+         if targets.is_empty() {
+             return Ok(0);
+@@ -3543,7 +3498,7 @@ where
+                 .scope_for_create()
+                 .into_values(),
+         );
+-        super::graph::added_new::<R>(self.owner, &values)?;
++        graph::added_new::<R>(self.owner, &values)?;
+         Ok(Built::new(values))
+     }
+ 
+@@ -3574,13 +3529,10 @@ where
+                 &mut values,
+                 related_query::<R>(key).scope_for_create().into_values(),
+             );
+-            super::graph::before_add::<R>(
+-                owner_row,
+-                super::graph::Member::New(super::graph::NewValues::of(&values)),
+-            )?;
++            graph::before_add::<R>(owner_row, Member::New(NewValues::of(&values)))?;
+             let target = insert_in::<R::Target, E>(values, db).await?;
+             habtm_link(hops, &key.to_bind(), vec![target.key().to_bind()], db).await?;
+-            super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
++            graph::after_add::<R>(owner_row, Member::Stored(&target))?;
+             Ok(target)
+         }
+         let key = self.key();
+@@ -3614,7 +3566,7 @@ where
+             E: Executor,
+         {
+             for target in targets {
+-                super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::before_add::<R>(owner_row, Member::Stored(target))?;
+             }
+             habtm_link(
+                 hops,
+@@ -3624,7 +3576,7 @@ where
+             )
+             .await?;
+             for target in targets {
+-                super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::after_add::<R>(owner_row, Member::Stored(target))?;
+             }
+             Ok(())
+         }
+@@ -3663,7 +3615,7 @@ where
+             E: Executor,
+         {
+             for target in targets {
+-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::before_remove::<R>(owner_row, Member::Stored(target))?;
+             }
+             let n = habtm_unlink(
+                 hops,
+@@ -3673,7 +3625,7 @@ where
+             )
+             .await?;
+             for target in targets {
+-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::after_remove::<R>(owner_row, Member::Stored(target))?;
+             }
+             Ok(n)
+         }
+@@ -3800,20 +3752,20 @@ where
+                 .collect();
+             let gone = leaving_members::<R, E>(&current, &seen, db).await?;
+             for target in &gone {
+-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::before_remove::<R>(owner_row, Member::Stored(target))?;
+             }
+             habtm_unlink(hops, &owner, Some(leaving), db).await?;
+             for target in &gone {
+-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::after_remove::<R>(owner_row, Member::Stored(target))?;
+             }
+             let (added, joining) = missing_links::<R::Target>(targets, have);
+             let n = added.len() as u64;
+             for target in &joining {
+-                super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::before_add::<R>(owner_row, Member::Stored(target))?;
+             }
+             habtm_link(hops, &owner, added, db).await?;
+             for target in &joining {
+-                super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(target))?;
++                graph::after_add::<R>(owner_row, Member::Stored(target))?;
+             }
+             Ok(n)
+         }
+@@ -3858,38 +3810,48 @@ pub trait CollectionIds<R: Relation>: Send + Sync {
+         R::Target: Keyed;
+ }
+ 
+-macro_rules! collection_ids {
+-    ($($proxy:ident where { $($bound:tt)* })+) => {$(
+-        impl<R> CollectionIds<R> for $proxy<'_, R>
+-        where
+-            $($bound)*
+-        {
+-            fn __set_ids<E: Executor>(
+-                &self,
+-                ids: Vec<<R::Target as Keyed>::Key>,
+-                db: &E,
+-            ) -> impl std::future::Future<Output = Result<u64>> + Send {
+-                self.set_ids_in(ids, db)
+-            }
+-        }
+-    )+};
++impl<R> CollectionIds<R> for HasManyOf<'_, R>
++where
++    R: Owns,
++    R::Source: Keyed + Writable,
++    R::Target: Keyed + Writable,
++{
++    fn __set_ids<E: Executor>(
++        &self,
++        ids: Vec<<R::Target as Keyed>::Key>,
++        db: &E,
++    ) -> impl std::future::Future<Output = Result<u64>> + Send {
++        self.set_ids_in(ids, db)
++    }
+ }
+ 
+-collection_ids! {
+-    HasManyOf where {
+-        R: Owns,
+-        R::Source: Keyed + Writable,
+-        R::Target: Keyed + Writable,
+-    }
+-    ThroughManyOf where {
+-        R: ThroughJoin,
+-        R::Via: ThroughSource,
+-        R::Source: Keyed + Writable,
+-        R::Target: Keyed + Writable,
++impl<R> CollectionIds<R> for ThroughManyOf<'_, R>
++where
++    R: ThroughJoin,
++    R::Via: ThroughSource,
++    R::Source: Keyed + Writable,
++    R::Target: Keyed + Writable,
++{
++    fn __set_ids<E: Executor>(
++        &self,
++        ids: Vec<<R::Target as Keyed>::Key>,
++        db: &E,
++    ) -> impl std::future::Future<Output = Result<u64>> + Send {
++        self.set_ids_in(ids, db)
+     }
+-    HabtmOf where {
+-        R: crate::load::Habtm,
+-        R::Target: Keyed + Writable,
++}
++
++impl<R> CollectionIds<R> for HabtmOf<'_, R>
++where
++    R: crate::load::Habtm,
++    R::Target: Keyed + Writable,
++{
++    fn __set_ids<E: Executor>(
++        &self,
++        ids: Vec<<R::Target as Keyed>::Key>,
++        db: &E,
++    ) -> impl std::future::Future<Output = Result<u64>> + Send {
++        self.set_ids_in(ids, db)
+     }
+ }
+ 
+diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
+index b47be34a..d833a98a 100644
+--- a/loco-orm/src/write/graph.rs
++++ b/loco-orm/src/write/graph.rs
+@@ -39,6 +39,13 @@ use crate::load::{Many, OptionalOne, Relation};
+ use crate::model::{Column, Keyed};
+ use crate::types::{Bind, SqlType};
+ 
++/// The guard of `mutex`, taken as it is when a panic poisoned it.
++fn unpoisoned<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
++    mutex
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner)
++}
++
+ /// How a relation saves what is attached to it.
+ #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+ enum Mode {
+@@ -581,10 +588,7 @@ impl<T: Keyed + Writable> IntoChild<T, SharedMark> for Shared<T> {
+ 
+ impl<T: Keyed + Writable> Pending<T> for Shared<T> {
+     fn __validate(&self, errors: &mut ValidationErrors) {
+-        let state = self
+-            .state
+-            .lock()
+-            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        let state = unpoisoned(&self.state);
+         if let SharedState::Waiting(Some(graph)) = &*state {
+             graph.__validate(errors);
+         }
+@@ -599,10 +603,7 @@ impl<T: Keyed + Writable> Pending<T> for Shared<T> {
+     ) -> Result<Option<T>> {
+         // The state is taken out of the lock: nothing waits on it across a write.
+         let waiting = {
+-            let mut state = self
+-                .state
+-                .lock()
+-                .unwrap_or_else(std::sync::PoisonError::into_inner);
++            let mut state = unpoisoned(&self.state);
+             match &mut *state {
+                 SharedState::Saved(row) => return Ok(Some(row.clone())),
+                 SharedState::Waiting(graph) => graph.take(),
+@@ -613,11 +614,7 @@ impl<T: Keyed + Writable> Pending<T> for Shared<T> {
+         };
+         let row = graph.__persist(inject, mode_, skip, db).await?;
+         if let Some(row) = &row {
+-            *self
+-                .state
+-                .lock()
+-                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+-                SharedState::Saved(row.clone());
++            *unpoisoned(&self.state) = SharedState::Saved(row.clone());
+         }
+         Ok(row)
+     }
