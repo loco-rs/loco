@@ -577,6 +577,25 @@ impl<S: Scheme> Encrypted<S> {
     }
 }
 
+/// `Debug` (the plaintext is not printed: Rails' `filter_attributes` for encrypted columns) and
+/// `PartialEq` (by plaintext) of an encrypted column type over the scheme trait `$scheme`.
+macro_rules! filtered_impls {
+    ($name:ident, $scheme:ident) => {
+        impl<S: $scheme> std::fmt::Debug for $name<S> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(concat!(stringify!($name), "([FILTERED])"))
+            }
+        }
+
+        impl<S: $scheme> PartialEq for $name<S> {
+            fn eq(&self, other: &Self) -> bool {
+                self.0 == other.0
+            }
+        }
+    };
+}
+pub(crate) use filtered_impls;
+
 impl<S: Scheme> Clone for Encrypted<S> {
     fn clone(&self) -> Self {
         let mut c = Self::new(self.0.clone());
@@ -585,18 +604,7 @@ impl<S: Scheme> Clone for Encrypted<S> {
     }
 }
 
-impl<S: Scheme> std::fmt::Debug for Encrypted<S> {
-    /// The plaintext is not printed (Rails' `filter_attributes` for encrypted columns).
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Encrypted([FILTERED])")
-    }
-}
-
-impl<S: Scheme> PartialEq for Encrypted<S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+filtered_impls!(Encrypted, Scheme);
 
 /// A dumped record carries the ciphertext, never the plaintext (Rails `Marshal.dump` of a record
 /// keeps the encrypted attribute encrypted).
@@ -846,17 +854,7 @@ impl<S: Scheme> Clone for EncryptedBytes<S> {
     }
 }
 
-impl<S: Scheme> std::fmt::Debug for EncryptedBytes<S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("EncryptedBytes([FILTERED])")
-    }
-}
-
-impl<S: Scheme> PartialEq for EncryptedBytes<S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+filtered_impls!(EncryptedBytes, Scheme);
 
 impl<S: Scheme> SqlType for EncryptedBytes<S> {
     const LOGICAL: LogicalType = LogicalType::Bytes;
