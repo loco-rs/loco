@@ -5436,4 +5436,768 @@ mod tests {
         let row = updated_in_memory::<Span>(&record, &set("host", host.to_bind()), None);
         assert_eq!(row.map(|r| r.host), Some(host));
     }
+
+    #[model(table_name = "kill_plain_rows")]
+    pub struct KillPlain {
+        pub id: Id<KillPlain>,
+        pub note: String,
+        pub visits: i32,
+    }
+
+    fn kill_sets(columns: &[&'static str]) -> Vec<(&'static str, Node)> {
+        columns
+            .iter()
+            .map(|c| (*c, Node::Bind(Bind::I32(1))))
+            .collect()
+    }
+
+    fn kill_plain() -> KillPlain {
+        KillPlain {
+            id: Id::new(1),
+            note: "n".to_owned(),
+            visits: 2,
+        }
+    }
+
+    #[test]
+    fn kill_static_update_takes_exactly_the_text_columns() {
+        let sql = KillPlain::__static_sql().expect("a plain model has compile-time text");
+        let columns = sql.columns(StaticKind::Update);
+        assert_eq!(columns, ["note", "visits"]);
+        let record = kill_plain();
+        let fast = static_update::<KillPlain>(&record, &kill_sets(columns));
+        assert!(fast.is_some_and(|f| std::ptr::eq(f, sql)));
+        // fewer sets than columns: a prefix of the columns is not the text's shape
+        assert!(static_update::<KillPlain>(&record, &kill_sets(&columns[..1])).is_none());
+        // as many sets as columns, under other names
+        assert!(static_update::<KillPlain>(&record, &kill_sets(&["visits", "note"])).is_none());
+        assert!(static_update::<KillPlain>(&record, &kill_sets(&["note", "other"])).is_none());
+        // a bind the renderer casts is not sent from the text
+        let mut sets = kill_sets(columns);
+        sets[0].1 = Node::Bind(Bind::Array(crate::types::Element::Integer, Vec::new()));
+        assert!(static_update::<KillPlain>(&record, &sets).is_none());
+    }
+
+    #[test]
+    fn kill_static_update_refuses_a_lock_version_model() {
+        let sql = Ledger::__static_sql().expect("a lock-version model has compile-time text");
+        let columns = sql.columns(StaticKind::Update);
+        let sets = kill_sets(columns);
+        assert!(static_update::<Ledger>(&ledger(1, 2), &sets).is_none());
+    }
+
+    // ---- touch and counter statements, over SQLite --------------------------------------------
+
+    #[model(table_name = "kill_cats")]
+    pub struct KillCat {
+        pub id: Id<KillCat>,
+        pub name: String,
+        #[column(default)]
+        pub items_count: i32,
+        pub updated_at: Timestamp,
+        pub pinned_at: Option<Timestamp>,
+        #[lock_version]
+        pub lock_version: i32,
+    }
+
+    #[model(table_name = "kill_hooked", callbacks)]
+    pub struct KillHooked {
+        pub id: Id<KillHooked>,
+        pub name: String,
+        pub updated_at: Timestamp,
+    }
+
+    impl Callbacks for KillHooked {
+        fn callbacks(_chain: &mut Chain<Self>) {}
+    }
+
+    #[model(table_name = "kill_leaves")]
+    #[belongs_to(cat: KillCat, foreign_key = cat_id, touch)]
+    pub struct KillLeaf {
+        pub id: Id<KillLeaf>,
+        pub cat_id: Option<Id<KillCat>>,
+        pub updated_at: Timestamp,
+    }
+
+    #[model(table_name = "kill_bare")]
+    pub struct KillBare {
+        pub id: Id<KillBare>,
+        pub name: String,
+    }
+
+    /// An in-memory database with the `kill_*` tables, and a log of the statements it runs.
+    struct KillDb {
+        db: Db,
+        seen: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    }
+
+    impl KillDb {
+        async fn new() -> Result<Self> {
+            let db = Db::connect("sqlite::memory:").await?;
+            for ddl in [
+                "CREATE TABLE kill_cats (id INTEGER PRIMARY KEY, name TEXT NOT NULL, \
+                 items_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, \
+                 pinned_at TEXT, lock_version INTEGER NOT NULL DEFAULT 0)",
+                "CREATE TABLE kill_hooked (id INTEGER PRIMARY KEY, name TEXT NOT NULL, \
+                 updated_at TEXT NOT NULL)",
+                "CREATE TABLE kill_leaves (id INTEGER PRIMARY KEY, cat_id INTEGER, \
+                 updated_at TEXT NOT NULL)",
+                "CREATE TABLE kill_bare (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+                "CREATE UNIQUE INDEX kill_cats_name_count ON kill_cats (name, items_count)",
+                "CREATE UNIQUE INDEX kill_hooked_name ON kill_hooked (name)",
+            ] {
+                crate::raw::execute(ddl).run().on(&db).await?;
+            }
+            let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let log = std::sync::Arc::clone(&seen);
+            db.on_statement(move |event| {
+                log.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(event.sql().to_owned());
+            });
+            Ok(Self { db, seen })
+        }
+
+        /// The statements starting with `prefix` since the last call.
+        fn take(&self, prefix: &str) -> Vec<String> {
+            std::mem::take(
+                &mut *self
+                    .seen
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            )
+            .into_iter()
+            .filter(|sql| sql.starts_with(prefix))
+            .collect()
+        }
+
+        async fn cat(&self, name: &str) -> Result<KillCat> {
+            let cat = KillCat::new()
+                .set(KillCat::name, name)
+                .create()
+                .on(&self.db)
+                .await?;
+            self.take("");
+            Ok(cat)
+        }
+    }
+
+    const KILL_CAT_UPDATE: &str = "UPDATE \"kill_cats\"";
+
+    #[tokio::test]
+    async fn kill_touch_parent_on_stamps_each_parent_once() -> Result<()> {
+        let k = KillDb::new().await?;
+        let a = k.cat("a").await?;
+        let b = k.cat("b").await?;
+        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), None, &k.db).await?;
+        let sent = k.take(KILL_CAT_UPDATE);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].contains("updated_at") && sent[0].contains("lock_version"));
+        assert_eq!(KillCat::find(a.id).on(&k.db).await?.lock_version, 1);
+        assert_eq!(KillCat::find(b.id).on(&k.db).await?.lock_version, 0);
+        // the reference moved: both the new and the old parent are stamped
+        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), Some("b".into()), &k.db)
+            .await?;
+        assert_eq!(k.take(KILL_CAT_UPDATE).len(), 2);
+        assert_eq!(KillCat::find(b.id).on(&k.db).await?.lock_version, 1);
+        // the same key twice is one parent, not two stamps
+        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), Some("a".into()), &k.db)
+            .await?;
+        assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
+        // no key, no statement
+        touch_parent_on::<KillCat, String, _>("name", None, None, &k.db).await?;
+        assert!(k.take("UPDATE").is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_touch_parent_stamps_the_key() -> Result<()> {
+        let k = KillDb::new().await?;
+        let a = k.cat("a").await?;
+        touch_parent::<KillCat, _>(Some(a.id), None, &k.db).await?;
+        assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
+        assert_eq!(KillCat::find(a.id).on(&k.db).await?.lock_version, 1);
+        // a parent this transaction deleted is not stamped, when its queued touch is sent
+        k.db.transaction(async |tx| {
+            KillCat::find(a.id).on(tx).await?.destroy().on(tx).await?;
+            touch_parent::<KillCat, _>(Some(a.id), None, tx).await?;
+            Ok::<_, Error>(())
+        })
+        .await?;
+        assert!(k.take(KILL_CAT_UPDATE).is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_queued_touches_send_the_union_of_their_columns() -> Result<()> {
+        let k = KillDb::new().await?;
+        let cat = k.cat("a").await?;
+        k.db.transaction(async |tx| {
+            touch_parent_cols::<KillCat, _>(&["pinned_at"], Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            Ok::<_, Error>(())
+        })
+        .await?;
+        let sent = k.take(KILL_CAT_UPDATE);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(
+            sent[0].contains("pinned_at") && sent[0].contains("updated_at"),
+            "{}",
+            sent[0]
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_no_touching_and_a_model_without_stamps_send_nothing() -> Result<()> {
+        let k = KillDb::new().await?;
+        k.cat("a").await?;
+        let quiet = k.db.no_touching::<KillCat>();
+        touch_parent_on::<KillCat, String, _>("name", Some("a".into()), None, &quiet).await?;
+        assert!(k.take("UPDATE").is_empty());
+        // a model with no `updated_at` has nothing to stamp
+        KillBare::new()
+            .set(KillBare::name, "x")
+            .create()
+            .on(&k.db)
+            .await?;
+        k.take("");
+        touch_parent_on::<KillBare, String, _>("name", Some("x".into()), None, &k.db).await?;
+        assert!(k.take("UPDATE").is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_queued_touches_merge_unless_the_parent_listens() -> Result<()> {
+        let k = KillDb::new().await?;
+        let cat = k.cat("a").await?;
+        // a plain parent touched twice in a transaction: one statement at its end
+        k.db.transaction(async |tx| {
+            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            touch_parent::<KillCat, _>(Some(cat.id), None, tx).await?;
+            Ok::<_, Error>(())
+        })
+        .await?;
+        assert_eq!(k.take(KILL_CAT_UPDATE).len(), 1);
+        // a parent with callbacks is touched at once, each time
+        let hooked = KillHooked::new()
+            .set(KillHooked::name, "h")
+            .create()
+            .on(&k.db)
+            .await?;
+        k.take("");
+        k.db.transaction(async |tx| {
+            touch_parent::<KillHooked, _>(Some(hooked.id), None, tx).await?;
+            touch_parent::<KillHooked, _>(Some(hooked.id), None, tx).await?;
+            Ok::<_, Error>(())
+        })
+        .await?;
+        assert_eq!(k.take("UPDATE \"kill_hooked\"").len(), 2);
+        // a parent with its own touch relations is touched at once too
+        let leaf = KillLeaf::new()
+            .set(KillLeaf::cat_id, cat.id)
+            .create()
+            .on(&k.db)
+            .await?;
+        k.take("");
+        k.db.transaction(async |tx| {
+            touch_parent::<KillLeaf, _>(Some(leaf.id), None, tx).await?;
+            touch_parent::<KillLeaf, _>(Some(leaf.id), None, tx).await?;
+            Ok::<_, Error>(())
+        })
+        .await?;
+        assert_eq!(k.take("UPDATE \"kill_leaves\"").len(), 2);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_counters_move_one_parent_by_a_named_column() -> Result<()> {
+        let k = KillDb::new().await?;
+        let a = k.cat("a").await?;
+        let b = k.cat("b").await?;
+        count_parent_on::<KillCat, String, _>("items_count", "name", Some("a".into()), 2, &k.db)
+            .await?;
+        let sent = k.take(KILL_CAT_UPDATE);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(!sent[0].contains("updated_at"), "{}", sent[0]);
+        let a = KillCat::find(a.id).on(&k.db).await?;
+        assert_eq!((a.items_count, a.lock_version), (2, 1));
+        assert_eq!(KillCat::find(b.id).on(&k.db).await?.items_count, 0);
+        count_parent_on::<KillCat, String, _>("items_count", "name", Some("a".into()), -1, &k.db)
+            .await?;
+        assert_eq!(KillCat::find(a.id).on(&k.db).await?.items_count, 1);
+        k.take("");
+        count_parent_on::<KillCat, String, _>("items_count", "name", None, 1, &k.db).await?;
+        assert!(k.take("UPDATE").is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_counter_and_touch_are_one_statement() -> Result<()> {
+        let k = KillDb::new().await?;
+        let a = k.cat("a").await?;
+        count_parent_on_touch::<KillCat, String, _>(
+            "items_count",
+            "name",
+            Some("a".into()),
+            1,
+            &[],
+            &k.db,
+        )
+        .await?;
+        let sent = k.take(KILL_CAT_UPDATE);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].contains("updated_at"), "{}", sent[0]);
+        assert_eq!(KillCat::find(a.id).on(&k.db).await?.items_count, 1);
+        // no_touching leaves the stamps out and still counts
+        let quiet = k.db.no_touching::<KillCat>();
+        count_parent_on_touch::<KillCat, String, _>(
+            "items_count",
+            "name",
+            Some("a".into()),
+            1,
+            &[],
+            &quiet,
+        )
+        .await?;
+        let sent = k.take(KILL_CAT_UPDATE);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(!sent[0].contains("updated_at"), "{}", sent[0]);
+        assert_eq!(KillCat::find(a.id).on(&k.db).await?.items_count, 2);
+        // a model with no stamp column asked for no extra column leaves the stamps out
+        count_parent_touch::<KillCat, _>("items_count", Some(a.id), 1, &["updated_at"], &k.db)
+            .await?;
+        assert_eq!(KillCat::find(a.id).on(&k.db).await?.items_count, 3);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_a_belongs_to_with_touch_stamps_through_the_record() -> Result<()> {
+        let k = KillDb::new().await?;
+        let cat = k.cat("a").await?;
+        let leaf = KillLeaf::new()
+            .set(KillLeaf::cat_id, cat.id)
+            .create()
+            .on(&k.db)
+            .await?;
+        assert_eq!(KillCat::find(cat.id).on(&k.db).await?.lock_version, 1);
+        leaf.touch().on(&k.db).await?;
+        assert_eq!(KillCat::find(cat.id).on(&k.db).await?.lock_version, 2);
+        Ok(())
+    }
+
+    // ---- statement text selection ------------------------------------------------------------
+
+    #[model(table_name = "kill_qc", query_constraints = (blog_id, id))]
+    pub struct KillQc {
+        pub id: Id<KillQc>,
+        pub blog_id: Option<i32>,
+        pub body: String,
+    }
+
+    #[model(table_name = "kill_all_queries", default_scope_all_queries = |q| q.filter(KillAll::owner.eq("me")))]
+    pub struct KillAll {
+        pub id: Id<KillAll>,
+        pub owner: String,
+        pub note: String,
+    }
+
+    fn kill_label(model: &'static str, kind: crate::ast::StatementKind, retry: bool) -> Statement {
+        Statement {
+            label: Some(crate::ast::Label::with_retry(model, kind, retry)),
+            ..Statement::new("SELECT 1", Vec::new())
+        }
+    }
+
+    #[test]
+    fn kill_labelled_keeps_only_a_label_that_matches_in_full() {
+        use crate::ast::StatementKind::{Create, Update};
+        let of = |statement: Statement| {
+            statement
+                .label
+                .map(|label| (label.model, label.kind, label.retryable))
+        };
+        let want = Some((KillCat::NAME, Create, true));
+        for (model, kind, retry) in [
+            (KillCat::NAME, Create, true),
+            ("Other", Create, true),
+            (KillCat::NAME, Update, true),
+            (KillCat::NAME, Create, false),
+        ] {
+            assert_eq!(
+                of(labelled::<KillCat>(kill_label(model, kind, retry), Create)),
+                want,
+                "{model} {kind:?} {retry}"
+            );
+        }
+        let bare = Statement::new("SELECT 1", Vec::new());
+        assert_eq!(of(labelled::<KillCat>(bare, Create)), want);
+    }
+
+    #[tokio::test]
+    async fn kill_a_unique_index_covers_only_columns_the_rule_names() -> Result<()> {
+        let k = KillDb::new().await?;
+        let spec = |column| crate::validate::UniqueSpec {
+            column,
+            scope: &[],
+            case_insensitive: false,
+            case_option: false,
+            allow_null: false,
+            conditions: None,
+        };
+        // `(name, items_count)` is unique, but a rule on `name` alone is not covered by it
+        assert!(!covered_by_unique_index::<KillCat, _>(&k.db, &spec("name")).await?);
+        let scope = ["items_count"];
+        let both = crate::validate::UniqueSpec {
+            scope: &scope,
+            ..spec("name")
+        };
+        assert!(covered_by_unique_index::<KillCat, _>(&k.db, &both).await?);
+        // `(name)` is unique: a rule on `name` is covered
+        assert!(covered_by_unique_index::<KillHooked, _>(&k.db, &spec("name")).await?);
+        assert!(!covered_by_unique_index::<KillBare, _>(&k.db, &spec("name")).await?);
+        Ok(())
+    }
+
+    #[test]
+    fn kill_update_binds_are_the_set_values_then_the_key() {
+        let sets = vec![
+            ("note", Node::Bind(Bind::Text("x".into()))),
+            ("visits", Node::Bind(Bind::I32(5))),
+        ];
+        assert_eq!(
+            update_binds::<KillPlain>(sets, &kill_plain()),
+            [Bind::Text("x".into()), Bind::I32(5), Bind::I64(1)]
+        );
+        // a set that is not a bind has none to send
+        let sets = vec![
+            ("visits", Node::column(KillPlain::TABLE, "visits")),
+            ("note", Node::Bind(Bind::Text("y".into()))),
+        ];
+        assert_eq!(
+            update_binds::<KillPlain>(sets, &kill_plain()),
+            [Bind::Text("y".into()), Bind::I64(1)]
+        );
+    }
+
+    #[test]
+    fn kill_partial_update_is_for_plain_binds_on_a_plain_key() {
+        let one = |name: &'static str| vec![(name, Node::Bind(Bind::I32(1)))];
+        let lookup = |record: &KillPlain, sets: &[(&'static str, Node)]| {
+            partial_update::<KillPlain>(record, sets, Dialect::Sqlite).is_some()
+        };
+        assert!(lookup(&kill_plain(), &one("note")));
+        assert!(lookup(&kill_plain(), &one("visits")));
+        // a bind the renderer casts, a computed set, and a column that is not the model's
+        let array = vec![(
+            "note",
+            Node::Bind(Bind::Array(crate::types::Element::Integer, Vec::new())),
+        )];
+        assert!(!lookup(&kill_plain(), &array));
+        let computed = vec![("visits", Node::column(KillPlain::TABLE, "visits"))];
+        assert!(!lookup(&kill_plain(), &computed));
+        assert!(!lookup(&kill_plain(), &one("nope")));
+        // a lock version, an `all_queries` scope and `query_constraints` each take the AST
+        assert!(partial_update::<Ledger>(&ledger(1, 2), &one("visits"), Dialect::Sqlite).is_none());
+        let scoped = KillAll {
+            id: Id::new(1),
+            owner: "me".to_owned(),
+            note: "n".to_owned(),
+        };
+        assert!(partial_update::<KillAll>(&scoped, &one("note"), Dialect::Sqlite).is_none());
+        let qc = KillQc {
+            id: Id::new(1),
+            blog_id: Some(2),
+            body: "b".to_owned(),
+        };
+        assert!(partial_update::<KillQc>(&qc, &one("body"), Dialect::Sqlite).is_none());
+    }
+
+    #[test]
+    fn kill_static_update_refuses_an_all_queries_scope() {
+        let scoped = KillAll {
+            id: Id::new(1),
+            owner: "me".to_owned(),
+            note: "n".to_owned(),
+        };
+        let columns = ["owner", "note"];
+        assert!(static_update::<KillAll>(&scoped, &kill_sets(&columns)).is_none());
+        let qc = KillQc {
+            id: Id::new(1),
+            blog_id: Some(2),
+            body: "b".to_owned(),
+        };
+        assert!(static_update::<KillQc>(&qc, &kill_sets(&["blog_id", "body"])).is_none());
+    }
+
+    #[test]
+    fn kill_a_dependent_write_refuses_a_pending_or_joining_scope() {
+        let writable = crate::load::HopScope::default();
+        assert!(scope_writable(&writable, Dialect::Sqlite).is_ok());
+        let pending = crate::load::HopScope {
+            pending: Some("a pending scope"),
+            ..Default::default()
+        };
+        assert!(matches!(
+            scope_writable(&pending, Dialect::Sqlite),
+            Err(Error::Unsupported {
+                feature: "a pending scope",
+                ..
+            })
+        ));
+        let joins = crate::load::HopScope {
+            joins: vec![crate::ast::plain_join("t", Node::Bind(Bind::Bool(true)))],
+            ..Default::default()
+        };
+        assert!(matches!(
+            scope_writable(&joins, Dialect::Sqlite),
+            Err(Error::Unsupported {
+                feature: crate::load::WRITE_SCOPE_JOINS,
+                ..
+            })
+        ));
+    }
+
+    fn kill_text_state(kind: StaticKind, dialect: Dialect) -> &'static str {
+        let sql = KillPlain::__static_sql().expect("a plain model has compile-time text");
+        match sql.prepared(kind, dialect) {
+            Prepared::Ready(_) => "ready",
+            Prepared::Refused => "refused",
+            Prepared::Unchecked => "unchecked",
+        }
+    }
+
+    #[tokio::test]
+    async fn kill_the_first_full_write_checks_the_compile_time_text() -> Result<()> {
+        let db = Db::connect("sqlite::memory:").await?;
+        crate::raw::execute(
+            "CREATE TABLE kill_plain_rows (id INTEGER PRIMARY KEY, note TEXT NOT NULL, \
+             visits INTEGER NOT NULL)",
+        )
+        .run()
+        .on(&db)
+        .await?;
+        assert_eq!(
+            kill_text_state(StaticKind::Insert, Dialect::Sqlite),
+            "unchecked"
+        );
+        assert_eq!(
+            kill_text_state(StaticKind::Update, Dialect::Sqlite),
+            "unchecked"
+        );
+        let row = KillPlain::new()
+            .set(KillPlain::note, "a")
+            .set(KillPlain::visits, 1)
+            .create()
+            .on(&db)
+            .await?;
+        assert_eq!(
+            kill_text_state(StaticKind::Insert, Dialect::Sqlite),
+            "ready"
+        );
+        // the full text covers the insert: no cached shape is kept beside it
+        let insert =
+            shapes::shape::<KillPlain>(shapes::Write::Insert, Dialect::Sqlite, ["note", "visits"]);
+        assert!(matches!(
+            insert.map(|s| s.lookup()),
+            Some(shapes::Lookup::Miss)
+        ));
+        // one column changed: the cached shape of a partial update, not the full text
+        let row = row
+            .change()
+            .set(KillPlain::note, "b")
+            .update()
+            .on(&db)
+            .await?;
+        assert_eq!(
+            kill_text_state(StaticKind::Update, Dialect::Sqlite),
+            "unchecked"
+        );
+        let shape = shapes::shape::<KillPlain>(shapes::Write::Update, Dialect::Sqlite, ["note"]);
+        assert!(matches!(
+            shape.map(|s| s.lookup()),
+            Some(shapes::Lookup::Hit(_))
+        ));
+        // every column changed: the full text
+        row.change()
+            .set(KillPlain::note, "c")
+            .set(KillPlain::visits, 2)
+            .update()
+            .on(&db)
+            .await?;
+        assert_eq!(
+            kill_text_state(StaticKind::Update, Dialect::Sqlite),
+            "ready"
+        );
+        Ok(())
+    }
+
+    #[model(table_name = "kill_totals")]
+    pub struct KillTotal {
+        pub id: Id<KillTotal>,
+        pub price: i64,
+        pub qty: i64,
+        #[column(generated)]
+        pub total: Option<i64>,
+    }
+
+    async fn kill_generated_total(url: &str, ddl: &str) -> Result<Option<i64>> {
+        let db = Db::connect(url).await?;
+        crate::raw::execute("DROP TABLE IF EXISTS kill_totals")
+            .run()
+            .on(&db)
+            .await?;
+        crate::raw::execute(ddl).run().on(&db).await?;
+        let created = KillTotal::new()
+            .set(KillTotal::price, 3)
+            .set(KillTotal::qty, 4)
+            .create()
+            .on(&db)
+            .await?;
+        // reading the row back always gives the computed value
+        assert_eq!(KillTotal::find(created.id).on(&db).await?.total, Some(12));
+        Ok(created.total)
+    }
+
+    #[tokio::test]
+    async fn kill_a_generated_column_is_read_back_by_postgres_only() -> Result<()> {
+        // SQLite leaves a generated column unset in the record an insert returns
+        let sqlite = kill_generated_total(
+            "sqlite::memory:",
+            "CREATE TABLE kill_totals (id INTEGER PRIMARY KEY, price INTEGER NOT NULL, \
+             qty INTEGER NOT NULL, total INTEGER GENERATED ALWAYS AS (price * qty) STORED)",
+        )
+        .await?;
+        assert_eq!(sqlite, None);
+        if let Ok(url) = std::env::var("ORM_PG_URL") {
+            let pg = kill_generated_total(
+                &url,
+                "CREATE TABLE kill_totals (id bigserial PRIMARY KEY, price bigint NOT NULL, \
+                 qty bigint NOT NULL, total bigint GENERATED ALWAYS AS (price * qty) STORED)",
+            )
+            .await?;
+            assert_eq!(pg, Some(12));
+        }
+        Ok(())
+    }
+
+    // ---- has_one touch, dependent writes and a nullable counter ------------------------------
+
+    #[model(table_name = "kill_owners")]
+    #[has_one(badge: KillBadge, foreign_key = owner_id, dependent = nullify, touch)]
+    #[has_many(tags: KillTag, foreign_key = owner_id, dependent = nullify)]
+    pub struct KillOwner {
+        pub id: Id<KillOwner>,
+        pub name: String,
+    }
+
+    #[model(table_name = "kill_badges")]
+    pub struct KillBadge {
+        pub id: Id<KillBadge>,
+        pub owner_id: Option<Id<KillOwner>>,
+        pub updated_at: Timestamp,
+    }
+
+    #[model(table_name = "kill_tags")]
+    pub struct KillTag {
+        pub id: Id<KillTag>,
+        pub owner_id: Option<Id<KillOwner>>,
+    }
+
+    #[model(table_name = "kill_tallies")]
+    pub struct KillTally {
+        pub id: Id<KillTally>,
+        pub hits: Option<i32>,
+        pub updated_at: Timestamp,
+    }
+
+    async fn kill_owners_db() -> Result<KillDb> {
+        let k = KillDb::new().await?;
+        for ddl in [
+            "CREATE TABLE kill_owners (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+            "CREATE TABLE kill_badges (id INTEGER PRIMARY KEY, owner_id INTEGER, \
+             updated_at TEXT NOT NULL)",
+            "CREATE TABLE kill_tags (id INTEGER PRIMARY KEY, owner_id INTEGER)",
+            "CREATE TABLE kill_tallies (id INTEGER PRIMARY KEY, hits INTEGER, \
+             updated_at TEXT NOT NULL)",
+        ] {
+            crate::raw::execute(ddl).run().on(&k.db).await?;
+        }
+        Ok(k)
+    }
+
+    #[tokio::test]
+    async fn kill_a_has_one_touch_stamps_the_owned_row() -> Result<()> {
+        let k = kill_owners_db().await?;
+        let owner = KillOwner::new()
+            .set(KillOwner::name, "a")
+            .create()
+            .on(&k.db)
+            .await?;
+        // no owned row: nothing to stamp, whatever the statement count
+        owner
+            .change()
+            .set(KillOwner::name, "b")
+            .update()
+            .on(&k.db)
+            .await?;
+        KillBadge::new()
+            .set(KillBadge::owner_id, owner.id)
+            .create()
+            .on(&k.db)
+            .await?;
+        k.take("");
+        touch_children::<kill_owner::badge, _>(&owner, &k.db).await?;
+        let sent = k.take("UPDATE \"kill_badges\"");
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].contains("updated_at"), "{}", sent[0]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_a_nullify_acts_on_a_has_one_only_when_there_is_one() -> Result<()> {
+        let k = kill_owners_db().await?;
+        let alone = KillOwner::new()
+            .set(KillOwner::name, "a")
+            .create()
+            .on(&k.db)
+            .await?;
+        k.take("");
+        run_dependent::<kill_owner::badge, _>(Dependent::Nullify, &alone, &k.db).await?;
+        assert!(k.take("UPDATE \"kill_badges\"").is_empty());
+        // a has_many sends its one statement whatever is there
+        run_dependent::<kill_owner::tags, _>(Dependent::Nullify, &alone, &k.db).await?;
+        assert_eq!(k.take("UPDATE \"kill_tags\"").len(), 1);
+
+        let owner = KillOwner::new()
+            .set(KillOwner::name, "b")
+            .create()
+            .on(&k.db)
+            .await?;
+        let badge = KillBadge::new()
+            .set(KillBadge::owner_id, owner.id)
+            .create()
+            .on(&k.db)
+            .await?;
+        k.take("");
+        run_dependent::<kill_owner::badge, _>(Dependent::Nullify, &owner, &k.db).await?;
+        assert_eq!(k.take("UPDATE \"kill_badges\"").len(), 1);
+        assert_eq!(KillBadge::find(badge.id).on(&k.db).await?.owner_id, None);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn kill_a_counter_starts_from_a_null_column() -> Result<()> {
+        let k = kill_owners_db().await?;
+        let row = KillTally::new().create().on(&k.db).await?;
+        count_parent::<KillTally, _>("hits", Some(row.id), 1, &k.db).await?;
+        assert_eq!(KillTally::find(row.id).on(&k.db).await?.hits, Some(1));
+        count_parent::<KillTally, _>("hits", Some(row.id), 2, &k.db).await?;
+        count_parent::<KillTally, _>("hits", Some(row.id), -1, &k.db).await?;
+        assert_eq!(KillTally::find(row.id).on(&k.db).await?.hits, Some(2));
+        let fresh = KillTally::new().create().on(&k.db).await?;
+        count_parent_touch::<KillTally, _>("hits", Some(fresh.id), -1, &[], &k.db).await?;
+        assert_eq!(KillTally::find(fresh.id).on(&k.db).await?.hits, Some(-1));
+        Ok(())
+    }
 }
