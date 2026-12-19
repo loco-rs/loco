@@ -8,7 +8,7 @@
 #                  caches of shared, deterministic results), lazy_static!, and a static /
 #                  OnceLock / LazyLock holding a pool, db or connection.
 #                  Exception D3824 (implements D3822), src/exec.rs only, those two declarations
-#                  exactly: `tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }` and
+#                  exactly: `tokio::task_local! { static SCOPED: TaskScope; }` and
 #                  `static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);`.
 # Everywhere (D142 S7: sea-query is gone): `sea_query`, Expr::cust*, Alias::new.
 set -euo pipefail
@@ -25,7 +25,7 @@ scan() {  # scan DIR...: print hits, comments (// ...) excluded
       | grep -vE '(^|/)(encryption_context|locale|zone|unprepared)\.rs:[0-9]+:.*task_local!' \
       | grep -vE '(^|/)(write/shapes|write/probe|render/mod)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' \
       `# D3822: Db::scope / process default (Weak, holds no pool)` \
-      | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:tokio::task_local! \{ static SCOPED: Arc<dyn DynExec>; \}' \
+      | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:tokio::task_local! \{ static SCOPED: TaskScope; \}' \
       `# D3822: Db::scope / process default (Weak, holds no pool)` \
       | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new\(None\);' || true
     grep -rnE --include='*.rs' "$SEA_QUERY" "$d" \
