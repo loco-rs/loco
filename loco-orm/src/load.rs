@@ -119,7 +119,7 @@ impl Plan {
                     tag: tag.to_owned(),
                     shape,
                     keys: Vec::new(),
-                    seen: crate::error::fx::FxHashSet::default(),
+                    seen: FxHashSet::with_capacity_and_hasher(keys.len(), <_>::default()),
                     build,
                     ran: false,
                 });
@@ -2631,14 +2631,11 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
                 .iter()
                 .map(|parent| R::source_key(parent).map(|key| bkey(&key.to_bind())))
                 .collect();
-            let mut unique: Vec<Bind> = Vec::new();
-            let mut seen = crate::error::fx::FxHashSet::default();
-            for key in parents.iter().filter_map(R::source_key) {
-                let bind = key.to_bind();
-                if seen.insert(bkey(&bind)) {
-                    unique.push(bind);
-                }
-            }
+            let binds = parents
+                .iter()
+                .filter_map(R::source_key)
+                .map(|key| key.to_bind());
+            let unique = distinct_by(binds, bkey);
             let width = first.source_cols().len();
             let mut counts: crate::error::fx::FxHashMap<BindKey, i64> = Default::default();
             for chunk in unique.chunks(chunk_of(width)) {
@@ -4686,6 +4683,17 @@ fn no_decoder() -> Error {
     Error::Configuration("a link with no key decoder".into())
 }
 
+/// The distinct `items` by `key`, first seen first.
+fn distinct_by<T, K: Hash + Eq>(
+    items: impl IntoIterator<Item = T>,
+    key: impl Fn(&T) -> K,
+) -> Vec<T> {
+    let items = items.into_iter();
+    let mut seen =
+        FxHashSet::with_capacity_and_hasher(items.size_hint().1.unwrap_or(0), <_>::default());
+    items.filter(|item| seen.insert(key(item))).collect()
+}
+
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
 fn walk_stages<R: Relation>(
@@ -4722,6 +4730,7 @@ fn walk_stages<R: Relation>(
         let mut pairs = Vec::new();
         let mut next: Vec<Bind> = Vec::new();
         let (mut seen, mut taken) = (FxHashSet::default(), FxHashSet::default());
+        seen.reserve(keys.len());
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
         for row in fetched.rows(shape) {
@@ -5121,13 +5130,11 @@ where
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
-        let mut seen = FxHashSet::default();
-        let owners: Vec<Bind> = parents
+        let binds = parents
             .iter()
             .filter_map(R::source_key)
-            .map(|key| key.to_bind())
-            .filter(|bind| seen.insert(bkey(bind)))
-            .collect();
+            .map(|key| key.to_bind());
+        let owners = distinct_by(binds, bkey);
         if owners.is_empty() {
             return;
         }
@@ -5252,13 +5259,11 @@ where
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
-        let mut seen = FxHashSet::default();
-        let owner_keys: Vec<(Bind, R::Key)> = parents
+        let keyed = parents
             .iter()
             .filter_map(R::source_key)
-            .map(|key| (key.to_bind(), key))
-            .filter(|(bind, _)| seen.insert(bkey(bind)))
-            .collect();
+            .map(|key| (key.to_bind(), key));
+        let owner_keys = distinct_by(keyed, |(bind, _)| bkey(bind));
         let owners: Vec<Bind> = owner_keys.iter().map(|(bind, _)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
@@ -6675,11 +6680,7 @@ pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
     scope: fn(Query<M>) -> Query<M>,
     db: &E,
 ) -> Result<crate::error::fx::FxHashMap<M::Key, M>> {
-    let mut seen = crate::error::fx::FxHashSet::default();
-    let unique: Vec<M::Key> = keys
-        .into_iter()
-        .filter(|k| seen.insert(k.clone()))
-        .collect();
+    let unique = distinct_by(keys, M::Key::clone);
     let mut out = crate::error::fx::FxHashMap::default();
     if unique.is_empty() {
         return Ok(out);
@@ -6704,11 +6705,7 @@ pub async fn load_by_column<M: Model, E: Executor>(
     keys: Vec<String>,
     db: &E,
 ) -> Result<crate::error::fx::FxHashMap<String, M>> {
-    let mut seen = crate::error::fx::FxHashSet::default();
-    let unique: Vec<String> = keys
-        .into_iter()
-        .filter(|k| seen.insert(k.clone()))
-        .collect();
+    let unique = distinct_by(keys, String::clone);
     let mut out = crate::error::fx::FxHashMap::default();
     for chunk in unique.chunks(chunk_of(1)) {
         let mut ast = Query::<M>::new().into_ast();
