@@ -1,8 +1,8 @@
-//! MessagePack messages and binary encrypted columns (Rails `MessagePackMessageSerializer`,
+//! `MessagePack` messages and binary encrypted columns (Rails `MessagePackMessageSerializer`,
 //! `encrypts :logo, message_serializer: MessagePackMessageSerializer.new`; D1302).
 //!
 //! A `bytea`/`blob` column cannot hold the JSON message of a text column unless the payload is
-//! base64'd, so binary attributes store the message as MessagePack: `{"p": bin, "h": {..}}`, a
+//! base64'd, so binary attributes store the message as `MessagePack`: `{"p": bin, "h": {..}}`, a
 //! nested message in a header as ext type 119. [`EncryptedBinary`] is that column type; the
 //! text column [`Encrypted`](crate::Encrypted) cannot be given this serializer (its type is
 //! `String`, so Rails' `Errors::Encoding` for "text columns cannot be serialized with message
@@ -29,11 +29,12 @@ fn bad(m: &str) -> EncryptionError {
     EncryptionError::of(ErrorKind::Decryption, m)
 }
 
-/// Serializes a [`Message`] as MessagePack (Rails `MessagePackMessageSerializer`).
+/// Serializes a [`Message`] as `MessagePack` (Rails `MessagePackMessageSerializer`).
 pub struct MessagePackSerializer;
 
 impl MessagePackSerializer {
-    /// The MessagePack bytes of `message`.
+    /// The `MessagePack` bytes of `message`.
+    #[must_use]
     pub fn dump(message: &Message) -> Vec<u8> {
         let mut out = Vec::new();
         write_message(&mut out, message);
@@ -149,13 +150,13 @@ enum Val {
     Bool(bool),
     Int(i64),
     Nil,
-    Map(Vec<(String, Val)>),
+    Map(Vec<(String, Self)>),
     Msg(Message),
 }
 
-fn read_val(r: &mut Reader, depth: usize) -> Res<Val> {
+fn read_val(r: &mut Reader<'_>, depth: usize) -> Res<Val> {
     let tag = r.u8()?;
-    let str_of = |r: &mut Reader, n: usize| -> Res<String> {
+    let str_of = |r: &mut Reader<'_>, n: usize| -> Res<String> {
         String::from_utf8(r.take(n)?.to_vec()).map_err(|_| bad("invalid UTF-8"))
     };
     Ok(match tag {
@@ -191,7 +192,7 @@ fn read_val(r: &mut Reader, depth: usize) -> Res<Val> {
 }
 
 /// An extension value (`ext 8/16/32`): the one kind this format uses is a nested message.
-fn read_ext(r: &mut Reader, tag: u8, depth: usize) -> Res<Val> {
+fn read_ext(r: &mut Reader<'_>, tag: u8, depth: usize) -> Res<Val> {
     let n = r.be(1 << (tag - 0xc7))?;
     let kind = r.u8()? as i8;
     let body = r.take(n)?;
@@ -205,7 +206,7 @@ fn read_ext(r: &mut Reader, tag: u8, depth: usize) -> Res<Val> {
     Ok(Val::Msg(read_message(&mut inner, depth + 1)?))
 }
 
-fn read_map(r: &mut Reader, n: usize, depth: usize) -> Res<Val> {
+fn read_map(r: &mut Reader<'_>, n: usize, depth: usize) -> Res<Val> {
     let mut entries = Vec::with_capacity(n.min(64));
     for _ in 0..n {
         let Val::Str(k) = read_val(r, depth)? else {
@@ -216,7 +217,7 @@ fn read_map(r: &mut Reader, n: usize, depth: usize) -> Res<Val> {
     Ok(Val::Map(entries))
 }
 
-fn read_message(r: &mut Reader, depth: usize) -> Res<Message> {
+fn read_message(r: &mut Reader<'_>, depth: usize) -> Res<Message> {
     let Val::Map(entries) = read_val(r, depth)? else {
         return Err(bad("not a message"));
     };
@@ -257,13 +258,14 @@ pub trait BinaryScheme: Send + Sync + 'static {
     /// The key set.
     fn encryptor() -> &'static Encryptor;
     /// This attribute's own key provider.
+    #[must_use]
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         None
     }
 }
 
 impl Encryptor {
-    /// Encrypt bytes into a MessagePack message.
+    /// Encrypt bytes into a `MessagePack` message.
     pub fn encrypt_bytes(
         &self,
         clear: &[u8],
@@ -279,7 +281,7 @@ impl Encryptor {
         Ok(MessagePackSerializer::dump(&message))
     }
 
-    /// Decrypt a MessagePack message.
+    /// Decrypt a `MessagePack` message.
     pub fn decrypt_bytes(
         &self,
         stored: &[u8],
@@ -304,7 +306,7 @@ impl Encryptor {
     }
 }
 
-/// A `bytea`/`blob` column holding an encrypted binary value, as MessagePack. The model field is
+/// A `bytea`/`blob` column holding an encrypted binary value, as `MessagePack`. The model field is
 /// `Option<EncryptedBinary<S>>`; the plaintext bytes are `.0`.
 pub struct EncryptedBinary<S: BinaryScheme>(pub Vec<u8>, PhantomData<S>);
 

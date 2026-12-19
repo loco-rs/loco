@@ -16,7 +16,7 @@ pub enum ArrayValue {
     /// A string element.
     Text(String),
     /// A nested array (a further dimension).
-    Array(Vec<ArrayValue>),
+    Array(Vec<Self>),
 }
 
 /// An array literal's delimiter.

@@ -178,12 +178,13 @@ fn ruby_to_f(text: &str) -> f64 {
         any
     };
     let int = digits(&mut i, &mut s);
-    let mut frac = false;
-    if b.get(i) == Some(&b'.') && b.get(i + 1).is_some_and(u8::is_ascii_digit) {
+    let frac = if b.get(i) == Some(&b'.') && b.get(i + 1).is_some_and(u8::is_ascii_digit) {
         s.push('.');
         i += 1;
-        frac = digits(&mut i, &mut s);
-    }
+        digits(&mut i, &mut s)
+    } else {
+        false
+    };
     if !int && !frac {
         return 0.0;
     }
@@ -299,7 +300,7 @@ pub fn boolean(text: &str) -> Option<bool> {
     ))
 }
 
-fn ymd(year: i32, mon: u32, day: u32) -> Option<NaiveDate> {
+const fn ymd(year: i32, mon: u32, day: u32) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year, mon, day)
 }
 
@@ -495,7 +496,7 @@ fn clock(text: &str) -> Option<(u32, u32, u32)> {
 /// A value together with the text it came from (Rails `<attr>_before_type_cast` and
 /// `<attr>_came_from_user?`): the text a user typed, the typed value it casts to, and whether the
 /// text is the user's or the database's.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Casted<T> {
     raw: String,
     value: Option<T>,

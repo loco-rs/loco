@@ -44,19 +44,19 @@ mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
 pub mod reaper;
-pub(crate) mod slots;
+pub mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
-pub(crate) mod warnings;
+pub mod warnings;
 
 /// Whether the URL names an in-memory SQLite database (one connection only).
 /// A plain string check, so it builds without the `sqlite` feature (a postgres-only build calls it too).
-pub(crate) fn is_in_memory(url: &str) -> bool {
+pub fn is_in_memory(url: &str) -> bool {
     url.contains(":memory:") || url.contains("mode=memory")
 }
 
 /// Whether the file a `sqlite:` URL names exists (in-memory: always).
-pub(crate) fn sqlite_file_exists(url: &str) -> bool {
+pub fn sqlite_file_exists(url: &str) -> bool {
     #[cfg(feature = "sqlite")]
     {
         sqlite::file_exists(url)
@@ -69,7 +69,7 @@ pub(crate) fn sqlite_file_exists(url: &str) -> bool {
 }
 
 /// Rails' warning for a SQLite pragma name SQLite does not define.
-pub(crate) fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
+pub fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
     #[cfg(feature = "sqlite")]
     {
         sqlite::unknown_pragma_warning(name)
@@ -82,13 +82,13 @@ pub(crate) fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
 }
 
 #[cfg(feature = "sqlite")]
-pub(crate) type SqlitePool = sqlite::Handle;
+pub type SqlitePool = sqlite::Handle;
 #[cfg(feature = "sqlite")]
-pub(crate) type SqliteLease = slots::Lease<sqlx::SqliteConnection>;
+pub type SqliteLease = slots::Lease<sqlx::SqliteConnection>;
 #[cfg(feature = "postgres")]
-pub(crate) type PgPool = slots::SlotPool<sqlx::PgConnection>;
+pub type PgPool = slots::SlotPool<sqlx::PgConnection>;
 #[cfg(feature = "postgres")]
-pub(crate) type PgLease = slots::Lease<sqlx::PgConnection>;
+pub type PgLease = slots::Lease<sqlx::PgConnection>;
 
 /// `slots::SlotConn` for a sqlx connection: `execute`, `ping` and `close` are the same on every
 /// backend but the dialect errors are translated for; `extra` adds a backend's own methods.
@@ -352,7 +352,10 @@ impl Pool {
             Self::Sqlite(_) => self::warnings::WarningPolicy::default(),
             #[cfg(feature = "postgres")]
             Self::Postgres(_, o) => {
-                let mut slot = o.warnings.lock().unwrap_or_else(|e| e.into_inner());
+                let mut slot = o
+                    .warnings
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 std::mem::replace(&mut *slot, policy)
             }
         }
@@ -374,7 +377,7 @@ impl Pool {
                 let mut conn = pg_acquire(pool, o).await?;
                 let slot = o.warnings.clone();
                 tokio::spawn(async move {
-                    postgres::stream_into(&mut *conn, statement, tx, &slot).await
+                    postgres::stream_into(&mut *conn, statement, tx, &slot).await;
                 })
             }
         };
@@ -383,7 +386,7 @@ impl Pool {
 }
 
 /// A client deadline and the flag a missed one sets on the pool (`PgOpts::lost`).
-pub(crate) type Deadline = (Duration, std::sync::Arc<std::sync::atomic::AtomicBool>);
+pub type Deadline = (Duration, std::sync::Arc<std::sync::atomic::AtomicBool>);
 
 /// Per-pool PostgreSQL settings every call site needs.
 #[cfg(feature = "postgres")]
@@ -603,9 +606,8 @@ impl Pool {
                 sqlite::execute(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
-            {
-                Some(plan) => {
+            Self::Postgres(pool, copy_at) => {
+                if let Some(plan) = postgres::copy_plan(&statement, copy_at.copy_at) {
                     let pool = pool.clone();
                     let opts = copy_at.clone();
                     detached(async move {
@@ -613,8 +615,7 @@ impl Pool {
                         postgres::copy_or_run(&mut conn, plan, statement, &opts).await
                     })
                     .await?
-                }
-                None => {
+                } else {
                     let mut conn = pg_acquire(pool, copy_at).await?;
                     let out = bounded(
                         copy_at.timeout,
@@ -625,7 +626,7 @@ impl Pool {
                     discard_if_lost(&mut conn, &out);
                     out
                 }
-            },
+            }
         }
     }
 
@@ -864,7 +865,7 @@ impl Conn {
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, o) => {
                 let (Some(pid), Ok(rt)) = (cancel, tokio::runtime::Handle::try_current()) else {
-                    return slot.iter_mut().for_each(|conn| conn.discard());
+                    return slot.iter_mut().for_each(slots::Lease::discard);
                 };
                 let Some(mut conn) = slot.take() else { return };
                 conn.discard();
@@ -1012,7 +1013,7 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => tx.slot(),
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx, _) => tx.as_ref().map_or(0, |t| t.slot()),
+            Self::Postgres(tx, _) => tx.as_ref().map_or(0, opentx::PgTx::slot),
             Self::Pending(conn) => conn.slot_id(),
             Self::Gone => 0,
         }
@@ -1178,7 +1179,7 @@ fn begin_error(e: Error) -> Error {
 
 /// A statement reached a transaction whose `BEGIN` was never sent or failed, or a connection a
 /// cancelled `COPY` left on its task (see [`detached`]).
-fn not_begun() -> Error {
+const fn not_begun() -> Error {
     Error::ConnectionLost {
         phase: Phase::InTransaction,
     }
@@ -1212,7 +1213,7 @@ where
 }
 
 /// Record `sql` on a database error: Rails' `StatementInvalid#sql`.
-pub(crate) fn attach(error: Error, sql: &std::sync::Arc<str>) -> Error {
+pub fn attach(error: Error, sql: &std::sync::Arc<str>) -> Error {
     match error {
         Error::Database(mut e) => {
             e.statement = Some(std::sync::Arc::clone(sql));
@@ -1233,10 +1234,10 @@ fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
 
 /// A pooled connection idle longer than this is pinged before it is handed out
 /// (`test_before_acquire` pings every one).
-pub(crate) const VERIFY_AFTER_IDLE: Duration = Duration::from_secs(1);
+pub const VERIFY_AFTER_IDLE: Duration = Duration::from_secs(1);
 
 /// Whether a statement is a plain read: a lost connection then cannot have applied it.
-pub(crate) fn is_read(sql: &str) -> bool {
+pub fn is_read(sql: &str) -> bool {
     let head = sql.trim_start();
     head.get(..6)
         .is_some_and(|w| w.eq_ignore_ascii_case("select"))
@@ -1249,7 +1250,7 @@ pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
 
 /// [`translate`], knowing whether the statement only read: a connection lost under a read
 /// is `BeforeSend` (nothing was applied, retrying is safe).
-pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error {
+pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error {
     match error {
         sqlx::Error::Database(db) => {
             let code = db.code().map(std::borrow::Cow::into_owned);
@@ -1467,7 +1468,7 @@ impl Row {
 /// A wall time in the process zone as an instant (Ruby `Time.local`): a time that happens twice
 /// (the clocks went back) is the later one, as Ruby's `Time.local` reads it; one that does not happen (the clocks went forward)
 /// is read with the offset in force before the change, so it lands an hour later on the clock.
-pub(crate) fn local_instant(naive: NaiveDateTime) -> Timestamp {
+pub fn local_instant(naive: NaiveDateTime) -> Timestamp {
     use chrono::{Offset, TimeZone};
     match chrono::Local.from_local_datetime(&naive) {
         chrono::LocalResult::Single(t) => t.with_timezone(&chrono::Utc),
@@ -1651,7 +1652,7 @@ fn starts_with_word(sql: &str, words: &[&str]) -> bool {
 /// the adapter's `exec_no_cache`: parameters are sent, nothing is kept (D1901). This is the statement
 /// registry Rails shows ([`crate::Db::prepared_statements`]); what the driver keeps prepared is
 /// [`keeps_prepared`] (D3780).
-pub(crate) fn is_cached_read(sql: &str) -> bool {
+pub fn is_cached_read(sql: &str) -> bool {
     starts_with_word(sql, &["select", "with"])
 }
 
@@ -1659,14 +1660,14 @@ pub(crate) fn is_cached_read(sql: &str) -> bool {
 /// `INSERT`/`UPDATE`/`DELETE` that carries bound values (D3780). A write with its values written into
 /// the text (`unprepared_statement`) is one-off and is not kept. Rails' own registry is unchanged
 /// ([`is_cached_read`]).
-pub(crate) fn keeps_prepared(sql: &str, has_binds: bool) -> bool {
+pub fn keeps_prepared(sql: &str, has_binds: bool) -> bool {
     is_cached_read(sql)
         || (has_binds && starts_with_word(sql, &["insert", "update", "delete", "replace"]))
 }
 
 /// A pool acquire timed out: fill in what Rails' `ConnectionTimeoutError` message names, the
 /// timeout and how long the caller waited.
-pub(super) fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
+pub fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
     match error {
         Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
         other => other,

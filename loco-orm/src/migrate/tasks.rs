@@ -83,7 +83,7 @@ pub enum TaskMessage {
 impl TaskMessage {
     /// Rails writes this one to stderr.
     #[must_use]
-    pub fn is_error(&self) -> bool {
+    pub const fn is_error(&self) -> bool {
         matches!(self, Self::AlreadyExists(_))
     }
 }
@@ -202,14 +202,14 @@ impl DbConfig {
 
     /// Rails `database_tasks:` (`false` leaves the database out of `db:*`).
     #[must_use]
-    pub fn with_database_tasks(mut self, on: bool) -> Self {
+    pub const fn with_database_tasks(mut self, on: bool) -> Self {
         self.database_tasks = on;
         self
     }
 
     /// Rails `seeds:`.
     #[must_use]
-    pub fn with_seeds(mut self, on: bool) -> Self {
+    pub const fn with_seeds(mut self, on: bool) -> Self {
         self.seeds = Some(on);
         self
     }
@@ -882,32 +882,29 @@ impl DatabaseTasks {
     /// Rails `migrate_status`: the table `db:migrate:status` prints.
     pub async fn migrate_status(db: &Db, migrations: &Migrations) -> Result<String> {
         let table = Migrator::new(db, migrations.clone()).status_table().await?;
-        let database = match db.dialect() {
-            Dialect::Postgres => {
-                let rows = db
-                    .__fetch(crate::ast::Statement {
-                        skip_cache: true,
-                        ..crate::ast::Statement::new("SELECT current_database()::text", vec![])
-                    })
-                    .await?;
-                rows.first()
-                    .and_then(|r| r.get_string(0).ok().flatten())
-                    .unwrap_or_default()
-            }
-            _ => {
-                let rows = db
-                    .__fetch(crate::ast::Statement {
-                        skip_cache: true,
-                        ..crate::ast::Statement::new("PRAGMA database_list", vec![])
-                    })
-                    .await?;
-                let main = rows
-                    .iter()
-                    .find(|r| r.get_string(1).ok().flatten().as_deref() == Some("main"));
-                match main.and_then(|r| r.get_string(2).ok().flatten()) {
-                    Some(file) if !file.is_empty() => file,
-                    _ => ":memory:".to_owned(),
-                }
+        let database = if db.dialect() == Dialect::Postgres {
+            let rows = db
+                .__fetch(crate::ast::Statement {
+                    skip_cache: true,
+                    ..crate::ast::Statement::new("SELECT current_database()::text", vec![])
+                })
+                .await?;
+            rows.first()
+                .and_then(|r| r.get_string(0).ok().flatten())
+                .unwrap_or_default()
+        } else {
+            let rows = db
+                .__fetch(crate::ast::Statement {
+                    skip_cache: true,
+                    ..crate::ast::Statement::new("PRAGMA database_list", vec![])
+                })
+                .await?;
+            let main = rows
+                .iter()
+                .find(|r| r.get_string(1).ok().flatten().as_deref() == Some("main"));
+            match main.and_then(|r| r.get_string(2).ok().flatten()) {
+                Some(file) if !file.is_empty() => file,
+                _ => ":memory:".to_owned(),
             }
         };
         let mut out = format!("\ndatabase: {database}\n\n{table}");
@@ -957,40 +954,37 @@ impl DatabaseTasks {
             skip_cache: true,
             ..crate::ast::Statement::new(sql, vec![])
         };
-        match db.dialect() {
-            Dialect::Postgres => {
-                let all: Vec<String> = names.iter().map(quote).collect();
-                db.__execute(run(format!(
-                    "TRUNCATE TABLE {} RESTART IDENTITY CASCADE",
-                    all.join(", ")
-                )))
+        if db.dialect() == Dialect::Postgres {
+            let all: Vec<String> = names.iter().map(quote).collect();
+            db.__execute(run(format!(
+                "TRUNCATE TABLE {} RESTART IDENTITY CASCADE",
+                all.join(", ")
+            )))
+            .await?;
+        } else {
+            // The pragma belongs to one connection, so the whole run uses one.
+            let conn = db.acquire().await?;
+            conn.__execute(run("PRAGMA foreign_keys = OFF".to_owned()))
                 .await?;
-            }
-            _ => {
-                // The pragma belongs to one connection, so the whole run uses one.
-                let conn = db.acquire().await?;
-                conn.__execute(run("PRAGMA foreign_keys = OFF".to_owned()))
-                    .await?;
-                let mut result = Ok(());
-                for name in &names {
-                    result = conn
-                        .__execute(run(format!("DELETE FROM {}", quote(name))))
-                        .await
-                        .map(drop);
-                    if result.is_err() {
-                        break;
-                    }
+            let mut result = Ok(());
+            for name in &names {
+                result = conn
+                    .__execute(run(format!("DELETE FROM {}", quote(name))))
+                    .await
+                    .map(drop);
+                if result.is_err() {
+                    break;
                 }
-                if result.is_ok() {
-                    // No `AUTOINCREMENT` table, no `sqlite_sequence`.
-                    let _ = conn
-                        .__execute(run("DELETE FROM sqlite_sequence".to_owned()))
-                        .await;
-                }
-                conn.__execute(run("PRAGMA foreign_keys = ON".to_owned()))
-                    .await?;
-                result?;
             }
+            if result.is_ok() {
+                // No `AUTOINCREMENT` table, no `sqlite_sequence`.
+                let _ = conn
+                    .__execute(run("DELETE FROM sqlite_sequence".to_owned()))
+                    .await;
+            }
+            conn.__execute(run("PRAGMA foreign_keys = ON".to_owned()))
+                .await?;
+            result?;
         }
         Ok(names)
     }

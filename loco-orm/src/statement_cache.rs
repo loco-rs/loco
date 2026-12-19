@@ -62,17 +62,17 @@ pub trait ParamType: SqlType {
 
 impl ParamType for i16 {
     fn probe(slot: usize) -> Self {
-        i16::MIN + i16::try_from(slot).unwrap_or(0)
+        Self::MIN + Self::try_from(slot).unwrap_or(0)
     }
 }
 impl ParamType for i32 {
     fn probe(slot: usize) -> Self {
-        i32::MIN + i32::try_from(slot).unwrap_or(0)
+        Self::MIN + Self::try_from(slot).unwrap_or(0)
     }
 }
 impl ParamType for i64 {
     fn probe(slot: usize) -> Self {
-        i64::MIN + i64::try_from(slot).unwrap_or(0)
+        Self::MIN + Self::try_from(slot).unwrap_or(0)
     }
 }
 impl ParamType for String {
@@ -82,7 +82,7 @@ impl ParamType for String {
 }
 impl ParamType for Uuid {
     fn probe(slot: usize) -> Self {
-        Uuid::from_u128(u128::MAX - slot as u128)
+        Self::from_u128(u128::MAX - slot as u128)
     }
 }
 impl<M: 'static, K: ParamType> ParamType for Id<M, K> {

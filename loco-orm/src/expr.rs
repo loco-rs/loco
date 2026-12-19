@@ -360,6 +360,7 @@ pub trait Operand<X, T> {
     /// Whether an `=`/`<>` against this operand compares the left side as `text[]`: a text
     /// array binds as `text[]`, and PostgreSQL has no `varchar[] = text[]` operator.
     #[doc(hidden)]
+    #[must_use]
     fn compares_as_text_array() -> bool {
         false
     }
@@ -1439,6 +1440,7 @@ impl LikePattern {
     /// A pattern that matches `text` literally: `%`, `_` and `escape` in it are escaped with
     /// `escape`, and the pattern names `ESCAPE 'escape'` (Rails `where("title LIKE ?",
     /// sanitize_sql_like(term, "!"))` with the clause's `ESCAPE '!'`).
+    #[must_use]
     pub fn literal(text: &str, escape: char) -> Self {
         Self {
             text: sanitize_like(text, escape),
@@ -3188,7 +3190,7 @@ impl<K, V: Into<K>> MorphAssign<K, Plain> for V {
 }
 
 impl<K> MorphAssign<K, Optional> for Option<K> {
-    fn into_morph(self) -> Option<K> {
+    fn into_morph(self) -> Self {
         self
     }
 }
@@ -3244,7 +3246,7 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
             // A row-value list is not portable (SQLite has none): one equality per key.
             ids.into_iter()
                 .map(|id| morph_id_node::<P>().binary(BinOp::Eq, Node::Bind(id)))
-                .reduce(|all, next| all.or(next))
+                .reduce(super::ast::Node::or)
                 .expect("a group holds a key")
         } else {
             Node::within(key, ids.into_iter().map(Node::Bind).collect(), false)
@@ -3255,7 +3257,7 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
         // `where(author: [])`: Rails writes `1=0`, the `IN ()` form (D249).
         return Cond::from_node(Node::within(Node::Const(false), Vec::new(), false));
     };
-    Cond::from_node(terms.fold(first, |left, right| left.or(right)))
+    Cond::from_node(terms.fold(first, super::ast::Node::or))
 }
 
 /// `type = stored AND id IN (select)`: the rows that refer to a row of one kind picked by a
@@ -3424,7 +3426,7 @@ pub struct Together<T>(T);
 
 /// A parenthesised group of columns taken as one dimension of [`cube`], [`rollup`] or
 /// [`grouping_sets`].
-pub fn together<T: RowCompare>(columns: T) -> Together<T> {
+pub const fn together<T: RowCompare>(columns: T) -> Together<T> {
     Together(columns)
 }
 

@@ -84,7 +84,7 @@ pub struct Place {
     pub visits_count: i32,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Address {
     pub street: String,
     pub city: String,

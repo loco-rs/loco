@@ -112,7 +112,7 @@ impl std::fmt::Debug for MethodFn {
 struct Spec2 {
     only: Vec<&'static str>,
     except: Vec<&'static str>,
-    include: Vec<(&'static str, Spec2)>,
+    include: Vec<(&'static str, Self)>,
     methods: Vec<(String, MethodFn)>,
     /// The inheritance column of the level's model, left out by default.
     hidden: Option<&'static str>,
@@ -409,8 +409,8 @@ fn bad_json<M: Model>() -> Error {
 /// A JSON value with its object keys in the order they were written.
 #[derive(Clone, Debug)]
 enum Node {
-    Object(Vec<(String, Node)>),
-    Array(Vec<Node>),
+    Object(Vec<(String, Self)>),
+    Array(Vec<Self>),
     /// A string, number, `true`, `false` or `null`, kept as its text.
     Scalar(String),
 }
@@ -467,10 +467,10 @@ fn filter(node: &mut Node, spec: &Spec2) {
             };
             let columns_kept = |key: &str| {
                 let name = key.trim_matches('"');
-                if !spec.only.is_empty() {
-                    spec.only.contains(&name)
-                } else {
+                if spec.only.is_empty() {
                     !spec.except.contains(&name) && spec.hidden != Some(name)
+                } else {
+                    spec.only.contains(&name)
                 }
             };
             entries.retain(|(key, _)| {
@@ -539,7 +539,7 @@ fn parse(text: &str) -> Option<Node> {
     (at == bytes.len()).then_some(node)
 }
 
-fn skip_ws(b: &[u8], at: &mut usize) {
+const fn skip_ws(b: &[u8], at: &mut usize) {
     while *at < b.len() && b[*at].is_ascii_whitespace() {
         *at += 1;
     }
@@ -661,13 +661,19 @@ pub(crate) mod ser {
     }
 
     impl<M: Model> SerHead<M> for StrictMark {
-        fn __ser<S: SerializeMap>(_: &<Self as Load<M>>::Value, _: &mut S) -> Result<(), S::Error> {
+        fn __ser<S: SerializeMap>(
+            (): &<Self as Load<M>>::Value,
+            _: &mut S,
+        ) -> Result<(), S::Error> {
             Ok(())
         }
     }
 
     impl<M: Model> SerHead<M> for LooseMark {
-        fn __ser<S: SerializeMap>(_: &<Self as Load<M>>::Value, _: &mut S) -> Result<(), S::Error> {
+        fn __ser<S: SerializeMap>(
+            (): &<Self as Load<M>>::Value,
+            _: &mut S,
+        ) -> Result<(), S::Error> {
             Ok(())
         }
     }
@@ -683,7 +689,7 @@ pub(crate) mod ser {
     }
 
     impl<M: Model> SerSet<M> for () {
-        fn __ser<S: SerializeMap>(_: &(), _: &mut S) -> Result<(), S::Error> {
+        fn __ser<S: SerializeMap>((): &(), _: &mut S) -> Result<(), S::Error> {
             Ok(())
         }
     }

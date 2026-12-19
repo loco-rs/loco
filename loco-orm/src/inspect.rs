@@ -20,7 +20,7 @@ use crate::types::Bind;
 use crate::write::dirty::ColumnRef;
 
 /// The escape Ruby's `String#inspect` writes for a character that has a short one.
-fn simple_escape(c: char) -> Option<&'static str> {
+const fn simple_escape(c: char) -> Option<&'static str> {
     Some(match c {
         '"' => "\\\"",
         '\\' => "\\\\",

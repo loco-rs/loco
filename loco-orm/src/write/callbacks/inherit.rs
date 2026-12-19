@@ -330,7 +330,11 @@ impl<M: Model> Chain<M> {
                     if !on(&flag) {
                         return;
                     }
-                    if let Ok(rec) = d.record().map(|r| r.becomes::<B>()).transpose() {
+                    if let Ok(rec) = d
+                        .record()
+                        .map(crate::model::Model::becomes::<B>)
+                        .transpose()
+                    {
                         d.view_ref_as::<B, _>(rec.as_ref(), |bd| (base.validate[i].1)(bd, errors));
                     }
                 }),

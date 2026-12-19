@@ -58,13 +58,14 @@ impl std::fmt::Debug for EncryptionContext {
 
 impl EncryptionContext {
     /// A context that overrides nothing.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Override the encryptor (`encryptor: NullEncryptor.new` is [`Mode::Null`]).
     #[must_use]
-    pub fn mode(mut self, mode: Mode) -> Self {
+    pub const fn mode(mut self, mode: Mode) -> Self {
         self.mode = Some(mode);
         self
     }
@@ -73,7 +74,7 @@ impl EncryptionContext {
     /// ("can't be modified because it is encrypted"), and `encrypt`/`decrypt` refuse. The
     /// protected [`Mode`] is frozen unless this says otherwise.
     #[must_use]
-    pub fn frozen_encryption(mut self, frozen: bool) -> Self {
+    pub const fn frozen_encryption(mut self, frozen: bool) -> Self {
         self.frozen = Some(frozen);
         self
     }
@@ -98,11 +99,13 @@ impl EncryptionContext {
     }
 
     /// The mode in effect.
+    #[must_use]
     pub fn current_mode(&self) -> Mode {
         self.mode.unwrap_or_default()
     }
 
     /// Whether encrypted attributes may not be modified (Rails `frozen_encryption?`).
+    #[must_use]
     pub fn frozen(&self) -> bool {
         self.frozen
             .unwrap_or_else(|| self.current_mode() == Mode::Protected)
@@ -118,6 +121,7 @@ tokio::task_local! {
 }
 
 /// The context in effect (the default one outside every scope).
+#[must_use]
 pub fn current() -> EncryptionContext {
     CURRENT.try_with(|c| c.borrow().clone()).unwrap_or_default()
 }

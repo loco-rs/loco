@@ -26,7 +26,7 @@ use crate::error::{Error, Result};
 use super::reaper::{BoxFuture, Maintainable, Reaper};
 
 /// A boxed future.
-pub(crate) type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+pub type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// A caller queued for a slot. If it is dropped after a slot was sent to it, the slot is not lost.
 struct Queued<'a, C: SlotConn> {
@@ -66,7 +66,7 @@ impl Wait {
 }
 
 /// What the pool needs from a connection.
-pub(crate) trait SlotConn: Send + 'static {
+pub trait SlotConn: Send + 'static {
     /// Whether the connection still answers (Rails `active?`).
     fn ping(&mut self) -> Fut<'_, bool>;
     /// Close it (Rails `disconnect!`).
@@ -82,13 +82,13 @@ pub(crate) trait SlotConn: Send + 'static {
 }
 
 /// How a slot opens its connection.
-pub(crate) type Connector<C> = Arc<dyn Fn() -> Fut<'static, Result<C>> + Send + Sync>;
+pub type Connector<C> = Arc<dyn Fn() -> Fut<'static, Result<C>> + Send + Sync>;
 
 /// Run when a lease is returned, on the connection: `false` closes it instead of pooling it.
-pub(crate) type AfterRelease<C> = Arc<dyn for<'a> Fn(&'a mut C) -> Fut<'a, bool> + Send + Sync>;
+pub type AfterRelease<C> = Arc<dyn for<'a> Fn(&'a mut C) -> Fut<'a, bool> + Send + Sync>;
 
 /// The clock the pool reads, in seconds from an arbitrary start (Rails' `CLOCK_MONOTONIC`).
-pub(crate) type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
+pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
 /// When [`monotonic`] time starts: the first time the process asks for it.
 fn monotonic_start() -> Instant {
@@ -98,7 +98,7 @@ fn monotonic_start() -> Instant {
 
 /// A clock on the process's monotonic time. Every call returns the same clock, so a pool can tell
 /// it from a test's and read the time without taking its clock lock.
-pub(crate) fn monotonic() -> Clock {
+pub fn monotonic() -> Clock {
     static CLOCK: std::sync::OnceLock<Clock> = std::sync::OnceLock::new();
     Arc::clone(CLOCK.get_or_init(|| {
         let start = monotonic_start();
@@ -108,7 +108,7 @@ pub(crate) fn monotonic() -> Clock {
 
 /// The pool's settings; read on every operation, so they may change while it runs.
 #[derive(Clone, Debug)]
-pub(crate) struct Settings {
+pub struct Settings {
     /// Most slots; `None` is unlimited. `Some(0)` holds none.
     pub max: Option<usize>,
     /// Slots `prepopulate` keeps, and `flush` does not go below.
@@ -165,7 +165,7 @@ impl Default for Settings {
 
 /// Rails' `pool.stat`.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Stat {
+pub struct Stat {
     /// The pool's size; `None` is unlimited.
     pub size: Option<usize>,
     pub connections: usize,
@@ -188,7 +188,7 @@ enum Touch {
 
 /// A bookkeeping field of a slot a test may set (Rails `instance_variable_set`).
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Tweak {
+pub enum Tweak {
     LastActivity(f64),
     ConnectedSince(f64),
     Jitter(f64),
@@ -197,7 +197,7 @@ pub(crate) enum Tweak {
 
 /// What the pool knows of one slot.
 #[derive(Clone, Debug)]
-pub(crate) struct SlotInfo {
+pub struct SlotInfo {
     pub id: u64,
     pub in_use: bool,
     pub connected: bool,
@@ -280,11 +280,11 @@ pub enum TransactionKind {
     Savepoint,
 }
 
-pub(crate) type AfterCheckout = Arc<dyn Fn() -> Result<()> + Send + Sync>;
-pub(crate) type ConnectGate = Arc<dyn Fn() -> Fut<'static, ()> + Send + Sync>;
-pub(crate) type IdHook = Arc<dyn Fn(u64) -> Result<()> + Send + Sync>;
+pub type AfterCheckout = Arc<dyn Fn() -> Result<()> + Send + Sync>;
+pub type ConnectGate = Arc<dyn Fn() -> Fut<'static, ()> + Send + Sync>;
+pub type IdHook = Arc<dyn Fn(u64) -> Result<()> + Send + Sync>;
 /// Rails' `ActiveSupport.error_reporter`: an error the pool handled, and where it came from.
-pub(crate) type Reporter = Arc<dyn Fn(&Error, &str) + Send + Sync>;
+pub type Reporter = Arc<dyn Fn(&Error, &str) + Send + Sync>;
 
 /// Rails' `PoolConfig`: the environment, role and shard a pool was made for.
 #[derive(Clone, Debug)]
@@ -351,7 +351,7 @@ struct Inner<C: SlotConn> {
 }
 
 /// The pool.
-pub(crate) struct SlotPool<C: SlotConn> {
+pub struct SlotPool<C: SlotConn> {
     inner: Arc<Inner<C>>,
 }
 
@@ -370,7 +370,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The pool's counts as last stored: read with no lock, for a caller that only needs to know whether the pool is
 /// closed, exhausted or contended (a read that skips the pool checks this first).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PoolGauge {
+pub struct PoolGauge {
     pub closed: bool,
     /// Rails `@max_connections` (`None` is unlimited).
     pub size: Option<usize>,
@@ -1434,7 +1434,7 @@ impl<C: SlotConn> SlotPool<C> {
                 break;
             };
             let size = state.metas.len();
-            if !settings.max.is_none_or(|max| size < max) {
+            if settings.max.is_some_and(|max| size >= max) {
                 state.waiters.push_front((wid, tx));
                 break;
             }
@@ -1838,7 +1838,7 @@ impl<C: SlotConn> SlotPool<C> {
                 let mut state = self.inner.state();
                 let settings = self.inner.settings();
                 let size = state.metas.len();
-                if state.metas.len() >= min || !settings.max.is_none_or(|max| size < max) {
+                if state.metas.len() >= min || settings.max.is_some_and(|max| size >= max) {
                     break;
                 }
                 let mut meta = self.inner.new_meta(settings.max_jitter);
@@ -1926,28 +1926,25 @@ impl<C: SlotConn> SlotPool<C> {
         let mut state = self.inner.state();
         state.maintaining -= 1;
         if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
-            match conn {
-                Some(c) => {
-                    m.raw = Some(c);
-                    match touched {
-                        Touch::Connected => {
-                            m.connected_since = Some(now);
-                            m.last_activity = Some(now);
-                            m.verified = true;
-                            m.allow_preconnect = true;
-                        }
-                        Touch::Pinged => {
-                            m.last_activity = Some(now);
-                            m.verified = true;
-                        }
-                        Touch::Nothing => {}
+            if let Some(c) = conn {
+                m.raw = Some(c);
+                match touched {
+                    Touch::Connected => {
+                        m.connected_since = Some(now);
+                        m.last_activity = Some(now);
+                        m.verified = true;
+                        m.allow_preconnect = true;
                     }
+                    Touch::Pinged => {
+                        m.last_activity = Some(now);
+                        m.verified = true;
+                    }
+                    Touch::Nothing => {}
                 }
-                None => {
-                    m.connected_since = None;
-                    m.last_activity = None;
-                    m.verified = false;
-                }
+            } else {
+                m.connected_since = None;
+                m.last_activity = None;
+                m.verified = false;
             }
             m.in_use = false;
         }
@@ -2074,10 +2071,10 @@ impl<C: SlotConn> SlotPool<C> {
             let mut out = Vec::new();
             let metas = std::mem::take(&mut state.metas);
             for m in metas {
-                if !m.in_use {
-                    out.push(m.raw);
-                } else {
+                if m.in_use {
                     state.metas.push(m);
+                } else {
+                    out.push(m.raw);
                 }
             }
             out
@@ -2089,7 +2086,7 @@ impl<C: SlotConn> SlotPool<C> {
 }
 
 /// A checked-out slot (Rails: a leased adapter). Returned to the pool when dropped.
-pub(crate) struct Lease<C: SlotConn> {
+pub struct Lease<C: SlotConn> {
     pool: SlotPool<C>,
     id: u64,
     conn: Option<C>,
@@ -2105,7 +2102,7 @@ impl<C: SlotConn> Lease<C> {
 
     /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
     /// `close_on_drop`): its place is free at once and the connection closes in the background.
-    pub(crate) fn discard(&mut self) {
+    pub(crate) const fn discard(&mut self) {
         self.discard = true;
     }
 
@@ -2162,7 +2159,7 @@ impl<C: SlotConn> Lease<C> {
     }
 
     /// Whether the slot holds a live connection (Rails `connected?`).
-    pub(crate) fn connected(&self) -> bool {
+    pub(crate) const fn connected(&self) -> bool {
         self.conn.is_some()
     }
 
@@ -2228,7 +2225,7 @@ impl<C: SlotConn> Drop for Lease<C> {
 }
 
 /// The pool without its connection type: what the public handle and the driver's `Pool` enum call.
-pub(crate) trait PoolOps: Send + Sync {
+pub trait PoolOps: Send + Sync {
     fn slots(&self) -> Vec<SlotInfo>;
     fn stat(&self) -> Stat;
     fn settings(&self) -> Settings;
@@ -2491,7 +2488,7 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
 mod tests;
 
 /// A lease without its connection type, for the public pool handle.
-pub(crate) trait LeaseOps: Send {
+pub trait LeaseOps: Send {
     fn id(&self) -> u64;
     fn connect(&mut self) -> Fut<'_, Result<()>>;
     fn connected(&self) -> bool;
@@ -2536,7 +2533,7 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
         })
     }
     fn abandon(self: Box<Self>) {
-        Lease::abandon(*self);
+        Self::abandon(*self);
     }
 }
 

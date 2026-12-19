@@ -54,10 +54,10 @@ impl Callbacks for Event {
         // A rule over two columns: add to the same errors the declared rules fill.
         chain.validate(|draft, errors| {
             if let (Some(starts), Some(ends)) =
-                (draft.get(Event::starts_at), draft.get(Event::ends_at))
+                (draft.get(Self::starts_at), draft.get(Self::ends_at))
                 && ends <= starts
             {
-                errors.add(Event::ends_at, "must be after starts_at");
+                errors.add(Self::ends_at, "must be after starts_at");
             }
         });
     }
@@ -101,7 +101,7 @@ struct Spec {
 }
 
 impl Spec {
-    fn ok() -> Self {
+    const fn ok() -> Self {
         Self {
             title: "Rust night",
             slug: "rust-night",

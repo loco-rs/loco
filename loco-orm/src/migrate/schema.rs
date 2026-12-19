@@ -2665,7 +2665,7 @@ pub(super) fn modes_swapped(mut op: Op) -> Op {
                 | DdlOp::DropTable { cond, .. }
                 | DdlOp::AddColumn { cond, .. }
                 | DdlOp::RemoveColumn { cond, .. } => {
-                    std::mem::swap(&mut cond.skip, &mut cond.undo)
+                    std::mem::swap(&mut cond.skip, &mut cond.undo);
                 }
                 DdlOp::AddIndex(i) | DdlOp::RemoveIndex(i) => {
                     std::mem::swap(&mut i.if_exists, &mut i.undo);
@@ -4370,7 +4370,7 @@ impl Schema {
 
     /// A PostgreSQL range over a subtype, `CREATE TYPE name AS RANGE (subtype = ..)`
     /// (`Error::Unsupported` on SQLite); inverse `drop_range_type`. `subtype_diff` names the
-    /// difference function GiST indexes use; `collation` the one a text subtype compares
+    /// difference function `GiST` indexes use; `collation` the one a text subtype compares
     /// under. Use it as a column with `t.composite(col, name)` and a
     /// [`CustomRange`](crate::pg::CustomRange) field.
     pub fn create_range_type(
@@ -5074,7 +5074,17 @@ fn validate_table_step(
         }
         DdlOp::EnableExtension { name }
         | DdlOp::DisableExtension { name, .. }
-        | DdlOp::DropSchema { name, .. } => check_ident(name, errors),
+        | DdlOp::DropSchema { name, .. }
+        | DdlOp::CreateEnum { name, .. }
+        | DdlOp::DropEnum { name, .. }
+        | DdlOp::CreateType { name, .. }
+        | DdlOp::CreateRangeType { name, .. }
+        | DdlOp::DropType { name }
+        | DdlOp::CreateDomain { name, .. }
+        | DdlOp::DropDomain { name }
+        | DdlOp::AddEnumValue { name, .. }
+        | DdlOp::CreateView { name, .. }
+        | DdlOp::DropView { name } => check_ident(name, errors),
         DdlOp::CreateSchema {
             name,
             if_not_exists,
@@ -5099,16 +5109,6 @@ fn validate_table_step(
         DdlOp::DropTable { name, .. }
         | DdlOp::DropTableCascade { name }
         | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
-        DdlOp::CreateEnum { name, .. }
-        | DdlOp::DropEnum { name, .. }
-        | DdlOp::CreateType { name, .. }
-        | DdlOp::CreateRangeType { name, .. }
-        | DdlOp::DropType { name }
-        | DdlOp::CreateDomain { name, .. }
-        | DdlOp::DropDomain { name }
-        | DdlOp::AddEnumValue { name, .. }
-        | DdlOp::CreateView { name, .. }
-        | DdlOp::DropView { name } => check_ident(name, errors),
         DdlOp::RenameTable { from, to } => {
             check_name(from, errors);
             check_name(to, errors);

@@ -73,7 +73,7 @@ fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
 
 /// Every term reversed: a sorted term flips its direction, a bare text term is rewritten like Rails'
 /// `reverse_sql_order`. `Err` is the text of the term that cannot be reversed.
-pub(crate) fn reverse_all(terms: Vec<OrderAst>) -> std::result::Result<Vec<OrderAst>, String> {
+pub fn reverse_all(terms: Vec<OrderAst>) -> std::result::Result<Vec<OrderAst>, String> {
     let mut reversed = Vec::with_capacity(terms.len());
     for term in terms {
         match reverse_text(&term) {

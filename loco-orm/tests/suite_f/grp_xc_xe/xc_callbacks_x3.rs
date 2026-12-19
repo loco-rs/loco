@@ -31,7 +31,7 @@ pub struct Task {
 
 impl Callbacks for Task {
     fn callbacks(chain: &mut Chain<Self>) {
-        let after = |name: &'static str| -> loco_orm::Finish<Task> {
+        let after = |name: &'static str| -> loco_orm::Finish<Self> {
             Box::new(move |row| {
                 log(format!("{name}:after:{}", row.is_some()));
                 Ok(())
@@ -41,7 +41,7 @@ impl Callbacks for Task {
             .around_save_or_skip(move |d| {
                 log("save:before");
                 let finish = after("save");
-                Ok(if d.get(Task::title).unwrap_or_default() == "skip" {
+                Ok(if d.get(Self::title).unwrap_or_default() == "skip" {
                     Yield::Skip(finish)
                 } else {
                     Yield::Run(finish)

@@ -367,7 +367,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     assert_eq!(wide.len(), 3);
-    assert!(wide[0].0 == wide[0].14);
+    assert_eq!(wide[0].0, wide[0].14);
     assert_eq!(wide[1].15, 2);
     // A loaded relation answers `pluck` / `pick` from its rows, and sends nothing.
     let loaded = Post::query()

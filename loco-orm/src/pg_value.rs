@@ -70,7 +70,7 @@ pub enum PgKind {
     /// A `bit(n)` or `bit varying(n)` value (D794). Both are sent as `varbit`, so a value whose
     /// length is not the column's `n` is refused by the server, as Rails' `StatementInvalid`.
     /// An array of the kind (`point[]`, `inet[]`); the geometric, network and interval kinds.
-    Array(&'static PgKind),
+    Array(&'static Self),
 }
 
 impl PgKind {
@@ -164,18 +164,13 @@ impl PgKind {
     #[must_use]
     pub const fn feature(self) -> &'static str {
         match self {
-            Self::Int4Range
-            | Self::Int8Range
-            | Self::NumRange
-            | Self::DateRange
-            | Self::TsRange
-            | Self::TstzRange => "range columns",
             Self::Int4Multirange
             | Self::Int8Multirange
             | Self::NumMultirange
             | Self::DateMultirange
             | Self::TsMultirange
-            | Self::TstzMultirange => "multirange columns",
+            | Self::TstzMultirange
+            | Self::CustomMultirange(_) => "multirange columns",
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
             Self::Tsvector => "tsvector columns",
@@ -195,8 +190,13 @@ impl PgKind {
             Self::Interval | Self::IntervalArray => "interval columns",
             Self::Xml => "xml columns",
             Self::Composite(_) => "composite columns",
-            Self::CustomMultirange(_) => "multirange columns",
-            Self::CustomRange(_) => "range columns",
+            Self::Int4Range
+            | Self::Int8Range
+            | Self::NumRange
+            | Self::DateRange
+            | Self::TsRange
+            | Self::TstzRange
+            | Self::CustomRange(_) => "range columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
             Self::Array(inner) => inner.feature(),
@@ -967,7 +967,7 @@ impl PgInterval {
 
     /// The microsecond part as a `chrono::Duration`.
     #[must_use]
-    pub fn time(self) -> Duration {
+    pub const fn time(self) -> Duration {
         Duration::microseconds(self.micros)
     }
 }
@@ -1516,7 +1516,7 @@ impl From<&str> for TsQuery {
 }
 
 /// How tightly an operator binds: `!` over `<->` over `&` over `|`.
-fn ts_priority(op: u8) -> u8 {
+const fn ts_priority(op: u8) -> u8 {
     match op {
         1 => 4,
         4 => 3,
@@ -1637,12 +1637,12 @@ impl BitString {
     }
     /// The number of bits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
     /// Whether there are no bits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 }
@@ -2155,7 +2155,7 @@ impl RangeBound for Date {
             .ok_or_else(|| bad(index, "daterange"))
     }
     fn parse_bound(text: &str) -> Option<Self> {
-        Date::parse_from_str(text, "%Y-%m-%d").ok()
+        Self::parse_from_str(text, "%Y-%m-%d").ok()
     }
 }
 impl RangeBound for NaiveDateTime {
@@ -2259,8 +2259,8 @@ impl RangeBound for Infinitable<Decimal> {
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         match bytes.get(4..6).map(|b| u16::from_be_bytes([b[0], b[1]])) {
-            Some(0xD000) => Ok(Infinitable::Infinity),
-            Some(0xF000) => Ok(Infinitable::NegInfinity),
+            Some(0xD000) => Ok(Self::Infinity),
+            Some(0xF000) => Ok(Self::NegInfinity),
             _ => numeric(bytes, index).map(Infinitable::Finite),
         }
     }
@@ -2275,6 +2275,7 @@ pub trait RangeSubtype: crate::types::SqlType {
     /// A bound from its binary form.
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text (range `FromStr`); `None` when the text is not a value.
+    #[must_use]
     fn parse_text(_text: &str) -> Option<Self> {
         None
     }
@@ -2655,7 +2656,7 @@ impl<T> PgMultirange<T> {
     }
     /// Whether there are no member ranges.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 }
@@ -2701,10 +2702,10 @@ impl<T: RangeBound> SqlType for Vec<PgRange<T>> {
 }
 
 /// Marks a `RETURNING` name as a multirange column (D1611).
-pub(crate) const MULTIRANGE_MARK: &str = "\u{1}";
+pub const MULTIRANGE_MARK: &str = "\u{1}";
 
 /// The name a `RETURNING` list uses for a column: marked when it is a multirange.
-pub(crate) fn returning_name(name: &'static str, logical: LogicalType) -> &'static str {
+pub fn returning_name(name: &'static str, logical: LogicalType) -> &'static str {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     if !matches!(logical, LogicalType::Pg(k) if k.is_multirange()) {
@@ -3015,7 +3016,7 @@ impl std::str::FromStr for LSeg {
 impl Box2D {
     /// The box with two opposite corners, kept as PostgreSQL keeps it: upper right, lower left.
     #[must_use]
-    pub fn from_corners(p: Point, q: Point) -> Self {
+    pub const fn from_corners(p: Point, q: Point) -> Self {
         Self {
             upper_right: Point::new(p.x.max(q.x), p.y.max(q.y)),
             lower_left: Point::new(p.x.min(q.x), p.y.min(q.y)),

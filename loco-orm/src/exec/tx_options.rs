@@ -265,91 +265,88 @@ impl TxOptions {
     ) -> Result<BeginPlan> {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
-        match dialect {
-            Dialect::Sqlite => {
-                // Rails: only `:read_uncommitted`, and only on a shared-cache connection (D666).
-                let (setup, teardown) = match isolation {
-                    None => (Vec::new(), Vec::new()),
-                    Some(Isolation::ReadUncommitted) if shared_cache => (
-                        vec!["PRAGMA read_uncommitted = 1".to_owned()],
-                        vec![format!(
-                            "PRAGMA read_uncommitted = {}",
-                            u8::from(read_uncommitted)
-                        )],
-                    ),
-                    Some(Isolation::ReadUncommitted) => {
-                        return Err(Error::TransactionIsolation(
-                            "You need to enable the shared-cache mode in SQLite mode before attempting to change the transaction isolation level",
-                        ));
-                    }
-                    Some(_) => {
-                        return Err(Error::TransactionIsolation(
-                            "SQLite3 only supports the `read_uncommitted` transaction isolation level",
-                        ));
-                    }
-                };
-                for (set, feature) in [
-                    (self.read_only, "read_only"),
-                    (self.deferrable, "deferrable"),
-                    (self.lock_timeout.is_some(), "lock_timeout"),
-                    (self.statement_timeout.is_some(), "statement_timeout"),
-                ] {
-                    if set {
-                        return Err(Error::Unsupported { feature, dialect });
-                    }
-                }
-                Ok(BeginPlan {
-                    // Rails: an isolated transaction is `BEGIN DEFERRED` (`begin_isolated_db_transaction`);
-                    // only the plain one is `BEGIN IMMEDIATE`.
-                    sql: if self.deferred || isolation.is_some() {
-                        "BEGIN"
-                    } else {
-                        "BEGIN IMMEDIATE"
-                    }
-                    .to_owned(),
-                    setup,
-                    teardown,
-                    isolation,
-                    lazy,
-                })
-            }
-            _ => {
-                let mut sql = String::from("BEGIN");
-                if let Some(level) = isolation {
-                    sql.push_str(" ISOLATION LEVEL ");
-                    sql.push_str(level.sql());
-                }
-                if self.read_only {
-                    sql.push_str(" READ ONLY");
-                }
-                if self.deferrable {
-                    sql.push_str(" DEFERRABLE");
-                }
-                let mut setup = Vec::new();
-                if let Some(d) = self.lock_timeout {
-                    setup.push(format!("SET LOCAL lock_timeout = '{}ms'", d.as_millis()));
-                }
-                if let Some(d) = self.statement_timeout {
-                    setup.push(format!(
-                        "SET LOCAL statement_timeout = '{}ms'",
-                        d.as_millis()
+        if dialect == Dialect::Sqlite {
+            // Rails: only `:read_uncommitted`, and only on a shared-cache connection (D666).
+            let (setup, teardown) = match isolation {
+                None => (Vec::new(), Vec::new()),
+                Some(Isolation::ReadUncommitted) if shared_cache => (
+                    vec!["PRAGMA read_uncommitted = 1".to_owned()],
+                    vec![format!(
+                        "PRAGMA read_uncommitted = {}",
+                        u8::from(read_uncommitted)
+                    )],
+                ),
+                Some(Isolation::ReadUncommitted) => {
+                    return Err(Error::TransactionIsolation(
+                        "You need to enable the shared-cache mode in SQLite mode before attempting to change the transaction isolation level",
                     ));
                 }
-                Ok(BeginPlan {
-                    sql,
-                    setup,
-                    teardown: Vec::new(),
-                    isolation,
-                    lazy,
-                })
+                Some(_) => {
+                    return Err(Error::TransactionIsolation(
+                        "SQLite3 only supports the `read_uncommitted` transaction isolation level",
+                    ));
+                }
+            };
+            for (set, feature) in [
+                (self.read_only, "read_only"),
+                (self.deferrable, "deferrable"),
+                (self.lock_timeout.is_some(), "lock_timeout"),
+                (self.statement_timeout.is_some(), "statement_timeout"),
+            ] {
+                if set {
+                    return Err(Error::Unsupported { feature, dialect });
+                }
             }
+            Ok(BeginPlan {
+                // Rails: an isolated transaction is `BEGIN DEFERRED` (`begin_isolated_db_transaction`);
+                // only the plain one is `BEGIN IMMEDIATE`.
+                sql: if self.deferred || isolation.is_some() {
+                    "BEGIN"
+                } else {
+                    "BEGIN IMMEDIATE"
+                }
+                .to_owned(),
+                setup,
+                teardown,
+                isolation,
+                lazy,
+            })
+        } else {
+            let mut sql = String::from("BEGIN");
+            if let Some(level) = isolation {
+                sql.push_str(" ISOLATION LEVEL ");
+                sql.push_str(level.sql());
+            }
+            if self.read_only {
+                sql.push_str(" READ ONLY");
+            }
+            if self.deferrable {
+                sql.push_str(" DEFERRABLE");
+            }
+            let mut setup = Vec::new();
+            if let Some(d) = self.lock_timeout {
+                setup.push(format!("SET LOCAL lock_timeout = '{}ms'", d.as_millis()));
+            }
+            if let Some(d) = self.statement_timeout {
+                setup.push(format!(
+                    "SET LOCAL statement_timeout = '{}ms'",
+                    d.as_millis()
+                ));
+            }
+            Ok(BeginPlan {
+                sql,
+                setup,
+                teardown: Vec::new(),
+                isolation,
+                lazy,
+            })
         }
     }
 }
 
 /// A transaction's `BEGIN` and the statements that follow it.
 #[derive(Clone, Debug)]
-pub(crate) struct BeginPlan {
+pub struct BeginPlan {
     pub sql: String,
     /// `SET LOCAL ..`, run right after the `BEGIN`.
     pub setup: Vec<String>,

@@ -4,7 +4,7 @@
 
 use crate::ast::{Func, Node, OrderAst, SelectAst};
 
-fn aggregate(f: Func) -> bool {
+const fn aggregate(f: Func) -> bool {
     matches!(
         f,
         Func::Count

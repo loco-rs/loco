@@ -1,6 +1,6 @@
 //! D1838: `loco_orm::cast`, Rails' assignment casting from text. The values are what
 //! `Item.new(attr: text).attr` holds in Rails 8.1.4.1 (the corpus app `typecast` compares the full
-//! list with ActiveRecord on both dialects).
+//! list with `ActiveRecord` on both dialects).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::cast::{self, Casted};

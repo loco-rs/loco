@@ -29,7 +29,7 @@ pub(super) struct Live {
     pub triggers: Vec<String>,
 }
 
-fn unsupported(feature: &'static str) -> Error {
+const fn unsupported(feature: &'static str) -> Error {
     Error::Unsupported {
         feature,
         dialect: Dialect::Sqlite,
@@ -219,7 +219,7 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex], generated: bool) ->
     })
 }
 
-fn action(a: DbAction) -> Option<FkAction> {
+const fn action(a: DbAction) -> Option<FkAction> {
     match a {
         DbAction::NoAction => None,
         DbAction::Restrict => Some(FkAction::Restrict),

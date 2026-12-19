@@ -81,7 +81,10 @@ pub trait Numeric {
     fn as_f64(&self) -> f64;
 }
 macro_rules! numeric {
-    ($($t:ty),*) => {$(impl Numeric for $t { fn as_f64(&self) -> f64 { *self as f64 } })*};
+    ($($t:ty),*) => {$(impl Numeric for $t {
+        #[allow(clippy::cast_lossless, clippy::cast_precision_loss, reason = "i64 has no `From` into f64; the rounding is the conversion a bound compares with")]
+        fn as_f64(&self) -> f64 { *self as f64 }
+    })*};
 }
 numeric!(i16, i32, i64, f32, f64);
 // A decimal column is a number: `numericality(greater_than = Decimal::ZERO)`. The bound is written as a `Decimal`.
@@ -261,7 +264,7 @@ impl From<i32> for DecimalInput {
         Self::Number(v.into())
     }
 }
-impl<T: Into<DecimalInput>> From<Option<T>> for DecimalInput {
+impl<T: Into<Self>> From<Option<T>> for DecimalInput {
     fn from(v: Option<T>) -> Self {
         v.map_or(Self::Nil, Into::into)
     }
@@ -716,7 +719,7 @@ pub fn cond_node<M>(cond: crate::expr::Cond<M>) -> crate::ast::Node {
 
 /// The column's database name, for `unique(scope = ..)`.
 #[doc(hidden)]
-pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
+pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
@@ -781,7 +784,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 
     /// Whether the record is being created.
     #[must_use]
-    pub fn new_record(&self) -> bool {
+    pub const fn new_record(&self) -> bool {
         self.draft.record().is_none()
     }
 
@@ -793,7 +796,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 
     /// The stored row an update applies to; `None` while creating.
     #[must_use]
-    pub fn record(&self) -> Option<&M> {
+    pub const fn record(&self) -> Option<&M> {
         self.draft.record()
     }
 

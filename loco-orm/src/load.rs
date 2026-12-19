@@ -148,38 +148,35 @@ impl Plan {
         tag: &str,
         distinct: bool,
     ) {
-        let at = match self.entries.iter().position(|entry| {
+        let at = if let Some(at) = self.entries.iter().position(|entry| {
             !entry.ran
                 && entry.tag == tag
                 && (entry.shape == shape || star_twin(&entry.shape, &shape))
         }) {
-            Some(at) => {
-                // A middle stage (`t.*`) and a plain read of the same table share one statement
-                // (Rails' preloader reads `t.*` once for both): the one that names its columns
-                // stays, the middle stage finds its keys by name.
-                if is_star(&self.entries[at].shape) && !is_star(&shape) {
-                    self.entries[at].shape = shape;
-                    self.entries[at].build = build;
-                }
-                at
+            // A middle stage (`t.*`) and a plain read of the same table share one statement
+            // (Rails' preloader reads `t.*` once for both): the one that names its columns
+            // stays, the middle stage finds its keys by name.
+            if is_star(&self.entries[at].shape) && !is_star(&shape) {
+                self.entries[at].shape = shape;
+                self.entries[at].build = build;
             }
-            None => {
-                let mut entry = PlanEntry {
-                    tag: tag.to_owned(),
-                    shape,
-                    keys: Vec::new(),
-                    seen: None,
-                    build,
-                    ran: false,
-                };
-                if distinct {
-                    entry.keys = keys;
-                    self.entries.push(entry);
-                    return;
-                }
+            at
+        } else {
+            let mut entry = PlanEntry {
+                tag: tag.to_owned(),
+                shape,
+                keys: Vec::new(),
+                seen: None,
+                build,
+                ran: false,
+            };
+            if distinct {
+                entry.keys = keys;
                 self.entries.push(entry);
-                self.entries.len() - 1
+                return;
             }
+            self.entries.push(entry);
+            self.entries.len() - 1
         };
         let entry = &mut self.entries[at];
         let seen = entry.seen.get_or_insert_with(|| {
@@ -313,7 +310,7 @@ impl Fetched {
 }
 
 /// A statement that reads `t.*` of its table (a middle stage of a through chain).
-fn is_star(shape: &SelectAst) -> bool {
+const fn is_star(shape: &SelectAst) -> bool {
     matches!(shape.columns.as_slice(), [Node::TableStar(_)])
 }
 
@@ -833,7 +830,8 @@ pub const WRITE_SCOPE_JOINS: &str =
 
 impl HopScope {
     /// Whether the scope changes nothing.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.filter.is_none()
             && self.order.is_empty()
             && !self.reordering
@@ -1076,7 +1074,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
 
 /// Marks the last link of `hops` as a `has_one`'s (see [`HopScope::first`]).
 #[doc(hidden)]
-pub fn first_last(hops: &mut [Hop]) {
+pub const fn first_last(hops: &mut [Hop]) {
     if let Some(hop) = hops.last_mut() {
         hop.scope.first = true;
     }
@@ -1132,7 +1130,7 @@ impl PartialEq for Hop {
 
 impl Hop {
     /// Whether the link compares more than one column pair (D206).
-    pub(crate) fn is_composite(&self) -> bool {
+    pub(crate) const fn is_composite(&self) -> bool {
         !self.rest.is_empty()
     }
 
@@ -1334,6 +1332,7 @@ pub fn uses_of<R: Relation>(
 
 /// [`uses_of`] with the relation named by its type.
 #[doc(hidden)]
+#[must_use]
 pub fn uses_of_type<R: Relation>(
     context: crate::ast::UseContext,
 ) -> Vec<crate::ast::AssociationUse> {
@@ -2094,11 +2093,13 @@ pub trait Relation: Copy + Send + Sync + 'static {
     fn association_primary_key() -> Option<RelColumn>;
     /// The key column of the model the relation is declared on, when it has one (D223).
     #[doc(hidden)]
+    #[must_use]
     fn source_primary_key() -> Option<RelColumn> {
         None
     }
     /// The owner's count column of a `has_many` declared with `counter_cache` (HB, D218).
     #[doc(hidden)]
+    #[must_use]
     fn counter_cache() -> Option<RelColumn> {
         None
     }
@@ -2113,11 +2114,13 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The links Rails' `reflection.chain` lists: the relation itself, then (for a `through`)
     /// its source link's chain without the source link, then the `through` link's chain.
     #[doc(hidden)]
+    #[must_use]
     fn chain() -> Vec<RelationInfo> {
         vec![RelationInfo::of::<Self>()]
     }
     /// The deprecated relations a `through` chain passes over (D131).
     #[doc(hidden)]
+    #[must_use]
     fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
         Vec::new()
     }
@@ -2215,6 +2218,7 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     fn found(_target: &R::Target, _owner: &R::Source) {}
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
     /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
+    #[must_use]
     fn declared() -> bool {
         Self::info().is_some()
     }
@@ -2222,6 +2226,7 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     /// says: the relation was written `strict_loading` (Rails `has_many :x, strict_loading: true`,
     /// `Association#violates_strict_loading?`: `reflection.strict_loading?` decides when the
     /// option is given).
+    #[must_use]
     fn strict_lazy() -> bool {
         false
     }
@@ -2712,7 +2717,7 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
                 .collect();
             let unique = distinct_binds::<R>(parents);
             let width = first.source_cols().len();
-            let mut counts: FxHashMap<BindKey, i64> = Default::default();
+            let mut counts: FxHashMap<BindKey, i64> = FxHashMap::default();
             for chunk in unique.chunks(chunk_of(width)) {
                 let from = first.source_node(first.from_table);
                 let mut columns = flat_columns(from.clone());
@@ -2969,10 +2974,10 @@ pub trait AdoptHead<M: Model, X: Load<M>>: Load<M> {
     fn adopt(&self, added: X) -> Self::Out;
 }
 
-impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
+impl<M: Model, X: MarkHead<M, Self>> AdoptHead<M, X> for StrictMark {
     type Out = X::Out;
     fn adopt(&self, added: X) -> X::Out {
-        added.mark_head(&StrictMark)
+        added.mark_head(&Self)
     }
 }
 
@@ -3090,6 +3095,7 @@ pub struct RelationInfo {
 
 impl RelationInfo {
     #[doc(hidden)]
+    #[must_use]
     pub fn of<R: Relation>() -> Self {
         let hops = R::hops();
         let first = hops.first();
@@ -3361,7 +3367,7 @@ pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {
 
 /// Compile-time check behind `inverse_of = other`: `I` goes from the target back to the source.
 #[doc(hidden)]
-pub fn check_inverse<R, I>()
+pub const fn check_inverse<R, I>()
 where
     R: Relation,
     I: Relation<Source = R::Target, Target = R::Source>,
@@ -3883,13 +3889,13 @@ impl<R: Relation> EagerSpec for R {
 
 impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
     type Rel = R;
-    type Include = Include<R, N>;
+    type Include = Self;
     type Scope<S: crate::scope::Scope> =
         N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
     fn __spec(&self) -> (Option<Deleted>, bool) {
         self.join_spec()
     }
-    fn __into_include(mut self) -> Include<R, N> {
+    fn __into_include(mut self) -> Self {
         self.joined = true;
         self
     }
@@ -4026,7 +4032,7 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// The soft-delete ask and whether the include carries anything a join cannot honour.
-    pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
+    pub(crate) const fn join_spec(&self) -> (Option<Deleted>, bool) {
         (
             self.deleted,
             self.filter.is_some()
@@ -4105,7 +4111,7 @@ impl<R: Relation, N> Include<R, N> {
         self
     }
 
-    /// Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
+    /// Also count a `has_many` of the target rows, next to them (nested `with_count`, D1342):
     /// `includes(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
     /// in one more statement. `Comment::replies.filter(..)` counts a subset.
     pub fn with_count<A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>
@@ -4331,13 +4337,14 @@ where
         if !self.joined {
             return Vec::new();
         }
-        let mut columns = model_columns::<R::Target>();
-        if let Some(alias) = self.read_alias() {
-            columns = <R::Target as Model>::COLUMNS
+        let mut columns = if let Some(alias) = self.read_alias() {
+            <R::Target as Model>::COLUMNS
                 .iter()
                 .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
-                .collect();
-        }
+                .collect()
+        } else {
+            model_columns::<R::Target>()
+        };
         columns.extend(self.nested.eager_columns());
         columns
     }
@@ -4537,22 +4544,21 @@ async fn read_links<E: Executor>(
         let Some(bind) = key else {
             continue;
         };
-        let group = match groups
+        let group = if let Some(group) = groups
             .iter()
             .position(|(head, _)| stamps[*head] == stamps[at])
         {
-            Some(group) => group,
-            None => {
-                groups.push((at, Vec::new()));
-                groups.len() - 1
-            }
+            group
+        } else {
+            groups.push((at, Vec::new()));
+            groups.len() - 1
         };
         if !groups[group].1.contains(bind) {
             groups[group].1.push(bind.clone());
         }
     }
     let key_width = hops[0].to_cols().len();
-    let mut links: FxHashMap<BindKey, Vec<Bind>> = Default::default();
+    let mut links: FxHashMap<BindKey, Vec<Bind>> = FxHashMap::default();
     let mut next: Vec<Bind> = Vec::new();
     for (head, binds) in &groups {
         let stamp = &stamps[*head];
@@ -4757,15 +4763,14 @@ fn walk_stages<R: Relation>(
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
         for row in fetched.rows(shape) {
-            let (at_match, at_next) = match slots {
-                Some(slots) => slots,
-                None => {
-                    let found = (
-                        row.index_of(hops[k].to_col).ok_or_else(no_decoder)?,
-                        row.index_of(hops[k + 1].from_col).ok_or_else(no_decoder)?,
-                    );
-                    *slots.insert(found)
-                }
+            let (at_match, at_next) = if let Some(slots) = slots {
+                slots
+            } else {
+                let found = (
+                    row.index_of(hops[k].to_col).ok_or_else(no_decoder)?,
+                    row.index_of(hops[k + 1].from_col).ok_or_else(no_decoder)?,
+                );
+                *slots.insert(found)
             };
             let (Some(m), Some(n)) = (decode_match(row, at_match)?, decode_next(row, at_next)?)
             else {
@@ -5039,9 +5044,9 @@ where
             let mut per_parent = per_parent;
             if let Some(n) = self.per_parent {
                 let n = usize::try_from(n).unwrap_or(usize::MAX);
-                per_parent
-                    .iter_mut()
-                    .for_each(|targets| targets.truncate(n));
+                for targets in per_parent.iter_mut() {
+                    targets.truncate(n);
+                }
             }
             // The targets move into one slice for the nested loads and back out by count: a
             // clone of every loaded row (every `String` in it) would cost an allocation each.
@@ -5107,7 +5112,7 @@ where
             let (links, next) =
                 read_links(target, &hops, &stamps, &keys, &crate::exec::Erased::new(db)).await?;
             let rest = hops[1..].to_vec();
-            let mut reached: FxHashMap<BindKey, Vec<R::Target>> = Default::default();
+            let mut reached: FxHashMap<BindKey, Vec<R::Target>> = FxHashMap::default();
             for (key, row) in read_reached(
                 target,
                 &rest,
@@ -5349,7 +5354,7 @@ where
     /// wins), and the distinct keys of `parents` they do not cover.
     /// Relations nested under this include can join the batch's plan: a plain statement of
     /// its own (no hops, join, owner-dependent scope or `disable_joins`).
-    fn nests_planned(&self) -> bool {
+    const fn nests_planned(&self) -> bool {
         // A hop-by-hop through nests too: the level below asks once the last stage is in (D449f).
         !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !R::LINK_OWNER_SCOPED
     }
@@ -5394,7 +5399,7 @@ where
                 .filter_map(R::source_key)
                 .filter(|k| seen.insert(k.clone())),
         );
-        let mut pooled: FxHashMap<R::Key, R::Target> = Default::default();
+        let mut pooled: FxHashMap<R::Key, R::Target> = FxHashMap::default();
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
@@ -5854,7 +5859,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().limit_per_parent(n)
     }
 
-    /// Also count a has_many of the target rows (nested `with_count`, D1342).
+    /// Also count a `has_many` of the target rows (nested `with_count`, D1342).
     fn with_count<A, I>(self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>
     where
         A: CountArg<Self::Target, I>,
@@ -6095,13 +6100,14 @@ fn subquery_hops(hops: &[Hop], target: &'static str, filter: Option<Node>) -> Se
         // The target of a self-referential chain is read under an alias (`chain_select_in`):
         // a condition written against its table names the alias, not the outer row.
         let filter = match ast.from_table {
-            Some(table) if table != ast.table => match filter.retable(table, ast.table) {
-                Some(filter) => filter,
-                None => {
+            Some(table) if table != ast.table => {
+                if let Some(filter) = filter.retable(table, ast.table) {
+                    filter
+                } else {
                     ast.pending = Some(ALIASED_SCOPE);
                     filter
                 }
-            },
+            }
             _ => filter,
         };
         ast.and_filter(filter);
@@ -6201,6 +6207,7 @@ pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str
 
 /// `a == b`, for a compile-time check.
 #[doc(hidden)]
+#[must_use]
 pub const fn same_str(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     if a.len() != b.len() {
@@ -6219,13 +6226,13 @@ pub const fn same_str(a: &str, b: &str) -> bool {
 /// The kind column of the polymorphic reference `field` (Rails `reflect_on_association(:x)
 /// .foreign_type`): `<field>_type`, or the `foreign_type = col` the field names.
 #[must_use]
-pub fn foreign_type_of<P: Morph>(_field: P) -> RelColumn {
+pub const fn foreign_type_of<P: Morph>(_field: P) -> RelColumn {
     RelColumn::new(<P::Model as Model>::TABLE, P::TYPE_COLUMN)
 }
 
 /// The key column of the polymorphic reference `field` (Rails `.foreign_key`).
 #[must_use]
-pub fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
+pub const fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
     RelColumn::new(<P::Model as Model>::TABLE, P::ID_COLUMN)
 }
 
@@ -6253,7 +6260,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
 /// Compile-time check that a `through` relation declared to reach `D` does:
 /// `through` reaches the model `source` starts from, and `source` reaches `D`.
 #[doc(hidden)]
-pub fn check_through<D, A, B>(_through: A, _source: B)
+pub const fn check_through<D, A, B>(_through: A, _source: B)
 where
     A: Relation,
     B: Relation<Source = A::Target, Target = D>,
@@ -6262,7 +6269,7 @@ where
 
 /// As [`check_through`], with a polymorphic `source`.
 #[doc(hidden)]
-pub fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
+pub const fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
 where
     A: Relation<Target = P::Model>,
     P: MorphTo<D>,
@@ -6271,7 +6278,7 @@ where
 
 /// `through` and `source` of a `has_one … through` reach one row each.
 #[doc(hidden)]
-pub fn check_single<A: Relation>(_relation: A)
+pub const fn check_single<A: Relation>(_relation: A)
 where
     A::Card: SingleCard,
 {
@@ -6304,7 +6311,9 @@ pub trait Counted: Relation {
 
 /// The column a `counter_cache` names, checked to be a column of `T`.
 #[doc(hidden)]
-pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) -> &'static str {
+pub const fn counter_column<T: Model, C: crate::model::Column<Model = T>>(
+    _column: C,
+) -> &'static str {
     C::NAME
 }
 
@@ -6516,10 +6525,10 @@ impl<V, N> MorphLoaded<V, N> {
 
 impl<V, N> MorphView for MorphLoaded<V, N> {
     type View<'a>
-        = &'a MorphLoaded<V, N>
+        = &'a Self
     where
         Self: 'a;
-    fn view(&self) -> &MorphLoaded<V, N> {
+    fn view(&self) -> &Self {
         self
     }
 }
@@ -6608,14 +6617,14 @@ impl<B, N> EagerStep for MorphWith<B, N> {
 
 /// The name of a column (`primary_key = Target::col` on a relation, D170).
 #[doc(hidden)]
-pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
+pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
 /// The target column a `has_one` / `has_many` names as its `foreign_key` (or the default
 /// `<owner>_id`): a name the target does not have is a compile error (D220).
 #[doc(hidden)]
-pub fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
+pub const fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 

@@ -152,7 +152,7 @@ where
 
 /// The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position
 /// (`{"0": {..}, "1": {..}}`, in the order written), or a single record's attributes.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NestedMany<P>(pub Vec<P>);
 
 impl<P> From<Vec<P>> for NestedMany<P> {
@@ -222,7 +222,7 @@ impl<P: NestedParams> IntoEntries<P> for P {
     }
 }
 impl<P> IntoEntries<P> for Vec<P> {
-    fn into_entries(self) -> Vec<P> {
+    fn into_entries(self) -> Self {
         self
     }
 }
@@ -662,7 +662,7 @@ where
                 Op::Create(values) if creates => {
                     validate_new::<R::Target>(&Self::as_validated(values.clone()))
                 }
-                Op::Create(_) => continue,
+                Op::Create(_) | Op::Destroy(_) => continue,
                 Op::Update(record, values) => {
                     let mut changes =
                         super::Changes::<R::Target, super::OneRow>::for_record(record.clone());
@@ -671,7 +671,6 @@ where
                     }
                     changes.validate()
                 }
-                Op::Destroy(_) => continue,
             };
             if let Err(own) = own {
                 let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(*index);
@@ -695,7 +694,7 @@ where
         let ids: Vec<Bind> = self
             .entries
             .iter()
-            .filter_map(|p| p.__id())
+            .filter_map(NestedParams::__id)
             .filter(|b| !bind_blank(b))
             .collect();
         let existing = match key {
@@ -710,7 +709,7 @@ where
                 None => {}
                 Some(id) => match existing.iter().find(|r| r.key().to_bind() == id) {
                     Some(found) if Self::will_destroy(params) => {
-                        ops.push((index, Op::Destroy(found.clone())))
+                        ops.push((index, Op::Destroy(found.clone())));
                     }
                     Some(found) => {
                         if !self.ignored(params) {
@@ -1031,25 +1030,24 @@ where
             return Ok(());
         }
         let hop = one_hop::<R>();
-        let (ops, _) = match self.prepared.take() {
-            Some(prepared) => prepared,
-            None => {
-                let prepared = self
-                    .resolve_parent(
-                        &current
-                            .map(|r| bind_text(&r.key().to_bind()))
-                            .unwrap_or_default(),
-                        current,
-                        db,
-                    )
-                    .await?;
-                let mut errors = ValidationErrors::new();
-                self.validate_ops(&prepared.0, true, &mut errors);
-                if !skip && !errors.is_empty() {
-                    return Err(Error::Validation(errors));
-                }
-                prepared
+        let (ops, _) = if let Some(prepared) = self.prepared.take() {
+            prepared
+        } else {
+            let prepared = self
+                .resolve_parent(
+                    &current
+                        .map(|r| bind_text(&r.key().to_bind()))
+                        .unwrap_or_default(),
+                    current,
+                    db,
+                )
+                .await?;
+            let mut errors = ValidationErrors::new();
+            self.validate_ops(&prepared.0, true, &mut errors);
+            if !skip && !errors.is_empty() {
+                return Err(Error::Validation(errors));
             }
+            prepared
         };
         for (_, op) in ops {
             match op {
@@ -1124,12 +1122,11 @@ where
         } else {
             link_values::<R>(&hop, &key)
         };
-        let (ops, replaced) = match self.prepared.take() {
-            Some(prepared) => prepared,
-            None => {
-                let owner_key = bind_text(&record.key().to_bind());
-                self.prepare_ops(&owner_key, &key, skip, db).await?
-            }
+        let (ops, replaced) = if let Some(prepared) = self.prepared.take() {
+            prepared
+        } else {
+            let owner_key = bind_text(&record.key().to_bind());
+            self.prepare_ops(&owner_key, &key, skip, db).await?
         };
         if let Some(old) = replaced {
             Self::replace_old(&old, &hop, db).await?;

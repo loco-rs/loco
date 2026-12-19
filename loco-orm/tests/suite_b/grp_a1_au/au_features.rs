@@ -1,4 +1,4 @@
-//! Unit AU (D209): `Graph::through`, the position of a has_one/has_many autosave in a model's
+//! Unit AU (D209): `Graph::through`, the position of a `has_one/has_many` autosave in a model's
 //! callback chain, and association callbacks. SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §110 is `guide_example`.
@@ -233,7 +233,7 @@ impl Callbacks for Eye {
                 trace("update: before iris");
                 Ok(())
             })
-            .autosave(Eye::iris)
+            .autosave(Self::iris)
             .after_create(|_| {
                 trace("create: after iris");
                 Ok(())

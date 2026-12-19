@@ -92,7 +92,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(books.len(), 2);
     assert_eq!(seen.lock().unwrap().len(), 1);
     // ... and the rows a lazily read has_many returns are strict: the N+1 one level down.
-    assert!(books.iter().all(|b| b.is_strict_loading()));
+    assert!(books.iter().all(LoadedBook::is_strict_loading));
     seen.lock().unwrap().clear();
     let error = books[0]
         .related(Book::reviews)

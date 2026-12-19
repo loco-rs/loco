@@ -818,7 +818,7 @@ fn protected_encryption_rule<M: Model>(
 }
 
 /// The write a draft belongs to: a create until it holds a stored record.
-fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
+const fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
     if draft.record().is_none() {
         Op::Create
     } else {
@@ -965,6 +965,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
 /// neither the column nor a scope column is not checked (unless the value is `NULL`), and
 /// the record is left out.
 #[doc(hidden)]
+#[must_use]
 pub fn unique_value<M: Model>(
     draft: &Draft<'_, M>,
     column: &'static str,
@@ -1100,27 +1101,26 @@ pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
     db: &E,
 ) -> Result<std::sync::Arc<Vec<Vec<String>>>> {
     Ok(
-        match db
+        if let Some(indexes) = db
             .__hooks()
             .and_then(|hooks| hooks.cached_indexes(M::TABLE))
         {
-            Some(indexes) => indexes,
-            None => {
-                // Only the shapes that can make a check unnecessary are kept: unique, with no
-                // predicate and no expression key.
-                let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
-                    .indexes(M::TABLE)
-                    .await?
-                    .into_iter()
-                    .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
-                    .map(|i| i.columns)
-                    .collect();
-                let read = std::sync::Arc::new(read);
-                if let Some(hooks) = db.__hooks() {
-                    hooks.store_indexes(M::TABLE, read.clone());
-                }
-                read
+            indexes
+        } else {
+            // Only the shapes that can make a check unnecessary are kept: unique, with no
+            // predicate and no expression key.
+            let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
+                .indexes(M::TABLE)
+                .await?
+                .into_iter()
+                .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
+                .map(|i| i.columns)
+                .collect();
+            let read = std::sync::Arc::new(read);
+            if let Some(hooks) = db.__hooks() {
+                hooks.store_indexes(M::TABLE, read.clone());
             }
+            read
         },
     )
 }
@@ -1513,7 +1513,7 @@ where
 /// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
 /// transaction and one `UPDATE` covers repeated touches of the same parent.
 /// Whether a touched row of `P` has callbacks to run (so its touch cannot be queued).
-fn listens_for<P: Model>() -> bool {
+const fn listens_for<P: Model>() -> bool {
     P::HOOKED || P::TOUCHES
 }
 
@@ -1728,7 +1728,7 @@ where
     let mut stamps: &[&'static str] = &[];
     let mut stamp = false;
     if let Some(extra) = touch {
-        let touchable = !(P::UPDATED_AT.is_empty() && extra.is_empty()) && !db.__no_touch(P::TABLE);
+        let touchable = !(db.__no_touch(P::TABLE) || P::UPDATED_AT.is_empty() && extra.is_empty());
         // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`: nothing runs on the parent,
         // not `after_touch`, not its commit callbacks, and its own `touch` parents are not touched (D2208).
         if touchable {
@@ -2056,42 +2056,39 @@ where
     }
     scope_writable(&join.scope, db.dialect())?;
     let reached = crate::load::reaches(&all[1..], <R::Target as Model>::TABLE);
-    match how {
-        Dependent::Delete => {
-            let rows = crate::query::related_query::<T>(&key)
-                .filter_node(reached)
-                .__in_all(db)
-                .await?;
-            for row in rows {
-                delete_record::<T::Target, E>(&row, db).await?;
-            }
-            Ok(())
+    if how == Dependent::Delete {
+        let rows = crate::query::related_query::<T>(&key)
+            .filter_node(reached)
+            .__in_all(db)
+            .await?;
+        for row in rows {
+            delete_record::<T::Target, E>(&row, db).await?;
         }
-        _ => {
-            let mut filter = join.to_eq(join.to_table, key.to_bind());
-            if let Some(scope) = &join.scope.filter {
-                filter = filter.and(scope.clone());
-            }
-            let filter = filter.and(reached);
-            let statement = dependent_statement(
-                join.to_table,
-                filter,
-                how,
-                soft_join
-                    .filter(|_| softly)
-                    .map(|marker| soft_sets::<T::Target>(marker, db.now())),
-                || {
-                    let logical = <T::Target as Model>::COLUMNS
-                        .iter()
-                        .find(|c| c.name == first.from_col)
-                        .map_or(LogicalType::BigInt, |c| c.logical);
-                    vec![(first.from_col, Node::Bind(Bind::Null(logical)))]
-                },
-                db.dialect(),
-            )?;
-            db.__execute(statement).await?;
-            Ok(())
+        Ok(())
+    } else {
+        let mut filter = join.to_eq(join.to_table, key.to_bind());
+        if let Some(scope) = &join.scope.filter {
+            filter = filter.and(scope.clone());
         }
+        let filter = filter.and(reached);
+        let statement = dependent_statement(
+            join.to_table,
+            filter,
+            how,
+            soft_join
+                .filter(|_| softly)
+                .map(|marker| soft_sets::<T::Target>(marker, db.now())),
+            || {
+                let logical = <T::Target as Model>::COLUMNS
+                    .iter()
+                    .find(|c| c.name == first.from_col)
+                    .map_or(LogicalType::BigInt, |c| c.logical);
+                vec![(first.from_col, Node::Bind(Bind::Null(logical)))]
+            },
+            db.dialect(),
+        )?;
+        db.__execute(statement).await?;
+        Ok(())
     }
 }
 
@@ -2682,7 +2679,7 @@ impl<M: Writable> InsertMany<M> {
         self
     }
 
-    fn label(&self) -> (&'static str, crate::ast::StatementKind) {
+    const fn label(&self) -> (&'static str, crate::ast::StatementKind) {
         let kind = if self.single {
             crate::ast::StatementKind::Insert
         } else {
@@ -3051,7 +3048,7 @@ impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable>
 #[loco_orm_macros::terminals]
 impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// The stored record this changeset is for.
-    pub(crate) fn __record(&self) -> Option<&M> {
+    pub(crate) const fn __record(&self) -> Option<&M> {
         match &self.target {
             Target::Record(record) => Some(record),
             Target::Query(_) => None,
@@ -3680,13 +3677,14 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
         // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
-        let mut bump = None;
-        if let Some((column, held)) = lock_value(&record) {
+        let bump = if let Some((column, held)) = lock_value(&record) {
             let current = lock_expected::<M>(column, held, expect_lock);
             sets.retain(|(name, _)| *name != column);
             sets.push((column, bumped::<M>(column, &current)));
-            bump = Some(bumped_value(&current).map(|bind| (column, bind)));
-        }
+            Some(bumped_value(&current).map(|bind| (column, bind)))
+        } else {
+            None
+        };
         // Rails' `_update_row` reads nothing back: the record keeps what it assigned and the
         // affected-row count tells a stale row (D429's reasoning for every column). Only a set
         // the record cannot work out (a counter's expression) reads the row back.

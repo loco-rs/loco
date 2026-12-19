@@ -19,12 +19,12 @@ use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, Element, LogicalType};
 use std::fmt::Write as _;
 
-pub(crate) type R = Result<()>;
+pub type R = Result<()>;
 
 /// The operator an expression renders as, for parenthesisation. Mirrors the sea-query
 /// `BinOper` / `UnOper` values the legacy renderer builds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Op {
+pub enum Op {
     Eq,
     Ne,
     Gt,
@@ -70,7 +70,7 @@ impl Op {
         }
     }
 
-    fn comparison_text(self) -> &'static str {
+    const fn comparison_text(self) -> &'static str {
         match self {
             Self::Eq => "=",
             Self::Ne => "<>",
@@ -82,7 +82,7 @@ impl Op {
         }
     }
 
-    fn arithmetic_text(self) -> &'static str {
+    const fn arithmetic_text(self) -> &'static str {
         match self {
             Self::Add => "+",
             Self::Sub => "-",
@@ -93,7 +93,7 @@ impl Op {
         }
     }
 
-    fn bit_text(self) -> &'static str {
+    const fn bit_text(self) -> &'static str {
         match self {
             Self::BitAnd => "&",
             Self::BitOr => "|",
@@ -103,7 +103,7 @@ impl Op {
         }
     }
 
-    fn logic(self) -> &'static str {
+    const fn logic(self) -> &'static str {
         match self {
             Self::And => "AND",
             Self::Or => "OR",
@@ -112,7 +112,7 @@ impl Op {
         }
     }
 
-    fn pattern(self) -> &'static str {
+    const fn pattern(self) -> &'static str {
         match self {
             Self::Like => "LIKE",
             Self::NotLike => "NOT LIKE",
@@ -121,7 +121,7 @@ impl Op {
         }
     }
 
-    fn membership(self) -> &'static str {
+    const fn membership(self) -> &'static str {
         match self {
             Self::Is => "IS",
             Self::IsNot => "IS NOT",
@@ -131,35 +131,35 @@ impl Op {
         }
     }
 
-    fn arithmetic(self) -> bool {
+    const fn arithmetic(self) -> bool {
         matches!(
             self,
             Self::Add | Self::Sub | Self::Mul | Self::Div | Self::Mod
         )
     }
-    fn shift(self) -> bool {
+    const fn shift(self) -> bool {
         matches!(self, Self::Shl | Self::Shr)
     }
-    fn comparison(self) -> bool {
+    const fn comparison(self) -> bool {
         matches!(
             self,
             Self::Eq | Self::Ne | Self::Gt | Self::Ge | Self::Lt | Self::Le
         )
     }
-    fn is_in(self) -> bool {
+    const fn is_in(self) -> bool {
         matches!(self, Self::In | Self::NotIn)
     }
-    fn like(self) -> bool {
+    const fn like(self) -> bool {
         matches!(self, Self::Like | Self::NotLike)
     }
-    fn is_is(self) -> bool {
+    const fn is_is(self) -> bool {
         matches!(self, Self::Is | Self::IsNot)
     }
-    fn logical(self) -> bool {
+    const fn logical(self) -> bool {
         matches!(self, Self::And | Self::Or | Self::Not)
     }
     /// sea-query's `common_well_known_left_associative` (`Mod` is never built).
-    fn left_associative(self) -> bool {
+    const fn left_associative(self) -> bool {
         matches!(
             self,
             Self::And | Self::Or | Self::Add | Self::Sub | Self::Mul
@@ -169,7 +169,7 @@ impl Op {
 
 /// The class of the sea-query `Expr` a node becomes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Prec {
+pub enum Prec {
     /// Column, value, function call, `CASE`, tuple, keyword: never wrapped.
     Atom,
     /// `Expr::Custom` / `CustomWithExpr` (every template, `TRUE`, `COUNT(*)`): always wrapped.
@@ -181,7 +181,7 @@ pub(crate) enum Prec {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Side {
+pub enum Side {
     Left,
     Right,
     /// The operand of a unary operator.
@@ -207,7 +207,7 @@ fn greater_precedence(inner: Prec, outer: Op) -> bool {
 }
 
 /// Port of `binary_expr`'s parenthesis decisions (and `Expr::Unary`'s, Q5).
-pub(crate) fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
+pub fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
     if greater_precedence(inner, outer) {
         return false;
     }
@@ -223,7 +223,7 @@ pub(crate) fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
     true
 }
 
-fn bin_op(op: BinOp) -> Op {
+const fn bin_op(op: BinOp) -> Op {
     match op {
         BinOp::Eq
         | BinOp::Ne
@@ -297,7 +297,7 @@ const fn raw_op(op: BinOp) -> Op {
 }
 
 /// What `legacy::expr` builds for `node` on `D`, computed without rendering.
-pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
+pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
     match node {
         Node::Column { .. }
         | Node::AliasRef(_)
@@ -483,7 +483,7 @@ fn tie_rounded<D: SqlDialect, S: Sink>(mode: RoundMode, x: &Node, scale: &str, o
     Ok(())
 }
 
-fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
@@ -496,7 +496,7 @@ fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
 
 /// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`. Pre-quoted
 /// parts stay whole (`s."a.b"` is `"s"."a.b"`), as in Rails' schema-qualified names.
-pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
+pub fn table_ref<S: Sink>(out: &mut S, name: &str) {
     // Only a part that BEGINS with a quote is pre-quoted (`"a.b"`, `s."a.b"`); a quote in the
     // middle of a name (`we"ird`) is an ordinary character that `ident` doubles.
     let pre_quoted =
@@ -521,11 +521,7 @@ pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
 }
 
 /// `a, b, c` with a writer error type of [`W`] (`SinkExt::list` carries `Error`).
-pub(crate) fn list_w<S: Sink, T>(
-    out: &mut S,
-    items: &[T],
-    mut f: impl FnMut(&mut S, &T) -> R,
-) -> R {
+pub fn list_w<S: Sink, T>(out: &mut S, items: &[T], mut f: impl FnMut(&mut S, &T) -> R) -> R {
     for (i, item) in items.iter().enumerate() {
         if i > 0 {
             out.push(", ");
@@ -674,13 +670,14 @@ fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) ->
 }
 
 /// The inside of a window definition: `PARTITION BY .. ORDER BY .. frame`.
-pub(crate) fn window_body<D: SqlDialect, S: Sink>(window: &WindowAst, out: &mut S) -> R {
-    let mut any = false;
-    if !window.partition.is_empty() {
+pub fn window_body<D: SqlDialect, S: Sink>(window: &WindowAst, out: &mut S) -> R {
+    let mut any = if window.partition.is_empty() {
+        false
+    } else {
         out.push("PARTITION BY ");
         list_w(out, &window.partition, |o, k| atom::<D, S>(k, o))?;
-        any = true;
-    }
+        true
+    };
     if !window.order.is_empty() {
         if any {
             out.push_char(' ');
@@ -734,17 +731,14 @@ fn window_frame<S: Sink>(
         FrameUnit::Range => "RANGE",
         FrameUnit::Groups => "GROUPS",
     });
-    match end {
-        Some(end) => {
-            out.push(" BETWEEN ");
-            frame_bound(out, start);
-            out.push(" AND ");
-            frame_bound(out, end);
-        }
-        None => {
-            out.push_char(' ');
-            frame_bound(out, start);
-        }
+    if let Some(end) = end {
+        out.push(" BETWEEN ");
+        frame_bound(out, start);
+        out.push(" AND ");
+        frame_bound(out, end);
+    } else {
+        out.push_char(' ');
+        frame_bound(out, start);
     }
     Ok(())
 }
@@ -821,7 +815,7 @@ fn affix_bind<D: SqlDialect, S: Sink>(out: &mut S, literal: &str) -> R {
 
 /// A `WHERE` / `HAVING` condition: a whole condition that is one `OR` is parenthesised, as Arel groups it
 /// (`WHERE (a OR b)`); an `OR` inside an `AND` is by precedence.
-pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+pub fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     if matches!(node, Node::Binary(_, BinOp::Or, _)) {
         out.push_char('(');
         expr::<D, S>(node, out)?;
@@ -835,7 +829,7 @@ pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 /// Writes one expression. The match is exhaustive, so a new [`Node`] variant must get an arm here;
 /// `NOT`, `IS NULL`, `IN` and `BETWEEN` go on to [`predicate_node`].
 #[allow(clippy::too_many_lines)]
-pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     match node {
         // Columns, values, fragments, stars and names.
         Node::Column { table, column } => col_ref(out, table, column),
@@ -1885,10 +1879,10 @@ fn named_call<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) ->
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+pub mod tests;
 
 /// Rails `sanitize_sql_array`: the fragment's text with each bind written in place, unparenthesised.
-pub(crate) fn sanitize_fragment(text: &str, binds: &[Bind], dialect: Dialect) -> Result<String> {
+pub fn sanitize_fragment(text: &str, binds: &[Bind], dialect: Dialect) -> Result<String> {
     fn go<D: SqlDialect>(text: &str, binds: &[Bind]) -> Result<String> {
         let mut out = super::sql::Inline::<D>::sanitizing();
         fragment(text, binds, &mut out)?;
@@ -1911,7 +1905,7 @@ fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
 }
 
 /// A raw fragment as a select-list entry: written as given, no parentheses (Rails `select("title AS t")`).
-pub(crate) fn fragment_bare<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
+pub fn fragment_bare<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
     fragment_with(text, binds, out, false)
 }
 

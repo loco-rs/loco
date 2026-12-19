@@ -12,7 +12,7 @@ use std::pin::Pin;
 use crate::error::{Op, Result};
 use crate::exec::{Db, Deferred, Executor};
 
-pub(crate) type JobBody = Box<
+pub type JobBody = Box<
     dyn for<'a> FnOnce(&'a Db) -> Pin<Box<dyn Future<Output = Result<u64>> + Send + 'a>> + Send,
 >;
 
@@ -72,7 +72,7 @@ pub trait AsyncDestroyer: Send + Sync + 'static {
 }
 
 /// Hand `job` over after the commit of the transaction `db` is in (at once when it is in none).
-pub(crate) async fn enqueue_after_commit<E: Executor>(job: DestroyJob, db: &E) -> Result<()> {
+pub async fn enqueue_after_commit<E: Executor>(job: DestroyJob, db: &E) -> Result<()> {
     async fn dispatch(job: DestroyJob, pool: &Db) -> Result<()> {
         match pool.async_destroyer() {
             Some(destroyer) => destroyer.enqueue(job),

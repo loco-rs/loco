@@ -20,7 +20,7 @@ use super::sql::{Sink, SinkExt};
 use crate::ast::{LockStrength, LockWait, Node, SelectAst, SetOp};
 use crate::error::{Dialect, Error};
 
-fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
@@ -45,7 +45,7 @@ fn arm<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, n: usize, out: &m
 
 /// `UNION`/`INTERSECT`/`EXCEPT`: each arm keeps its own order and limit. `ast` is the
 /// compound (its own columns are the first arm) or the compound inside a redundant wrapper.
-pub(crate) fn compound<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+pub fn compound<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     // SQLite has no row locks and writes none (as Rails does); PostgreSQL refuses `FOR UPDATE`
     // on a compound select.
     if ast.lock.is_some() && D::DIALECT == Dialect::Postgres {
@@ -88,15 +88,12 @@ fn names_its_columns(query: &SelectAst, names: &[&'static str]) -> bool {
 }
 
 /// `WITH [RECURSIVE] "n" [("c", ..)] AS (<query>) [, ..] ` (the trailing space is sea-query's).
-pub(crate) fn with_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+pub fn with_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     with_clause_of::<D, S>(&ast.ctes, out)
 }
 
 /// The same `WITH` for a list of definitions, so a `DELETE` can carry one.
-pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(
-    ctes: &[crate::ast::CteAst],
-    out: &mut S,
-) -> R {
+pub fn with_clause_of<D: SqlDialect, S: Sink>(ctes: &[crate::ast::CteAst], out: &mut S) -> R {
     out.push("WITH ");
     if ctes.iter().any(|cte| cte.recursive) {
         out.push("RECURSIVE ");
@@ -135,7 +132,7 @@ pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(
 }
 
 /// ` FOR UPDATE|NO KEY UPDATE|SHARE|KEY SHARE [OF "t"] [NOWAIT|SKIP LOCKED]`.
-pub(crate) fn lock_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+pub fn lock_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     let Some(lock) = ast.lock else {
         return Ok(());
     };

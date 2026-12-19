@@ -23,11 +23,11 @@ pub struct Peg {
     pub yard_id: Option<Id<Yard>>,
 }
 
-fn never(_: &Keep) -> bool {
+const fn never(_: &Keep) -> bool {
     false
 }
 
-fn always(_: &Allow) -> bool {
+const fn always(_: &Allow) -> bool {
     true
 }
 

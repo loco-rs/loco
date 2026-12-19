@@ -182,23 +182,20 @@ fn after(terms: &[Term], binds: &[Option<Bind>]) -> Node {
             BinOp::Gt
         };
         let nulls_last = term.order.nulls != Some(Nulls::First);
-        let (past, same) = match bind {
-            Some(bind) => {
-                let value = || Box::new(Node::Bind(bind.clone()));
-                let mut past = Node::Binary(Box::new(column.clone()), op, value());
-                if term.nullable && nulls_last {
-                    past = past.or(Node::IsNull(Box::new(column.clone())));
-                }
-                (past, Node::Binary(Box::new(column), BinOp::Eq, value()))
+        let (past, same) = if let Some(bind) = bind {
+            let value = || Box::new(Node::Bind(bind.clone()));
+            let mut past = Node::Binary(Box::new(column.clone()), op, value());
+            if term.nullable && nulls_last {
+                past = past.or(Node::IsNull(Box::new(column.clone())));
             }
-            None => {
-                let past = if nulls_last {
-                    Node::Const(false)
-                } else {
-                    Node::IsNotNull(Box::new(column.clone()))
-                };
-                (past, Node::IsNull(Box::new(column)))
-            }
+            (past, Node::Binary(Box::new(column), BinOp::Eq, value()))
+        } else {
+            let past = if nulls_last {
+                Node::Const(false)
+            } else {
+                Node::IsNotNull(Box::new(column.clone()))
+            };
+            (past, Node::IsNull(Box::new(column)))
         };
         any = any.or(equal.clone().and(past));
         equal = equal.and(same);

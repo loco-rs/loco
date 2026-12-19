@@ -50,7 +50,7 @@ enum Mode {
     On,
 }
 
-fn mode<R: Relation>() -> Mode {
+const fn mode<R: Relation>() -> Mode {
     match R::AUTOSAVE {
         Some(true) => Mode::On,
         Some(false) => Mode::Off,
@@ -64,13 +64,13 @@ fn is_collection<R: Relation>() -> bool {
 }
 
 /// Rails' `reflection.validate?`.
-pub(crate) fn validates<R: Relation>() -> bool {
+pub fn validates<R: Relation>() -> bool {
     R::VALIDATE.unwrap_or_else(|| R::AUTOSAVE == Some(true) || is_collection::<R>())
 }
 
 /// One attached record of a relation with `size(..)`: name, min, max, whether it counts (not
 /// marked for destruction).
-pub(crate) type Sized = (&'static str, Option<usize>, Option<usize>, bool, bool);
+pub type Sized = (&'static str, Option<usize>, Option<usize>, bool, bool);
 
 /// A `belongs_to` relation (emitted by `#[model]`).
 pub trait Parent: Relation {}
@@ -195,7 +195,7 @@ pub struct LoadedTarget<'a, T> {
 impl<T> LoadedTarget<'_, T> {
     /// How many records the target holds (`to_a.size`).
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.stored.len() + self.built.len() + self.held
     }
 
@@ -699,11 +699,11 @@ impl<M: Keyed + Writable> Graph<M, ()> {
     /// A graph with no shape yet: [`ScopedGraph`](super::ScopedGraph) gives it one at `create`.
     /// A new record from the columns it will be written with.
     #[doc(hidden)]
-    pub(crate) fn __from_values(values: Vec<(&'static str, Bind)>) -> Self {
+    pub(crate) const fn __from_values(values: Vec<(&'static str, Bind)>) -> Self {
         Self::rooted(Root::New(values))
     }
 
-    pub(crate) fn unshaped() -> Self {
+    pub(crate) const fn unshaped() -> Self {
         Self::rooted(Root::New(Vec::new()))
     }
 
@@ -1159,7 +1159,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         if self
             .targets(relation)
             .iter()
-            .all(|t| t.marked_for_destruction())
+            .all(Attached::marked_for_destruction)
         {
             return Ok(());
         }
@@ -1618,9 +1618,8 @@ where
             return Ok(None);
         }
         match (&self.root, mode_) {
-            (_, MODE_OFF) => return Ok(None),
             // A stored record's changes are saved only by `autosave`.
-            (Root::Existing(_), MODE_NEW) => return Ok(None),
+            (_, MODE_OFF) | (Root::Existing(_), MODE_NEW) => return Ok(None),
             _ => {}
         }
         let mut this = self;
@@ -1656,7 +1655,7 @@ impl ValidationErrors {
     /// record answered.
     pub fn associated<R: Relation, I>(&mut self, _relation: R, results: I)
     where
-        I: IntoIterator<Item = Result<(), ValidationErrors>>,
+        I: IntoIterator<Item = Result<(), Self>>,
     {
         if results.into_iter().any(|r| r.is_err()) {
             self.push_named(R::NAME, ErrorKind::Invalid);
@@ -1685,7 +1684,7 @@ impl ValidationErrors {
     /// [`associated`](Self::associated) with a message of your own (`message: ".."`).
     pub fn associated_with<R: Relation, I>(&mut self, _relation: R, results: I, message: &str)
     where
-        I: IntoIterator<Item = Result<(), ValidationErrors>>,
+        I: IntoIterator<Item = Result<(), Self>>,
     {
         if results.into_iter().any(|r| r.is_err()) {
             self.push_entry(R::NAME.to_owned(), ErrorKind::Invalid, message.to_owned());
@@ -2181,15 +2180,12 @@ fn file_child<R: Relation>(
 
 /// The position of the next attachment of relation `R` (Rails' `index_errors` counts per relation).
 fn next_index<R: Relation>(seen: &mut Vec<(&'static str, usize)>) -> usize {
-    match seen.iter().position(|(name, _)| *name == R::NAME) {
-        Some(i) => {
-            seen[i].1 += 1;
-            seen[i].1 - 1
-        }
-        None => {
-            seen.push((R::NAME, 1));
-            0
-        }
+    if let Some(i) = seen.iter().position(|(name, _)| *name == R::NAME) {
+        seen[i].1 += 1;
+        seen[i].1 - 1
+    } else {
+        seen.push((R::NAME, 1));
+        0
     }
 }
 
@@ -2266,7 +2262,7 @@ where
         Ok(())
     }
     fn __reads(&self) -> bool {
-        self.child.as_ref().is_some_and(|c| c.__deferred())
+        self.child.as_ref().is_some_and(Pending::__deferred)
     }
     async fn __resolve<E: Executor>(
         &mut self,

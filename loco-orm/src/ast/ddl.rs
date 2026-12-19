@@ -407,7 +407,7 @@ pub enum DdlOp {
     /// (it has no bulk alter).
     Bulk {
         table: String,
-        ops: Vec<DdlOp>,
+        ops: Vec<Self>,
     },
     /// `COMMENT ON TABLE .. IS ..`; `None` is `IS NULL`. PostgreSQL. SQLite has no comments:
     /// the comment of a `create_table` is left out there, and `change_table_comment`
@@ -496,7 +496,7 @@ pub enum DdlOp {
     CreateRangeType {
         name: String,
         subtype: ColType,
-        /// The `subtype_diff` function, which lets GiST indexes split the range well.
+        /// The `subtype_diff` function, which lets `GiST` indexes split the range well.
         subtype_diff: Option<String>,
         /// The `collation` a text subtype compares under.
         collation: Option<String>,

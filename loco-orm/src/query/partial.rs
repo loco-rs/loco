@@ -46,13 +46,13 @@ impl<M: Model> Partial<M> {
 
     /// How many columns the row carries (Rails `attributes.size`).
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.cells.len()
     }
 
     /// True when no column was selected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.cells.is_empty()
     }
 
@@ -189,7 +189,7 @@ fn one<C: Column>(
     Ok(())
 }
 
-fn node<C: Column>() -> Node {
+const fn node<C: Column>() -> Node {
     Node::Column {
         table: <C::Model as Model>::TABLE,
         column: C::NAME,

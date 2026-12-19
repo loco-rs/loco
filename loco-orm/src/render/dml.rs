@@ -130,7 +130,7 @@ fn finish<D: SqlDialect>(f: impl Fn(&mut SqlBuf<D>) -> Out<()>) -> Out<Statement
 }
 
 /// Render an `UPDATE`.
-pub(crate) fn update(ast: &UpdateAst, dialect: Dialect) -> Out<Statement> {
+pub fn update(ast: &UpdateAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(|o| update_into::<Sqlite, _>(ast, o)),
         Dialect::Postgres => finish::<Postgres>(|o| update_into::<Postgres, _>(ast, o)),
@@ -138,7 +138,7 @@ pub(crate) fn update(ast: &UpdateAst, dialect: Dialect) -> Out<Statement> {
 }
 
 /// Render an `UPDATE .. FROM`.
-pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statement> {
+pub fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(|o| update_from_into::<Sqlite, _>(ast, o)),
         Dialect::Postgres => finish::<Postgres>(|o| update_from_into::<Postgres, _>(ast, o)),
@@ -146,7 +146,7 @@ pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statemen
 }
 
 /// Render a `DELETE`.
-pub(crate) fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
+pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, o)),
         Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, o)),
@@ -242,7 +242,7 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
 /// instead of being cloned (a 1000-row `insert_all` clones no text), and the buffers are sized
 /// for the rows up front. An insert with `ON CONFLICT`, expression `RETURNING` or no columns
 /// takes the general path.
-pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
+pub fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
     fn go<D: SqlDialect>(ast: &mut InsertAst) -> Out<Statement> {
         let width = ast.columns.len();
         let rows = std::mem::take(&mut ast.rows);
@@ -256,7 +256,9 @@ pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statemen
             && let Some(text) = recall(D::DIALECT, ast, rows.len())
         {
             let mut binds = Vec::with_capacity(rows.len() * width);
-            rows.into_iter().for_each(|row| binds.extend(row));
+            for row in rows.into_iter() {
+                binds.extend(row);
+            }
             return Ok(Statement::new(text, binds));
         }
         let count = rows.len();
@@ -352,7 +354,7 @@ fn remember(d: Dialect, ast: &InsertAst, rows: usize, text: &crate::ast::SqlText
 }
 
 /// Render an `INSERT`.
-pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Out<Statement> {
+pub fn insert(ast: &InsertAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(|o| insert_into::<Sqlite, _>(ast, o)),
         Dialect::Postgres => finish::<Postgres>(|o| insert_into::<Postgres, _>(ast, o)),
@@ -416,7 +418,7 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
 }
 
 /// Render an `INSERT .. SELECT` with the SELECT written by the select writer.
-pub(crate) fn insert_select(
+pub fn insert_select(
     table: &str,
     columns: &[&'static str],
     select: &SelectAst,
@@ -426,7 +428,7 @@ pub(crate) fn insert_select(
 }
 
 /// `insert_select`, with `ON CONFLICT DO NOTHING` when `ignore`.
-pub(crate) fn insert_select_with(
+pub fn insert_select_with(
     table: &str,
     columns: &[&'static str],
     select: &SelectAst,

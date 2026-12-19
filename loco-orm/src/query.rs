@@ -1305,7 +1305,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
-    /// [`unscope`](Self::unscope)`(Clause::Having)` takes it off again.
+    /// <code>[unscope](Self::unscope)(Clause::Having)</code> takes it off again.
     #[must_use]
     pub fn having<C, I>(mut self, condition: C) -> Self
     where
@@ -1326,7 +1326,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Render the select with no projection at all (`SELECT FROM ..`), as Arel does for a
     /// manager that never had `project` called (D538). Compile-only: databases reject it.
     #[must_use]
-    pub fn bare_select(mut self) -> Self {
+    pub const fn bare_select(mut self) -> Self {
         self.ast.bare = true;
         self
     }
@@ -1669,7 +1669,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// refused, as `Arel::EmptyJoinError` (Rails' `joins("")` adds nothing; Arel's `join("")` raises).
     ///
     /// # Errors
-    /// `Error::Configuration` ("Arel::EmptyJoinError") when `text` is blank.
+    /// `Error::Configuration` ("`Arel::EmptyJoinError`") when `text` is blank.
     pub fn joins_text(self, text: &str) -> crate::error::Result<Self> {
         if text.trim().is_empty() {
             return Err(crate::error::Error::Configuration(
@@ -1731,7 +1731,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.includes(preload)
     }
 
-    /// Load the number of rows a has_many relation reaches from each row, next to the rows: one
+    /// Load the number of rows a `has_many` relation reaches from each row, next to the rows: one
     /// extra statement whatever the number of rows, and the result type gains the accessor
     /// `<relation>_count() -> i64` (SPEC §5.3). A row with no related row counts `0`. The count
     /// follows the relation's own links and scope, so `through`, scoped and composite-key
@@ -1806,7 +1806,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The query refuses to run: a strict record read an association it did not preload.
-    pub(crate) fn strict_violation(
+    pub(crate) const fn strict_violation(
         mut self,
         model: &'static str,
         association: &'static str,
@@ -2181,7 +2181,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
-    pub fn skip_query_cache(mut self) -> Self {
+    pub const fn skip_query_cache(mut self) -> Self {
         self.ast.skip_cache = true;
         self
     }
@@ -2859,7 +2859,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .drive(db, async |batch| {
                 if eager {
                     // A joined load reads the batch's rows again, through the batch's relation.
-                    let mut relation = Query::<M, S, L> {
+                    let mut relation = Self {
                         ast: batch.relation().ast,
                         loads: loads.clone(),
                         create_with: Vec::new(),
@@ -3221,7 +3221,7 @@ fn unowned_related_query<R: Relation>(
     ast.pending = chain.pending;
     let names = hops
         .first()
-        .map(|hop| hop.source_cols())
+        .map(super::load::Hop::source_cols)
         .unwrap_or_default();
     let items = match first {
         Node::Row(items) if items.len() == names.len() => items,
@@ -3327,12 +3327,11 @@ fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec
         _ => None,
     };
     for (index, row) in rows.iter().enumerate() {
-        let (key, mut parent) = match key_at.and_then(|at| row.get_key(at).ok()) {
-            Some(key) => (key, None),
-            None => {
-                let parent = M::__found(row, lead_len)?;
-                (parent.__key_bind().map(|(_, bind)| bind), Some(parent))
-            }
+        let (key, mut parent) = if let Some(key) = key_at.and_then(|at| row.get_key(at).ok()) {
+            (key, None)
+        } else {
+            let parent = M::__found(row, lead_len)?;
+            (parent.__key_bind().map(|(_, bind)| bind), Some(parent))
         };
         if let Some(key) = &key
             && let Some((_, slot)) = keys.iter().rev().find(|(k, _)| k == key)
@@ -3353,7 +3352,7 @@ fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec
 }
 
 /// How many rows `total` keys give under the window `offset` and `limit`.
-fn expected_rows(total: u64, offset: Option<u64>, limit: Option<u64>) -> u64 {
+const fn expected_rows(total: u64, offset: Option<u64>, limit: Option<u64>) -> u64 {
     let mut expected = match (limit, offset) {
         (Some(l), _) if total > l => l,
         (_, Some(o)) if total > o => total - o,
@@ -3689,6 +3688,7 @@ pub struct Grouped<S, M = S, K = ()> {
 #[loco_orm_macros::terminals]
 impl<S, M: Writable, K> Grouped<S, M, K> {
     /// A changeset for every row of every group that survives `HAVING`.
+    #[must_use]
     pub fn change(self) -> M::Changes<ManyRows> {
         Changes::for_query(self.ast).into()
     }
@@ -3921,6 +3921,7 @@ impl<S, M, K> Grouped<S, M, K> {
     }
 
     /// What to return per group, read into a `#[projection(M)]` struct (D1336).
+    #[must_use]
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
@@ -4012,7 +4013,7 @@ impl<S, T> Select<S, T> {
     /// to attach the loaded rows to and no statement is sent; the call keeps a query's shape
     /// when the same chain reads records elsewhere.
     #[must_use]
-    pub fn includes<R, I>(self, _relation: R) -> Self
+    pub const fn includes<R, I>(self, _relation: R) -> Self
     where
         R: Relation,
         R::Source: Within<S, I>,
@@ -4338,13 +4339,13 @@ impl<M: Model> ScopeForCreate<M> {
 
     /// How many columns the scope pins.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Whether the scope pins nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 }

@@ -108,7 +108,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Rails `relation.readonly`: the rows come back as [`Readonly`] values, which cannot be
     /// written. `readonly(false)` is [`ReadonlyQuery::writable`] (or not calling this).
     #[must_use]
-    pub fn readonly(mut self) -> ReadonlyQuery<M, S, L> {
+    pub const fn readonly(mut self) -> ReadonlyQuery<M, S, L> {
         self.ast.readonly = Some(true);
         ReadonlyQuery { query: self }
     }

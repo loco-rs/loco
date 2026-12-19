@@ -97,7 +97,7 @@ struct DynamicEntry {
 }
 
 /// A callback an entry of the registry resolved for one write: its `on:` filter and the closure.
-pub(crate) type DynamicRun = (
+pub type DynamicRun = (
     Option<crate::error::Op>,
     Arc<dyn Fn(&dyn std::any::Any, crate::error::Op) + Send + Sync>,
 );
@@ -881,7 +881,7 @@ impl Hooks {
             match mode {
                 DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
                 DeprecationMode::Warn if hooks.is_empty() => {
-                    tracing::warn!(target: "loco_orm::deprecation", "{message}")
+                    tracing::warn!(target: "loco_orm::deprecation", "{message}");
                 }
                 DeprecationMode::Warn | DeprecationMode::Notify => {
                     for hook in &hooks {
@@ -1201,7 +1201,7 @@ impl StrictLoadingEvent<'_> {
     }
 
     /// The text Rails logs for it (`StrictLoadingViolationError#message`):
-    /// "`Developer` is marked for strict_loading. The AuditLog association named `:audit_logs` cannot be lazily loaded."
+    /// "`Developer` is marked for `strict_loading`. The `AuditLog` association named `:audit_logs` cannot be lazily loaded."
     #[must_use]
     pub fn message(&self) -> String {
         crate::error::strict_loading_message(self.owner, self.association, self.target)
@@ -1603,42 +1603,39 @@ impl TxEvents {
                     });
                 }
             }
-            match mine.restart_of {
-                Some(parent) => {
-                    if outcome == TransactionOutcome::Rollback {
-                        if let Some(p) = f.stack.get_mut(parent)
-                            && p.materialized
-                        {
-                            out.push(TransactionEvent::Finished {
-                                id: p.id,
-                                kind: p.kind,
-                                outcome: TransactionOutcome::Restart,
-                            });
-                            out.push(TransactionEvent::Started {
-                                id: p.id,
-                                kind: p.kind,
-                            });
-                        }
-                    } else if mine.dirty
-                        && let Some(p) = f.stack.get_mut(parent)
+            if let Some(parent) = mine.restart_of {
+                if outcome == TransactionOutcome::Rollback {
+                    if let Some(p) = f.stack.get_mut(parent)
+                        && p.materialized
                     {
-                        p.dirty = true;
-                    }
-                }
-                None => {
-                    if mine.materialized {
                         out.push(TransactionEvent::Finished {
-                            id: mine.id,
-                            kind: mine.kind,
-                            outcome,
+                            id: p.id,
+                            kind: p.kind,
+                            outcome: TransactionOutcome::Restart,
+                        });
+                        out.push(TransactionEvent::Started {
+                            id: p.id,
+                            kind: p.kind,
                         });
                     }
-                    if outcome == TransactionOutcome::Commit
-                        && mine.dirty
-                        && let Some(p) = f.stack.last_mut()
-                    {
-                        p.dirty = true;
-                    }
+                } else if mine.dirty
+                    && let Some(p) = f.stack.get_mut(parent)
+                {
+                    p.dirty = true;
+                }
+            } else {
+                if mine.materialized {
+                    out.push(TransactionEvent::Finished {
+                        id: mine.id,
+                        kind: mine.kind,
+                        outcome,
+                    });
+                }
+                if outcome == TransactionOutcome::Commit
+                    && mine.dirty
+                    && let Some(p) = f.stack.last_mut()
+                {
+                    p.dirty = true;
                 }
             }
         });
@@ -1695,7 +1692,7 @@ fn name_part(kind: crate::ast::StatementKind) -> NamePart {
 }
 
 /// The verb of a statement that reads.
-fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
+const fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
     use crate::ast::StatementKind as K;
     match kind {
         K::EagerLoad => "Eager Load",
@@ -1707,7 +1704,7 @@ fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
 }
 
 /// The verb of a statement that writes.
-fn write_verb(kind: crate::ast::StatementKind) -> &'static str {
+const fn write_verb(kind: crate::ast::StatementKind) -> &'static str {
     use crate::ast::StatementKind as K;
     match kind {
         K::Insert => "Insert",

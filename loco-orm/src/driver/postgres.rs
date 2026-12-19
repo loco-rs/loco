@@ -115,12 +115,11 @@ pub(super) async fn connect(
             let lost = lost.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
-                match tokio::time::timeout(d, conn.ping()).await {
-                    Ok(Ok(())) => true,
-                    _ => {
-                        lost.store(true, std::sync::atomic::Ordering::Release);
-                        false
-                    }
+                if let Ok(Ok(())) = tokio::time::timeout(d, conn.ping()).await {
+                    true
+                } else {
+                    lost.store(true, std::sync::atomic::Ordering::Release);
+                    false
                 }
             })
         }));
@@ -189,7 +188,9 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Real => query.bind(None::<f32>),
                 LogicalType::Double => query.bind(None::<f64>),
                 LogicalType::Decimal => query.bind(None::<Decimal>),
-                LogicalType::Text => query.bind(None::<String>),
+                LogicalType::Text | LogicalType::Pg(_) | LogicalType::Enum(_) => {
+                    query.bind(None::<String>)
+                }
                 LogicalType::Bytes => query.bind(None::<Vec<u8>>),
                 LogicalType::Timestamp => query.bind(None::<Timestamp>),
                 LogicalType::NaiveDateTime => query.bind(None::<NaiveDateTime>),
@@ -197,20 +198,18 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
-                LogicalType::Pg(_) | LogicalType::Enum(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
                     Element::Integer => query.bind(None::<Vec<i32>>),
                     Element::BigInt => query.bind(None::<Vec<i64>>),
                     Element::Double => query.bind(None::<Vec<f64>>),
-                    Element::Text => query.bind(None::<Vec<String>>),
+                    Element::Text | Element::Enum(..) => query.bind(None::<Vec<String>>),
                     Element::Uuid => query.bind(None::<Vec<Uuid>>),
                     Element::NaiveDateTime => query.bind(None::<Vec<NaiveDateTime>>),
                     Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
                     Element::Decimal => query.bind(None::<Vec<Decimal>>),
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
-                    Element::Enum(..) => query.bind(None::<Vec<String>>),
                 },
             },
             Bind::Bool(v) => query.bind(v),
@@ -362,7 +361,7 @@ impl TypeCache {
     fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
         self.0
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(table)
             .cloned()
     }
@@ -375,7 +374,7 @@ impl TypeCache {
         let types = std::sync::Arc::new(types);
         self.0
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(table.to_owned(), types.clone());
         types
     }
@@ -383,12 +382,15 @@ impl TypeCache {
     fn forget(&self, table: &str) {
         self.0
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(table);
     }
 
     pub(crate) fn clear(&self) {
-        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 }
 
@@ -428,19 +430,18 @@ async fn copy_or_run_inner(
 ) -> Result<u64> {
     let fail = |e| translate(e, Dialect::Postgres);
     let cached = cfg.types.get(&plan.table);
-    let types: std::sync::Arc<Vec<(String, String)>> = match cached {
-        Some(types) => types,
-        None => {
-            let read: Vec<(String, String)> = sqlx::query_as(
-                "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
-                 WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
-            )
-            .bind(&plan.table)
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(fail)?;
-            cfg.types.put(&plan.table, read)
-        }
+    let types: std::sync::Arc<Vec<(String, String)>> = if let Some(types) = cached {
+        types
+    } else {
+        let read: Vec<(String, String)> = sqlx::query_as(
+            "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
+             WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
+        )
+        .bind(&plan.table)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(fail)?;
+        cfg.types.put(&plan.table, read)
     };
     let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
         let column = &plan.columns[i % plan.width];
@@ -680,8 +681,7 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Op
     }
     let plain = row
         .try_get_raw(index)
-        .map(|v| v.type_info().name() == "TIMESTAMP")
-        .unwrap_or(false);
+        .is_ok_and(|v| v.type_info().name() == "TIMESTAMP");
     if plain {
         return row
             .try_get::<Option<NaiveDateTime>, _>(index)
@@ -705,8 +705,7 @@ pub(super) fn get_f32(row: &PgRow, index: usize) -> Result<Option<f32>> {
     use sqlx::{TypeInfo, ValueRef};
     let wide = row
         .try_get_raw(index)
-        .map(|v| v.type_info().name() == "FLOAT8")
-        .unwrap_or(false);
+        .is_ok_and(|v| v.type_info().name() == "FLOAT8");
     if wide {
         return row
             .try_get::<Option<f64>, _>(index)

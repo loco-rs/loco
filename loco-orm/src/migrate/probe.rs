@@ -75,7 +75,7 @@ impl Probe {
     pub(super) fn wanted(&self) -> Vec<String> {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .wanted
             .iter()
             .cloned()
@@ -87,7 +87,10 @@ impl Probe {
         reason = "`f` borrows the table's state, so the lock must stay held while it runs"
     )]
     fn with_table<T>(&self, table: &str, f: impl FnOnce(Option<&TableState>) -> T) -> T {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let real = state.names.table(table);
         match &state.live {
             None => {
@@ -107,7 +110,7 @@ impl Probe {
     pub(super) fn real(&self, table: &str) -> String {
         self.0
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .names
             .table(table)
     }

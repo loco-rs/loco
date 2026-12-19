@@ -19,6 +19,7 @@ use crate::crypto::{
 
 /// The id of a key: a short fingerprint stored in the message when `store_key_references` is on
 /// (Rails `Key#id`: the first four hex digits of the SHA-1 of the secret, D2123).
+#[must_use]
 pub fn key_id(key: &Key) -> String {
     let digest = sha1::Sha1::digest(&key.secret);
     format!("{:02x}{:02x}", digest[0], digest[1])
@@ -41,7 +42,8 @@ pub struct StaticKeyProvider {
 
 impl StaticKeyProvider {
     /// Keys in rotation order, oldest first.
-    pub fn new(keys: Vec<Key>) -> Self {
+    #[must_use]
+    pub const fn new(keys: Vec<Key>) -> Self {
         Self {
             keys,
             store_key_references: false,
@@ -50,7 +52,7 @@ impl StaticKeyProvider {
 
     /// Store the id of the encrypting key in each message, so decryption tries only that key.
     #[must_use]
-    pub fn store_key_references(mut self, on: bool) -> Self {
+    pub const fn store_key_references(mut self, on: bool) -> Self {
         self.store_key_references = on;
         self
     }

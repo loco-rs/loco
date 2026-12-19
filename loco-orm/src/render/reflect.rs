@@ -205,7 +205,6 @@ const fn postgres_catalog(what: Reflect) -> Option<&'static str> {
         Reflect::Versions => {
             "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
         }
-        Reflect::VirtualTables => return None,
         Reflect::ViewDefs => {
             "SELECT viewname::text, definition, 'v' FROM pg_views WHERE schemaname = current_schema() \
              UNION ALL \
@@ -412,7 +411,6 @@ const fn sqlite_catalog(what: Reflect) -> Option<&'static str> {
             "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
              AND sql LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
         }
-        Reflect::ForeignTables | Reflect::HasForeignTable => return None,
         Reflect::ViewDefs => {
             "SELECT name, sql, 'v' FROM sqlite_master WHERE type = 'view' ORDER BY name"
         }
@@ -475,15 +473,6 @@ const fn sqlite_lookup(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::HasTableIn
-        | Reflect::Extensions
-        | Reflect::Enums
-        | Reflect::Schemas
-        | Reflect::CurrentDatabase
-        | Reflect::Encoding
-        | Reflect::MaxIdentifierLength
-        | Reflect::Uniques
-        | Reflect::Exclusions => return None,
         _ => return None,
     })
 }

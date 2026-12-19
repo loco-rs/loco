@@ -113,7 +113,7 @@ impl ColumnType {
     }
 
     /// `of` for the boolean and numeric types.
-    fn of_number(ty: &ColType) -> Self {
+    const fn of_number(ty: &ColType) -> Self {
         match ty {
             ColType::Boolean => Self::Boolean,
             ColType::SmallInt => Self::SmallInteger,
@@ -129,11 +129,10 @@ impl ColumnType {
     }
 
     /// `of` for the string, binary, time and document types.
-    fn of_text(ty: &ColType) -> Self {
+    const fn of_text(ty: &ColType) -> Self {
         match ty {
             ColType::String(n) => Self::Varchar(*n),
             ColType::Char(n) => Self::Char(*n),
-            ColType::Text => Self::Text,
             ColType::Binary => Self::Binary,
             ColType::Date => Self::Date,
             ColType::Time => Self::Time,
@@ -714,7 +713,7 @@ pub enum RecordedOp {
         name: String,
         /// The element type the range is over (`subtype = ..`).
         subtype: ColType,
-        /// `subtype_diff = ..`: the difference function GiST indexes use; `None` leaves it out.
+        /// `subtype_diff = ..`: the difference function `GiST` indexes use; `None` leaves it out.
         subtype_diff: Option<String>,
         /// `collation = ..` for a text subtype; `None` leaves it out.
         collation: Option<String>,
@@ -942,9 +941,8 @@ impl RecordedOp {
     /// `verb` for the operations on whole tables and views.
     const fn verb_table(&self) -> &'static str {
         match self {
-            Self::CreateTable(_) => "create_table",
             Self::DropTable { .. } => "drop_table",
-            Self::CreateTableAs { .. } => "create_table",
+            Self::CreateTable(_) | Self::CreateTableAs { .. } => "create_table",
             Self::RenameTable { .. } => "rename_table",
             Self::CreateJoinTable(_) => "create_join_table",
             Self::DropJoinTable(_) => "drop_join_table",

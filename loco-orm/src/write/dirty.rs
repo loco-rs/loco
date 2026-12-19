@@ -277,11 +277,13 @@ impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn __of_changes(&self, changes: &[AttributeChange<M>]) -> Option<(V, V)> {
         self.of_changes(changes)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn __was_of_changes(&self, changes: &[AttributeChange<M>]) -> Option<V> {
         self.was_of_changes(changes)
     }
@@ -427,7 +429,7 @@ impl<M: Model> Saved<M> {
 
     /// Whether the write changed anything (Rails `saved_changes?`).
     #[must_use]
-    pub fn has_saved_changes(&self) -> bool {
+    pub const fn has_saved_changes(&self) -> bool {
         !self.changes.is_empty()
     }
 
@@ -535,7 +537,7 @@ impl<M: Model> Saved<M> {
     /// until the transaction ends): each column keeps the value the *earlier* write found and
     /// the one the *later* write left. The record is the later write's.
     #[must_use]
-    pub fn and_then(self, later: Saved<M>) -> Saved<M> {
+    pub fn and_then(self, later: Self) -> Self {
         let mut changes = self.changes;
         for change in later.changes {
             match changes
@@ -548,7 +550,7 @@ impl<M: Model> Saved<M> {
         }
         // A column the later write put back where the earlier one found it is no change.
         changes.retain(|c| c.now.as_ref() != Some(&c.was));
-        Saved::new(later.record, changes)
+        Self::new(later.record, changes)
     }
 }
 

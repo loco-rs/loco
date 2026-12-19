@@ -59,7 +59,7 @@ macro_rules! binders {
         /// Write the text with `?` placeholders on every dialect; they are numbered `$1..` for
         /// PostgreSQL when the statement runs. See [`portable_sql`] for what is rewritten.
         #[must_use]
-        pub fn portable(mut self) -> Self {
+        pub const fn portable(mut self) -> Self {
             self.portable = true;
             self
         }
@@ -199,7 +199,7 @@ impl<M: Model> FromRow for M {
 /// A model followed by extra columns (Rails' virtual attributes, D198): `SELECT firms.*,
 /// AVG(accounts.credit_limit) AS avg` read as the model's columns, then the extra values by
 /// position. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WithValues<M, V> {
     /// The row's model columns, which must come first, in the model's declaration order.
     pub model: M,
@@ -445,13 +445,13 @@ impl ResultRow {
 
     /// Number of distinct columns.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.cells.len()
     }
 
     /// True when the row has no column.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.cells.is_empty()
     }
 
@@ -466,7 +466,11 @@ impl ResultSet {
     /// A result over `columns` and `rows`; `types[i]` casts column `i` (`None`, or a column past
     /// the end of `types`, is read as is).
     #[must_use]
-    pub fn new(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self {
+    pub const fn new(
+        columns: Vec<String>,
+        rows: Vec<Vec<Cast>>,
+        types: Vec<Option<CastType>>,
+    ) -> Self {
         Self {
             columns,
             rows,
@@ -584,6 +588,7 @@ impl ResultSet {
     }
 
     /// Each row as a row hash (`each`); the iterator knows its length (a sized enumerator).
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = ResultRow> + '_ {
         self.rows.iter().map(|r| self.row_hash(r))
     }
@@ -631,13 +636,13 @@ impl ResultSet {
 
     /// Number of rows.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rows.len()
     }
 
     /// True when there are no rows.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
@@ -752,7 +757,7 @@ impl SelectAll {
             .await?;
         let declared = rows
             .first()
-            .map(|row| row.column_type_names())
+            .map(super::driver::Row::column_type_names)
             .unwrap_or_default();
         if db.dialect() == crate::error::Dialect::Postgres {
             reload_unrecognized_types(db, &declared).await?;
@@ -1291,7 +1296,7 @@ impl RawInsertValues {
 
 /// `UPDATE t SET <text>` where the assignment is SQL text written as is (Rails
 /// `UpdateManager#set(Arel.sql("foo = bar"))`); built by [`update`].
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawUpdate {
     table: String,
     assignments: Vec<String>,
@@ -1411,7 +1416,7 @@ impl RawUpdate {
 }
 
 /// `DELETE FROM t [WHERE ..]` written from SQL text (Rails `DeleteManager`); built by [`delete_from`].
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawDelete {
     table: String,
     wheres: Vec<String>,
@@ -1686,9 +1691,9 @@ impl Fragments {
     }
 }
 
-impl std::ops::Add<RawCond> for RawCond {
+impl std::ops::Add<Self> for RawCond {
     type Output = Fragments;
-    fn add(self, rhs: RawCond) -> Fragments {
+    fn add(self, rhs: Self) -> Fragments {
         Fragments {
             parts: vec![self, rhs],
         }
@@ -1696,8 +1701,8 @@ impl std::ops::Add<RawCond> for RawCond {
 }
 
 impl std::ops::Add<RawCond> for Fragments {
-    type Output = Fragments;
-    fn add(mut self, rhs: RawCond) -> Fragments {
+    type Output = Self;
+    fn add(mut self, rhs: RawCond) -> Self {
         self.parts.push(rhs);
         self
     }
@@ -1785,12 +1790,11 @@ fn put_named(
         end += 1;
     }
     let name: String = chars[start..end].iter().collect();
-    match named.iter().find(|(n, _)| *n == name) {
-        Some((_, piece)) => put_piece(out, binds, piece.clone(), list_sep),
-        None => {
-            out.push(':');
-            out.push_str(&name);
-        }
+    if let Some((_, piece)) = named.iter().find(|(n, _)| *n == name) {
+        put_piece(out, binds, piece.clone(), list_sep)
+    } else {
+        out.push(':');
+        out.push_str(&name);
     }
     end
 }
@@ -2176,15 +2180,7 @@ impl RawCond {
         if !self.pieces.is_empty() && !self.named.is_empty() {
             return bind_error("cannot mix positional and named binds".to_owned());
         }
-        if !self.pieces.is_empty() {
-            let wanted = text.matches('?').count();
-            if wanted != self.pieces.len() {
-                return bind_error(format!(
-                    "wrong number of bind variables ({} for {wanted})",
-                    self.pieces.len()
-                ));
-            }
-        } else {
+        if self.pieces.is_empty() {
             let chars: Vec<char> = text.chars().collect();
             let mut i = 0;
             while i < chars.len() {
@@ -2215,6 +2211,14 @@ impl RawCond {
                     continue;
                 }
                 i += 1;
+            }
+        } else {
+            let wanted = text.matches('?').count();
+            if wanted != self.pieces.len() {
+                return bind_error(format!(
+                    "wrong number of bind variables ({} for {wanted})",
+                    self.pieces.len()
+                ));
             }
         }
         Ok(self)
@@ -2362,7 +2366,7 @@ pub fn extract_table_ref_from_insert_sql(sql: &str) -> Option<String> {
 #[derive(Clone, Debug)]
 pub struct RawCompound {
     op: &'static str,
-    parts: Vec<RawCompound>,
+    parts: Vec<Self>,
     text: Option<String>,
 }
 

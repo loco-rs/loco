@@ -34,7 +34,7 @@ impl<H, T: LoadJoin<R>, R> LoadJoin<R> for (H, T) {
 
 /// `left` without the terms whose subject `other` also tests, then `other`'s terms not yet
 /// there (Rails `WhereClause#merge`: `predicates | other.predicates`).
-pub(crate) fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Node> {
+pub fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Node> {
     let Some(other) = other else { return left };
     let other = other.terms();
     let subjects: Vec<Node> = other.iter().filter_map(Node::subject).collect();
@@ -504,6 +504,7 @@ impl<S, T: 'static> Select<S, T> {
     /// Merge another projection into this one (Rails `posts.merge(comments.select(:body))`,
     /// D458): `other`'s conditions, joins and order are merged as [`Query::merge`] does, and its
     /// select list is appended to this one. A row is the pair of both projections' rows.
+    #[must_use]
     pub fn merge_select<S2, T2: 'static>(mut self, other: Select<S2, T2>) -> Select<S, (T, T2)> {
         let mut other_ast = other.ast;
         let columns = std::mem::take(&mut other_ast.columns);

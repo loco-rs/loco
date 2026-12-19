@@ -1,6 +1,6 @@
 //! SQLite stores a whole-second time as `2024-06-15 12:00:00` and adds `.ffffff` only when the
 //! microseconds are not zero (Rails' `quoted_date`), in binds, inlined literals and `quote`. The
-//! expected text is ActiveRecord 8.1's on the same values; a `.000000` row written by hand still
+//! expected text is `ActiveRecord` 8.1's on the same values; a `.000000` row written by hand still
 //! reads back, and, compared as text, is not equal to the whole-second bind (as in Rails).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -20,7 +20,7 @@ fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
 
-fn tm(h: u32, us: u32) -> Time {
+const fn tm(h: u32, us: u32) -> Time {
     Time::from_hms_micro_opt(h, 0, 0, us).unwrap()
 }
 

@@ -75,7 +75,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// "omg_developers"`, and every column of the statement, whatever the order the calls were
     /// made in, is read through it. The alias must name this model's own table.
     #[must_use]
-    pub fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
+    pub const fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
         self.ast.alias = Some(A::NAME);
         self
     }

@@ -165,7 +165,7 @@ fn transliterate(c: char) -> &'static str {
 }
 
 /// The ASCII form of a capital Latin letter with a diacritic.
-fn upper_latin(c: char) -> Option<&'static str> {
+const fn upper_latin(c: char) -> Option<&'static str> {
     Some(match c {
         'À'..='Å' => "A",
         'Æ' => "AE",
@@ -182,7 +182,7 @@ fn upper_latin(c: char) -> Option<&'static str> {
 }
 
 /// The ASCII form of a small Latin letter with a diacritic (and `ß`).
-fn lower_latin(c: char) -> Option<&'static str> {
+const fn lower_latin(c: char) -> Option<&'static str> {
     Some(match c {
         'ß' => "ss",
         'à'..='å' => "a",
@@ -285,7 +285,7 @@ impl<M: Keyed> Built<M> {
         Some(parts.join(M::PARAM_DELIMITER))
     }
 
-    fn delimiter() -> &'static str {
+    const fn delimiter() -> &'static str {
         M::PARAM_DELIMITER
     }
 }

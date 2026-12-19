@@ -28,7 +28,7 @@ pub trait Scope {
 pub struct ScopeFull;
 
 impl Scope for ScopeFull {
-    type Plus<N> = ScopeFull;
+    type Plus<N> = Self;
 }
 
 /// A left-joined table: its columns are nullable in projections.

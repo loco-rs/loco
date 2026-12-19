@@ -13,7 +13,7 @@ use crate::types::Element;
 
 // ---- a small seeded generator ------------------------------------------------------
 
-pub(crate) struct Rng(pub(crate) u64);
+pub struct Rng(pub(crate) u64);
 
 impl Rng {
     pub(crate) fn next(&mut self) -> u64 {
@@ -34,8 +34,8 @@ impl Rng {
     }
 }
 
-pub(crate) const TABLES: [&str; 6] = ["posts", "users", "s.t", "a.b.c", "we\"ird", "t"];
-pub(crate) const COLUMNS: [&str; 4] = ["id", "title", "c\"d", "n"];
+pub const TABLES: [&str; 6] = ["posts", "users", "s.t", "a.b.c", "we\"ird", "t"];
+pub const COLUMNS: [&str; 4] = ["id", "title", "c\"d", "n"];
 const LITERALS: [&str; 5] = ["", "a", "it's", "50%_", "ü🦀"];
 
 fn bind(rng: &mut Rng) -> Bind {
@@ -109,7 +109,7 @@ fn boxed(rng: &mut Rng, depth: usize) -> Box<Node> {
     Box::new(node(rng, depth))
 }
 
-pub(crate) fn nodes(rng: &mut Rng, depth: usize, max: usize) -> Vec<Node> {
+pub fn nodes(rng: &mut Rng, depth: usize, max: usize) -> Vec<Node> {
     (0..rng.below(max + 1)).map(|_| node(rng, depth)).collect()
 }
 
@@ -197,7 +197,7 @@ fn window(rng: &mut Rng, depth: usize) -> WindowAst {
 }
 
 /// A random tree, every ported arm reachable, `depth` levels at most.
-pub(crate) fn node(rng: &mut Rng, depth: usize) -> Node {
+pub fn node(rng: &mut Rng, depth: usize) -> Node {
     if depth == 0 || rng.chance(15) {
         return leaf(rng);
     }
@@ -244,7 +244,7 @@ pub(crate) fn node(rng: &mut Rng, depth: usize) -> Node {
         },
         18 => Node::Case {
             operand: rng.chance(50).then(|| boxed(rng, d)),
-            arms: (0..1 + rng.below(2))
+            arms: (0..=rng.below(2))
                 .map(|_| (node(rng, d), node(rng, d)))
                 .collect(),
             otherwise: rng.chance(50).then(|| boxed(rng, d)),
@@ -331,10 +331,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0xd99b9bb298874f2d;
-const DIGEST_UPDATE: u64 = 0x64647a679b738725;
-const DIGEST_INSERT: u64 = 0xff793bc70c66baa9;
-const DIGEST_INSERT_SELECT: u64 = 0xabfbf282bdbe9387;
+const DIGEST_DELETE: u64 = 0xd99b_9bb2_9887_4f2d;
+const DIGEST_UPDATE: u64 = 0x6464_7a67_9b73_8725;
+const DIGEST_INSERT: u64 = 0xff79_3bc7_0c66_baa9;
+const DIGEST_INSERT_SELECT: u64 = 0xabfb_f282_bdbe_9387;
 
 // ---- the prec table ----------------------------------------------------------------
 

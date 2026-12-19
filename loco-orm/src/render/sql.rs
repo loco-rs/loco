@@ -11,7 +11,7 @@ use crate::types::{Bind, Element, LogicalType};
 
 /// Where a writer puts SQL text and binds. One generic walker serves a full render
 /// ([`SqlBuf`]) and the binds-only cache-hit path ([`BindsOnly`]).
-pub(crate) trait Sink {
+pub trait Sink {
     const WRITES_SQL: bool;
     /// Keywords and punctuation, verbatim.
     fn push(&mut self, s: &str);
@@ -49,7 +49,7 @@ pub(crate) trait Sink {
 }
 
 /// SQL text plus binds. `D` fixes the placeholder style at compile time.
-pub(crate) struct SqlBuf<D: SqlDialect> {
+pub struct SqlBuf<D: SqlDialect> {
     sql: String,
     binds: Vec<Bind>,
     /// The first out-of-range `LIMIT`/`OFFSET` ([`Sink::bind_u64_deferred`]).
@@ -131,17 +131,17 @@ impl<D: SqlDialect> SqlBuf<D> {
     }
 
     /// How many binds the statement has so far.
-    pub fn bind_count(&self) -> usize {
+    pub const fn bind_count(&self) -> usize {
         self.binds.len()
     }
 
     /// The deferred error, if a `LIMIT`/`OFFSET` was out of range.
-    pub fn take_deferred(&mut self) -> Option<Error> {
+    pub const fn take_deferred(&mut self) -> Option<Error> {
         self.deferred.take()
     }
 
     /// Bytes of text and number of binds so far: the next buffer's capacity hint.
-    pub fn sizes(&self) -> (usize, usize) {
+    pub const fn sizes(&self) -> (usize, usize) {
         (self.sql.len(), self.binds.len())
     }
 
@@ -183,12 +183,11 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
         Ok(())
     }
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
-        match i64::try_from(n) {
-            Ok(v) => self.bind_owned(Bind::I64(v)),
-            Err(_) => {
-                self.deferred.get_or_insert_with(|| out_of_range(n));
-                self.bind_owned(Bind::I64(0))
-            }
+        if let Ok(v) = i64::try_from(n) {
+            self.bind_owned(Bind::I64(v))
+        } else {
+            self.deferred.get_or_insert_with(|| out_of_range(n));
+            self.bind_owned(Bind::I64(0))
         }
     }
 }
@@ -228,7 +227,7 @@ impl<D: SqlDialect> SqlBuf<D> {
 
 /// SQL text with every value written in place as a literal (Rails `to_sql`): for logs and
 /// tests, never sent to a database.
-pub(crate) struct Inline<D: SqlDialect> {
+pub struct Inline<D: SqlDialect> {
     sql: String,
     deferred: Option<Error>,
     /// Rails' `sanitize_sql_array` quoting (`quote_bound_value`): `TRUE` / `FALSE`, a decimal
@@ -294,12 +293,11 @@ impl<D: SqlDialect> Sink for Inline<D> {
         Ok(())
     }
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
-        match i64::try_from(n) {
-            Ok(v) => self.bind(&Bind::I64(v)),
-            Err(_) => {
-                self.deferred.get_or_insert_with(|| out_of_range(n));
-                self.bind(&Bind::I64(0))
-            }
+        if let Ok(v) = i64::try_from(n) {
+            self.bind(&Bind::I64(v))
+        } else {
+            self.deferred.get_or_insert_with(|| out_of_range(n));
+            self.bind(&Bind::I64(0))
         }
     }
 }
@@ -307,7 +305,7 @@ impl<D: SqlDialect> Sink for Inline<D> {
 /// Collects binds only: the cache-hit path. Writes no text. Test-only: nothing in the
 /// shipped renderer takes this path.
 #[cfg(test)]
-pub(crate) struct BindsOnly(pub Vec<Bind>);
+pub struct BindsOnly(pub Vec<Bind>);
 
 #[cfg(test)]
 impl Sink for BindsOnly {
@@ -323,7 +321,7 @@ impl Sink for BindsOnly {
 }
 
 /// Helpers on any sink; all write from `&str`, no intermediate `String`.
-pub(crate) trait SinkExt: Sink {
+pub trait SinkExt: Sink {
     /// `"na""me"`.
     fn ident(&mut self, name: &str) {
         if !Self::WRITES_SQL {
@@ -469,7 +467,7 @@ fn pg_normalised(
     Ok((bind, Some(kind.cast())))
 }
 
-pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
+pub fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
     Ok(match b {
         Bind::Array(..) | Bind::Null(LogicalType::Array(_)) => array_normalised(b, dialect)?,
         Bind::Enum(ty, label) => match dialect {
@@ -490,7 +488,7 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
 
 /// The binds [`normalise`] rewrites (arrays, Postgres kinds, enums, held and unencodable
 /// values); every other bind is written as it is.
-pub(super) fn needs_normalise(b: &Bind) -> bool {
+pub(super) const fn needs_normalise(b: &Bind) -> bool {
     matches!(
         b,
         Bind::Array(..)
@@ -504,14 +502,14 @@ pub(super) fn needs_normalise(b: &Bind) -> bool {
     )
 }
 
-fn pg_unsupported(kind: crate::pg_value::PgKind, dialect: Dialect) -> Error {
+const fn pg_unsupported(kind: crate::pg_value::PgKind, dialect: Dialect) -> Error {
     Error::Unsupported {
         feature: kind.feature(),
         dialect,
     }
 }
 
-fn array_type(element: Element) -> &'static str {
+const fn array_type(element: Element) -> &'static str {
     match element {
         Element::Bool => "boolean[]",
         Element::SmallInt => "smallint[]",
@@ -529,7 +527,7 @@ fn array_type(element: Element) -> &'static str {
 }
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
-pub(crate) fn array_literal(items: &[Bind]) -> Result<String> {
+pub fn array_literal(items: &[Bind]) -> Result<String> {
     let mut out = String::from("{");
     for (n, item) in items.iter().enumerate() {
         if n > 0 {

@@ -41,7 +41,7 @@ pub struct PoolSettings {
     pub pool_jitter: f64,
 }
 
-fn bad(message: String) -> Error {
+const fn bad(message: String) -> Error {
     Error::Configuration(message)
 }
 
@@ -217,7 +217,7 @@ impl PoolSettings {
     /// own limit (unless `unlimited`); `keepalive`, `reaping_frequency` and `pool_jitter` go to the pool's slots (the
     /// reaper pings slots silent longer than `keepalive` each `reaping_frequency`).
     #[must_use]
-    pub fn apply(&self, options: ConnectOptions) -> ConnectOptions {
+    pub const fn apply(&self, options: ConnectOptions) -> ConnectOptions {
         let mut options = options
             .min_connections(self.min_connections)
             .acquire_timeout(self.checkout_timeout)

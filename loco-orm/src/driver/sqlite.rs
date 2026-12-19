@@ -23,9 +23,7 @@ pub(super) fn file_exists(url: &str) -> bool {
     if super::is_in_memory(url) {
         return true;
     }
-    SqliteConnectOptions::from_str(url)
-        .map(|o| o.get_filename().exists())
-        .unwrap_or(false)
+    SqliteConnectOptions::from_str(url).is_ok_and(|o| o.get_filename().exists())
 }
 
 /// The pragmas SQLite defines (`PRAGMA pragma_list`); a name outside it is Rails' `Unknown SQLite
@@ -406,7 +404,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(f64::from(v)),
             Bind::F64(v) => query.bind(v),
-            Bind::Text(v) => query.bind(v),
+            Bind::Text(v) | Bind::Numeric(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
             Bind::Timestamp(v) => query.bind(quoted_date(&v.naive_utc())),
             Bind::NaiveDateTime(v) => query.bind(quoted_date(&v)),
@@ -423,7 +421,6 @@ fn prepare(mut statement: Statement) -> Result<Query> {
                 (None, Some(real)) => query.bind(real),
                 (None, None) => query.bind(v.to_string()),
             },
-            Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Enum(_, label) => query.bind(label),
             Bind::Array(..) => return Err(NO_ARRAYS),
@@ -620,11 +617,11 @@ fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
     /// Lane `i` of the result is the two-digit number in lanes `i` and `i + 1` (lanes hold
     /// 0..=9, so `*10` stays inside a lane and the sum is at most 99).
     #[inline(always)]
-    fn pairs(d: u64) -> u64 {
+    const fn pairs(d: u64) -> u64 {
         d.wrapping_mul(10).wrapping_add(d >> 8)
     }
     #[inline(always)]
-    fn lane(v: u64, i: u32) -> u32 {
+    const fn lane(v: u64, i: u32) -> u32 {
         ((v >> (8 * i)) & 0xFF) as u32
     }
     let b = value.as_bytes();
@@ -850,7 +847,7 @@ pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
     }
 }
 
-pub(super) fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
+pub(super) const fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
     Err(Error::Unsupported {
         feature: "PostgreSQL value types",
         dialect: Dialect::Sqlite,
@@ -1013,13 +1010,13 @@ mod fast_timestamp_tests {
 use loco_orm_sqlite_ffi::direct::{CellRef, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
-pub(crate) enum SRow {
+pub enum SRow {
     Sqlx(SqliteRow),
     Direct(DirectRow),
 }
 
 /// One row of a [`Rows`] result: the result is shared by its rows.
-pub(crate) struct DirectRow {
+pub struct DirectRow {
     rows: Arc<Rows>,
     at: usize,
 }
@@ -1128,7 +1125,12 @@ impl SRow {
         use sqlx::{Column as _, Row as _};
         match self {
             Self::Sqlx(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
-            Self::Direct(row) => row.rows.names.iter().map(|n| n.to_string()).collect(),
+            Self::Direct(row) => row
+                .rows
+                .names
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect(),
         }
     }
 
@@ -1254,7 +1256,7 @@ impl SRow {
 }
 
 /// The idle read-only connections of one pool, opened on demand up to `cap`.
-pub(crate) struct ReadPool {
+pub struct ReadPool {
     path: std::path::PathBuf,
     pragmas: Vec<(String, String)>,
     strict: bool,
@@ -1407,13 +1409,12 @@ impl ReadPool {
             }
             Ok(c)
         });
-        match opened {
-            Ok(conn) => Some(conn),
-            Err(_) => {
-                self.opened.fetch_sub(1, Relaxed);
-                self.broken.store(true, Relaxed);
-                None
-            }
+        if let Ok(conn) = opened {
+            Some(conn)
+        } else {
+            self.opened.fetch_sub(1, Relaxed);
+            self.broken.store(true, Relaxed);
+            None
         }
     }
 
@@ -1477,7 +1478,7 @@ fn is_plain_write(sql: &str) -> bool {
 
 /// The pool: sqlx-style slots for everything, plus read connections for multi-row reads.
 #[derive(Clone)]
-pub(crate) struct Handle {
+pub struct Handle {
     pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
     readers: Option<Arc<ReadPool>>,
     writers: Option<Arc<ReadPool>>,

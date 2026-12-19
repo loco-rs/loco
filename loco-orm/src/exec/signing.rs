@@ -68,21 +68,21 @@ impl Signing {
 
     /// `purpose: :v1`.
     #[must_use]
-    pub fn purpose<P: Purpose>(mut self) -> Self {
+    pub const fn purpose<P: Purpose>(mut self) -> Self {
         self.purpose = Some(P::NAME);
         self
     }
 
     /// `expires_in: duration`.
     #[must_use]
-    pub fn expires_in(mut self, duration: Duration) -> Self {
+    pub const fn expires_in(mut self, duration: Duration) -> Self {
         self.expiry = Some(Expiry::In(duration));
         self
     }
 
     /// `expires_at: time`.
     #[must_use]
-    pub fn expires_at(mut self, time: Timestamp) -> Self {
+    pub const fn expires_at(mut self, time: Timestamp) -> Self {
         self.expiry = Some(Expiry::At(time));
         self
     }
@@ -423,7 +423,7 @@ impl MessageVerifiers {
     }
 
     /// Whether any verifier is set (`none()` has none).
-    pub(crate) fn is_empty(&self) -> bool {
+    pub(crate) const fn is_empty(&self) -> bool {
         self.signed_id.is_none() && self.token.is_none() && self.per_model.is_empty()
     }
 

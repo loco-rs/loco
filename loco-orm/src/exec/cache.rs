@@ -340,6 +340,7 @@ impl<'a, E: Executor> Cached<'a, E> {
 
     /// End the scope: forget everything cached (Rails clears the cache when a `cache` block
     /// ends) and return the final counters, the clear included.
+    #[must_use]
     pub fn finish(self) -> CacheStats {
         self.state.clear();
         self.stats()
@@ -350,7 +351,7 @@ impl<'a, E: Executor> Cached<'a, E> {
         self.state.clear();
     }
 
-    fn view(&self, enabled: bool, dirties: bool) -> Cached<'a, E> {
+    fn view(&self, enabled: bool, dirties: bool) -> Self {
         Cached {
             inner: self.inner.clone(),
             state: Arc::clone(&self.state),
@@ -364,7 +365,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// the cache when it ends. Where caching is already on it changes nothing.
     pub async fn cached<F, T>(&self, f: F) -> T
     where
-        F: AsyncFnOnce(&Cached<'a, E>) -> T,
+        F: AsyncFnOnce(&Self) -> T,
     {
         let turned_on = !self.enabled;
         let view = self.view(true, true);
@@ -380,7 +381,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// block that changes the data cannot leave stale answers behind.
     pub async fn uncached<F, T>(&self, f: F) -> T
     where
-        F: AsyncFnOnce(&Cached<'a, E>) -> T,
+        F: AsyncFnOnce(&Self) -> T,
     {
         let view = self.view(false, true);
         crate::exec::scoped(&view, f(&view)).await
@@ -391,7 +392,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// cached read.
     pub async fn uncached_clean<F, T>(&self, f: F) -> T
     where
-        F: AsyncFnOnce(&Cached<'a, E>) -> T,
+        F: AsyncFnOnce(&Self) -> T,
     {
         let view = self.view(false, false);
         crate::exec::scoped(&view, f(&view)).await

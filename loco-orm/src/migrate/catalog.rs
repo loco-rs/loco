@@ -227,7 +227,7 @@ fn removed_foreign_key(keys: &[ForeignKeyDef], fk: &ForeignKeyDef) -> Option<usi
 }
 
 /// The table SQLite has to rebuild for `op`, when `ALTER TABLE` cannot do it.
-fn rebuilt_table(op: &DdlOp) -> Option<&String> {
+const fn rebuilt_table(op: &DdlOp) -> Option<&String> {
     match op {
         DdlOp::AddColumn { table, column, .. } if !sqlite_can_add(column) => Some(table),
         DdlOp::RemoveColumn { table, .. }
@@ -494,7 +494,9 @@ impl Catalog {
                     },
                 );
             }
-            DdlOp::DropTable { name, .. } | DdlOp::DropVirtualTable { name } => {
+            DdlOp::DropTable { name, .. }
+            | DdlOp::DropVirtualTable { name }
+            | DdlOp::CreateTableAs { name, .. } => {
                 self.tables.remove(name);
             }
             DdlOp::RenameTable { from, to } => self.apply_rename_table(from, to),
@@ -505,9 +507,6 @@ impl Catalog {
                 }
             }
             // The columns are the query's: the table is not replayed.
-            DdlOp::CreateTableAs { name, .. } => {
-                self.tables.remove(name);
-            }
             DdlOp::Execute(sql) if ddl_like(sql) => {
                 for (name, table) in &mut self.tables {
                     if mentions(sql, name) {
@@ -1302,7 +1301,9 @@ impl Catalog {
     ) -> Vec<String> {
         fn collect<'a>(op: &'a DdlOp, out: &mut Vec<&'a String>) {
             if let DdlOp::Bulk { ops, .. } = op {
-                ops.iter().for_each(|o| collect(o, out));
+                for o in ops.iter() {
+                    collect(o, out);
+                }
             } else if let Some(t) = rebuilt_table(op) {
                 out.push(t);
             }

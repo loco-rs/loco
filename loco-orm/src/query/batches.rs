@@ -28,7 +28,7 @@ const ORDER_IGNORED: &str =
 
 /// A batch walk drops the query's own order: fail when asked to (`error_on_ignore`), else
 /// log a warning (Rails `act_on_ignored_order`).
-pub(crate) fn act_on_ignored_order(error_on_ignore: bool) -> Result<()> {
+pub fn act_on_ignored_order(error_on_ignore: bool) -> Result<()> {
     if error_on_ignore {
         return Err(Error::Configuration(ORDER_IGNORED.to_owned()));
     }
@@ -69,26 +69,31 @@ impl<M: Keyed> std::fmt::Debug for Batch<M> {
 impl<M: Keyed> Batch<M> {
     /// The relation of this batch: `key IN (..)`, or the key range, over the batched query's
     /// own conditions. Sorted and limited by nothing.
+    #[must_use]
     pub fn relation(&self) -> Query<M> {
         self.relation.clone()
     }
 
     /// How many rows the batch holds.
+    #[must_use]
     pub const fn len(&self) -> u64 {
         self.len
     }
 
     /// Whether the batch holds no rows (never true for a yielded batch).
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`).
+    #[must_use]
     pub const fn loaded(&self) -> bool {
         self.rows.is_some()
     }
 
     /// The loaded rows, when the batch was loaded.
+    #[must_use]
     pub fn rows(&self) -> Option<&[M]> {
         self.rows.as_deref()
     }
@@ -242,12 +247,12 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 
     /// The first key walked, inclusive (`start:`).
-    pub fn start_at(&self) -> Option<&C::Key> {
+    pub const fn start_at(&self) -> Option<&C::Key> {
         self.start.as_ref()
     }
 
     /// The last key walked, inclusive (`finish:`).
-    pub fn finish_at(&self) -> Option<&C::Key> {
+    pub const fn finish_at(&self) -> Option<&C::Key> {
         self.finish.as_ref()
     }
 
@@ -355,10 +360,8 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
                 let (strict, inclusive) = match (bound, desc) {
                     (Bound::After, false) => (BinOp::Gt, BinOp::Gt),
                     (Bound::After, true) => (BinOp::Lt, BinOp::Lt),
-                    (Bound::From, false) => (BinOp::Gt, BinOp::Ge),
-                    (Bound::From, true) => (BinOp::Lt, BinOp::Le),
-                    (Bound::Through, false) => (BinOp::Lt, BinOp::Le),
-                    (Bound::Through, true) => (BinOp::Gt, BinOp::Ge),
+                    (Bound::From, false) | (Bound::Through, true) => (BinOp::Gt, BinOp::Ge),
+                    (Bound::From, true) | (Bound::Through, false) => (BinOp::Lt, BinOp::Le),
                 };
                 (Node::column(M::TABLE, column), bind, strict, inclusive)
             })
@@ -843,6 +846,7 @@ async fn check_cursor<M: Keyed, E: Executor>(columns: &[&'static str], db: &E) -
 /// In-memory batching of rows already loaded (Rails `loaded_relation.in_batches`): no
 /// statement is sent. Rows are sorted by key (descending for `BatchOrder::Desc`), filtered to
 /// `start..=finish`, and cut into slices of `of`.
+#[must_use]
 pub fn loaded_batches<M: Keyed>(
     mut rows: Vec<M>,
     of: u64,
@@ -909,6 +913,7 @@ fn component_cmp(a: &crate::types::Bind, b: &crate::types::Bind) -> std::cmp::Or
 /// (`order: [:desc, :asc]`): rows are sorted column by column, each in its own direction,
 /// filtered to `start..=finish` (inclusive, in walk order), and cut into slices of `of`.
 /// `orders` is one direction for every column or one per key column.
+#[must_use]
 pub fn loaded_batches_by<M: Keyed>(
     mut rows: Vec<M>,
     of: u64,
@@ -1002,6 +1007,7 @@ impl<M: Keyed + Clone> LoadedBatches<'_, M> {
 impl<T: Keyed> crate::query::Loaded<T> {
     /// Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded
     /// relation). `None` when the rows are not loaded.
+    #[must_use]
     pub fn in_batches(&self, of: u64) -> Option<LoadedBatches<'_, T>> {
         self.loaded().then(|| LoadedBatches {
             rows: self.records(),
@@ -1015,7 +1021,7 @@ impl<T: Keyed> crate::query::Loaded<T> {
 
 /// Account for a batch of `size` rows against the walk's `limit`: whether to go on. Narrows the
 /// next batch (`relation.limit`) to what is left.
-fn advance(
+const fn advance(
     remaining: &mut Option<u64>,
     size: u64,
     batch_limit: u64,

@@ -1,5 +1,5 @@
 //! D1117, superseded by D1838: `insert_all` with rows that set different columns is refused
-//! as in ActiveRecord's `insert_all` ("All objects being inserted must have the same keys");
+//! as in `ActiveRecord`'s `insert_all` ("All objects being inserted must have the same keys");
 //! rows that name the same columns take the database `DEFAULT` for what they omit.
 //! SQLite always, Postgres when `ORM_PG_URL` is set. Guide §453.
 

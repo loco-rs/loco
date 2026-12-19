@@ -411,7 +411,7 @@ impl EnvConfig {
 
     /// A replica or a configuration without database tasks is hidden from `configs_for` unless asked for.
     #[must_use]
-    pub fn hidden(&self) -> bool {
+    pub const fn hidden(&self) -> bool {
         self.replica || !self.database_tasks
     }
 
@@ -521,7 +521,7 @@ impl DatabaseConfigs {
 
     /// Rails `configurations.empty?`.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.envs.is_empty() && self.named.is_empty()
     }
 

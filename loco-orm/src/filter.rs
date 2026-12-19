@@ -35,7 +35,7 @@ pub struct AttrFilter(Rule);
 impl AttrFilter {
     /// Exactly this column of its model (a typed constant: `AttrFilter::column(User::token)`).
     #[must_use]
-    pub fn column<C: Column>(_column: C) -> Self {
+    pub const fn column<C: Column>(_column: C) -> Self {
         Self(Rule::Column {
             model: TypeId::of::<C::Model>(),
             column: C::NAME,
@@ -139,7 +139,7 @@ pub struct DefaultFilters {
 
 impl DefaultFilters {
     /// Leave the default set for the rest of the process.
-    pub fn keep(self) {
+    pub const fn keep(self) {
         std::mem::forget(self);
     }
 }
@@ -277,7 +277,7 @@ impl<M: Model, T: Debug> Debug for ShowOpt<'_, M, T> {
 impl<M: Model> Active<M> {
     #[doc(hidden)]
     #[must_use]
-    pub fn show<'a, T: Debug>(&'a self, field: &'a str, value: &'a T) -> Show<'a, M, T> {
+    pub const fn show<'a, T: Debug>(&'a self, field: &'a str, value: &'a T) -> Show<'a, M, T> {
         Show {
             active: self,
             field,
@@ -287,7 +287,7 @@ impl<M: Model> Active<M> {
 
     #[doc(hidden)]
     #[must_use]
-    pub fn show_opt<'a, T: Debug>(
+    pub const fn show_opt<'a, T: Debug>(
         &'a self,
         field: &'a str,
         value: &'a Option<T>,

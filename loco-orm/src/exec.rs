@@ -730,7 +730,7 @@ impl ConnectOptions {
 
     /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined`: the `after_commit` and
     /// `after_rollback` callbacks of one event run in the order they were written (`true`, the
-    /// default, as in every new Rails 8.1 app) or in reverse (`false`, ActiveRecord's own default
+    /// default, as in every new Rails 8.1 app) or in reverse (`false`, `ActiveRecord`'s own default
     /// without `load_defaults 7.1`). A chain's `commit_in_definition_order()` or
     /// `commit_in_reverse_order()` wins over it.
     #[must_use]
@@ -1238,7 +1238,7 @@ impl Transact for Db {
         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        Db::transaction(self, f)
+        Self::transaction(self, f)
     }
 }
 
@@ -1629,7 +1629,7 @@ impl Current {
     /// `f`'s error, or the commit's; `Error::Configuration` when there is no pool to open on.
     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
     where
-        F: AsyncFnOnce(&Current) -> Result<T, Er>,
+        F: AsyncFnOnce(&Self) -> Result<T, Er>,
         Er: From<Error>,
     {
         let prevent = self.__preventing_writes();
@@ -1654,7 +1654,7 @@ impl Current {
     #[allow(clippy::future_not_send)]
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
     where
-        F: AsyncFn(&Current) -> Result<T, Er>,
+        F: AsyncFn(&Self) -> Result<T, Er>,
         Er: From<Error> + AsDbError,
     {
         let prevent = self.__preventing_writes();
@@ -1865,7 +1865,7 @@ pub struct PoolStatus {
 impl PoolStatus {
     /// Open connections in use (`size - idle`; Rails' `busy`).
     #[must_use]
-    pub fn busy(&self) -> usize {
+    pub const fn busy(&self) -> usize {
         (self.size as usize).saturating_sub(self.idle)
     }
 }
@@ -1908,7 +1908,7 @@ pub fn disable_prepared_statements() -> bool {
     DISABLE_PREPARED_STATEMENTS.load(std::sync::atomic::Ordering::Acquire)
 }
 
-/// Rails' SQLite3Adapter: a configuration with no database is an `ArgumentError`.
+/// Rails' `SQLite3Adapter`: a configuration with no database is an `ArgumentError`.
 fn require_sqlite_database(url: &str) -> Result<()> {
     let rest = url.trim_start_matches("sqlite:");
     let path = rest
@@ -2128,7 +2128,7 @@ impl Db {
             Dialect::Sqlite => {
                 Ok(sqlite_file(url).is_none_or(|p| std::path::Path::new(p).exists()))
             }
-            Dialect::Postgres => Ok(Self::connect(url).await.map(|_| true).unwrap_or(false)),
+            Dialect::Postgres => Ok(Self::connect(url).await.is_ok_and(|_| true)),
         }
     }
 
@@ -2854,7 +2854,7 @@ impl Db {
     /// `with_pool_transaction_isolation_level`). The handle is the scope: the original keeps
     /// its own default, and a transaction already open never changes level.
     /// `Error::TransactionIsolation` on SQLite.
-    pub fn with_default_isolation(&self, level: Isolation) -> Result<Db> {
+    pub fn with_default_isolation(&self, level: Isolation) -> Result<Self> {
         TxOptions::new().plan(
             self.inner.dialect,
             Some(level),
@@ -2862,7 +2862,7 @@ impl Db {
             self.inner.shared_cache,
             self.inner.read_uncommitted,
         )?;
-        Ok(Db {
+        Ok(Self {
             default_isolation: Some(level),
             scoped: None,
             ..self.clone()
@@ -2888,8 +2888,8 @@ impl Db {
     /// handle keeps this one. A context cached under `cache(true)` lives and dies with the
     /// handle (Rails clears the cache when the execution context changes).
     #[must_use]
-    pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Db {
-        Db {
+    pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Self {
+        Self {
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
             scoped: None,
             ..self.clone()
@@ -2902,10 +2902,10 @@ impl Db {
     /// `registry`: a polymorphic `preload` reads each target from the database its model declares
     /// (Rails: each class has its own connection, so `Dog` and `OtherDog` are two queries).
     #[must_use]
-    pub fn routed_by(&self, registry: Registry) -> Db {
+    pub fn routed_by(&self, registry: Registry) -> Self {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
         guards.routes = Routes(Some(registry));
-        Db {
+        Self {
             guards: Some(Arc::new(guards)),
             scoped: None,
             ..self.clone()
@@ -2913,7 +2913,7 @@ impl Db {
     }
 
     /// The database `M` is read from when this handle routes by a registry; `None` otherwise.
-    pub(crate) fn routed_database(&self, base: Base) -> Option<Db> {
+    pub(crate) fn routed_database(&self, base: Base) -> Option<Self> {
         let registry = self.guards.as_deref()?.routes.0.as_ref()?;
         registry
             .route(base, &Scope::new())
@@ -2921,7 +2921,7 @@ impl Db {
             .map(|routed| routed.db().clone())
     }
 
-    pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Db {
+    pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Self {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
         let set = if touch {
             &mut guards.no_touch
@@ -2930,7 +2930,7 @@ impl Db {
         };
         set.all |= all;
         set.tables.extend(tables.iter().copied());
-        Db {
+        Self {
             guards: Some(Arc::new(guards)),
             scoped: None,
             ..self.clone()
@@ -4417,7 +4417,7 @@ struct InFlight<'a> {
 }
 
 impl<'a> InFlight<'a> {
-    fn new(on: &'a Connection) -> Self {
+    const fn new(on: &'a Connection) -> Self {
         Self { on, armed: true }
     }
 
@@ -5401,9 +5401,9 @@ impl Transaction<'_> {
         match outcome {
             Ok(()) => after_commit_callbacks(deferred, &pool, callback_error).await,
             Err(error) => {
-                Deferred::dedupe(deferred).into_iter().for_each(|d| {
+                for d in Deferred::dedupe(deferred).into_iter() {
                     d.rolled_back().ok();
-                });
+                }
                 Err(error)
             }
         }
@@ -5492,7 +5492,7 @@ impl Transaction<'_> {
         // no callback (Rails `rollback_records`, D2116).
         let mut first = callback_error
             .into_inner()
-            .unwrap_or_else(|p| p.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for d in Deferred::dedupe(deferred) {
             if let Err(e) = d.rolled_back() {
                 first.get_or_insert(e);

@@ -822,7 +822,7 @@ async fn guide_force_cascade() {
             F(|s| {
                 s.create_table_force("trains", |t| {
                     t.id();
-                })
+                });
             }),
         ),
     )
@@ -842,7 +842,7 @@ async fn guide_force_cascade() {
             F(|s| {
                 s.create_table_force_cascade("trains", |t| {
                     t.id();
-                })
+                });
             }),
         ),
     )

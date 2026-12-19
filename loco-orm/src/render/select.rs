@@ -32,7 +32,7 @@ type Out<T> = crate::error::Result<T>;
 /// first arm of a compound is the select without them.
 /// Whether the select adds nothing to its inner select but the columns: no joins, conditions,
 /// grouping, order, limit, distinct, lock or `WITH`.
-fn bare_wrapper(ast: &SelectAst) -> bool {
+const fn bare_wrapper(ast: &SelectAst) -> bool {
     ast.joins.is_empty()
         && ast.raw_joins.is_empty()
         && ast.filter.is_none()
@@ -46,7 +46,7 @@ fn bare_wrapper(ast: &SelectAst) -> bool {
         && ast.ctes.is_empty()
 }
 
-pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
+pub fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
     let inner = ast.from.as_deref()?;
     let plain = bare_wrapper(ast) && (cleared || ast.set_ops.is_empty());
     let same_columns = inner.columns == ast.columns
@@ -62,7 +62,7 @@ pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&
 /// `/*` with an optional `+` and one whitespace, and a trailing `*/` with one whitespace
 /// before it and any after (`\A\s*/\*\+?\s?|\s?\*/\s*\Z`), then space apart any `*/` or
 /// `/*` inside.
-pub(crate) fn comment_text(note: &str) -> String {
+pub fn comment_text(note: &str) -> String {
     let mut text = note;
     let lead = text.trim_start();
     if let Some(rest) = lead.strip_prefix("/*") {
@@ -106,12 +106,12 @@ fn column<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 }
 
 /// Writes one select (a statement, a derived table, or a subquery body).
-pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+pub fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     statement::<D, S>(ast, false, out)
 }
 
 /// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
-pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
+pub fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
     // A grouped statement writes integer arithmetic operands into the SQL, so the select list,
     // `GROUP BY`, `HAVING` and `ORDER BY` carry the same expression (D2510).
     let inline = !ast.group_by.is_empty();
@@ -454,7 +454,7 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
 }
 
 /// Render a `SELECT` with its values written in place as literals (Rails `to_sql`).
-pub(crate) fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
+pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
     fn go<D: SqlDialect>(ast: &SelectAst) -> Out<String> {
         let mut out = super::sql::Inline::<D>::new();
         select_into::<D, _>(ast, &mut out)?;
@@ -467,7 +467,7 @@ pub(crate) fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
 }
 
 /// Render a `SELECT`.
-pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
+pub fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(ast),
         Dialect::Postgres => finish::<Postgres>(ast),
@@ -477,7 +477,7 @@ pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
 /// The statement for a select that filters on one column against one value, from the text rendered
 /// for the same select with another value: only that bind differs, so the text is shared and the
 /// bind swapped in. Anything else renders as usual (`None`: the caller renders).
-pub(crate) fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statement> {
+pub fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statement> {
     use std::sync::{OnceLock, RwLock};
     type Shapes =
         RwLock<crate::error::fx::FxHashMap<(Dialect, &'static str, &'static str, u8), Vec<Shape>>>;
@@ -559,7 +559,7 @@ pub(crate) fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statem
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+pub mod tests;
 
 /// The select list of an `eager_load` statement: every column after the leading projection is aliased as Rails does,
 /// `tN_rM` (`N` the index of its table in the list, `M` its position in that table).

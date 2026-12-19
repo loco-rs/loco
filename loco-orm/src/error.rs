@@ -215,7 +215,6 @@ impl ErrorKind {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Self::Blank => "blank",
             Self::Present => "present",
             Self::Accepted => "accepted",
             Self::TooShort { .. } => "too_short",
@@ -237,7 +236,7 @@ impl ErrorKind {
             Self::Taken => "taken",
             // Rails files a required belongs_to as `errors.add(name, :blank, message: :required)`
             // (associations/builder/belongs_to.rb): the type is `blank`, only the text is "must exist".
-            Self::Required => "blank",
+            Self::Blank | Self::Required => "blank",
             Self::NotANumber { .. } => "not_a_number",
             Self::Restricted { many: true, .. } => "restrict_dependent_destroy.has_many",
             Self::Restricted { many: false, .. } => "restrict_dependent_destroy.has_one",
@@ -450,7 +449,7 @@ pub struct Messages<'a> {
 impl<'a> Messages<'a> {
     /// How many messages remain.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.items.len() - self.next
     }
 
@@ -1010,9 +1009,10 @@ impl Error {
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::TableNotSpecified { .. } => "table_not_specified",
-            Self::Aborted { .. } => "aborted",
-            Self::ReplaceNotSaved { .. } | Self::HasOneNotSaved { .. } => "aborted",
-            Self::NotDestroyed { .. } => "aborted",
+            Self::Aborted { .. }
+            | Self::ReplaceNotSaved { .. }
+            | Self::HasOneNotSaved { .. }
+            | Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
             Self::Decode { .. } => "decode",

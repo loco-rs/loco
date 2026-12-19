@@ -41,7 +41,7 @@ impl TagName {
 
 /// A tag's value. Rails stringifies whatever a tag returns; the closed set a tag can return
 /// here is text, an integer or a boolean.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TagValue {
     /// Text.
     Text(String),
@@ -165,14 +165,14 @@ impl Tag {
 
     /// `:foo`: the context's value under `name`.
     #[must_use]
-    pub fn context(name: TagName) -> Self {
+    pub const fn context(name: TagName) -> Self {
         Self::Custom(CustomTag {
             name,
             source: Source::Context,
         })
     }
 
-    fn name(&self) -> &'static str {
+    const fn name(&self) -> &'static str {
         match self {
             Self::Application => "application",
             Self::Controller => "controller",
@@ -422,13 +422,13 @@ pub(crate) struct ContextSlot {
 
 impl ContextSlot {
     /// The slot a dedicated connection tags with: `base`'s context, naming `id` unless it already names one.
-    pub(crate) fn for_connection(base: Option<&ContextSlot>, id: ConnectionId) -> Self {
+    pub(crate) fn for_connection(base: Option<&Self>, id: ConnectionId) -> Self {
         let mut context = base.map(|b| b.context.clone()).unwrap_or_default();
         context.connection.get_or_insert(id);
         Self::new(context)
     }
 
-    pub(crate) fn new(context: QueryContext) -> Self {
+    pub(crate) const fn new(context: QueryContext) -> Self {
         Self {
             context,
             cached: Mutex::new(None),

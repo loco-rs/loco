@@ -70,7 +70,7 @@ pub struct Messages {
     model_forms: Vec<(&'static str, String, String)>,
     /// The catalogue of the parent locale (`en` for `en-US`), asked for a scope this one has no entry
     /// for before the next, wider scope is (D249).
-    parent: Option<Box<Messages>>,
+    parent: Option<Box<Self>>,
 }
 
 impl Messages {

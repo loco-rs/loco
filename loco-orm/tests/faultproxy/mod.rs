@@ -165,7 +165,7 @@ async fn connection(client: TcpStream, server: TcpStream, ctl: Arc<Ctl>) {
     let up = pump(cr, sw, ctl.clone(), born, true);
     let down = pump(sr, cw, ctl.clone(), born, false);
     // Either direction ending ends the connection.
-    tokio::select! { _ = up => {}, _ = down => {} }
+    tokio::select! { () = up => {}, () = down => {} }
 }
 
 async fn pump(

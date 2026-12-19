@@ -281,12 +281,7 @@ fn statement<M: Writable>(
 /// Rails `increment!(column, by)` on one record: the `update_counters` statement of its row
 /// (`col = COALESCE(col, 0) + by`, the lock version moved, no `updated_at`), returning the
 /// row as stored. `Error::NotFound` when the row is gone.
-pub(crate) async fn increment_row<M, E>(
-    record: &M,
-    column: &'static str,
-    by: i64,
-    db: &E,
-) -> Result<M>
+pub async fn increment_row<M, E>(record: &M, column: &'static str, by: i64, db: &E) -> Result<M>
 where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
@@ -314,7 +309,7 @@ where
 
 /// Rails `increment(column, by)` in memory: the record's value of `column` plus `by`, NULL
 /// read as 0, as the bind of the column's width. An overflow is `Error::Configuration`.
-pub(crate) fn added<M: Model>(record: &M, column: &'static str, by: i64) -> Result<Bind> {
+pub fn added<M: Model>(record: &M, column: &'static str, by: i64) -> Result<Bind> {
     let too_big = || Error::Configuration(format!("{column} + {by} does not fit the column"));
     let now = match super::tracked::read_attribute(record, column) {
         Some(Bind::I16(n)) => i64::from(n),

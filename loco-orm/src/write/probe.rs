@@ -30,7 +30,7 @@ use crate::model::Model;
 /// A `Callbacks` method whose default body reports to [`ran`].
 #[derive(Clone, Copy)]
 #[repr(u8)]
-pub(crate) enum Hook {
+pub enum Hook {
     BeforeWriteIn = 1,
     BeforeDeleteIn = 2,
     AfterWrite = 4,
@@ -68,7 +68,7 @@ fn learn(id: TypeId, all: u8) {
 }
 
 /// The default body of `hook` ran for `M`: `M` does not override it.
-pub(crate) fn ran<M: 'static>(hook: Hook) {
+pub fn ran<M: 'static>(hook: Hook) {
     let id = TypeId::of::<M>();
     let bit = hook as u8;
     if KNOWN.with_borrow(|known| bits(known, id) & bit != 0) {

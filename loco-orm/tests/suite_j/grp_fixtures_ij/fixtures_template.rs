@@ -145,7 +145,7 @@ async fn insert_with_default_value_and_function() -> Result<()> {
         let b: Aircraft = fx.get("no_time").on(&db).await?;
         assert_eq!(b.wheels_count, 3);
         let secs = (b.manufactured_at - before).num_milliseconds().abs();
-        assert!(secs < 5_000, "DB default function, got {} ms off", secs);
+        assert!(secs < 5_000, "DB default function, got {secs} ms off");
     }
     Ok(())
 }

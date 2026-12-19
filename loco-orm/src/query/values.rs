@@ -7,7 +7,7 @@ use super::Query;
 
 /// A snapshot of what a [`Query`] holds (Rails `relation.values`): changing it does not touch the query. A single value is `None`
 /// until the query says it (Rails `nil`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueryValues {
     /// Tables of the inner joins (`joins_values`).
     pub joins: Vec<&'static str>,

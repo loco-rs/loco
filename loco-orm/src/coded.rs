@@ -102,15 +102,14 @@ impl Codec for JsonText {
     }
     fn load(text: Option<&str>) -> std::result::Result<serde_json::Value, String> {
         match text {
-            None => Ok(serde_json::Value::Null),
-            Some("") => Ok(serde_json::Value::Null),
+            None | Some("") => Ok(serde_json::Value::Null),
             Some(t) => serde_json::from_str(t).map_err(|e| e.to_string()),
         }
     }
 }
 
 /// [`JsonText`] with `encode_options: { escape: true }`: `<`, `>`, `&` and the line separators are written as
-/// `\uXXXX` escapes, as ActiveSupport's JSON encoder does with `escape_html_entities_in_json`.
+/// `\uXXXX` escapes, as `ActiveSupport`'s JSON encoder does with `escape_html_entities_in_json`.
 pub struct JsonEscaped;
 
 impl Codec for JsonEscaped {

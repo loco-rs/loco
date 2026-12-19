@@ -9,12 +9,12 @@
 use crate::ast::{Node, OrderAst, SelectAst};
 
 /// The table a raw order text starts with (Rails `extract_table_name_from`).
-pub(crate) fn text_table(text: &str) -> Option<String> {
+pub fn text_table(text: &str) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     let word = |c: char| c.is_alphanumeric() || c == '_';
     for lead in [false, true] {
         let mut i = usize::from(lead);
-        if lead && !chars.first().is_some_and(|c| !word(*c)) {
+        if lead && chars.first().is_none_or(|c| word(*c)) {
             continue;
         }
         let start = i;
@@ -52,7 +52,9 @@ fn columns(n: &Node, out: &mut Vec<&'static str>) {
         | Node::Collate(a, _) => columns(a, out),
         Node::In { expr, list, .. } => {
             columns(expr, out);
-            list.iter().for_each(|n| columns(n, out));
+            for n in list.iter() {
+                columns(n, out);
+            }
         }
         Node::Between { expr, low, high } => {
             columns(expr, out);
@@ -84,7 +86,7 @@ fn order(list: &[OrderAst], owner: &str, out: &mut Vec<String>) {
 }
 
 /// Rails `references_values`: the tables named with `references`, then those the conditions, `HAVING` and order name.
-pub(crate) fn values(ast: &SelectAst) -> Vec<String> {
+pub fn values(ast: &SelectAst) -> Vec<String> {
     let mut out: Vec<String> = ast.references.clone();
     let mut tables = Vec::new();
     for node in [&ast.filter, &ast.having].into_iter().flatten() {
@@ -108,7 +110,7 @@ pub(crate) fn values(ast: &SelectAst) -> Vec<String> {
 
 /// Rails `tables_in_string`: the lower-cased words a SQL text follows with a `.` (`/[a-zA-Z_][.\w]+(?=.?\.)/`), once each, without
 /// `raw_sql_`.
-pub(crate) fn tables_in_string(text: &str) -> Vec<String> {
+pub fn tables_in_string(text: &str) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut out: Vec<String> = Vec::new();
     let mut i = 0;
@@ -154,7 +156,7 @@ pub(crate) fn tables_in_string(text: &str) -> Vec<String> {
 
 /// Rails `references_eager_loaded_tables?`: a referenced table that is neither the model's own nor one `joins` reads
 /// (a typed join, or a table a join text names).
-pub(crate) fn names_unjoined_table(ast: &SelectAst) -> bool {
+pub fn names_unjoined_table(ast: &SelectAst) -> bool {
     let text_joined: Vec<String> = ast
         .raw_joins
         .iter()

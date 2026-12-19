@@ -474,6 +474,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The callback chain of a `#[model(callbacks)]` model (`None` for the others).
     #[doc(hidden)]
+    #[must_use]
     fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
         None
     }
@@ -503,12 +504,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `#[column(initial = f)]`: what a new record holds before anything is set (Rails
     /// `column_defaults`); a value equal to it is not a change.
     #[doc(hidden)]
+    #[must_use]
     fn __initial() -> Vec<(&'static str, Bind)> {
         Vec::new()
     }
 
     /// `#[column(normalize = f)]`: the value `f` makes of what is written to `column`.
     #[doc(hidden)]
+    #[must_use]
     fn __normalize(_column: &str, bind: Bind) -> Bind {
         bind
     }
@@ -516,6 +519,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The values of a new row once the columns it left unset are generated, its secure tokens
     /// filled and its normalizers run: what validates and what is inserted.
     #[doc(hidden)]
+    #[must_use]
     fn __generated(values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
         values
     }
@@ -527,6 +531,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The bit of a validation context of this model, by name (0 for none it knows).
     #[doc(hidden)]
+    #[must_use]
     fn __context_mask(_name: crate::validate::ContextName) -> u64 {
         0
     }
@@ -534,6 +539,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The value cast as the column's precision and scale say (`#[transient(decimal(..))]`), else
     /// as a decimal with neither.
     #[doc(hidden)]
+    #[must_use]
     fn __cast_decimal(_column: &str, input: crate::validate::DecimalInput) -> Bind {
         crate::validate::DecimalCast::new(None, None).bind(input)
     }
@@ -643,6 +649,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The count columns this model keeps for its children: each active
     /// `has_many(.., counter_cache = col)` names one (Rails `counter_cache_column?`, D450).
+    #[must_use]
     fn counter_cache_columns() -> Vec<&'static str> {
         Vec::new()
     }
@@ -651,6 +658,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// counters this model already moves, so a `has_many` that names the same column does not
     /// count the row twice (Rails `inverse_updates_counter_cache?`).
     #[doc(hidden)]
+    #[must_use]
     fn __counted_parents() -> Vec<(&'static str, &'static str)> {
         Vec::new()
     }
@@ -711,6 +719,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Every default scope of the model applied to an unscoped query, in the order
     /// declared (D109).
     #[doc(hidden)]
+    #[must_use]
     fn __default_scope(query: Query<Self>) -> Query<Self> {
         query
     }
@@ -719,6 +728,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// of the default scope that also reaches a record's own `UPDATE`, `DELETE` and
     /// reload (D109).
     #[doc(hidden)]
+    #[must_use]
     fn __all_queries_scope(query: Query<Self>) -> Query<Self> {
         query
     }
@@ -729,6 +739,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The name of the family's base model, for a subtype (`sti(.., within = [Base])`).
     #[doc(hidden)]
+    #[must_use]
     fn __sti_base_name() -> Option<&'static str> {
         None
     }
@@ -774,12 +785,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The subtype's `type IN (..)` condition on an unscoped query. Unlike a default scope
     /// it survives `unscoped()` and `raw()`, as Rails' type condition does (D116).
     #[doc(hidden)]
+    #[must_use]
     fn __sti_scope(query: Query<Self>) -> Query<Self> {
         query
     }
 
     /// The discriminator column and this subtype's own value, written on create.
     #[doc(hidden)]
+    #[must_use]
     fn __sti_default() -> Option<(&'static str, Bind)> {
         None
     }
@@ -787,6 +800,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The discriminator a create starts with when it names none: the base's
     /// `sti(.., default = Kind::A)` (Rails' `inheritance_column` default, D455).
     #[doc(hidden)]
+    #[must_use]
     fn __sti_create_default() -> Option<(&'static str, Bind)> {
         None
     }
@@ -916,6 +930,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// compile time (D3798), or `None` for a model whose shape it does not write (a composite
     /// key, single-table inheritance, `select_star`, polymorphic columns, ..).
     #[doc(hidden)]
+    #[must_use]
     fn __static_sql() -> Option<&'static StaticSql> {
         None
     }
@@ -960,7 +975,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Query::new().with_loads(Self::__default_loads()).rescope()
     }
 
-    /// The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
+    /// The number of rows a `has_many` reaches from each of `parents` already in hand, in one grouped
     /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts)`.
     /// `Post::comments.filter(..)` counts a subset. The same count `with_count` loads, for rows
     /// that were read without it.
@@ -1802,13 +1817,12 @@ pub trait Keyed: Ordered {
             // Rails' `ids.uniq`: a repeated key is one row.
             let mut out = Vec::with_capacity(unique.len());
             for key in &unique {
-                match by_key.get(key) {
-                    Some(row) => out.push(row.clone()),
-                    None => {
-                        // Rails' `ids.uniq`: each id is named and counted once.
-                        let asked: Vec<&Self::Key> = unique.iter().collect();
-                        return Err(key_not_found::<Self>(&asked, by_key.len()));
-                    }
+                if let Some(row) = by_key.get(key) {
+                    out.push(row.clone())
+                } else {
+                    // Rails' `ids.uniq`: each id is named and counted once.
+                    let asked: Vec<&Self::Key> = unique.iter().collect();
+                    return Err(key_not_found::<Self>(&asked, by_key.len()));
                 }
             }
             Ok(out)
@@ -2965,10 +2979,11 @@ pub trait Record: Keyed {
         let row = row_filter::<Self>(self);
         async move {
             // A default scope reaches a reload only when it is `all_queries` (D109).
-            let mut ast = Query::<Self>::raw().into_ast();
-            if Self::ALL_QUERIES {
-                ast = Self::__all_queries_scope(Query::raw()).into_ast();
-            }
+            let mut ast = if Self::ALL_QUERIES {
+                Self::__all_queries_scope(Query::raw()).into_ast()
+            } else {
+                Query::<Self>::raw().into_ast()
+            };
             // A reload is by key: it reads a soft-deleted row too (D215).
             crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(row);
@@ -3448,7 +3463,7 @@ impl crate::exec::Current {
     ) -> std::result::Result<T, Er>
     where
         M: Keyed + Send + Sync,
-        F: AsyncFnOnce(&crate::exec::Current, M) -> std::result::Result<T, Er>,
+        F: AsyncFnOnce(&Self, M) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
         use crate::exec::{enter, Transaction};
@@ -3553,13 +3568,13 @@ impl<M: Model> DynColumn<M> {
 
     /// The column's database name.
     #[must_use]
-    pub fn name(&self) -> &'static str {
+    pub const fn name(&self) -> &'static str {
         self.info.name
     }
 
     /// What is known about the column.
     #[must_use]
-    pub fn info(&self) -> &'static ColumnInfo {
+    pub const fn info(&self) -> &'static ColumnInfo {
         self.info
     }
 

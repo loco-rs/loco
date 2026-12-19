@@ -8,11 +8,11 @@ tokio::task_local! {
 }
 
 /// Whether the running task is inside an unprepared scope.
-pub(crate) fn active() -> bool {
+pub fn active() -> bool {
     UNPREPARED.try_with(|on| *on).unwrap_or(false)
 }
 
 /// Run `future` with statements unprepared; scopes nest.
-pub(crate) async fn scope<F: Future>(future: F) -> F::Output {
+pub async fn scope<F: Future>(future: F) -> F::Output {
     UNPREPARED.scope(true, future).await
 }

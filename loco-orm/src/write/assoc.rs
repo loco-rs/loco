@@ -236,6 +236,7 @@ pub trait ThroughJoin: Relation {
     /// The owner's count column (`counter_cache = col` on the relation): an unlink with a
     /// `dependent` of `delete` (destroy) or `nullify` takes the rows it removed off it.
     #[doc(hidden)]
+    #[must_use]
     fn counter() -> Option<&'static str> {
         None
     }
@@ -396,7 +397,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
 
 /// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
 /// `has_many as:` the type column too (an optional `#[polymorphic]` on the target, D207).
-pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
+pub fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
     let mut sets: Vec<(&'static str, Bind)> = hop
         .to_cols()
         .into_iter()
@@ -501,7 +502,7 @@ pub(super) fn link_columns<R: Relation>() -> Vec<&'static str> {
 }
 
 /// Whether a write changed the link of `R` (Rails `parent_previously_changed?`).
-pub(crate) fn link_changed<R: Relation>(columns: &[&'static str]) -> bool {
+pub fn link_changed<R: Relation>(columns: &[&'static str]) -> bool {
     let link = link_columns::<R>();
     columns.iter().any(|c| link.contains(c))
 }
@@ -571,7 +572,7 @@ async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
 /// (hooks and dependents run), `DeleteAll` deletes the rows, anything else clears the
 /// foreign key (Rails' default for a `has_many`, `nullify`).
 /// `by_association` is Rails' `destroyed_by_association`: a `has_one` removal sets it
-/// (`has_one_association.rb` `remove_target!`), a has_many collection operation does not (only the
+/// (`has_one_association.rb` `remove_target!`), a `has_many` collection operation does not (only the
 /// owner's own `dependent: :destroy` does, `has_many_association.rb` `handle_dependency`).
 /// Take the old `has_one` target out for an assignment: nullified through a validated save, as
 /// Rails' `remove_target!` does, so an invalid old record stops the swap (`RecordNotSaved`).
@@ -2518,15 +2519,12 @@ where
             let mut added = 0;
             let mut seen: Vec<(Bind, usize)> = Vec::new();
             for bind in wanted {
-                let want = match seen.iter_mut().find(|(b, _)| *b == bind) {
-                    Some((_, n)) => {
-                        *n += 1;
-                        *n
-                    }
-                    None => {
-                        seen.push((bind.clone(), 1));
-                        1
-                    }
+                let want = if let Some((_, n)) = seen.iter_mut().find(|(b, _)| *b == bind) {
+                    *n += 1;
+                    *n
+                } else {
+                    seen.push((bind.clone(), 1));
+                    1
                 };
                 let had = have.iter().find(|(b, _)| *b == bind).map_or(0, |(_, n)| *n);
                 if want > had {
@@ -2592,57 +2590,54 @@ where
                 .collect::<Result<_>>()?;
             // The join rows to remove (`None`: removed by key, nothing reads them), the targets
             // that leave, the keys they are linked by, and the links that stay.
-            let (rows, gone, keys, have) = match held {
-                Some(held) => {
-                    let had: Vec<Bind> = held
-                        .iter()
-                        .map(|t| join_target_bind::<R>(&hops.1, t))
-                        .collect::<Result<_>>()?;
-                    let leaving = difference(&had, &wanted);
-                    let mut keys: Vec<Bind> = Vec::new();
-                    for &i in &leaving {
-                        if !keys.contains(&had[i]) {
-                            keys.push(had[i].clone());
-                        }
+            let (rows, gone, keys, have) = if let Some(held) = held {
+                let had: Vec<Bind> = held
+                    .iter()
+                    .map(|t| join_target_bind::<R>(&hops.1, t))
+                    .collect::<Result<_>>()?;
+                let leaving = difference(&had, &wanted);
+                let mut keys: Vec<Bind> = Vec::new();
+                for &i in &leaving {
+                    if !keys.contains(&had[i]) {
+                        keys.push(had[i].clone());
                     }
-                    let rows = if keys.is_empty() || unwatched::<R>(how) {
-                        None
-                    } else {
-                        Some(join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db).await?)
-                    };
-                    let gone = leaving.iter().map(|&i| held[i].clone()).collect();
-                    // The links that stay: the held occurrences that do not leave.
-                    let mut have: Vec<(Bind, usize)> = Vec::new();
-                    for (_, b) in had.iter().enumerate().filter(|(i, _)| !leaving.contains(i)) {
-                        match have.iter_mut().find(|(x, _)| x == b) {
-                            Some((_, n)) => *n += 1,
-                            None => have.push((b.clone(), 1)),
-                        }
-                    }
-                    (rows, gone, keys, have)
                 }
-                None => {
-                    let current = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
-                    let (have, leaving) = split_links::<R>(current, &wanted, &hops.1);
-                    let gone = leaving_targets::<R, E>(&hops.1, &leaving, db).await?;
-                    // Rails' `delete_records`: the leaving links go in one `DELETE` by key.
-                    let keys = leaving
-                        .iter()
-                        .map(|row| join_row_target::<R::Join>(row, &hops.1))
-                        .collect::<Option<Vec<Bind>>>()
-                        .filter(|_| unwatched::<R>(how))
-                        .map(|all| {
-                            all.into_iter().fold(Vec::new(), |mut keys, k| {
-                                if !keys.contains(&k) {
-                                    keys.push(k);
-                                }
-                                keys
-                            })
-                        });
-                    match keys {
-                        Some(keys) => (None, gone, keys, have),
-                        None => (Some(leaving), gone, Vec::new(), have),
+                let rows = if keys.is_empty() || unwatched::<R>(how) {
+                    None
+                } else {
+                    Some(join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db).await?)
+                };
+                let gone = leaving.iter().map(|&i| held[i].clone()).collect();
+                // The links that stay: the held occurrences that do not leave.
+                let mut have: Vec<(Bind, usize)> = Vec::new();
+                for (_, b) in had.iter().enumerate().filter(|(i, _)| !leaving.contains(i)) {
+                    match have.iter_mut().find(|(x, _)| x == b) {
+                        Some((_, n)) => *n += 1,
+                        None => have.push((b.clone(), 1)),
                     }
+                }
+                (rows, gone, keys, have)
+            } else {
+                let current = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
+                let (have, leaving) = split_links::<R>(current, &wanted, &hops.1);
+                let gone = leaving_targets::<R, E>(&hops.1, &leaving, db).await?;
+                // Rails' `delete_records`: the leaving links go in one `DELETE` by key.
+                let keys = leaving
+                    .iter()
+                    .map(|row| join_row_target::<R::Join>(row, &hops.1))
+                    .collect::<Option<Vec<Bind>>>()
+                    .filter(|_| unwatched::<R>(how))
+                    .map(|all| {
+                        all.into_iter().fold(Vec::new(), |mut keys, k| {
+                            if !keys.contains(&k) {
+                                keys.push(k);
+                            }
+                            keys
+                        })
+                    });
+                match keys {
+                    Some(keys) => (None, gone, keys, have),
+                    None => (Some(leaving), gone, Vec::new(), have),
                 }
             };
             for target in &gone {
@@ -2786,24 +2781,19 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
-            match rows.first() {
-                Some(row) => {
-                    // A column both links name (`blog_id`) keeps the owner's value (D1314).
-                    let owner_side = hops.0.to_cols();
-                    let sets = hops
-                        .1
-                        .source_sets(target)
-                        .into_iter()
-                        .filter(|(column, _)| {
-                            !hops.1.is_composite() || !owner_side.contains(column)
-                        })
-                        .collect();
-                    <R::Join as Joined>::__retarget(row, sets, db).await
-                }
-                None => {
-                    let join = join_values::<R>(&hops.0, &hops.1, owner, target);
-                    insert_in::<R::Join, E>(join, db).await
-                }
+            if let Some(row) = rows.first() {
+                // A column both links name (`blog_id`) keeps the owner's value (D1314).
+                let owner_side = hops.0.to_cols();
+                let sets = hops
+                    .1
+                    .source_sets(target)
+                    .into_iter()
+                    .filter(|(column, _)| !hops.1.is_composite() || !owner_side.contains(column))
+                    .collect();
+                <R::Join as Joined>::__retarget(row, sets, db).await
+            } else {
+                let join = join_values::<R>(&hops.0, &hops.1, owner, target);
+                insert_in::<R::Join, E>(join, db).await
             }
         }
         let target = join_target_bind::<R>(&to_target, target)?;
@@ -2860,7 +2850,7 @@ pub enum Entry<T: Model> {
 impl<T: Model> Entry<T> {
     /// The stored row, if this is one.
     #[must_use]
-    pub fn stored(&self) -> Option<&T> {
+    pub const fn stored(&self) -> Option<&T> {
         match self {
             Self::Stored(row) => Some(row),
             Self::Built(_) => None,
@@ -2885,7 +2875,7 @@ where
     R: Relation,
     R::Target: Keyed,
 {
-    fn new(key: R::Key, rows: Vec<R::Target>) -> Self {
+    const fn new(key: R::Key, rows: Vec<R::Target>) -> Self {
         Self {
             key,
             rows: Some(rows),
@@ -2893,7 +2883,7 @@ where
         }
     }
 
-    fn unloaded(key: R::Key) -> Self {
+    const fn unloaded(key: R::Key) -> Self {
         Self {
             key,
             rows: None,
@@ -3892,7 +3882,7 @@ where
             let leaving: Vec<Bind> = current
                 .iter()
                 .filter(|k| !seen.contains(*k))
-                .map(|k| k.to_bind())
+                .map(super::super::types::SqlType::to_bind)
                 .collect();
             let gone = leaving_members::<R, E>(&current, &seen, db).await?;
             for target in &gone {

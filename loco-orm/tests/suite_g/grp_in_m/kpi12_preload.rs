@@ -449,8 +449,7 @@ async fn pre_stmt_cache_evict() {
     for (d, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
         for i in 0..200i64 {
             let (n,) = raw::query::<(i64,)>(&format!(
-                "SELECT count(*) FROM (SELECT {} AS x) t WHERE x > 0",
-                i
+                "SELECT count(*) FROM (SELECT {i} AS x) t WHERE x > 0"
             ))
             .first()
             .on(&db)

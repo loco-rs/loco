@@ -29,7 +29,7 @@ pub enum Part {
 }
 
 impl Part {
-    fn int(&self) -> Option<i64> {
+    const fn int(&self) -> Option<i64> {
         match self {
             Self::Int(i) => Some(*i),
             Self::Float(f) => Some(*f as i64),
@@ -271,7 +271,7 @@ impl Errors {
     /// An explicit conversion, not a `From` impl: a second `From<_> for Error`
     /// impl breaks inference of `Er` in every `db.transaction(..).await?`.
     #[must_use]
-    pub fn into_error(self) -> crate::error::Error {
+    pub const fn into_error(self) -> crate::error::Error {
         crate::error::Error::MultiparameterAssignment(self)
     }
 }

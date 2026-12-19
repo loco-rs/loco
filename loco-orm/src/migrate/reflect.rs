@@ -536,7 +536,7 @@ pub struct DbEnum {
 
 /// One table with everything the catalog says about it: what `db.schema().table(name)`
 /// returns and what the schema dump is made of.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbTable {
     /// The table name.
     pub name: String,
@@ -621,7 +621,7 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
     /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
-    pub(crate) fn internal(exec: &'e E) -> Self {
+    pub(crate) const fn internal(exec: &'e E) -> Self {
         Self {
             exec,
             internal: true,
@@ -2595,7 +2595,6 @@ fn top_level_parts(body: &str) -> Vec<&str> {
     for (at, ch) in body.char_indices() {
         match (quote, ch) {
             (Some(q), c) if c == q => quote = None,
-            (Some(_), _) => {}
             (None, '"' | '\'' | '`') => quote = Some(ch),
             (None, '(') => depth += 1,
             (None, ')') if depth == 0 => {
@@ -2676,7 +2675,7 @@ fn peel_casts(mut s: &str) -> &str {
         let Some(at) = s.rfind("::") else { break };
         let head = s[..at].trim();
         let wrapped = head.starts_with('\'') || (head.starts_with('(') && head.ends_with(')'));
-        if s[at..].contains('\'') || !(wrapped || !s.contains('(')) {
+        if s[at..].contains('\'') || !wrapped && s.contains('(') {
             break;
         }
         s = head;
@@ -2934,6 +2933,7 @@ impl PgType {
 impl<E: Executor> SchemaReader<'_, E> {
     /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
     /// read from the catalog. `None` when the oid names no type.
+    #[must_use]
     pub fn pg_type<'a>(
         &'a self,
         oid: u32,

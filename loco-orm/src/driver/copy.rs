@@ -215,7 +215,12 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
         Bind::Numeric(v) => out.push_str(v),
         // `INSERT` binds `jsonb`, whose text form is normalised; COPY would store the
         // text as is in a `json` column. Declined (see `accepts`).
-        Bind::Json(_) | Bind::Pg(..) | Bind::Enum(..) => return None,
+        Bind::Json(_)
+        | Bind::Pg(..)
+        | Bind::Enum(..)
+        | Bind::Unencodable(_)
+        | Bind::Held(_)
+        | Bind::Row(_) => return None,
         Bind::Array(element, items) => {
             let mut literal = String::from("{");
             for (i, item) in items.iter().enumerate() {
@@ -227,7 +232,6 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
             literal.push('}');
             escape(out, &literal);
         }
-        Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) => return None,
     }
     Some(())
 }
@@ -240,7 +244,6 @@ fn array_element(out: &mut String, element: Element, item: &Bind) -> Option<()> 
         (Element::BigInt, Bind::I64(v)) => write!(out, "{v}").ok()?,
         (Element::Double, Bind::F64(v)) => float(out, *v),
         (Element::Uuid, Bind::Uuid(v)) => write!(out, "{}", v.hyphenated()).ok()?,
-        (Element::Enum(..), _) => return None,
         (Element::Json, Bind::Json(v)) => {
             let text = v.to_string();
             if text.contains('\0') {

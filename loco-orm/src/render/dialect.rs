@@ -7,7 +7,7 @@ use crate::error::Dialect;
 
 /// One SQL dialect, fixed at compile time. A third dialect is one more impl plus a
 /// [`Dialect`] arm (SPEC §1.3 rule 8).
-pub(crate) trait SqlDialect: Copy + Default + 'static {
+pub trait SqlDialect: Copy + Default + 'static {
     const DIALECT: Dialect;
     /// The most bind variables the driver accepts in one statement (SQLite 32766, PostgreSQL
     /// 65535). A statement that would bind more is written again with its `IN` lists as
@@ -18,10 +18,10 @@ pub(crate) trait SqlDialect: Copy + Default + 'static {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Sqlite;
+pub struct Sqlite;
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Postgres;
+pub struct Postgres;
 
 impl SqlDialect for Sqlite {
     const DIALECT: Dialect = Dialect::Sqlite;
@@ -41,7 +41,7 @@ impl SqlDialect for Postgres {
 }
 
 /// Decimal digits of `n` straight into `out`, through a stack buffer.
-pub(crate) fn push_uint(out: &mut String, mut n: u64) {
+pub fn push_uint(out: &mut String, mut n: u64) {
     let mut buf = [0u8; 20];
     let mut at = buf.len();
     loop {
@@ -57,7 +57,7 @@ pub(crate) fn push_uint(out: &mut String, mut n: u64) {
 }
 
 /// Calls `f` with the decimal digits of `n`, held in a stack buffer.
-pub(crate) fn with_digits(mut n: u64, f: impl FnOnce(&str)) {
+pub fn with_digits(mut n: u64, f: impl FnOnce(&str)) {
     let mut buf = [0u8; 20];
     let mut at = buf.len();
     loop {

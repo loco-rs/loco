@@ -394,7 +394,6 @@ fn integer_type_sql(ty: &ColType, pg: bool) -> String {
         ColType::SmallInt | ColType::EnumInt(_) => "smallint",
         ColType::BigInt => "bigint",
         ColType::JoinKey if pg => "bigint",
-        ColType::JoinKey => "integer",
         _ => "integer",
     }
     .to_owned()
@@ -402,10 +401,9 @@ fn integer_type_sql(ty: &ColType, pg: bool) -> String {
 
 fn fractional_type_sql(ty: &ColType, pg: bool) -> String {
     match ty {
-        ColType::Float if pg => "double precision".to_owned(),
+        ColType::Float | ColType::Double if pg => "double precision".to_owned(),
         ColType::Float => "float".to_owned(),
         ColType::Real => "real".to_owned(),
-        ColType::Double if pg => "double precision".to_owned(),
         ColType::Double => "double".to_owned(),
         ColType::Decimal(Some((p, s))) if pg => format!("numeric({p}, {s})"),
         ColType::Decimal(None) if pg => "numeric".to_owned(),
@@ -1069,7 +1067,7 @@ fn render_bulk(table: &str, ops: &[DdlOp], dialect: Dialect) -> Result<Vec<Strin
     Ok(out)
 }
 
-fn deferral_sql(deferrable: Option<Deferral>) -> &'static str {
+const fn deferral_sql(deferrable: Option<Deferral>) -> &'static str {
     match deferrable {
         None => "",
         Some(Deferral::Immediate) => " DEFERRABLE INITIALLY IMMEDIATE",
@@ -1561,7 +1559,8 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         | DdlOp::DropEnum { .. }
         | DdlOp::AddEnumValue { .. }
         | DdlOp::RenameEnum { .. }
-        | DdlOp::RenameEnumValue { .. } => Vec::new(),
+        | DdlOp::RenameEnumValue { .. }
+        | DdlOp::Data { .. } => Vec::new(),
         DdlOp::CreateType { name, fields } => {
             pg_only("create_type", dialect)?;
             let list = fields
@@ -1617,7 +1616,6 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
         DdlOp::Execute(sql) => vec![sql.clone()],
-        DdlOp::Data { .. } => Vec::new(),
         DdlOp::CreateRangeType {
             name,
             subtype,
@@ -1693,7 +1691,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
     })
 }
 
-pub(crate) fn non_finite(v: f64) -> String {
+pub fn non_finite(v: f64) -> String {
     if v.is_nan() {
         "'NaN'".to_owned()
     } else if v > 0.0 {

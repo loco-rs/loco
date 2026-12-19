@@ -16,7 +16,7 @@ use crate::types::Bind;
 
 /// Rows the last statement returned in no order the relation defined: put them in the order of
 /// the ids (Rails `DisableJoinsAssociationRelation#load`), then apply the limit and offset.
-pub(crate) struct InMemory {
+pub struct InMemory {
     ids: Vec<Bind>,
     key_cols: Vec<&'static str>,
     limit: Option<u64>,
@@ -213,7 +213,7 @@ fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind]) {
 
 /// What a terminal does with the order, limit and offset of an ordered-link chain.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Window {
+pub enum Window {
     /// The terminal reads rows: they are put in the order of the ids and cut in memory.
     Memory,
     /// The terminal counts, tests or plucks: the window stays in the statement, which bounds the
@@ -223,7 +223,7 @@ pub(crate) enum Window {
 
 /// Read the links before the last and rewrite `ast` to read the last. `None` when the query is
 /// not a `disable_joins` read, or the rows keep the order SQL gave them (or `window` is `Sql`).
-pub(crate) async fn resolve<E: Executor>(
+pub async fn resolve<E: Executor>(
     ast: &mut SelectAst,
     db: &E,
     window: Window,
@@ -331,7 +331,7 @@ fn walk_layers(owner: &Bind, layers: &[Vec<(Bind, Bind)>]) -> Vec<Bind> {
 /// (the owners' values of the first link's column): one statement per link, the last link
 /// reading the targets (Rails `Author.preload(:no_joins_comments)`: the owners, then a
 /// statement per link). The owners are matched to targets by composing the links' key pairs.
-pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
+pub async fn preload_rows<R: crate::load::Relation, E: Executor>(
     keys: &[Bind],
     filter: Option<&Node>,
     order: &[crate::ast::OrderAst],

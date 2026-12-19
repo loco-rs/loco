@@ -22,13 +22,13 @@ use crate::error::Result;
 use crate::types::Timestamp;
 
 /// A boxed future borrowing the executor.
-pub(crate) type DynFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+pub type DynFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 /// An executor behind [`DynExec`]: answers every call as the executor it was made from.
 /// It carries none of the marker traits (`Primary`, `InTransaction`, ..): a path takes it
 /// only after those were checked on the executor it was handed.
 #[derive(Clone, Copy)]
-pub(crate) struct Erased<'a> {
+pub struct Erased<'a> {
     inner: &'a dyn DynExec,
 }
 
@@ -57,7 +57,7 @@ pub struct Current(pub(crate) Slot);
 
 /// The default database is held as itself: resolving it allocates nothing.
 #[derive(Clone)]
-pub(crate) enum Slot {
+pub enum Slot {
     Db(Db),
     Shared(Arc<dyn DynExec>),
 }

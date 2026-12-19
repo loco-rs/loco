@@ -7,6 +7,7 @@ use crate::prelude::*;
 
 /// A value of any type, for the variables a fragment starts from. Never called: the doctests that use it
 /// are `no_run`.
+#[must_use]
 pub fn any<T>() -> T {
     unimplemented!("a guide fragment's starting value")
 }
@@ -229,8 +230,7 @@ pub async fn create_table<M: crate::model::Model>(db: &Db) -> Result<()> {
                 });
             } else if c.has_default {
                 s.push_str(match ty {
-                    "INTEGER" => " NOT NULL DEFAULT 0",
-                    "REAL" => " NOT NULL DEFAULT 0",
+                    "INTEGER" | "REAL" => " NOT NULL DEFAULT 0",
                     _ => " NOT NULL DEFAULT ''",
                 });
             } else if !c.nullable {

@@ -54,7 +54,7 @@ async fn setup(name: &str) -> Option<Db> {
     Some(db)
 }
 
-fn d(y: i32, mo: i32, days: i32, micros: i64) -> PgInterval {
+const fn d(y: i32, mo: i32, days: i32, micros: i64) -> PgInterval {
     PgInterval::new(y * 12 + mo, days, micros)
 }
 

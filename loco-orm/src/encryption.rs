@@ -65,7 +65,7 @@ impl OneOrMany {
     }
 }
 
-fn default_true() -> bool {
+const fn default_true() -> bool {
     true
 }
 
@@ -91,7 +91,7 @@ pub struct EncryptionConfig {
     pub hash_digest_class: crate::crypto::Digest,
 }
 
-fn default_digest() -> crate::crypto::Digest {
+const fn default_digest() -> crate::crypto::Digest {
     crate::crypto::Digest::Sha256
 }
 
@@ -228,7 +228,8 @@ impl Encryptor {
     }
 
     /// The content encryptor the scheme encrypts the payload with.
-    pub fn content(&self) -> &ContentEncryptor<Zlib> {
+    #[must_use]
+    pub const fn content(&self) -> &ContentEncryptor<Zlib> {
         &self.content
     }
 
@@ -247,11 +248,13 @@ impl Encryptor {
     }
 
     /// Whether plain text in the column is read as is (`support_unencrypted_data`).
-    pub fn supports_unencrypted(&self) -> bool {
+    #[must_use]
+    pub const fn supports_unencrypted(&self) -> bool {
         self.support_unencrypted
     }
 
     /// Whether `stored` is an encrypted message (Rails `encrypted?`).
+    #[must_use]
     pub fn encrypted(&self, stored: &str) -> bool {
         self.codec().is_message(stored)
     }
@@ -336,6 +339,7 @@ pub trait Scheme: Send + Sync + 'static {
     /// `encrypts :email, downcase: true`: the value is lowercased before it is encrypted.
     const DOWNCASE: bool = false;
     /// `encrypts :email, previous: [..]`.
+    #[must_use]
     fn previous() -> &'static [Previous] {
         &[]
     }
@@ -345,10 +349,12 @@ pub trait Scheme: Send + Sync + 'static {
     const FIXED: bool = false;
     /// Custom encryptors tried after the previous schemes (global `previous` entries that carry an
     /// `encryptor:`).
+    #[must_use]
     fn previous_codecs() -> &'static [&'static dyn TextCodec] {
         &[]
     }
     /// `encrypts :x, encryptor: ..`: a custom transform replaces the key-based cipher.
+    #[must_use]
     fn codec() -> Option<&'static dyn TextCodec> {
         None
     }
@@ -356,6 +362,7 @@ pub trait Scheme: Send + Sync + 'static {
     fn encryptor() -> &'static Encryptor;
     /// This attribute's own key provider (`encrypts :x, key_provider: ..` or `key: ..`); it wins
     /// over the context's and the configured ones.
+    #[must_use]
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         None
     }
@@ -433,6 +440,7 @@ impl<S: Scheme> Encrypted<S> {
     }
 
     /// Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value).
+    #[must_use]
     pub fn encrypted(stored: &str) -> bool {
         match S::codec() {
             Some(c) => c.encrypted(stored),
@@ -442,6 +450,7 @@ impl<S: Scheme> Encrypted<S> {
 
     /// How many previous schemes a read tries (Rails `previous_types.count`): the declared ones,
     /// plus clear text when unencrypted data is supported.
+    #[must_use]
     pub fn previous_scheme_count() -> usize {
         S::previous().len() + S::previous_codecs().len() + usize::from(Self::plain_supported())
     }
@@ -498,6 +507,7 @@ impl<S: Scheme> Encrypted<S> {
     /// Every value `plaintext` may be stored as: under the current scheme and each previous
     /// deterministic one, plus the plain text when unencrypted data is supported. Use with
     /// `in_list` (Rails `ExtendedDeterministicQueries`).
+    #[must_use]
     pub fn stored_forms(plaintext: &str) -> Vec<String> {
         Self::candidates(plaintext)
             .into_iter()
@@ -508,6 +518,7 @@ impl<S: Scheme> Encrypted<S> {
     /// The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the
     /// current ciphertext, each previous deterministic scheme's, then the clear text when supported. Equal
     /// forms are kept (see `EncryptedColumn::unique_forms`).
+    #[must_use]
     pub fn unique_forms(plaintext: &str) -> Vec<String> {
         let mut out = Vec::new();
         // The first query serializes as a write does: with `FIXED` (a deterministic attribute with a
@@ -542,6 +553,7 @@ impl<S: Scheme> Encrypted<S> {
 
     /// Every value `plaintext` may be stored as: see [`Encrypted::stored_forms`], wrapped for a
     /// filter.
+    #[must_use]
     pub fn candidates(plaintext: &str) -> Vec<Self> {
         let mut out = Vec::new();
         let mut push = |text: String| {
@@ -675,9 +687,9 @@ impl<S: Scheme> SqlType for Encrypted<S> {
     const ENCRYPTION: Option<crate::types::EncryptedColumn> = Some(crate::types::EncryptedColumn {
         deterministic: S::DETERMINISTIC,
         downcase: S::DOWNCASE,
-        open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
-        stored_forms: |plain| Encrypted::<S>::stored_forms(plain),
-        unique_forms: |plain| Encrypted::<S>::unique_forms(plain),
+        open: |stored| Self::decrypt_text(stored).ok(),
+        stored_forms: |plain| Self::stored_forms(plain),
+        unique_forms: |plain| Self::unique_forms(plain),
     });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {
@@ -882,7 +894,7 @@ macro_rules! wrapper_impls {
     ($name:ident) => {
         impl<T, S: Scheme> $name<T, S> {
             /// Wrap a value for a write.
-            pub fn new(value: T) -> Self {
+            pub const fn new(value: T) -> Self {
                 Self(value, PhantomData)
             }
         }

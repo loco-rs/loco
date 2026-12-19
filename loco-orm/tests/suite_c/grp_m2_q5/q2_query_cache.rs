@@ -43,7 +43,7 @@ fn sent(log: &Arc<Mutex<Vec<String>>>) -> usize {
     log.lock().unwrap().len()
 }
 
-fn stats(hits: u64, misses: u64, clears: u64, size: usize) -> CacheStats {
+const fn stats(hits: u64, misses: u64, clears: u64, size: usize) -> CacheStats {
     CacheStats {
         hits,
         misses,

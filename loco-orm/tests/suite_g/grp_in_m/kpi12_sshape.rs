@@ -95,7 +95,7 @@ fn inserts(seen: &Arc<Mutex<Vec<String>>>) -> usize {
         .count()
 }
 
-fn pk(sqlite: bool) -> &'static str {
+const fn pk(sqlite: bool) -> &'static str {
     if sqlite {
         "INTEGER PRIMARY KEY AUTOINCREMENT"
     } else {
@@ -103,7 +103,7 @@ fn pk(sqlite: bool) -> &'static str {
     }
 }
 
-fn ints(sqlite: bool) -> &'static str {
+const fn ints(sqlite: bool) -> &'static str {
     if sqlite {
         "INTEGER"
     } else {
@@ -111,7 +111,7 @@ fn ints(sqlite: bool) -> &'static str {
     }
 }
 
-fn text(sqlite: bool) -> &'static str {
+const fn text(sqlite: bool) -> &'static str {
     let _ = sqlite;
     if sqlite {
         "TEXT"
@@ -120,7 +120,7 @@ fn text(sqlite: bool) -> &'static str {
     }
 }
 
-fn ts(sqlite: bool) -> &'static str {
+const fn ts(sqlite: bool) -> &'static str {
     if sqlite {
         "TEXT"
     } else {
@@ -837,7 +837,7 @@ async fn s_bulk_dup_in_batch() {
 
         // The twins split across two chunks: still all-or-nothing.
         let per = limit_of(&db) / 2;
-        let mut rows = bulk_rows!(0..per + 1);
+        let mut rows = bulk_rows!(0..=per);
         rows.push(Bulk::new().set(Bulk::code, "c0").set(Bulk::n, -1));
         let err = Bulk::insert_all(rows).run().on(&db).await.unwrap_err();
         assert!(matches!(err, Error::UniqueViolation(_)), "{d}: {err:?}");
@@ -3240,7 +3240,7 @@ pub struct Wide {
     pub c119: Option<String>,
 }
 
-fn wv_i64(seed: i64, i: i64) -> i64 {
+const fn wv_i64(seed: i64, i: i64) -> i64 {
     seed * 1000 + i
 }
 
@@ -3252,7 +3252,7 @@ fn wv_str(seed: i64, i: i64) -> String {
     format!("s{seed}-{i}")
 }
 
-fn wv_bool(seed: i64, i: i64) -> bool {
+const fn wv_bool(seed: i64, i: i64) -> bool {
     (seed + i) % 2 == 0
 }
 
@@ -3265,7 +3265,7 @@ fn wv_big(seed: i64, big: &str) -> String {
 }
 
 /// Whether the nullable columns of row `seed` hold a value (two rows in three do).
-fn wv_some(seed: i64) -> bool {
+const fn wv_some(seed: i64) -> bool {
     seed % 3 != 0
 }
 
@@ -4239,10 +4239,7 @@ async fn s_schema_drift() {
             .on(&db)
             .await;
         assert!(
-            matches!(
-                nn,
-                Err(Error::NotNullViolation(_)) | Err(Error::Database(_))
-            ),
+            matches!(nn, Err(Error::NotNullViolation(_) | Error::Database(_))),
             "{d}: {nn:?}"
         );
         assert_eq!(DrExtraNn::query().count().on(&db).await.unwrap(), 0, "{d}");

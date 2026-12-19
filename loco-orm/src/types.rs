@@ -697,12 +697,12 @@ impl BinaryElement for bool {
 }
 impl BinaryElement for String {
     fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
-        String::from_utf8(bytes.to_vec()).ok()
+        Self::from_utf8(bytes.to_vec()).ok()
     }
 }
 impl BinaryElement for Uuid {
     fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
-        Uuid::from_slice(bytes).ok()
+        Self::from_slice(bytes).ok()
     }
 }
 
@@ -772,7 +772,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
         let bad = || Error::decode(index, "malformed multi-dimensional array".to_owned());
         let (dims, items) = parse_pg_binary_array(&bytes).ok_or_else(bad)?;
         let width = match dims.as_slice() {
-            [] => return Ok(Some(Vec::new())),
+            [] => return Ok(Some(Self::new())),
             [_, width] => *width,
             _ => return Err(bad()),
         };
@@ -801,7 +801,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
         let bad = || Error::decode(index, "malformed multi-dimensional array".to_owned());
         let (dims, items) = parse_pg_binary_array(&bytes).ok_or_else(bad)?;
         let (rows, width) = match dims.as_slice() {
-            [] => return Ok(Some(Vec::new())),
+            [] => return Ok(Some(Self::new())),
             [_, rows, width] => (*rows, *width),
             _ => return Err(bad()),
         };
@@ -1622,7 +1622,7 @@ attribute_input_from!(
     serde_json::Value => Json(|v| v),
     Vec<u8> => Bytes(|v| v),
 );
-impl<T: Into<AttributeInput>> From<Option<T>> for AttributeInput {
+impl<T: Into<Self>> From<Option<T>> for AttributeInput {
     fn from(v: Option<T>) -> Self {
         v.map_or(Self::Nil, Into::into)
     }

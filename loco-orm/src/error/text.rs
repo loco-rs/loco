@@ -48,11 +48,11 @@ pub fn interpolate(
     out
 }
 
-pub(crate) mod fx {
+pub mod fx {
     //! Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
     //!
     //! A small non-cryptographic hasher (the Firefox/rustc "Fx" hash) for the crate's internal
-    //! maps keyed by ids and small values: SipHash's flood resistance costs more than the
+    //! maps keyed by ids and small values: `SipHash`'s flood resistance costs more than the
     //! lookup it protects when the keys are the caller's own row ids.
 
     use std::collections::{HashMap, HashSet};
@@ -68,7 +68,7 @@ pub(crate) mod fx {
 
     impl FxHasher {
         #[inline]
-        fn add(&mut self, word: u64) {
+        const fn add(&mut self, word: u64) {
             self.hash = (self.hash.rotate_left(5) ^ word).wrapping_mul(SEED);
         }
     }
@@ -113,14 +113,14 @@ pub(crate) mod fx {
     }
 
     /// `HashMap` with the Fx hasher.
-    pub(crate) type FxHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
+    pub type FxHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
     /// `HashSet` with the Fx hasher.
-    pub(crate) type FxHashSet<T> = HashSet<T, BuildHasherDefault<FxHasher>>;
+    pub type FxHashSet<T> = HashSet<T, BuildHasherDefault<FxHasher>>;
 }
 
 /// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
 /// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
-pub(crate) fn pluralize(word: &str) -> String {
+pub fn pluralize(word: &str) -> String {
     let w = Word {
         text: word,
         lower: word.to_ascii_lowercase(),
@@ -149,7 +149,7 @@ impl Word<'_> {
         self.lower == text
     }
 
-    fn len(&self) -> usize {
+    const fn len(&self) -> usize {
         self.text.len()
     }
 

@@ -56,7 +56,7 @@ pub struct WarningPolicy {
 impl WarningPolicy {
     /// A policy that applies `action` to every `WARNING`.
     #[must_use]
-    pub fn new(action: WarningAction) -> Self {
+    pub const fn new(action: WarningAction) -> Self {
         Self {
             action,
             ignore_messages: Vec::new(),
@@ -121,16 +121,16 @@ impl From<WarningAction> for WarningPolicy {
 }
 
 /// The policy a pool shares.
-pub(crate) type Slot = Arc<Mutex<WarningPolicy>>;
+pub type Slot = Arc<Mutex<WarningPolicy>>;
 
-pub(crate) fn current(slot: &Slot) -> WarningPolicy {
+pub fn current(slot: &Slot) -> WarningPolicy {
     slot.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
 }
 
 #[cfg(feature = "postgres")]
-pub(crate) use capture::watch;
+pub use capture::watch;
 
 #[cfg(feature = "postgres")]
 mod capture {
@@ -206,7 +206,7 @@ mod capture {
         }
     }
 
-    fn level_name(level: tracing::Level) -> &'static str {
+    const fn level_name(level: tracing::Level) -> &'static str {
         match level {
             tracing::Level::ERROR => "ERROR",
             tracing::Level::WARN => "WARNING",
@@ -218,7 +218,7 @@ mod capture {
 
     /// Run `work` and apply the pool's warning policy to what the server said meanwhile. The
     /// statement's own error always wins over a warning that would raise.
-    pub(crate) async fn watch<T>(
+    pub async fn watch<T>(
         slot: &Slot,
         sql: &str,
         work: impl std::future::Future<Output = Result<T>>,
@@ -265,7 +265,7 @@ static SEEN_OIDS: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new())
 
 /// `true` the first time `oid` is seen (until [`forget_unknown_oids`]).
 #[cfg_attr(not(feature = "postgres"), allow(dead_code))]
-pub(crate) fn first_sight_of_oid(oid: u32) -> bool {
+pub fn first_sight_of_oid(oid: u32) -> bool {
     let mut seen = SEEN_OIDS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -281,7 +281,7 @@ static RELOADED_TYPES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec
 
 /// `true` the first time a result column of the unrecognized type `name` is seen (until [`forget_unknown_oids`]): Rails reloads its
 /// type map once for each type it does not know.
-pub(crate) fn first_reload_of_type(name: &str) -> bool {
+pub fn first_reload_of_type(name: &str) -> bool {
     let mut seen = RELOADED_TYPES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

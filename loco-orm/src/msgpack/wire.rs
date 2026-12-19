@@ -3,7 +3,7 @@
 //! - [`RailsYaml`]: `YAML.dump(record)` of Active Record 7+ (`active_record_yaml_version: 2`): a `!ruby/object:Model`
 //!   document with `concise_attributes` (a name and the value before type cast for each column) and `new_record`.
 //!   The Rails 6 era version-1 format (`attributes` and `raw_attributes` hashes) is read too; older formats are refused.
-//! - [`MessagePackRecord`]: `ActiveRecord::MessagePack`: the record is MessagePack extension type 120, a time of day is
+//! - [`MessagePackRecord`]: `ActiveRecord::MessagePack`: the record is `MessagePack` extension type 120, a time of day is
 //!   extension 118 and a binary value is extension 119.
 //!
 //! A record is rebuilt from its named column values, so the model needs `#[model(wire)]`.
@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 use crate::model::Model;
 use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
 
-/// The MessagePack extension types Rails registers (`ActiveRecord::MessagePack::Extensions`).
+/// The `MessagePack` extension types Rails registers (`ActiveRecord::MessagePack::Extensions`).
 pub const EXT_TIME_OF_DAY: i8 = 118;
 /// `ActiveModel::Type::Binary::Data`.
 pub const EXT_BINARY: i8 = 119;
@@ -362,7 +362,6 @@ fn untag(v: &serde_yaml::Value) -> &serde_yaml::Value {
 
 fn yaml_cell(v: &serde_yaml::Value) -> Cell {
     match untag(v) {
-        serde_yaml::Value::Null => Cell::Nil,
         serde_yaml::Value::Bool(b) => Cell::Bool(*b),
         serde_yaml::Value::Number(n) => n
             .as_i64()
@@ -394,7 +393,7 @@ fn yaml_scalar(text: &str) -> String {
 
 // ---- MessagePack ------------------------------------------------------------------------------
 
-/// `ActiveRecord::MessagePack`: a record as MessagePack.
+/// `ActiveRecord::MessagePack`: a record as `MessagePack`.
 pub struct MessagePackRecord;
 
 impl MessagePackRecord {
@@ -585,7 +584,7 @@ impl<'a> Reader<'a> {
         String::from_utf8(self.take(n)?.to_vec()).ok()
     }
 
-    fn skip_one(&mut self) {
+    const fn skip_one(&mut self) {
         self.at += 1;
     }
 

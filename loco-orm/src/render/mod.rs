@@ -3,19 +3,19 @@
 
 mod compound;
 pub mod ddl;
-pub(crate) mod dialect;
+pub mod dialect;
 mod dml;
-pub(crate) mod dot;
+pub mod dot;
 mod expr;
 #[cfg(test)]
 mod mut_tests;
 pub mod reflect;
-pub(crate) mod retry;
-pub(crate) mod select;
-pub(crate) use select::select_shaped;
+pub mod retry;
+pub mod select;
+pub use select::select_shaped;
 #[cfg(test)]
 mod snap;
-pub(crate) mod sql;
+pub mod sql;
 
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst, UpdateFromAst};
 use crate::error::{Dialect, Result};
@@ -110,7 +110,7 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
 }
 
 /// Render an `INSERT` the caller no longer needs: row values move into the statement.
-pub(crate) fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {
+pub fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {
     dml::insert_owned(ast, dialect)
 }
 
@@ -165,7 +165,7 @@ fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize 
     n
 }
 
-pub(crate) fn inline_binds(
+pub fn inline_binds(
     sql: &str,
     binds: &[crate::types::Bind],
     dialect: crate::error::Dialect,
@@ -180,7 +180,6 @@ pub(crate) fn inline_binds(
                 quote = None;
                 out.push(c);
             }
-            (Some(_), c) => out.push(c),
             (None, '\'' | '"') => {
                 quote = Some(c);
                 out.push(c);
@@ -202,7 +201,7 @@ pub(crate) fn inline_binds(
                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
                 out.push_str(&ddl::literal(bind, dialect)?);
             }
-            (None, c) => out.push(c),
+            (Some(_), c) | (None, c) => out.push(c),
         }
     }
     Ok(out)
@@ -301,7 +300,7 @@ mod label_bench {
                                 } else {
                                     Label::with_retry("Post", k, true)
                                 };
-                                sink += l.retryable as usize;
+                                sink += usize::from(l.retryable);
                             }
                             std::hint::black_box(sink);
                         });

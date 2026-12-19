@@ -369,23 +369,20 @@ impl<M: Model> Valid for Build<M> {
 #[doc(hidden)]
 pub fn put_morph<P: Morph>(values: &mut Vec<(&'static str, Bind)>, key: Option<P::Key>) {
     let shared = P::SHARED.iter().any(|shared| *shared);
-    match key {
-        Some(key) => {
-            let (stored, id) = P::__parts(key);
-            values.push((P::TYPE_COLUMN, Bind::Text(stored.to_string())));
-            if shared {
-                let own = split_key_owned(P::ID_COLUMNS, P::SHARED, id);
-                values.extend(own);
-            } else {
-                values.extend(split_key(P::ID_COLUMNS, id));
-            }
+    if let Some(key) = key {
+        let (stored, id) = P::__parts(key);
+        values.push((P::TYPE_COLUMN, Bind::Text(stored.to_string())));
+        if shared {
+            let own = split_key_owned(P::ID_COLUMNS, P::SHARED, id);
+            values.extend(own);
+        } else {
+            values.extend(split_key(P::ID_COLUMNS, id));
         }
-        None => {
-            values.push((P::TYPE_COLUMN, Bind::Null(LogicalType::Text)));
-            for (at, column) in P::ID_COLUMNS.iter().enumerate() {
-                if !P::SHARED.get(at).copied().unwrap_or(false) {
-                    values.push((column, Bind::Null(P::NULL_ID)));
-                }
+    } else {
+        values.push((P::TYPE_COLUMN, Bind::Null(LogicalType::Text)));
+        for (at, column) in P::ID_COLUMNS.iter().enumerate() {
+            if !P::SHARED.get(at).copied().unwrap_or(false) {
+                values.push((column, Bind::Null(P::NULL_ID)));
             }
         }
     }

@@ -153,7 +153,7 @@ pub trait CompositeFixtureKey: Sized {
 impl CompositeFixtureKey for CompositeKey<(i64, i64)> {
     fn from_parts(parts: &[i64]) -> Option<Self> {
         match *parts {
-            [a, b] => Some(CompositeKey((a, b))),
+            [a, b] => Some(Self((a, b))),
             _ => None,
         }
     }
@@ -162,7 +162,7 @@ impl CompositeFixtureKey for CompositeKey<(i64, i64)> {
 impl CompositeFixtureKey for CompositeKey<(i64, i64, i64)> {
     fn from_parts(parts: &[i64]) -> Option<Self> {
         match *parts {
-            [a, b, c] => Some(CompositeKey((a, b, c))),
+            [a, b, c] => Some(Self((a, b, c))),
             _ => None,
         }
     }
@@ -171,7 +171,7 @@ impl CompositeFixtureKey for CompositeKey<(i64, i64, i64)> {
 impl CompositeFixtureKey for CompositeKey<(i64, i64, i64, i64)> {
     fn from_parts(parts: &[i64]) -> Option<Self> {
         match *parts {
-            [a, b, c, d] => Some(CompositeKey((a, b, c, d))),
+            [a, b, c, d] => Some(Self((a, b, c, d))),
             _ => None,
         }
     }
@@ -433,21 +433,21 @@ impl Fixtures {
 
     /// Write at most `rows` rows per `INSERT` (see [`Chunking`]).
     #[must_use]
-    pub fn chunk_rows(mut self, rows: usize) -> Self {
+    pub const fn chunk_rows(mut self, rows: usize) -> Self {
         self.chunking.max_rows = Some(rows);
         self
     }
 
     /// Keep each `INSERT` under about `bytes` (SQL text plus text values; see [`Chunking`]).
     #[must_use]
-    pub fn chunk_bytes(mut self, bytes: usize) -> Self {
+    pub const fn chunk_bytes(mut self, bytes: usize) -> Self {
         self.chunking.max_bytes = Some(bytes);
         self
     }
 
     /// The time `created_at` and `updated_at` get (default: the connection's clock at load).
     #[must_use]
-    pub fn at(mut self, now: Timestamp) -> Self {
+    pub const fn at(mut self, now: Timestamp) -> Self {
         self.now = Some(now);
         self
     }
@@ -546,7 +546,7 @@ impl Fixtures {
 
     /// In the join table of `relation`, make the YAML key `key` a label of the relation's own
     /// model: `post: welcome` writes the join column that points at the source (`post_id` for
-    /// `Post::cats`) as [`identify`]`("welcome")`, the id the model fixture of that label got.
+    /// `Post::cats`) as <code>[identify]("welcome")</code>, the id the model fixture of that label got.
     #[must_use]
     pub fn join_source_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
         let column = habtm_columns::<R>().0;
@@ -554,7 +554,7 @@ impl Fixtures {
     }
 
     /// [`join_source_ref`](Self::join_source_ref) for the join column that points at the relation's
-    /// target (`cat_id` for `Post::cats`): `cat: general` writes it as [`identify`]`("general")`.
+    /// target (`cat_id` for `Post::cats`): `cat: general` writes it as <code>[identify]("general")</code>.
     #[must_use]
     pub fn join_target_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
         let column = habtm_columns::<R>().1;
@@ -809,7 +809,7 @@ impl Fixtures {
     }
 
     /// Make the key named like the `belongs_to` `relation` a label reference: `author: david`
-    /// writes `author_id` as [`identify`]`("david")`. The relation's source model must already
+    /// writes `author_id` as <code>[identify]("david")</code>. The relation's source model must already
     /// be a table of the set.
     #[must_use]
     pub fn refer<R: Relation>(mut self, relation: R) -> Self {
@@ -861,7 +861,7 @@ impl Fixtures {
     }
 
     /// Make the YAML key `key` a polymorphic reference written `label (Type)`, as Rails'
-    /// `commentable: ann (Post)`: the id column gets [`identify`]`("ann")` and the type column
+    /// `commentable: ann (Post)`: the id column gets <code>[identify]("ann")</code> and the type column
     /// gets `Type` as written. The `#[polymorphic]` field's model must already be a table of the set.
     #[must_use]
     pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
@@ -1135,24 +1135,23 @@ impl Fixtures {
     /// associations. Error from database:" and then the database's finding, which names the table.
     async fn check_foreign_keys<E: Primary>(&self, db: &E) -> Result<()> {
         let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
-        match db.dialect() {
-            Dialect::Postgres => check_postgres_foreign_keys(db, &mine).await?,
-            _ => {
-                // Rails' SQLite adapter: "Foreign key violations found: <tables>".
-                let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
-                let mut tables: Vec<String> = Vec::new();
-                for row in &rows {
-                    let table = row.get_string(0)?.unwrap_or_default();
-                    if mine.contains(&table.as_str()) && !tables.contains(&table) {
-                        tables.push(table);
-                    }
+        if db.dialect() == Dialect::Postgres {
+            check_postgres_foreign_keys(db, &mine).await?
+        } else {
+            // Rails' SQLite adapter: "Foreign key violations found: <tables>".
+            let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
+            let mut tables: Vec<String> = Vec::new();
+            for row in &rows {
+                let table = row.get_string(0)?.unwrap_or_default();
+                if mine.contains(&table.as_str()) && !tables.contains(&table) {
+                    tables.push(table);
                 }
-                if !tables.is_empty() {
-                    return Err(fk_violation(&format!(
-                        "Foreign key violations found: {}",
-                        tables.join(", ")
-                    )));
-                }
+            }
+            if !tables.is_empty() {
+                return Err(fk_violation(&format!(
+                    "Foreign key violations found: {}",
+                    tables.join(", ")
+                )));
             }
         }
         Ok(())
@@ -2294,8 +2293,9 @@ impl TableSet {
             }
             if column.primary_key && column.logical == LogicalType::Uuid && pk_width == 1 {
                 given.insert(column.name, Bind::Uuid(identify_uuid(&row.label)));
-            } else if column.primary_key && column.logical == LogicalType::BigInt
-                || column.primary_key && column.logical == LogicalType::Integer
+            } else if (column.logical == LogicalType::Integer
+                || column.logical == LogicalType::BigInt)
+                && column.primary_key
             {
                 let value = if pk_width > 1 {
                     composite[position]
@@ -2418,7 +2418,7 @@ pub struct Chunking {
     pub max_bytes: Option<usize>,
 }
 
-fn bind_size(bind: &Bind) -> usize {
+const fn bind_size(bind: &Bind) -> usize {
     match bind {
         Bind::Text(t) => t.len(),
         _ => 8,
@@ -3030,7 +3030,7 @@ fn other_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, St
             for item in items {
                 binds.push(
                     element_bind(element, item)
-                        .map_err(|_| wrong("a list of the column's element type"))?,
+                        .map_err(|()| wrong("a list of the column's element type"))?,
                 );
             }
             Bind::Array(element, binds)

@@ -24,14 +24,14 @@ pub struct CopyTable {
 impl CopyTable {
     /// `temporary: true`.
     #[must_use]
-    pub fn temporary(mut self) -> Self {
+    pub const fn temporary(mut self) -> Self {
         self.temporary = true;
         self
     }
 
     /// `force: true`.
     #[must_use]
-    pub fn force(mut self) -> Self {
+    pub const fn force(mut self) -> Self {
         self.force = true;
         self
     }

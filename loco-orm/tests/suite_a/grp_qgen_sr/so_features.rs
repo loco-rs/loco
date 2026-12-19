@@ -49,7 +49,7 @@ impl Clock for Moving {
     }
 }
 
-fn at(seconds: i64) -> Timestamp {
+const fn at(seconds: i64) -> Timestamp {
     Timestamp::from_timestamp(seconds, 0).unwrap()
 }
 
@@ -992,7 +992,7 @@ fn join_statements_snapshot() {
     }
 }
 
-/// eager_load, join_on and a `through` chain read soft rows as every other read does, and
+/// `eager_load`, `join_on` and a `through` chain read soft rows as every other read does, and
 /// `with_deleted` / `only_deleted` reach every soft link they name.
 async fn relations(db: &Db, clock: &Moving) -> Result<()> {
     clock.0.store(T2 + 1000, Ordering::SeqCst);

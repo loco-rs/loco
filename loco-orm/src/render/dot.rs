@@ -13,10 +13,10 @@ use crate::types::Bind;
 use std::fmt::Write as _;
 
 /// One node of the graph: its class, its leaf values and its named edges.
-pub(crate) struct DotNode {
+pub struct DotNode {
     class: String,
     fields: Vec<String>,
-    edges: Vec<(String, DotNode)>,
+    edges: Vec<(String, Self)>,
 }
 
 impl DotNode {
@@ -206,7 +206,7 @@ fn order(o: &OrderAst) -> DotNode {
 
 /// The graph of an expression.
 #[allow(clippy::too_many_lines)]
-pub(crate) fn node(n: &Node) -> DotNode {
+pub fn node(n: &Node) -> DotNode {
     match n {
         Node::Column { table, column } => attribute(table, column),
         Node::Bind(b) => bind_param(b),
@@ -401,7 +401,7 @@ const fn comparison_class(op: BinOp) -> Option<&'static str> {
 }
 
 /// The infix symbol of an arithmetic operator, if it is one.
-fn infix_symbol(op: BinOp) -> Option<&'static str> {
+const fn infix_symbol(op: BinOp) -> Option<&'static str> {
     match op {
         BinOp::Add => Some("+"),
         BinOp::Sub => Some("-"),
@@ -453,7 +453,7 @@ fn binary_node(n: &Node, l: &Node, op: BinOp, r: &Node) -> DotNode {
 }
 
 /// The graph of a `SELECT`: a `SelectStatement` over one `SelectCore`.
-pub(crate) fn select(ast: &SelectAst) -> DotNode {
+pub fn select(ast: &SelectAst) -> DotNode {
     let source = DotNode::new("Arel::Nodes::JoinSource")
         .edge("left", table(ast.table))
         .edge(
@@ -546,7 +546,7 @@ pub(crate) fn select(ast: &SelectAst) -> DotNode {
 }
 
 /// The graph of an `INSERT`.
-pub(crate) fn insert(ast: &InsertAst) -> DotNode {
+pub fn insert(ast: &InsertAst) -> DotNode {
     DotNode::new("Arel::Nodes::InsertStatement")
         .edge("relation", table(ast.table))
         .edge(
@@ -578,7 +578,7 @@ pub(crate) fn insert(ast: &InsertAst) -> DotNode {
 }
 
 /// The graph of an `UPDATE`.
-pub(crate) fn update(ast: &UpdateAst) -> DotNode {
+pub fn update(ast: &UpdateAst) -> DotNode {
     DotNode::new("Arel::Nodes::UpdateStatement")
         .edge("relation", table(ast.table))
         .edge("wheres", array(ast.filter.iter().map(node).collect()))
@@ -605,7 +605,7 @@ pub(crate) fn update(ast: &UpdateAst) -> DotNode {
 }
 
 /// The graph of a `DELETE`.
-pub(crate) fn delete(ast: &DeleteAst) -> DotNode {
+pub fn delete(ast: &DeleteAst) -> DotNode {
     DotNode::new("Arel::Nodes::DeleteStatement")
         .edge("relation", table(ast.table))
         .edge("wheres", array(ast.filter.iter().map(node).collect()))
@@ -635,7 +635,7 @@ fn emit(n: &DotNode, next: &mut usize, nodes: &mut String, edges: &mut String) -
 }
 
 /// The Graphviz text of a graph.
-pub(crate) fn write(root: &DotNode) -> String {
+pub fn write(root: &DotNode) -> String {
     let mut nodes = String::new();
     let mut edges = String::new();
     let mut next = 0;

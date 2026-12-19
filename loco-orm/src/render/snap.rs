@@ -13,7 +13,7 @@ use crate::error::{Dialect, Result};
 
 const HEAD: usize = 200;
 
-pub(crate) struct Snap {
+pub struct Snap {
     name: &'static str,
     hash: u64,
     head: String,

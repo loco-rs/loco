@@ -31,7 +31,7 @@ enum Frac {
 
 impl Frac {
     /// From the digits a type spelling carries: `None` is a bare type name.
-    fn of(digits: Option<u32>) -> Self {
+    const fn of(digits: Option<u32>) -> Self {
         match digits {
             None => Self::Unset,
             Some(6) => Self::Default,
@@ -76,7 +76,7 @@ enum DumpType {
     Jsonb,
     /// A PostgreSQL enum type.
     Enum(String),
-    Array(Box<DumpType>),
+    Array(Box<Self>),
     /// A PostgreSQL value type with its own DSL column (`point`, `inet`, ranges; D792).
     Pg(&'static str),
     /// `bit` / `bit varying` and its length (D794).
@@ -870,7 +870,7 @@ fn rust_str(text: &str) -> String {
 
 /// Rails' `type_map.lookup(sql_type).type` for SQLite: the column type a declared type string names
 /// (`varchar(255)` is `string`, `number(2,8)` is `decimal`), `None` when the type map has no entry.
-pub(crate) fn sqlite_type_name(text: &str) -> Option<&'static str> {
+pub fn sqlite_type_name(text: &str) -> Option<&'static str> {
     Some(match sqlite_type(text) {
         DumpType::Boolean => "boolean",
         DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt => "integer",
@@ -1246,10 +1246,9 @@ fn array_element(inner: &DumpType) -> &'static str {
 }
 
 /// The DSL method of a non-numeric array element type (`text` for one it has no element for).
-fn array_text_element(inner: &DumpType) -> &'static str {
+const fn array_text_element(inner: &DumpType) -> &'static str {
     match inner {
         DumpType::Varchar(_) => "string",
-        DumpType::Text => "text",
         DumpType::Binary => "binary",
         DumpType::Date => "date",
         DumpType::Time(_) => "time",
@@ -1341,7 +1340,7 @@ fn render_foreign_key(k: &DbForeignKey) -> String {
     out
 }
 
-fn action_name(a: DbAction) -> Option<&'static str> {
+const fn action_name(a: DbAction) -> Option<&'static str> {
     match a {
         DbAction::NoAction => None,
         DbAction::Restrict => Some("Restrict"),
@@ -1352,7 +1351,7 @@ fn action_name(a: DbAction) -> Option<&'static str> {
 }
 
 /// `DEFERRABLE INITIALLY ..` for a constraint added by SQL.
-fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
+const fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
     match (deferrable, initially_deferred) {
         (false, _) => "",
         (true, false) => " DEFERRABLE INITIALLY IMMEDIATE",

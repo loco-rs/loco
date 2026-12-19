@@ -45,7 +45,7 @@ enum Entry<T> {
 /// Registrations matched against a lookup key, with an optional parent.
 pub struct TypeMap<T> {
     mapping: Vec<(Matcher, Entry<T>)>,
-    parent: Option<Arc<TypeMap<T>>>,
+    parent: Option<Arc<Self>>,
     cache: Mutex<HashMap<String, T>>,
 }
 

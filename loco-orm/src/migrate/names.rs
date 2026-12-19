@@ -31,7 +31,7 @@ impl TableNames {
 
     /// True when both affixes are empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.prefix.is_empty() && self.suffix.is_empty()
     }
 

@@ -518,11 +518,11 @@ fn column_node(rng: &mut Rng) -> Node {
 /// A select the redundant-wrapper rule recognises: `SELECT <cols> FROM (<cols> UNION ..)`.
 fn redundant(rng: &mut Rng, depth: usize) -> SelectAst {
     let table = rng.pick(&TABLES);
-    let columns: Vec<Node> = (0..1 + rng.below(2))
+    let columns: Vec<Node> = (0..=rng.below(2))
         .map(|_| col(table, rng.pick(&COLUMNS)))
         .collect();
     let mut inner = SelectAst::new(table, columns.clone());
-    for _ in 0..1 + rng.below(2) {
+    for _ in 0..=rng.below(2) {
         let mut arm = SelectAst::new(table, columns.clone());
         arm.filter = rng
             .chance(50)
@@ -547,11 +547,11 @@ fn random_op(rng: &mut Rng) -> SetOp {
 /// The S4 parts: `WITH`, set operations, a row lock.
 fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
     if depth > 0 && rng.chance(12) {
-        for _ in 0..1 + rng.below(2) {
+        for _ in 0..=rng.below(2) {
             let (columns, query) = if rng.chance(40) {
                 // Columns the query already names: the list is left out.
                 let names: Vec<&'static str> =
-                    (0..1 + rng.below(2)).map(|_| rng.pick(&COLUMNS)).collect();
+                    (0..=rng.below(2)).map(|_| rng.pick(&COLUMNS)).collect();
                 let table = rng.pick(&TABLES);
                 let mut query =
                     SelectAst::new(table, names.iter().map(|n| col(table, n)).collect());
@@ -571,7 +571,7 @@ fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
         }
     }
     if depth > 0 && rng.chance(15) {
-        for _ in 0..1 + rng.below(3) {
+        for _ in 0..=rng.below(3) {
             ast.set_ops
                 .push((random_op(rng), random_select(rng, depth - 1)));
         }
@@ -593,7 +593,7 @@ fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
     }
 }
 
-pub(crate) fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
+pub fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     let mut ast = if depth > 0 && rng.chance(6) {
         redundant(rng, depth)
     } else {
@@ -796,8 +796,8 @@ fn seeded_selects_snapshot() {
 // Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
 // sea-query in the strict verify; nested annotation notes were compared with legacy only after
 // stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
-const DIGEST_SELECT: u64 = 0x3a50ef3bbc8fe799;
-const DIGEST_INSERT_SELECT: u64 = 0x4171ab5d1891fd0e;
+const DIGEST_SELECT: u64 = 0x3a50_ef3b_bc8f_e799;
+const DIGEST_INSERT_SELECT: u64 = 0x4171_ab5d_1891_fd0e;
 
 /// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
 /// locks): count mismatches included, since the head counts a compound by its first arm (or by

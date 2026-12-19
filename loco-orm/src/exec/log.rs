@@ -19,7 +19,7 @@ static BIND_MASK: std::sync::RwLock<Option<BindMask>> = std::sync::RwLock::new(N
 
 /// Install (or clear) the predicate saying which bind names the log hides: `filter` sets it
 /// from the process-wide default filters (D1010), so the log needs no upward import.
-pub(crate) fn set_bind_mask(mask: Option<BindMask>) {
+pub fn set_bind_mask(mask: Option<BindMask>) {
     *BIND_MASK
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = mask;
@@ -57,7 +57,7 @@ fn quoted_ident(chars: &[char], i: usize) -> (Tok, usize) {
 }
 
 /// A string literal starting at `i`: where the scan goes on after its closing quote.
-fn skip_string(chars: &[char], i: usize) -> usize {
+const fn skip_string(chars: &[char], i: usize) -> usize {
     let mut j = i + 1;
     while j < chars.len() && chars[j] != '\'' {
         j += 1;
@@ -112,7 +112,7 @@ fn tokenize(sql: &str) -> Vec<Tok> {
 
 /// The column each bind belongs to, in bind order: `"col" = ?`, `"col" IN (?, ?)`,
 /// `INSERT (cols) VALUES (?, ?)`, `LIMIT ?`; `None` where the SQL does not say.
-pub(crate) fn bind_names(sql: &str) -> Vec<Option<String>> {
+pub fn bind_names(sql: &str) -> Vec<Option<String>> {
     let toks = tokenize(sql);
     let (values_at, insert_cols) = insert_columns(&toks);
     let mut names = Vec::new();
@@ -542,7 +542,7 @@ pub async fn benchmark<T>(
 }
 
 /// The hook behind `Db::log_statements`: one `tracing` debug event per statement.
-pub(crate) fn log_event(event: &StatementEvent<'_>) {
+pub fn log_event(event: &StatementEvent<'_>) {
     if !tracing::enabled!(target: LOG_TARGET, tracing::Level::DEBUG) {
         return;
     }

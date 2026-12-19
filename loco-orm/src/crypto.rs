@@ -39,6 +39,7 @@ pub struct EncryptionError {
 
 impl EncryptionError {
     /// An error of `kind` with `message`.
+    #[must_use]
     pub fn of(kind: ErrorKind, message: &str) -> Self {
         Self {
             kind,
@@ -46,10 +47,12 @@ impl EncryptionError {
         }
     }
     /// A configuration error (`Errors::Configuration`) with `message`.
+    #[must_use]
     pub fn new(message: &str) -> Self {
         Self::of(ErrorKind::Configuration, message)
     }
     /// Rails `Encryptor#decrypt` rescues `Errors::Encoding` and raises `Errors::Decryption`.
+    #[must_use]
     pub fn decrypting(self) -> Self {
         if self.kind == ErrorKind::Encoding {
             Self::of(ErrorKind::Decryption, &self.message)
@@ -58,7 +61,8 @@ impl EncryptionError {
         }
     }
     /// Which Rails error class this is.
-    pub fn kind(&self) -> ErrorKind {
+    #[must_use]
+    pub const fn kind(&self) -> ErrorKind {
         self.kind
     }
 }
@@ -131,6 +135,7 @@ pub struct Properties(Vec<(String, Header)>);
 
 impl Properties {
     /// An empty set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -146,26 +151,30 @@ impl Properties {
         Ok(())
     }
     /// Add every header of `other`.
-    pub fn add_all(&mut self, other: &Properties) -> Res<()> {
+    pub fn add_all(&mut self, other: &Self) -> Res<()> {
         for (k, v) in &other.0 {
             self.add(k, v.clone())?;
         }
         Ok(())
     }
     /// A header by name.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&Header> {
         self.0.iter().find(|(k, _)| k == name).map(|(_, v)| v)
     }
     /// Whether a header is set.
+    #[must_use]
     pub fn contains(&self, name: &str) -> bool {
         self.0.iter().any(|(k, _)| k == name)
     }
     /// The number of headers.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
     /// No headers.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
     /// The header names.
@@ -179,18 +188,22 @@ impl Properties {
         }
     }
     /// The initialization vector.
+    #[must_use]
     pub fn iv(&self) -> Option<&[u8]> {
         self.bytes(IV)
     }
     /// The authentication tag.
+    #[must_use]
     pub fn auth_tag(&self) -> Option<&[u8]> {
         self.bytes(AUTH_TAG)
     }
     /// The encrypted data key.
+    #[must_use]
     pub fn encrypted_data_key(&self) -> Option<&[u8]> {
         self.bytes(ENCRYPTED_DATA_KEY)
     }
     /// The encrypted data key id.
+    #[must_use]
     pub fn encrypted_data_key_id(&self) -> Option<&str> {
         match self.get(ENCRYPTED_DATA_KEY_ID) {
             Some(Header::Str(s)) => Some(s),
@@ -198,6 +211,7 @@ impl Properties {
         }
     }
     /// Whether the payload is compressed.
+    #[must_use]
     pub fn compressed(&self) -> bool {
         matches!(self.get(COMPRESSED), Some(Header::Bool(true)))
     }
@@ -214,6 +228,7 @@ pub struct Message {
 
 impl Message {
     /// A message with a payload and no headers.
+    #[must_use]
     pub fn new(payload: Option<Vec<u8>>) -> Self {
         Self {
             payload,
@@ -237,6 +252,7 @@ pub struct JsonSerializer;
 
 impl JsonSerializer {
     /// The JSON text of a message.
+    #[must_use]
     pub fn dump(message: &Message) -> String {
         Self::value(message).to_string()
     }
@@ -338,10 +354,12 @@ pub struct Key {
 impl Key {
     /// [`Key::derive_from`] with the configured digest (Rails `Key.derive_from` goes through
     /// `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class`, D2119).
+    #[must_use]
     pub fn derive_from_with(password: &str, salt: &str, digest: Digest) -> Self {
         Self::new(KeyGenerator::new(salt, digest).derive_key_from(password, Cipher::KEY_LEN))
     }
     /// A key with no tags.
+    #[must_use]
     pub fn new(secret: Vec<u8>) -> Self {
         Self {
             secret,
@@ -353,6 +371,7 @@ impl Key {
     /// (`railties/lib/rails/application/configuration.rb:288`). The framework's own default,
     /// for an app with no `load_defaults`, is SHA-1 (`encryption/config.rb:58`): derive with
     /// `KeyGenerator::new(salt, Digest::Sha1)`.
+    #[must_use]
     pub fn derive_from(password: &str, salt: &str) -> Self {
         Self::new(
             KeyGenerator::new(salt, Digest::Sha256).derive_key_from(password, Cipher::KEY_LEN),
@@ -381,6 +400,7 @@ pub struct KeyGenerator {
 
 impl KeyGenerator {
     /// A generator deriving with `salt` and `digest`.
+    #[must_use]
     pub fn new(salt: &str, digest: Digest) -> Self {
         Self {
             salt: salt.to_owned(),
@@ -388,6 +408,7 @@ impl KeyGenerator {
         }
     }
     /// `len` random bytes.
+    #[must_use]
     pub fn random_key(len: usize) -> Vec<u8> {
         let mut out = Vec::with_capacity(len + 16);
         while out.len() < len {
@@ -397,6 +418,7 @@ impl KeyGenerator {
         out
     }
     /// `len` random bytes as lowercase hex (`2 * len` characters).
+    #[must_use]
     pub fn random_hex_key(len: usize) -> String {
         Self::random_key(len)
             .iter()
@@ -408,6 +430,7 @@ impl KeyGenerator {
     /// A `len`-byte key from a password: PBKDF2-HMAC with 2^16 iterations, as Rails'
     /// `ActiveSupport::KeyGenerator#generate_key` (`active_support/key_generator.rb`), so a
     /// key derived here equals the one Rails derives from the same password and salt.
+    #[must_use]
     pub fn derive_key_from(&self, password: &str, len: usize) -> Vec<u8> {
         let (p, s) = (password.as_bytes(), self.salt.as_bytes());
         match self.digest {
@@ -471,7 +494,8 @@ impl Cipher {
     pub const IV_LEN: usize = 12;
 
     /// The IV length (`Cipher#iv_length`).
-    pub fn iv_length() -> usize {
+    #[must_use]
+    pub const fn iv_length() -> usize {
         Self::IV_LEN
     }
 
@@ -588,7 +612,8 @@ pub struct ContentEncryptor<C: Compressor = Zlib> {
 
 impl<C: Compressor> ContentEncryptor<C> {
     /// An encryptor that compresses payloads over the threshold when `compress`.
-    pub fn new(compress: bool) -> Self {
+    #[must_use]
+    pub const fn new(compress: bool) -> Self {
         Self {
             compress,
             _compressor: std::marker::PhantomData,
@@ -641,10 +666,10 @@ pub trait ContentCodec {
 
 impl<C: Compressor + 'static> ContentCodec for ContentEncryptor<C> {
     fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message> {
-        ContentEncryptor::encrypt_message(self, clear, key, deterministic)
+        Self::encrypt_message(self, clear, key, deterministic)
     }
     fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>> {
-        ContentEncryptor::decrypt_message(self, message, keys)
+        Self::decrypt_message(self, message, keys)
     }
     fn is_message(&self, text: &str) -> bool {
         TextEncryptor::encrypted(self, text)

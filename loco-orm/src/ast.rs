@@ -612,7 +612,9 @@ impl Node {
             }
             Self::In { expr, list, .. } => {
                 expr.collect_columns(out);
-                list.iter().for_each(|n| n.collect_columns(out));
+                for n in list.iter() {
+                    n.collect_columns(out);
+                }
             }
             Self::Between { expr, low, high } => {
                 expr.collect_columns(out);
@@ -625,14 +627,14 @@ impl Node {
             }
             Self::StartsWith { expr, .. }
             | Self::EndsWith { expr, .. }
-            | Self::Contains { expr, .. } => expr.collect_columns(out),
+            | Self::Contains { expr, .. }
+            | Self::InQuery { expr, .. } => expr.collect_columns(out),
             Self::Distinct { left, right, .. } => {
                 left.collect_columns(out);
                 right.collect_columns(out);
             }
             Self::Func(_, args) => args.iter().for_each(|n| n.collect_columns(out)),
             Self::Cast(a, _) | Self::Aliased(a, _) => a.collect_columns(out),
-            Self::InQuery { expr, .. } => expr.collect_columns(out),
             _ => {}
         }
     }
@@ -1542,7 +1544,7 @@ impl Label {
 
 /// An inner join of `table` on `on`, no alias, no derived source: the base of every [`JoinAst`]
 /// (`JoinAst { left: true, ..plain_join(table, on) }`).
-pub(crate) fn plain_join(table: &'static str, on: Node) -> JoinAst {
+pub const fn plain_join(table: &'static str, on: Node) -> JoinAst {
     JoinAst {
         left: false,
         full: false,

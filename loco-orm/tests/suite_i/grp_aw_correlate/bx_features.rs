@@ -188,49 +188,46 @@ async fn guide_explain(db: &Db) -> Result<()> {
         .await?;
     let (header, plan) = text.split_once('\n').unwrap();
     let select = r#"SELECT "bx_authors"."id", "bx_authors"."name" FROM "bx_authors" WHERE "bx_authors"."name" = "#;
-    match db.dialect() {
-        Dialect::Sqlite => {
-            assert_eq!(
-                header,
-                format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#)
+    if db.dialect() == Dialect::Sqlite {
+        assert_eq!(
+            header,
+            format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#)
+        );
+        let lines: Vec<&str> = plan.lines().collect();
+        assert!(!lines.is_empty(), "{text}");
+        for line in &lines {
+            let parts: Vec<&str> = line.splitn(4, '|').collect();
+            assert_eq!(parts.len(), 4, "{line}");
+            assert!(
+                parts[..3].iter().all(|p| p.parse::<i64>().is_ok()),
+                "{line}"
             );
-            let lines: Vec<&str> = plan.lines().collect();
-            assert!(!lines.is_empty(), "{text}");
-            for line in &lines {
-                let parts: Vec<&str> = line.splitn(4, '|').collect();
-                assert_eq!(parts.len(), 4, "{line}");
-                assert!(
-                    parts[..3].iter().all(|p| p.parse::<i64>().is_ok()),
-                    "{line}"
-                );
-                assert!(parts[3].contains("bx_authors"), "{line}");
-            }
-            assert!(plan.ends_with('\n'));
+            assert!(parts[3].contains("bx_authors"), "{line}");
         }
-        _ => {
-            assert_eq!(header, format!(r#"EXPLAIN {select}$1 [["$1", "David"]]"#));
-            let lines: Vec<&str> = plan.lines().collect();
-            // header, rule, one or more plan lines, footer
-            assert!(lines.len() >= 4, "{text}");
-            let body = &lines[2..lines.len() - 1];
-            let widest = body
-                .iter()
-                .map(|l| l.len() - 1)
-                .max()
-                .unwrap()
-                .max("QUERY PLAN".len());
-            assert_eq!(lines[1], "-".repeat(widest + 2), "{text}");
-            let pad = (widest + 2 - "QUERY PLAN".len()) / 2;
-            assert_eq!(lines[0], format!("{}QUERY PLAN", " ".repeat(pad)), "{text}");
-            assert!(body.iter().all(|l| l.starts_with(' ')), "{text}");
-            let footer = if body.len() == 1 {
-                "(1 row)".to_owned()
-            } else {
-                format!("({} rows)", body.len())
-            };
-            assert_eq!(lines[lines.len() - 1], footer, "{text}");
-            assert!(plan.ends_with('\n'));
-        }
+        assert!(plan.ends_with('\n'));
+    } else {
+        assert_eq!(header, format!(r#"EXPLAIN {select}$1 [["$1", "David"]]"#));
+        let lines: Vec<&str> = plan.lines().collect();
+        // header, rule, one or more plan lines, footer
+        assert!(lines.len() >= 4, "{text}");
+        let body = &lines[2..lines.len() - 1];
+        let widest = body
+            .iter()
+            .map(|l| l.len() - 1)
+            .max()
+            .unwrap()
+            .max("QUERY PLAN".len());
+        assert_eq!(lines[1], "-".repeat(widest + 2), "{text}");
+        let pad = (widest + 2 - "QUERY PLAN".len()) / 2;
+        assert_eq!(lines[0], format!("{}QUERY PLAN", " ".repeat(pad)), "{text}");
+        assert!(body.iter().all(|l| l.starts_with(' ')), "{text}");
+        let footer = if body.len() == 1 {
+            "(1 row)".to_owned()
+        } else {
+            format!("({} rows)", body.len())
+        };
+        assert_eq!(lines[lines.len() - 1], footer, "{text}");
+        assert!(plan.ends_with('\n'));
     }
 
     // The text Rails' `exec_explain` writes for statements and plans it is given.

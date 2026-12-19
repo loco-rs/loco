@@ -5,7 +5,7 @@
 //! callbacks; they run in the order they were registered, and so do `after_commit` /
 //! `after_rollback` (Rails 8.1's `run_after_transaction_callbacks_in_order_defined`, true in a new
 //! app: `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` or
-//! [`Chain::commit_in_reverse_order`] restore ActiveRecord's own reverse order). A callback halts the write by returning `Err` (`Error::aborted` is
+//! [`Chain::commit_in_reverse_order`] restore `ActiveRecord`'s own reverse order). A callback halts the write by returning `Err` (`Error::aborted` is
 //! Rails' `throw :abort`); no later callback runs and no statement is sent.
 //!
 //! The order of one save, as in Rails: `before_validation`, the rules and `validate`
@@ -702,7 +702,7 @@ impl<M: Model> Chain<M> {
     /// with the associations declared first: `dependent: :destroy` children go first, then the
     /// owner's own `before_destroy` callbacks run (a callback that halts takes them back). Rails
     /// `before_destroy ..., prepend: true` (or a callback declared above the association) is this.
-    pub fn destroy_hooks_before_dependents(&mut self) -> &mut Self {
+    pub const fn destroy_hooks_before_dependents(&mut self) -> &mut Self {
         self.hooks_before_dependents = true;
         self
     }
@@ -722,7 +722,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// `before_destroy` that also learns `destroyed_by_association`: `true` when the row is
-    /// destroyed by an owner's `dependent: :destroy` (owner delete cascade, has_one/has_many
+    /// destroyed by an owner's `dependent: :destroy` (owner delete cascade, `has_one/has_many`
     /// replace or clear), `false` for a destroy called directly. A hook has no record handle,
     /// so the answer is an argument, not ambient state (D392).
     pub fn before_destroy_by(
@@ -917,7 +917,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// Commit and rollback callbacks of this model run in reverse of the order they were
-    /// registered (ActiveRecord's own default), whatever the pool's setting says.
+    /// registered (`ActiveRecord`'s own default), whatever the pool's setting says.
     pub const fn commit_in_reverse_order(&mut self) -> &mut Self {
         self.commit_in_order = Some(false);
         self

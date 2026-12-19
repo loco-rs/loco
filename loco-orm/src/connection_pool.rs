@@ -77,7 +77,7 @@ pub struct ConnectionInfo {
 }
 
 /// Rails' `pool.stat`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectionPoolStat {
     /// The pool's size; `None` is unlimited.
     pub size: Option<usize>,
@@ -95,7 +95,7 @@ pub struct ConnectionPoolStat {
     pub checkout_timeout: Duration,
 }
 
-fn info_of(s: &crate::driver::slots::SlotInfo) -> ConnectionInfo {
+const fn info_of(s: &crate::driver::slots::SlotInfo) -> ConnectionInfo {
     ConnectionInfo {
         id: s.id,
         in_use: s.in_use,
@@ -277,7 +277,7 @@ impl PoolHandle {
             }));
         }
         let conn = if preventing_permanent {
-            let (id, _) = (self.ops().begin_with_connection().await?.0, ());
+            let (id, ()) = (self.ops().begin_with_connection().await?.0, ());
             LeasedConnection {
                 pool: self.clone(),
                 id,
@@ -674,6 +674,7 @@ impl PoolConnection {
 
     /// Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it. The connection stays with its
     /// holder (`in_use?` is still true) until [`RemovedConnection::close`].
+    #[must_use]
     pub fn remove(mut self) -> RemovedConnection {
         let lease = self.lease.take().map(|mut lease| {
             lease.detach();

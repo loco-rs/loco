@@ -321,7 +321,7 @@ impl Registry {
     /// Rails `ActiveRecord.writing_role = ..; reading_role = ..`: the roles a request without an explicit role runs under, and the one
     /// that prevents writes. A role that is neither is a named role.
     #[must_use]
-    pub fn with_default_roles(mut self, writing: Role, reading: Role) -> Self {
+    pub const fn with_default_roles(mut self, writing: Role, reading: Role) -> Self {
         self.roles = Some((writing, reading));
         self
     }
@@ -571,7 +571,7 @@ impl Scope {
         self.on_all().preventing_writes(prevent)
     }
 
-    fn on_all(&self) -> On<'_> {
+    const fn on_all(&self) -> On<'_> {
         On {
             scope: self,
             bases: None,
@@ -791,7 +791,7 @@ impl Routed {
     /// Whether a write sent through this executor is refused: a reading role or a
     /// `preventing_writes` scope (Rails `connected_to(role: :reading)` implies `prevent_writes`).
     #[must_use]
-    pub fn is_preventing_writes(&self) -> bool {
+    pub const fn is_preventing_writes(&self) -> bool {
         refuses_writes(self.prevent, self.kind)
     }
 
@@ -832,7 +832,7 @@ impl Routed {
 /// `Routed` (run-time, `Primary`) and `RoleDb` (compile-time: not `Primary`) both use it; `RoleDb`
 /// exists so `Db::connected_to(role)` rejects a typed write at compile time, `Routed` so a scope
 /// stack of roles, shards and `preventing_writes` can route to the executor Rails would pick.
-pub(crate) const fn refuses_writes(prevent: bool, role: Role) -> bool {
+pub const fn refuses_writes(prevent: bool, role: Role) -> bool {
     prevent || matches!(role, Role::Reading)
 }
 
@@ -963,7 +963,7 @@ impl<S: SessionStore> Session<S> {
 
     /// Rails `Session.convert_time_to_timestamp`: milliseconds since the epoch.
     #[must_use]
-    pub(crate) fn convert_time_to_timestamp(time: Timestamp) -> i64 {
+    pub(crate) const fn convert_time_to_timestamp(time: Timestamp) -> i64 {
         time.timestamp_millis()
     }
 

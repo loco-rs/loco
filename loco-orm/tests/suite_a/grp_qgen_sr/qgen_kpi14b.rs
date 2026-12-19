@@ -40,7 +40,7 @@ pub struct Kid {
 
 struct Rng(u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -58,9 +58,9 @@ enum K {
     BCmp(u8, i64),
     BNull(bool),
     Flag(bool),
-    And(Vec<K>),
-    Or(Vec<K>),
-    Not(Box<K>),
+    And(Vec<Self>),
+    Or(Vec<Self>),
+    Not(Box<Self>),
 }
 
 fn make(rng: &mut Rng, depth: u32) -> K {
@@ -114,7 +114,7 @@ fn cond(k: &K) -> Cond<Kid> {
     }
 }
 
-fn cmp(op: u8, l: i64, r: i64) -> bool {
+const fn cmp(op: u8, l: i64, r: i64) -> bool {
     match op {
         0 => l == r,
         1 => l != r,

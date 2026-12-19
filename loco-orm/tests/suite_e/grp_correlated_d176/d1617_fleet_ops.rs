@@ -26,7 +26,7 @@ pub struct Car {
     pub band: PgRange<CustomRange<Km>>,
 }
 
-fn band(lo: f64, hi: f64) -> PgRange<CustomRange<Km>> {
+const fn band(lo: f64, hi: f64) -> PgRange<CustomRange<Km>> {
     PgRange::new(
         Bound::Included(CustomRange(lo)),
         Bound::Excluded(CustomRange(hi)),

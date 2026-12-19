@@ -48,7 +48,7 @@ async fn db() -> Option<(Db, scratch::SerialGuard)> {
     Some((db, guard))
 }
 
-fn p(x: f64, y: f64) -> Point {
+const fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 

@@ -81,6 +81,7 @@ impl<T> Default for Loaded<T> {
 
 impl<T> Loaded<T> {
     /// Whether the rows are loaded (Rails `loaded?`).
+    #[must_use]
     pub const fn loaded(&self) -> bool {
         self.rows.is_some()
     }
@@ -91,41 +92,49 @@ impl<T> Loaded<T> {
     }
 
     /// The rows (Rails `records` / `to_a`); empty after `reset`.
+    #[must_use]
     pub fn records(&self) -> &[T] {
         self.rows.as_deref().unwrap_or(&[])
     }
 
     /// Take the rows out, leaving the handle reset.
+    #[must_use]
     pub fn into_records(self) -> Vec<T> {
         self.rows.unwrap_or_default()
     }
 
     /// Row count, no statement.
+    #[must_use]
     pub fn size(&self) -> usize {
         self.records().len()
     }
 
     /// Whether there are no rows.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.records().is_empty()
     }
 
     /// Whether there is a row (Rails `any?`).
+    #[must_use]
     pub fn any(&self) -> bool {
         !self.is_empty()
     }
 
     /// Whether there are two or more rows (Rails `many?`).
+    #[must_use]
     pub fn many(&self) -> bool {
         self.size() > 1
     }
 
     /// Whether there are no rows (Rails `none?`).
+    #[must_use]
     pub fn has_none(&self) -> bool {
         self.is_empty()
     }
 
     /// Whether there is exactly one row (Rails `one?`).
+    #[must_use]
     pub fn exactly_one(&self) -> bool {
         self.size() == 1
     }

@@ -138,7 +138,7 @@ impl<T: SqlType> SqlType for AsText<T> {
 }
 
 bind_operand!([T] AsText<T> [Self: SqlType,]);
-impl<X, U> Present<X, AsText<U>> for AsText<U> {}
+impl<X, U> Present<X, Self> for AsText<U> {}
 
 /// Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`, D2115):
 /// a typed store has one spelling of a key, a `&str`. An absent or null key is `None`; the NULL store

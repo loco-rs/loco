@@ -378,7 +378,7 @@ where
         let Some(first) = tests.next() else {
             return Cond::from_node(Node::Const(false));
         };
-        Cond::from_node(tests.fold(first, |acc, t| acc.or(t)))
+        Cond::from_node(tests.fold(first, crate::ast::Node::or))
     }
     /// `self || other`: the keys of `other` win. Use it in `update_all` to set keys in place.
     fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
@@ -614,7 +614,7 @@ impl LineLike for Line {}
 
 /// Queries into an `xml` expression. PostgreSQL only.
 pub trait XmlOps: IntoExpr<Type = Xml> {
-    /// `xpath_exists(path, self)`: the XPath expression selects at least one node.
+    /// `xpath_exists(path, self)`: the `XPath` expression selects at least one node.
     fn xpath_exists(self, path: &str) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(
             Func::Pg("xpath_exists"),
@@ -1015,7 +1015,7 @@ impl<X: IntoExpr> MacOps for X where X::Type: MacType {}
 
 /// `SUM(money)` is `money`.
 impl crate::expr::Summable for Money {
-    type Sum = Money;
+    type Sum = Self;
     const CAST: Option<crate::types::LogicalType> = None;
 }
 
@@ -1101,7 +1101,7 @@ mod fulltext {
         query("to_tsquery", config, text)
     }
 
-    /// `plainto_tsquery(config, text)`: every word of `text`, ANDed; no operators.
+    /// `plainto_tsquery(config, text)`: every word of `text`, `ANDed`; no operators.
     #[must_use]
     pub fn plainto_tsquery(config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
         query("plainto_tsquery", config, text)
@@ -1113,7 +1113,7 @@ mod fulltext {
         query("phraseto_tsquery", config, text)
     }
 
-    /// `websearch_to_tsquery(config, text)`: search-box syntax: words ANDed, `"a phrase"`,
+    /// `websearch_to_tsquery(config, text)`: search-box syntax: words `ANDed`, `"a phrase"`,
     /// `or`, and `-excluded`.
     #[must_use]
     pub fn websearch_to_tsquery(config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
@@ -1261,7 +1261,7 @@ impl<X: IntoExpr<Type = Tsvector>> TsvectorMore for X {}
 
 /// The select node for a column or expression of `logical`: a multirange is wrapped so it
 /// reads as an array of ranges (D1611).
-pub(crate) fn read_node(node: Node, logical: crate::types::LogicalType) -> Node {
+pub fn read_node(node: Node, logical: crate::types::LogicalType) -> Node {
     if matches!(logical, crate::types::LogicalType::Pg(k) if k.is_multirange()) {
         crate::ast::Node::Func(crate::ast::Func::MultirangeRead, vec![node])
     } else {

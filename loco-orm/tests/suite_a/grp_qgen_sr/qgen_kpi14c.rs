@@ -45,7 +45,7 @@ pub struct Item {
 
 struct Rng(u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -182,7 +182,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
         let (tag, res): (String, String) = match kind {
             0 | 1 => {
                 // plain insert, mostly clean batches; may violate `code` uniqueness
-                let rows: Vec<_> = (0..1 + rng.below(4)).map(|_| fresh(&mut rng)).collect();
+                let rows: Vec<_> = (0..=rng.below(4)).map(|_| fresh(&mut rng)).collect();
                 let ignore = kind == 1 || n < 6;
                 let tag = format!("insert_many ignore={ignore} {} rows", rows.len());
                 let r = db
@@ -284,7 +284,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
             10 | 11 => {
                 let mut seen = std::collections::HashSet::new();
                 let mut rows = Vec::new();
-                for _ in 0..1 + rng.below(4) {
+                for _ in 0..=rng.below(4) {
                     let c = code(&mut rng);
                     if seen.insert(c.clone()) {
                         rows.push(fresh_coded(&mut rng, c));

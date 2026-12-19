@@ -105,7 +105,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     assert!(!authors[0].is_strict_loading());
-    assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+    assert!(authors[0].books().iter().all(LoadedBook::is_strict_loading));
     assert!(authors[0].notes().iter().all(|n| !n.is_strict_loading()));
 
     // Relation-level, lazy path: reading the declared relation of a plain record is refused and sends
