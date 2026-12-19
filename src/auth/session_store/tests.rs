@@ -817,3 +817,212 @@ fn remember_for_is_capped_at_what_browsers_keep() {
         .to_string();
     assert!(err.contains("400 days"), "{err}");
 }
+
+#[cfg(loco_db)]
+mod in_a_transaction_block {
+    use std::time::{Duration, Instant};
+
+    use loco_orm::{raw, Db};
+
+    use super::*;
+    use crate::db::connect;
+    use crate::tests_cfg::config::{get_database_config, get_sqlite_test_config};
+    use crate::tests_cfg::postgres::{setup_postgres_database, TestPostgres};
+
+    async fn postgres_pool(max: u32) -> (Db, TestPostgres) {
+        let (url, guard) = setup_postgres_database().await;
+        let mut config = get_database_config();
+        config.uri = url;
+        config.max_connections = max;
+        (
+            connect(&config, &crate::clock::Clock::system())
+                .await
+                .unwrap(),
+            guard,
+        )
+    }
+
+    async fn sqlite_pool(name: &str, max: u32) -> (Db, tree_fs::Tree) {
+        let (mut config, tree) = get_sqlite_test_config(name);
+        config.max_connections = max;
+        (
+            connect(&config, &crate::clock::Clock::system())
+                .await
+                .unwrap(),
+            tree,
+        )
+    }
+
+    async fn app_table(db: &Db) {
+        raw::execute("CREATE TABLE IF NOT EXISTS app_rows (id BIGINT NOT NULL)")
+            .run()
+            .on(db)
+            .await
+            .unwrap();
+    }
+
+    async fn app_rows(db: &Db) -> i64 {
+        raw::query::<(i64,)>("SELECT COUNT(*) FROM app_rows")
+            .one()
+            .on(db)
+            .await
+            .unwrap()
+            .0
+    }
+
+    /// Runs `block` inside a transaction that writes an app row and then
+    /// rolls back; returns what `block` returned and how long it took.
+    async fn in_rolled_back_block<T: Send>(
+        db: &Db,
+        block: impl AsyncFnOnce() -> T + Send,
+    ) -> (T, Duration) {
+        let mut out = None;
+        let result: Result<(), crate::Error> = db
+            .transaction(async |_tx| {
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                let started = Instant::now();
+                let value = block().await;
+                out = Some((value, started.elapsed()));
+                Err(crate::Error::string("the app's block fails"))
+            })
+            .await;
+        assert!(result.is_err());
+        assert_eq!(app_rows(db).await, 0, "the app's block rolled back");
+        out.unwrap()
+    }
+
+    async fn database_store(db: &Db) -> SessionStore {
+        store(
+            Arc::new(db::Database::init(db.clone()).await.unwrap()),
+            SessionStoreKind::Database,
+        )
+    }
+
+    /// Like [`in_rolled_back_block`], but the block commits.
+    async fn in_committed_block<T: Send>(
+        db: &Db,
+        block: impl AsyncFnOnce() -> T + Send,
+    ) -> (T, Duration) {
+        let mut out = None;
+        let result: Result<(), crate::Error> = db
+            .transaction(async |_tx| {
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                let started = Instant::now();
+                let value = block().await;
+                out = Some((value, started.elapsed()));
+                Ok(())
+            })
+            .await;
+        result.unwrap();
+        assert_eq!(app_rows(db).await, 1, "the app's block committed");
+        out.unwrap()
+    }
+
+    /// A session insert, a remember insert and `revoke_user`, all inside one
+    /// block; returns the remember cookie.
+    async fn writes_in_a_block(store: &SessionStore) -> crate::Result<String> {
+        put(store, "bob-sid", "bob").await;
+        let (op, cookie) = store.new_remember("bob");
+        store.apply(vec![op]).await?;
+        assert_eq!(store.revoke_user("carol").await?, 1);
+        Ok(cookie)
+    }
+
+    async fn restore(store: &SessionStore, cookie: &str) -> Restored {
+        let (series, token) = cookie.split_once('.').unwrap();
+        store.restore(series, token).await.unwrap()
+    }
+
+    /// The block rolls back: the writes go with it.
+    async fn writes_roll_back_with_the_block(db: Db) {
+        app_table(&db).await;
+        let store = database_store(&db).await;
+        put(&store, "carol-sid", "carol").await;
+
+        let (cookie, _) = in_rolled_back_block(&db, async || writes_in_a_block(&store).await).await;
+        let cookie = cookie.unwrap();
+
+        assert!(store.load("bob-sid").await.unwrap().is_none());
+        assert!(store.load("carol-sid").await.unwrap().is_some());
+        assert!(matches!(restore(&store, &cookie).await, Restored::Rejected));
+        put(&store, "later", "dave").await;
+        assert!(store.load("later").await.unwrap().is_some());
+    }
+
+    /// The block commits: the writes stay.
+    async fn writes_persist_with_a_committed_block(db: Db) {
+        app_table(&db).await;
+        let store = database_store(&db).await;
+        put(&store, "carol-sid", "carol").await;
+
+        let (cookie, _) = in_committed_block(&db, async || writes_in_a_block(&store).await).await;
+        let cookie = cookie.unwrap();
+
+        assert!(store.load("bob-sid").await.unwrap().is_some());
+        assert!(store.load("carol-sid").await.unwrap().is_none());
+        assert!(matches!(
+            restore(&store, &cookie).await,
+            Restored::Ok { .. }
+        ));
+    }
+
+    /// A pool of one connection: the store joins the block, so a write and a
+    /// load inside it need no second connection.
+    async fn one_connection_pool_joins_the_block(db: Db) {
+        app_table(&db).await;
+        let store = database_store(&db).await;
+        let (got, elapsed) = in_rolled_back_block(&db, async || {
+            put(&store, "sid", "bob").await;
+            store.load("sid").await
+        })
+        .await;
+        assert!(got.unwrap().is_some());
+        assert!(
+            elapsed < Duration::from_millis(250),
+            "no deadlock, no timeout: {elapsed:?}"
+        );
+        assert!(store.load("sid").await.unwrap().is_none());
+        put(&store, "later", "dave").await;
+        assert!(store.load("later").await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn sqlite_writes_roll_back_with_the_block() {
+        let (db, _tree) = sqlite_pool("session_rollback", 5).await;
+        writes_roll_back_with_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_writes_roll_back_with_the_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_roll_back_with_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_writes_persist_with_a_committed_block() {
+        let (db, _tree) = sqlite_pool("session_commit", 5).await;
+        writes_persist_with_a_committed_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_writes_persist_with_a_committed_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_persist_with_a_committed_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_one_connection_pool_joins_the_block() {
+        let (db, _tree) = sqlite_pool("session_pool_one", 1).await;
+        one_connection_pool_joins_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_one_connection_pool_joins_the_block() {
+        let (db, _guard) = postgres_pool(1).await;
+        one_connection_pool_joins_the_block(db).await;
+    }
+}

@@ -1,11 +1,16 @@
 //! The `database` store: `loco_sessions` and `loco_remember_tokens`, created
 //! idempotently on first use (the way the Postgres and `SQLite` queues create
 //! theirs), on Postgres and `SQLite`.
+//!
+//! Its statements run on the app's database like a model's, as Rails' session
+//! store does: inside a transaction block open on the same database they join
+//! it, and commit or roll back with it (see `crate::db::own`).
 
 use async_trait::async_trait;
-use loco_orm::{raw, Db, Dialect, Executor, Primary};
+use loco_orm::{raw, Db, Dialect, Primary};
 
 use super::{Backend, Op, Record, Remember};
+use crate::db::own;
 use crate::Result;
 
 /// Rows deleted per purge.
@@ -63,35 +68,63 @@ fn json(record: &Record) -> Result<String> {
     Ok(serde_json::to_string(&record.data)?)
 }
 
+/// The store's tables and indexes, idempotently.
+async fn create_tables<E: Primary>(conn: &E) -> Result<()> {
+    if conn.dialect() == Dialect::Postgres {
+        exec(
+            conn,
+            &format!("SELECT pg_advisory_xact_lock({DDL_LOCK})"),
+            vec![],
+        )
+        .await?;
+    }
+    for ddl in [
+        "CREATE TABLE IF NOT EXISTS loco_sessions (id_hash VARCHAR(64) PRIMARY KEY, user_key \
+             TEXT, data TEXT NOT NULL, expires_at BIGINT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS loco_sessions_user_key_idx ON loco_sessions (user_key)",
+        "CREATE INDEX IF NOT EXISTS loco_sessions_expires_at_idx ON loco_sessions \
+             (expires_at)",
+        "CREATE TABLE IF NOT EXISTS loco_remember_tokens (series VARCHAR(64) PRIMARY KEY, \
+             user_key TEXT NOT NULL, generation BIGINT NOT NULL, rotated_at BIGINT NOT \
+             NULL, expires_at BIGINT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS loco_remember_tokens_user_key_idx ON \
+             loco_remember_tokens (user_key)",
+    ] {
+        exec(conn, ddl, vec![]).await?;
+    }
+    Ok(())
+}
+
+/// Every session and remember token of `user`; how many rows went.
+async fn revoke<E: Primary>(conn: &E, user: &str) -> Result<u64> {
+    let sessions = exec(
+        conn,
+        "DELETE FROM loco_sessions WHERE user_key = ?",
+        vec![user.into()],
+    )
+    .await?;
+    let remember = exec(
+        conn,
+        "DELETE FROM loco_remember_tokens WHERE user_key = ?",
+        vec![user.into()],
+    )
+    .await?;
+    Ok(sessions + remember)
+}
+
 impl Database {
     pub(super) async fn init(db: Db) -> Result<Self> {
         // One transaction, and on Postgres one at a time: two processes
         // booting together would otherwise race on `CREATE TABLE IF NOT
-        // EXISTS` (it is not atomic there) and one would fail.
-        let txn = db.begin().await?;
-        if txn.dialect() == Dialect::Postgres {
-            exec(
-                &txn,
-                &format!("SELECT pg_advisory_xact_lock({DDL_LOCK})"),
-                vec![],
-            )
-            .await?;
+        // EXISTS` (it is not atomic there) and one would fail. Inside an
+        // app's block, that block is the transaction.
+        if own::in_block_on(&db) {
+            create_tables(&db).await?;
+        } else {
+            let txn = db.begin().await?;
+            create_tables(&txn).await?;
+            txn.commit().await?;
         }
-        for ddl in [
-            "CREATE TABLE IF NOT EXISTS loco_sessions (id_hash VARCHAR(64) PRIMARY KEY, user_key \
-             TEXT, data TEXT NOT NULL, expires_at BIGINT NOT NULL)",
-            "CREATE INDEX IF NOT EXISTS loco_sessions_user_key_idx ON loco_sessions (user_key)",
-            "CREATE INDEX IF NOT EXISTS loco_sessions_expires_at_idx ON loco_sessions \
-             (expires_at)",
-            "CREATE TABLE IF NOT EXISTS loco_remember_tokens (series VARCHAR(64) PRIMARY KEY, \
-             user_key TEXT NOT NULL, generation BIGINT NOT NULL, rotated_at BIGINT NOT \
-             NULL, expires_at BIGINT NOT NULL)",
-            "CREATE INDEX IF NOT EXISTS loco_remember_tokens_user_key_idx ON \
-             loco_remember_tokens (user_key)",
-        ] {
-            exec(&txn, ddl, vec![]).await?;
-        }
-        txn.commit().await?;
         Ok(Self { db })
     }
 
@@ -240,21 +273,13 @@ impl Backend for Database {
     }
 
     async fn revoke_user(&self, user: &str) -> Result<u64> {
+        if own::in_block_on(&self.db) {
+            return revoke(&self.db, user).await;
+        }
         let txn = self.db.begin().await?;
-        let sessions = exec(
-            &txn,
-            "DELETE FROM loco_sessions WHERE user_key = ?",
-            vec![user.into()],
-        )
-        .await?;
-        let remember = exec(
-            &txn,
-            "DELETE FROM loco_remember_tokens WHERE user_key = ?",
-            vec![user.into()],
-        )
-        .await?;
+        let revoked = revoke(&txn, user).await?;
         txn.commit().await?;
-        Ok(sessions + remember)
+        Ok(revoked)
     }
 
     async fn remember_get(&self, series: &str) -> Result<Option<Remember>> {
@@ -321,28 +346,41 @@ impl Backend for Database {
         .await
     }
 
+    /// Best effort when a write calls it (a failure is logged), so inside an
+    /// app's block it runs in a savepoint: a failed purge cannot abort the
+    /// block on Postgres.
     async fn purge_expired(&self, now: i64) -> Result<u64> {
-        let mut deleted = 0;
-        for (table, key) in [
-            ("loco_sessions", "id_hash"),
-            ("loco_remember_tokens", "series"),
-        ] {
-            deleted += exec(
-                &self.db,
-                &format!(
-                    "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
-                     expires_at < ? LIMIT {PURGE_BATCH})"
-                ),
-                vec![now.into()],
-            )
-            .await?;
-        }
-        Ok(deleted)
+        own::contained(&self.db, "session_purge", async || {
+            let mut deleted = 0;
+            for (table, key) in [
+                ("loco_sessions", "id_hash"),
+                ("loco_remember_tokens", "series"),
+            ] {
+                deleted += exec(
+                    &self.db,
+                    &format!(
+                        "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
+                         expires_at < ? LIMIT {PURGE_BATCH})"
+                    ),
+                    vec![now.into()],
+                )
+                .await?;
+            }
+            Ok(deleted)
+        })
+        .await
     }
 
     /// All or nothing: a sign-out never leaves the remember series alive
-    /// while the session is gone, or the other way round.
+    /// while the session is gone, or the other way round. Inside an app's
+    /// block the block is the transaction, as Rails' nested blocks join.
     async fn apply(&self, ops: &[Op]) -> Result<()> {
+        if own::in_block_on(&self.db) {
+            for op in ops {
+                self.run(&self.db, op).await?;
+            }
+            return Ok(());
+        }
         let txn = self.db.begin().await?;
         for op in ops {
             self.run(&txn, op).await?;
