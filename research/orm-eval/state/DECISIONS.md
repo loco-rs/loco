@@ -3103,3 +3103,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3840 | Coordinator (19 Dec) | Six expressible `na` query-method rows become `port` (ext e26b ports); `count_selected_arel_attributes` stays na(R15) | [D3840](decisions/D3840.md) |
 | D3841 | Coordinator (19 Dec) | banned.sh task-local whitelist names `static SCOPED: TaskScope;` (the type changed; still exactly one allowed task-local) | [D3841](decisions/D3841.md) |
 | D3842 | Owner (19 Dec) | verify.sh writes the checked commit to `$D/HEAD` | [D3842](decisions/D3842.md) |
+| D3843 | Owner (19 Dec) | mutants.sh default `MUTANTS_TESTS` adds suite_k | [D3843](decisions/D3843.md) |
