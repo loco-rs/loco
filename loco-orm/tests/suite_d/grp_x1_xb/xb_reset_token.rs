@@ -57,7 +57,7 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .on(&db)
         .await
         .unwrap();
-    let token = Member::password_digest.reset_token(&m, &db).unwrap();
+    let token = Member::password_digest.reset_token(&m).on(&db).unwrap();
     assert_eq!(
         Member::password_digest
             .find_by_reset_token(&token)
@@ -89,7 +89,7 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .await
         .unwrap()
         .is_none());
-    let fresh = Member::password_digest.reset_token(&m, &db).unwrap();
+    let fresh = Member::password_digest.reset_token(&m).on(&db).unwrap();
     assert!(
         Member::find_by_token_for::<ResetToken<member::password_digest>>(&fresh)
             .on(&db)

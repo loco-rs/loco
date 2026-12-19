@@ -48,7 +48,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Pet>("rex:\n  owner: daddy\n  name: Rex\n")?
         .refer(Pet::owner);
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 3);
+    assert_eq!(fx.load().on(&tx).await?, 3);
     let owners = Owner::query().all().on(&tx).await?;
     let daddy = owners
         .iter()

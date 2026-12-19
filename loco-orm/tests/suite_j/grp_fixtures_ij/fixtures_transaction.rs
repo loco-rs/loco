@@ -64,7 +64,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Post>("p:\n  user: a\n  title: T\n")?
         .refer(Post::user)
         .after_commit(hook.clone());
-    assert_eq!(fx.load_atomic(db).await?, 3);
+    assert_eq!(fx.load_atomic().on(db).await?, 3);
     assert_eq!(fired.load(Ordering::SeqCst), 1);
     assert_eq!(count(db).await?, 2);
     raw::execute("DELETE FROM fxt_posts").run().on(db).await?;
@@ -92,7 +92,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<User>("a:\n  name: A\n")?
         .table::<Post>("p:\n  user_id: 999\n  title: T\n")?
         .after_commit(hook);
-    assert!(bad.load_atomic(db).await.is_err(), "dangling foreign key");
+    assert!(bad.load_atomic().on(db).await.is_err(), "dangling foreign key");
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0, "rolled back");
     Ok(())

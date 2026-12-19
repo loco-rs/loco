@@ -178,7 +178,7 @@ async fn fixtures_encrypt_on_load() {
         .encrypted::<DetDown>(FxBook::name)
         .encrypted::<Random>(FxBook::metadata);
     let tx = db.begin().await.unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
 
     // On disk: ciphertext only.
     let disk = FxOnDisk::all().on(&tx).await.unwrap();
@@ -188,7 +188,7 @@ async fn fixtures_encrypt_on_load() {
     }
 
     // Read back: plaintext; `downcase: true` stored it lowercase.
-    let rfr: FxBook = fx.get("rfr", &tx).await.unwrap();
+    let rfr: FxBook = fx.get("rfr").on(&tx).await.unwrap();
     assert_eq!(rfr.name.unwrap().0, "ruby for rails");
     // A deterministic column answers an equality filter built from the plaintext.
     let hit = FxBook::filter(FxBook::name.eq(Encrypted::<DetDown>::new("Ruby for Rails")))
@@ -199,7 +199,7 @@ async fn fixtures_encrypt_on_load() {
     assert_eq!(hit.len(), 1);
 
     // JSON values are written as JSON text, then encrypted.
-    let pick: FxBook = fx.get("pickaxe", &tx).await.unwrap();
+    let pick: FxBook = fx.get("pickaxe").on(&tx).await.unwrap();
     let json: serde_json::Value = serde_json::from_str(&pick.metadata.unwrap().0).unwrap();
     assert_eq!(json, serde_json::json!({"pages": 448, "edition": 4}));
 }
@@ -241,8 +241,8 @@ async fn postgres() {
         .encrypted::<DetDown>(FxBook::name)
         .encrypted::<Random>(FxBook::metadata);
     let tx = db.begin().await.unwrap();
-    fx.load(&tx).await.unwrap();
-    let rfr: FxBook = fx.get("rfr", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let rfr: FxBook = fx.get("rfr").on(&tx).await.unwrap();
     assert_eq!(rfr.name.unwrap().0, "ruby for rails");
     let hit = FxBook::filter(FxBook::name.eq(Encrypted::<DetDown>::new("RUBY FOR RAILS")))
         .all()

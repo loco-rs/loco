@@ -51,7 +51,7 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
         .await
         .unwrap();
     let sid = person
-        .signed_id_with(&db, Signing::new().expires_in(Duration::from_secs(3600)))
+        .signed_id_with(Signing::new().expires_in(Duration::from_secs(3600))).on(&db)
         .unwrap();
     for (seconds, found) in [(0, true), (3599, true), (3600, false), (7200, false)] {
         offset.store(seconds, Ordering::SeqCst);

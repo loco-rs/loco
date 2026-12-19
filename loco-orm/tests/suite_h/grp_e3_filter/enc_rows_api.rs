@@ -812,8 +812,8 @@ async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatical
     on_both(|db| async move {
         let fx = fixtures();
         let tx = db.begin().await.unwrap();
-        fx.load(&tx).await.unwrap();
-        let awdr: FxBook = fx.get("awdr", &tx).await.unwrap();
+        fx.load().on(&tx).await.unwrap();
+        let awdr: FxBook = fx.get("awdr").on(&tx).await.unwrap();
         let raw = FxRaw::find(*awdr.id.get()).on(&tx).await.unwrap();
         assert!(Encrypted::<DetDown>::encrypted(
             raw.name.as_deref().unwrap()
@@ -828,8 +828,8 @@ async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_ca
     on_both(|db| async move {
         let fx = fixtures();
         let tx = db.begin().await.unwrap();
-        fx.load(&tx).await.unwrap();
-        let rfr: FxBook = fx.get("rfr", &tx).await.unwrap();
+        fx.load().on(&tx).await.unwrap();
+        let rfr: FxBook = fx.get("rfr").on(&tx).await.unwrap();
         assert_eq!(
             Name::read(rfr.name.as_ref(), rfr.original_name.as_ref()).as_deref(),
             Some("Ruby for Rails")
@@ -857,8 +857,8 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
     on_both(|db| async move {
         let fx = fixtures();
         let tx = db.begin().await.unwrap();
-        fx.load(&tx).await.unwrap();
-        let pick: FxBook = fx.get("pickaxe", &tx).await.unwrap();
+        fx.load().on(&tx).await.unwrap();
+        let pick: FxBook = fx.get("pickaxe").on(&tx).await.unwrap();
         let raw = FxRaw::find(*pick.id.get()).on(&tx).await.unwrap();
         assert!(Encrypted::<Rand>::encrypted(
             raw.metadata.as_deref().unwrap()

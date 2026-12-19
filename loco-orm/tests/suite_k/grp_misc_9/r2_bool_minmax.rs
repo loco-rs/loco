@@ -22,17 +22,17 @@ async fn pg_boolean_min_max_raise_undefined_function() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS r2_bool_flags")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("CREATE TABLE r2_bool_flags (id bigserial PRIMARY KEY, \"on\" boolean NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await?;
-    Flag::new().set(Flag::on, true).create(&db).await?;
-    Flag::new().set(Flag::on, false).create(&db).await?;
+    Flag::new().set(Flag::on, true).create().on(&db).await?;
+    Flag::new().set(Flag::on, false).create().on(&db).await?;
 
     for (name, got) in [
-        ("maximum", Flag::query().maximum(Flag::on, &db).await),
-        ("minimum", Flag::query().minimum(Flag::on, &db).await),
+        ("maximum", Flag::query().maximum(Flag::on).on(&db).await),
+        ("minimum", Flag::query().minimum(Flag::on).on(&db).await),
     ] {
         match got {
             Err(Error::Database(e)) => {
@@ -46,6 +46,6 @@ async fn pg_boolean_min_max_raise_undefined_function() -> Result<()> {
             other => panic!("{name} over a boolean must be a 42883 database error, got {other:?}"),
         }
     }
-    raw::execute("DROP TABLE r2_bool_flags").run(&db).await?;
+    raw::execute("DROP TABLE r2_bool_flags").run().on(&db).await?;
     Ok(())
 }

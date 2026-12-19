@@ -84,7 +84,7 @@ async fn symbol_keys_are_columns_and_unknown_ones_are_errors() -> Result<()> {
     assert_eq!(labels("one:\n  :name: x\n  tags: []\n"), ["one"]);
     let db = Db::connect("sqlite::memory:").await?;
     let e = thing("one:\n  no_such_column: 1\n")?
-        .load(&db)
+        .load().on(&db)
         .await
         .unwrap_err();
     assert!(e.to_string().contains("no_such_column"), "{e}");
@@ -124,15 +124,15 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "DEFAULTS: &DEFAULTS\n  name: $LABEL!\n  tags: [x, y]\nfirst:\n  <<: *DEFAULTS\nsecond:\n  <<: *DEFAULTS\n  name: custom\n  tags: [z]\n1:\n  <<: *DEFAULTS\n  tags: []\n",
     )?;
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 3);
-    let first: Thing = fx.get("first", &tx).await?;
+    assert_eq!(fx.load().on(&tx).await?, 3);
+    let first: Thing = fx.get("first").on(&tx).await?;
     assert_eq!(first.name, "first!");
     assert_eq!(first.tags.0, serde_json::json!(["x", "y"]));
-    let second: Thing = fx.get("second", &tx).await?;
+    let second: Thing = fx.get("second").on(&tx).await?;
     assert_eq!(second.name, "custom");
     assert_eq!(second.tags.0, serde_json::json!(["z"]));
     // An integer label interpolates as its text.
-    let one: Thing = fx.get("1", &tx).await?;
+    let one: Thing = fx.get("1").on(&tx).await?;
     assert_eq!(one.name, "1!");
     assert_eq!(one.tags.0, serde_json::json!([]));
     drop(tx);
@@ -148,10 +148,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
             .await?;
         let fx = Fixtures::new().table::<Arr>("a:\n  tags: [p, q]\nb:\n  tags: []\n")?;
         let tx = db.begin().await?;
-        fx.load(&tx).await?;
-        let a: Arr = fx.get("a", &tx).await?;
+        fx.load().on(&tx).await?;
+        let a: Arr = fx.get("a").on(&tx).await?;
         assert_eq!(a.tags, ["p", "q"]);
-        let b: Arr = fx.get("b", &tx).await?;
+        let b: Arr = fx.get("b").on(&tx).await?;
         assert!(b.tags.is_empty());
     }
     Ok(())

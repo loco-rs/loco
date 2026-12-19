@@ -88,11 +88,11 @@ async fn defaults_merge_only_through_the_anchor_and_a_file_may_come_first() {
             "`ignore: base` takes one label, DEFAULTS is no row"
         );
         let tx = db.begin().await.unwrap();
-        fx.clear(&tx).await.unwrap();
-        fx.load(&tx).await.unwrap();
+        fx.clear().on(&tx).await.unwrap();
+        fx.load().on(&tx).await.unwrap();
         tx.commit().await.unwrap();
-        let plain: Owner = fx.get("plain", &db).await.unwrap();
-        let merged: Owner = fx.get("merged", &db).await.unwrap();
+        let plain: Owner = fx.get("plain").on(&db).await.unwrap();
+        let merged: Owner = fx.get("merged").on(&db).await.unwrap();
         assert!(
             !plain.active,
             "a row does not take DEFAULTS without `<<: *DEFAULTS`"

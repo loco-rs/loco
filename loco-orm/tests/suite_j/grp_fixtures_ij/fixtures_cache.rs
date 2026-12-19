@@ -45,14 +45,14 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let one = Fixtures::new().table::<User>("a:\n  name: A\n")?;
 
     // First load writes; the second is skipped even though the data was changed meanwhile.
-    assert_eq!(cache.load(&one, db).await?, Some(1));
+    assert_eq!(cache.load(&one).on(db).await?, Some(1));
     assert!(cache.loaded(&one));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
         .run()
         .on(db)
         .await?;
     assert_eq!(
-        cache.load(&one, db).await?,
+        cache.load(&one).on(db).await?,
         None,
         "unchanged set is skipped"
     );
@@ -61,7 +61,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     // A changed set loads again, replacing the old rows.
     let two = Fixtures::new().table::<User>("a:\n  name: A\nb:\n  name: B\n")?;
     assert_ne!(one.fingerprint(), two.fingerprint());
-    assert_eq!(cache.load(&two, db).await?, Some(2));
+    assert_eq!(cache.load(&two).on(db).await?, Some(2));
     assert_eq!(names(db).await?, ["A", "B"]);
 
     // Invalidation forces a reload of the same set.
@@ -71,12 +71,12 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .run()
         .on(db)
         .await?;
-    assert_eq!(cache.load(&two, db).await?, Some(2));
+    assert_eq!(cache.load(&two).on(db).await?, Some(2));
     assert_eq!(names(db).await?, ["A", "B"]);
 
     // A clone shares the cache.
     let shared = cache.clone();
-    assert_eq!(shared.load(&two, db).await?, None);
+    assert_eq!(shared.load(&two).on(db).await?, None);
     Ok(())
 }
 

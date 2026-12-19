@@ -56,8 +56,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .join_target_ref(Post::cats, "cat")
         .join_source_ref(Post::cats, "post");
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 2 + 1 + 3, "model rows plus join rows");
-    let welcome: Post = fx.get("welcome", &tx).await?;
+    assert_eq!(fx.load().on(&tx).await?, 2 + 1 + 3, "model rows plus join rows");
+    let welcome: Post = fx.get("welcome").on(&tx).await?;
     let cats = welcome.related(Post::cats).all().on(&tx).await?;
     assert_eq!(cats.len(), 1);
     assert_eq!(cats[0].id.into_inner(), identify("general"));
@@ -79,7 +79,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(literal.0, 888);
 
     // `clear` empties the join table before the model tables.
-    fx.clear(&tx).await?;
+    fx.clear().on(&tx).await?;
     let left = raw::query::<(i64,)>("SELECT COUNT(*) FROM jt_cats_posts")
         .first()
         .on(&tx)
@@ -101,11 +101,11 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     .unwrap();
     let fx = Fixtures::new().join_table_in(Post::cats, &dir)?;
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 1);
+    assert_eq!(fx.load().on(&tx).await?, 1);
     drop(tx);
     let bad = Fixtures::new().join_table(Post::cats, "x:\n  cat_id: [1]\n")?;
     let tx = db.begin().await?;
-    assert!(bad.load(&tx).await.is_err());
+    assert!(bad.load().on(&tx).await.is_err());
     Ok(())
 }
 

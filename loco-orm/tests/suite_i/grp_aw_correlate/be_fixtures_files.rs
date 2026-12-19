@@ -64,8 +64,8 @@ async fn a_label_in_two_files_takes_the_later_row() -> Result<()> {
         .run()
         .on(&db)
         .await?;
-    fx.load(&db).await?;
-    let one: Parrot = fx.get("one", &db).await?;
+    fx.load().on(&db).await?;
+    let one: Parrot = fx.get("one").on(&db).await?;
     assert_eq!(one.name, "second");
     Ok(())
 }
@@ -126,7 +126,7 @@ async fn unknown_columns_are_reported_together() -> Result<()> {
         .await?;
     let fx = Fixtures::new()
         .table::<Parrot>("a:\n  name: x\n  arrr: 1\nb:\n  name: y\n  foobar: 2\n  arrr: 3\n")?;
-    let e = fx.load(&db).await.unwrap_err();
+    let e = fx.load().on(&db).await.unwrap_err();
     assert!(
         e.to_string()
             .contains("table \"bef_parrots\" has no columns named \"arrr\", \"foobar\"."),

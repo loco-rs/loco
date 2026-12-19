@@ -15,10 +15,10 @@ async fn count_and_messages() {
     assert!(bad.unwrap_err().contains("1 instead of 2 queries"));
     let (_, bad) = check_queries_count(&db, Some(0), false, one(&db)).await;
     assert!(bad.unwrap_err().contains("1 instead of 0 queries"));
-    assert_any_queries(&db, one(&db)).await;
+    assert_any_queries(&db).on(one(&db)).await;
     let (_, bad) = check_queries_count(&db, None, false, async {}).await;
     assert!(bad.unwrap_err().contains("1 or more queries expected"));
-    assert_no_queries(&db, async {}).await;
+    assert_no_queries(&db).on(async {}).await;
     let (_, bad) = check_queries_count(&db, Some(0), false, one(&db)).await;
     assert!(bad.is_err());
 }
@@ -36,8 +36,8 @@ async fn matching() {
     assert!(bad
         .unwrap_err()
         .contains("1 or more queries expected, but none were executed"));
-    assert_no_queries_match(&db, "something", async {}).await;
-    assert_no_queries_match(&db, |q: &str| q.contains("ORDER BY"), one(&db)).await;
+    assert_no_queries_match(&db, "something").on(async {}).await;
+    assert_no_queries_match(&db, |q: &str| q.contains("ORDER BY")).on(one(&db)).await;
     let (_, bad) = check_queries_match(&db, "SELECT", Some(0), false, one(&db)).await;
     assert!(bad.unwrap_err().contains("1 instead of 0"));
 }

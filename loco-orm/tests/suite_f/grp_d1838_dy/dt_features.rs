@@ -255,7 +255,7 @@ async fn instrumentation(db: &Db) -> Result<()> {
         Some(&(Operation::Select, false, true))
     );
     // `load_async`: the same statement, flagged.
-    let mut loading = Message::query().load_async(db);
+    let mut loading = Message::query().load_async().on(db).await;
     loading.get().await?;
     assert_eq!(
         statements

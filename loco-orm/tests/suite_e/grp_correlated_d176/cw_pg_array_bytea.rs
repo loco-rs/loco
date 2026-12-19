@@ -227,7 +227,7 @@ async fn insert_fixture() {
         .table::<PgArray>("one:\n  tags: [val1, val2, \"val3_with_'_multiple_quote_'_chars\"]\n")
         .unwrap();
     let tx = db.begin().await.unwrap();
-    assert_eq!(fx.load(&tx).await.unwrap(), 1);
+    assert_eq!(fx.load().on(&tx).await.unwrap(), 1);
     let last = PgArray::query()
         .order(PgArray::id.desc())
         .first()

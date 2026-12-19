@@ -90,7 +90,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap();
     {
         let tx = db.begin().await?;
-        let err = dangling.load(&tx).await.unwrap_err();
+        let err = dangling.load().on(&tx).await.unwrap_err();
         assert!(
             matches!(&err, Error::Configuration(m) if m.starts_with("Foreign key violations found in your fixture data")),
             "a dangling key is Rails' fixture foreign key error, got {err:?}"
@@ -106,7 +106,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
             .table::<Parent>("ruby:\n  id: 207281424\n  name: Ruby\n")
             .unwrap();
         let tx = db.begin().await?;
-        fx.load(&tx).await?;
+        fx.load().on(&tx).await?;
         assert_eq!(Kid::count().on(&tx).await?, 1);
     }
     // And a consistent set loads and sticks.
@@ -115,7 +115,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap()
         .table::<Kid>("tim:\n  parent_id: 7\n  name: Tim\n")
         .unwrap();
-    assert_eq!(ok.load(db).await?, 2);
+    assert_eq!(ok.load().on(db).await?, 2);
     assert_eq!(Kid::count().on(db).await?, 1);
 
     // record_timestamps = false: the timestamp columns stay NULL; the default fills them.
@@ -126,9 +126,9 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap()
         .table::<Plain>("b:\n  name: B\n")
         .unwrap();
-    fx.load(db).await?;
-    let a: Stamped = fx.get("a", db).await?;
-    let b: Plain = fx.get("b", db).await?;
+    fx.load().on(db).await?;
+    let a: Stamped = fx.get("a").on(db).await?;
+    let b: Plain = fx.get("b").on(db).await?;
     assert_eq!(a.created_at, at);
     assert_eq!(a.updated_at, at);
     let default = "2000-01-01T00:00:00Z".parse::<Timestamp>().unwrap();

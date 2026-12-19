@@ -66,12 +66,12 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     assert!(seeds.posts("david", &tx).await.is_err());
 
     // Several, in the order asked, and the whole table.
-    let two: Vec<User> = seeds.fixtures().get_all(&["steve", "david"], &tx).await?;
+    let two: Vec<User> = seeds.fixtures().get_all(&["steve", "david"]).on(&tx).await?;
     assert_eq!(
         two.iter().map(|u| u.name.as_str()).collect::<Vec<_>>(),
         ["Steve", "David"]
     );
-    let all: Vec<User> = seeds.fixtures().all(&tx).await?;
+    let all: Vec<User> = seeds.fixtures().all().on(&tx).await?;
     assert_eq!(all.len(), 2);
 
     // Accessors read through to the database: a change after the load shows (Rails reloads

@@ -51,7 +51,7 @@ async fn run(db: &Db, dialect: Dialect) -> Result<()> {
     .on(db)
     .await?;
     let fx = Fixtures::new().table::<Thing>(THINGS).unwrap();
-    assert_eq!(fx.load(db).await?, 2);
+    assert_eq!(fx.load().on(db).await?, 2);
     let big = identify("first").max(identify("second"));
     let next = Thing::new()
         .set(Thing::name, "three")

@@ -83,7 +83,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Item>("pen:\n  order: cpk_order\n  name: Pen\n")?
         .refer(Item::order);
     let tx = db.begin().await?;
-    fx.load(&tx).await?;
+    fx.load().on(&tx).await?;
     let want = composite_identify("cpk_order", 2);
     let order = Order::query().all().on(&tx).await?.pop().unwrap();
     assert_eq!(
@@ -107,10 +107,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Tag>("rust:\n  name: Rust\norm:\n  name: Orm\n")?
         .habtm(Post::tags);
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 2 + 2 + 3);
+    assert_eq!(fx.load().on(&tx).await?, 2 + 2 + 3);
     let welcome = Post::find(Id::new(4242)).on(&tx).await?;
     assert_eq!(welcome.related(Post::tags).all().on(&tx).await?.len(), 2);
-    let plain: Post = fx.get("plain", &tx).await?;
+    let plain: Post = fx.get("plain").on(&tx).await?;
     assert_eq!(plain.related(Post::tags).all().on(&tx).await?.len(), 1);
     assert_eq!(plain.id.into_inner(), identify("plain"));
     drop(tx);
@@ -120,7 +120,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "car:\n  type: Car\n  name: Beetle\ntruck:\n  type: Truck\n  name: Mack\n",
     )?;
     let tx = db.begin().await?;
-    fx.load(&tx).await?;
+    fx.load().on(&tx).await?;
     let kinds: Vec<String> = Vehicle::query()
         .all()
         .on(&tx)

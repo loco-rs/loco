@@ -159,10 +159,10 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
 async fn guide_load_async(db: &Db) -> Result<()> {
     let mut posts = Post::filter(Post::author_id.eq(1))
         .order(Post::id)
-        .load_async(db);
+        .load_async().on(db).await;
     assert!(posts.is_scheduled() && posts.loaded() && posts.is_async());
     // Two queries in flight together, read together.
-    let mut count = Post::query().count_async(db).unwrap();
+    let mut count = Post::query().count_async().on(db).await.unwrap();
     let (rows, count) = tokio::join!(posts.get(), count.get());
     assert_eq!((rows?.len(), *count?), (3, 5));
     assert!(!posts.is_scheduled());
@@ -171,13 +171,13 @@ async fn guide_load_async(db: &Db) -> Result<()> {
     assert!(!now.is_scheduled() && !now.is_async());
     // A transaction holds its connection: the query runs when the handle is read.
     db.transaction(async |tx| {
-        let mut posts = Post::query().load_async(tx);
+        let mut posts = Post::query().load_async().on(tx).await;
         assert!(posts.is_scheduled() && !posts.is_background());
         assert_eq!(posts.size().await?, 5);
         Ok(())
     })
     .await?;
-    let mut reset = Post::query().load_async(db);
+    let mut reset = Post::query().load_async().on(db).await;
     reset.reset();
     assert!(!reset.is_scheduled() && !reset.loaded());
     Ok(())
@@ -279,11 +279,11 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
     let db = Db::connect(&url).await?;
     assert!(db.supports_concurrent_connections());
     seed(&db, &SQLITE_DDL).await?;
-    let mut posts = Post::query().order(Post::id).load_async(&db);
+    let mut posts = Post::query().order(Post::id).load_async().on(&db).await;
     assert!(posts.is_background() && posts.is_scheduled());
     assert_eq!(posts.size().await?, 5);
     assert!(!posts.is_scheduled());
-    assert_eq!(Post::query().count_async(&db).unwrap().wait().await?, 5);
+    assert_eq!(Post::query().count_async().on(&db).await.unwrap().wait().await?, 5);
     drop(posts);
     drop(db);
     let _ = std::fs::remove_file(&path);
@@ -294,7 +294,7 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
         let memory = Db::connect(url).await?;
         assert!(!memory.supports_concurrent_connections(), "{url}");
         seed(&memory, &SQLITE_DDL).await?;
-        let posts = Post::query().load_async(&memory);
+        let posts = Post::query().load_async().on(&memory).await;
         assert!(!posts.is_background());
         assert_eq!(posts.wait().await?.len(), 5);
     }
