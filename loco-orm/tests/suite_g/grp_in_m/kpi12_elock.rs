@@ -426,6 +426,11 @@ async fn e_lock_timeout() {
             let db = &env.db;
             let held = item!(db, "held", 0);
             item!(db, "free", 0);
+            // A transaction from another session: on `db` inside the block it would join `holder`.
+            let second =
+                Db::connect_with(env.options().max_connections(4).lock_timeout(Some(ms(200))))
+                    .await
+                    .unwrap();
             db.transaction(async |holder| -> Result<()> {
                 Item::filter(Item::id.eq(held.id))
                     .lock()
@@ -501,11 +506,12 @@ async fn e_lock_timeout() {
                 let t = Instant::now();
                 timed(
                     "transaction",
-                    pool.transaction_with(
-                        TxOptions::new().lock_timeout(ms(50)),
-                        async |tx| -> Result<()> { bump!(tx, held.id) },
-                    )
-                    .await,
+                    second
+                        .transaction_with(
+                            TxOptions::new().lock_timeout(ms(50)),
+                            async |tx| -> Result<()> { bump!(tx, held.id) },
+                        )
+                        .await,
                     50,
                 );
                 assert!(t.elapsed() < ms(190), "{:?}", t.elapsed());
@@ -550,6 +556,15 @@ async fn e_stmt_timeout() {
             }
             let db = &env.db;
             let held = item!(db, "held", 0);
+            // A transaction from another session: on `db` inside the block it would join `holder`.
+            let second = Db::connect_with(
+                env.options()
+                    .max_connections(4)
+                    .lock_timeout(None)
+                    .statement_timeout(Some(ms(100))),
+            )
+            .await
+            .unwrap();
             let started = Instant::now();
             db.transaction(async |holder| -> Result<()> {
                 Item::filter(Item::id.eq(held.id))
@@ -602,11 +617,12 @@ async fn e_stmt_timeout() {
                 let free = item!(db, "free", 0);
                 timed(
                     "transaction",
-                    pool.transaction(async |tx| -> Result<()> {
-                        bump!(tx, free.id)?;
-                        bump!(tx, held.id)
-                    })
-                    .await,
+                    second
+                        .transaction(async |tx| -> Result<()> {
+                            bump!(tx, free.id)?;
+                            bump!(tx, held.id)
+                        })
+                        .await,
                 );
                 assert_eq!(
                     n_of(db, free.id).await,

@@ -27,6 +27,7 @@ mod proof_pg;
 mod qr_pg_unlogged;
 mod qr_pool_runtime;
 mod rr_features;
+mod scope_joins;
 mod sr_pool_preconnect;
 mod sr_role_pool_size;
 mod st_db_task_rows;
