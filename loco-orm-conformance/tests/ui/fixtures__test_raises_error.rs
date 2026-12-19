@@ -5,7 +5,7 @@
 use loco_orm::fixtures::Fixtures;
 
 async fn read(fx: &Fixtures, db: &loco_orm::exec::Db) {
-    let _ = fx.get("a_joke", db).await;
+    let _ = fx.get("a_joke").on(db).await;
 }
 
 fn main() {}

@@ -48,7 +48,7 @@ async fn switch_off<E: Primary>(db: &E) -> Result<(Vec<String>, bool)> {
                 "SELECT CASE WHEN rolsuper THEN 1 ELSE 0 END::bigint \
                  FROM pg_roles WHERE rolname = current_user",
             )
-            .first(db)
+            .__in_first(db)
             .await?
             .is_some_and(|(n,)| n == 1);
             if !superuser {
@@ -57,13 +57,15 @@ async fn switch_off<E: Primary>(db: &E) -> Result<(Vec<String>, bool)> {
             let tables = db.schema().tables().await?;
             for table in &tables {
                 raw::execute(&format!("ALTER TABLE {} DISABLE TRIGGER ALL", quote(table)))
-                    .run(db)
+                    .__in_run(db)
                     .await?;
             }
             Ok((tables, true))
         }
         Dialect::Sqlite => {
-            raw::execute("PRAGMA foreign_keys = OFF").run(db).await?;
+            raw::execute("PRAGMA foreign_keys = OFF")
+                .__in_run(db)
+                .await?;
             Ok((Vec::new(), true))
         }
     }
@@ -75,12 +77,14 @@ async fn switch_on<E: Primary>(db: &E, tables: &[String]) -> Result<()> {
         Dialect::Postgres => {
             for table in tables {
                 raw::execute(&format!("ALTER TABLE {} ENABLE TRIGGER ALL", quote(table)))
-                    .run(db)
+                    .__in_run(db)
                     .await?;
             }
         }
         Dialect::Sqlite => {
-            raw::execute("PRAGMA foreign_keys = ON").run(db).await?;
+            raw::execute("PRAGMA foreign_keys = ON")
+                .__in_run(db)
+                .await?;
         }
     }
     Ok(())
@@ -116,7 +120,10 @@ where
     Er: From<Error> + AsDbError,
 {
     let conn = db.acquire().await?;
-    disable_referential_integrity::<_, _, Er, _>(&conn, async || f(&conn).await).await
+    disable_referential_integrity::<_, _, Er, _>(&conn, async || {
+        crate::exec::scoped(&conn, f(&conn)).await
+    })
+    .await
 }
 
 /// Fail if any row of any table breaks a foreign key
@@ -136,7 +143,7 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
                  AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
                  ORDER BY 1, 2, 3",
             )
-            .all(db)
+            .__in_all(db)
             .await?;
             // Rails' statement: mark the constraint not validated, then validate it, so a constraint
             // that PostgreSQL already holds valid is checked against the rows anyway. One `DO`
@@ -156,7 +163,7 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
                     table = quote(&table),
                     name = quote(&name),
                 ))
-                .run(db)
+                .__in_run(db)
                 .await?;
             }
             Ok(())
@@ -165,7 +172,7 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
             // Rails raises `StatementInvalid` ("Foreign key violations found: a, b", a table once per
             // violating row), not `InvalidForeignKey`.
             let bad = raw::query::<(String,)>("SELECT \"table\" FROM pragma_foreign_key_check()")
-                .all(db)
+                .__in_all(db)
                 .await?;
             if bad.is_empty() {
                 return Ok(());

@@ -97,11 +97,15 @@ async fn drop_all(db: &Db) -> Result<()> {
         "schema_migrations",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     if db.dialect() == Dialect::Postgres {
-        raw::execute("DROP TYPE IF EXISTS b7s_mood").run(db).await?;
+        raw::execute("DROP TYPE IF EXISTS b7s_mood")
+            .run()
+            .on(db)
+            .await?;
     }
     Ok(())
 }
@@ -225,7 +229,7 @@ async fn rich_schema(db: &Db) -> Result<()> {
     let pg = db.dialect() == Dialect::Postgres;
     let ddl: &[&str] = if pg { &POSTGRES_RICH } else { &SQLITE_RICH };
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let schema = db.schema();
     let owners = schema.table("b7s_r_owners").await?.unwrap();
@@ -340,10 +344,12 @@ async fn five_tables(db: &Db) -> Result<()> {
             "CREATE TABLE b7s_t{n} (id INTEGER PRIMARY KEY, \
              label TEXT NOT NULL CHECK (length(label) > 0){prev})"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
         raw::execute(&format!("CREATE INDEX b7s_t{n}_label ON b7s_t{n} (label)"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     Ok(())

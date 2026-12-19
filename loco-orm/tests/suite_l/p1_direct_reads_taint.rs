@@ -23,23 +23,31 @@ async fn a_temp_table_that_shadows_a_real_one_is_what_the_pool_reads() {
     .await
     .unwrap();
     raw::execute("CREATE TABLE p1_t (x INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO p1_t VALUES (1)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let rows = || raw::query::<(i64,)>("SELECT x FROM p1_t ORDER BY x").all(&db);
+    let rows = || {
+        raw::query::<(i64,)>("SELECT x FROM p1_t ORDER BY x")
+            .all()
+            .on(&db)
+    };
     assert_eq!(rows().await.unwrap(), vec![(1,)]);
 
     // The only connection now has a TEMP table of the same name, which shadows the real one.
     raw::execute("CREATE TEMP TABLE p1_t (x INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO p1_t VALUES (2), (3)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows().await.unwrap(), vec![(2,), (3,)]);

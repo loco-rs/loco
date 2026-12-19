@@ -41,7 +41,7 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     assert_eq!(
         <Kind as loco_orm::__private::DbEnum>::from_db("Legacy"),
@@ -60,24 +60,26 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     raw::execute(
         "INSERT INTO xfa_vehicles (kind, name) VALUES ('Legacy', 'old'), ('Auto', 'older')",
     )
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     let made = Vehicle::new()
         .set(Vehicle::kind, Some(Kind::Car))
         .set(Vehicle::name, "new")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         loco_orm::__private::DbEnum::as_db(&made.kind.unwrap()),
         "Car"
     );
-    let rows = Vehicle::query().order(Vehicle::id).all(db).await?;
+    let rows = Vehicle::query().order(Vehicle::id).all().on(db).await?;
     assert_eq!(
         rows.iter().map(|v| v.kind).collect::<Vec<_>>(),
         [Some(Kind::Car); 3]
     );
     // A subtype query filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
-    assert_eq!(Car::query().count(db).await?, 1);
+    assert_eq!(Car::query().count().on(db).await?, 1);
     Ok(())
 }
 

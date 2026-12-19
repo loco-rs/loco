@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `Money: ComposedNil<Customer>` is not satisfied
   --> tests/ui/aggregations__test_nil_raises_error_when_allow_nil_is_false.rs:41:46
    |
-41 |     let _ = customer.change().compose_none::<Money>().update(db).await;
+41 |     let _ = customer.change().compose_none::<Money>().update().on(db).await;
    |                               ------------   ^^^^^ unsatisfied trait bound
    |                               |
    |                               required by a bound introduced by this call

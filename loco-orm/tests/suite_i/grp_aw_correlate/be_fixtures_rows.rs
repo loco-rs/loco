@@ -43,12 +43,13 @@ fn scratch(name: &str) -> scratch::Scratch {
 async fn a_label_under_a_custom_key_association_is_refused() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bfr_owners (id INTEGER PRIMARY KEY, essay_name text)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let fx = Fixtures::new()
         .table::<Owner>("david:\n  essay: a_modest_proposal\n")?
         .refer(Owner::essay);
-    let e = fx.load(&db).await.unwrap_err().to_string();
+    let e = fx.load().on(&db).await.unwrap_err().to_string();
     assert!(
         e.contains("Unable to set essay to a_modest_proposal"),
         "{e}"
@@ -60,7 +61,7 @@ async fn a_label_under_a_custom_key_association_is_refused() -> Result<()> {
 
     // The column itself is an ordinary value.
     let plain = Fixtures::new().table::<Owner>("david:\n  essay_name: a_modest_proposal\n")?;
-    assert_eq!(plain.load(&db).await?, 1);
+    assert_eq!(plain.load().on(&db).await?, 1);
     Ok(())
 }
 
@@ -109,11 +110,13 @@ async fn a_file_read_by_path_has_its_labels_and_values() -> Result<()> {
 
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bfr_authors (id INTEGER PRIMARY KEY, name text NOT NULL)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
-    assert_eq!(fx.load(&db).await?, 3);
+    assert_eq!(fx.load().on(&db).await?, 3);
     let mut ids: Vec<i64> = fx
-        .all::<Author, _>(&db)
+        .all::<Author>()
+        .on(&db)
         .await?
         .into_iter()
         .map(|a| a.id.into_inner())
@@ -135,19 +138,20 @@ async fn a_file_read_by_path_has_its_labels_and_values() -> Result<()> {
 async fn symbol_keys_load_and_an_integer_label_interpolates() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bfr_authors (id INTEGER PRIMARY KEY, name text NOT NULL)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let fx = Fixtures::new().table::<Author>(
         "first:\n  :id: 7\n  :name: Symbol\nsecond:\n  name: label is $LABEL\n12:\n  name: label is $LABEL\n",
     )?;
-    assert_eq!(fx.load(&db).await?, 3);
-    let first = fx.get::<Author, _>("first", &db).await?;
+    assert_eq!(fx.load().on(&db).await?, 3);
+    let first = fx.get::<Author>("first").on(&db).await?;
     assert_eq!((first.id.into_inner(), first.name.as_str()), (7, "Symbol"));
     assert_eq!(
-        fx.get::<Author, _>("second", &db).await?.name,
+        fx.get::<Author>("second").on(&db).await?.name,
         "label is second"
     );
-    assert_eq!(fx.get::<Author, _>("12", &db).await?.name, "label is 12");
+    assert_eq!(fx.get::<Author>("12").on(&db).await?.name, "label is 12");
     Ok(())
 }
 
@@ -166,7 +170,8 @@ async fn a_composite_key_row_is_found_by_label() {
         "CREATE TABLE bfr_cpk_orders (shop_id integer NOT NULL, id integer NOT NULL, \
          status text NOT NULL, PRIMARY KEY (shop_id, id))",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let fx = Fixtures::new()
@@ -184,7 +189,7 @@ partial:
 ",
         )
         .unwrap();
-    fx.load(&db).await.unwrap();
+    fx.load().on(&db).await.unwrap();
     // The ids Rails generates for a composite key, one per column, both distinct.
     let ids = composite_identify("generated", 2);
     assert_eq!(
@@ -199,12 +204,13 @@ partial:
         fx.composite_key::<CpkOrder>("partial").unwrap().0,
         (3, ids[1])
     );
-    let row = fx.get_composite::<CpkOrder, _>("given", &db).await.unwrap();
+    let row = fx.get_composite::<CpkOrder>("given").on(&db).await.unwrap();
     assert_eq!((row.shop_id, row.id, row.status.as_str()), (7, 9, "b"));
     let row = fx
-        .get_composite::<CpkOrder, _>("partial", &db)
+        .get_composite::<CpkOrder>("partial")
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.status, "c");
-    assert!(fx.get_composite::<CpkOrder, _>("nope", &db).await.is_err());
+    assert!(fx.get_composite::<CpkOrder>("nope").on(&db).await.is_err());
 }

@@ -145,6 +145,7 @@ impl<M: Model> Built<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable> Built<M> {
     /// Insert the row and return it as stored.
     pub async fn create<E>(self, db: &E) -> Result<M>
@@ -258,6 +259,7 @@ pub trait JoinHooks: Sized {
 /// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
 /// with hooks) or keyless (its rows go by their column values). Emitted by `#[model]`.
 #[doc(hidden)]
+#[loco_orm_macros::terminals]
 pub trait Joined: Model + Writable {
     /// Take `rows` out of the join the way `how` says.
     #[doc(hidden)]
@@ -562,7 +564,7 @@ where
 /// `collection_singular_ids=` maps every id to its record: `ids.map { |id| records[id] }`);
 /// `NotFound` when one is missing.
 async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result<Vec<M>> {
-    let found = M::find_many(ids.clone(), db).await?;
+    let found = M::__in_find_many(ids.clone(), db).await?;
     let by_key: std::collections::HashMap<M::Key, M> =
         found.into_iter().map(|r| (r.key(), r)).collect();
     Ok(ids.iter().filter_map(|k| by_key.get(k).cloned()).collect())
@@ -769,6 +771,7 @@ impl<'a, R: Relation> HasManyOf<'a, R> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>
 where
     R: Owns,
@@ -862,7 +865,7 @@ where
     {
         let mut made = Vec::new();
         for new in rows {
-            made.push(self.create(new, db).await?);
+            made.push(self.__in_create(new, db).await?);
         }
         Ok(made)
     }
@@ -1047,10 +1050,10 @@ where
         if <R::Target as Model>::COUNTS || owner_counter::<R>().is_some() {
             // A child that keeps a counter cache on its owner moves it, and so does a
             // `has_many` that names the column itself: one row at a time.
-            return self.delete_all(how, db).await;
+            return self.__in_delete_all(how, db).await;
         }
         let key = self.key();
-        let count = related_query::<R>(&key).count(db).await?;
+        let count = related_query::<R>(&key).__in_count(db).await?;
         crate::write::run_dependent::<R, E>(how, self.owner, db).await?;
         Ok(count.unsigned_abs())
     }
@@ -1227,7 +1230,8 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
+        let rows =
+            <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
         Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 
@@ -1238,7 +1242,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
+        let rows = <R::Target as Keyed>::__in_find_many(ids, db).await?;
         Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 }
@@ -1300,6 +1304,7 @@ impl<'a, R: Relation> HasOneOf<'a, R> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> HasOneOf<'_, R>
 where
     R: Owns,
@@ -1313,7 +1318,7 @@ where
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
         report_method::<R, E>(db, crate::ast::MethodKind::Reload)?;
         crate::query::related_query::<R>(&self.key())
-            .first(db)
+            .__in_first(db)
             .await
     }
 
@@ -1483,7 +1488,7 @@ where
         let record: R::Target = target.original().clone();
         let written = in_tx!(db, run::<R, _>; &record, sets)?;
         if !already {
-            self.set(&written, db).await?;
+            self.__in_set(&written, db).await?;
         }
         target.changes_applied();
         Ok(())
@@ -1715,6 +1720,7 @@ impl<'a, R: Relation> BelongsToOf<'a, R> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> BelongsToOf<'_, R>
 where
     R: Relation,
@@ -1748,7 +1754,7 @@ where
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
         report_method::<R, E>(db, crate::ast::MethodKind::Reload)?;
         match R::source_key(self.owner) {
-            Some(key) => crate::query::related_query::<R>(&key).first(db).await,
+            Some(key) => crate::query::related_query::<R>(&key).__in_first(db).await,
             None => Ok(None),
         }
     }
@@ -1787,7 +1793,7 @@ where
     where
         E: Executor + Suits<<R::Source as Model>::Write>,
     {
-        let stored = self.set(target, db).await?;
+        let stored = self.__in_set(target, db).await?;
         let changes = crate::write::dirty::diff::<R::Source>(
             &self.owner.__binds(),
             <R::Source as Model>::COLUMNS
@@ -1830,6 +1836,7 @@ where
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> BelongsToOf<'_, R>
 where
     R: Relation<Card = crate::load::OptionalOne>,
@@ -2108,6 +2115,7 @@ impl<'a, R: Relation> ThroughManyOf<'a, R> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
@@ -2440,7 +2448,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
+        let rows = <R::Target as Keyed>::__in_find_many(ids, db).await?;
         self.replace_in(&rows, db).await
     }
 
@@ -2594,7 +2602,7 @@ where
             }
         }
         if binds.is_empty() {
-            return self.replace(&[], db).await;
+            return self.__in_replace(&[], db).await;
         }
         let mut ast = crate::query::Query::<R::Target>::new().into_ast();
         ast.and_filter(Node::In {
@@ -2606,7 +2614,7 @@ where
         if rows.len() != binds.len() {
             return Err(Error::not_found(<R::Target as Model>::NAME));
         }
-        self.replace(&rows, db).await
+        self.__in_replace(&rows, db).await
     }
 
     /// `post.tag_ids = [..]`: find the rows (`NotFound` when one is missing) and
@@ -2621,8 +2629,9 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
-        self.replace(&rows, db).await
+        let rows =
+            <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
+        self.__in_replace(&rows, db).await
     }
 }
 
@@ -2638,6 +2647,7 @@ impl<'a, R: Relation> ThroughOneOf<'a, R> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> ThroughOneOf<'_, R>
 where
     R: ThroughJoin,
@@ -2650,11 +2660,12 @@ where
     /// `member.reload_club`: the owner's current target through its join row, read again.
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
         crate::query::related_query::<R>(&self.key())
-            .first(db)
+            .__in_first(db)
             .await
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> ThroughOneOf<'_, R>
 where
     R: ThroughJoin,
@@ -2719,7 +2730,7 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let target = super::insert::<R::Target, E>(new.__values(), db).await?;
-        self.set(&target, db).await?;
+        self.__in_set(&target, db).await?;
         Ok(target)
     }
 
@@ -2767,7 +2778,7 @@ impl<T: Model> Entry<T> {
     }
 }
 
-/// A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`.
+/// A collection read into memory on purpose: `post.assoc(Post::comments).load().await?`.
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
 /// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
 /// `reload` reads them again (Rails `reset`, `reload`, `loaded?`, `size`).
@@ -2778,6 +2789,7 @@ pub struct Collection<R: Relation> {
     built: Vec<Built<R::Target>>,
 }
 
+#[loco_orm_macros::terminals]
 impl<R> Collection<R>
 where
     R: Relation,
@@ -2908,14 +2920,14 @@ where
     /// Read the rows if they are not in memory yet (Rails `load_target`).
     pub async fn load<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
         if self.rows.is_none() {
-            self.reload(db).await?;
+            self.__in_reload(db).await?;
         }
         Ok(self.as_slice())
     }
 
     /// Read the rows again, whether loaded or not (Rails `reload`).
     pub async fn reload<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
-        self.rows = Some(related_query::<R>(&self.key).all(db).await?);
+        self.rows = Some(related_query::<R>(&self.key).__in_all(db).await?);
         Ok(self.as_slice())
     }
 
@@ -2953,9 +2965,9 @@ where
         R::Target: Clone,
     {
         let stored: Vec<R::Target> = if self.rows.is_some() || !self.built.is_empty() {
-            self.load(db).await?.to_vec()
+            self.__in_load(db).await?.to_vec()
         } else {
-            related_query::<R>(&self.key).all(db).await?
+            related_query::<R>(&self.key).__in_all(db).await?
         };
         let mut out: Vec<Entry<R::Target>> = stored.into_iter().map(Entry::Stored).collect();
         out.extend(self.built.iter().cloned().map(Entry::Built));
@@ -2968,7 +2980,7 @@ where
         let stored = match &self.rows {
             Some(rows) => rows.len(),
             None => related_query::<R>(&self.key)
-                .count(db)
+                .__in_count(db)
                 .await?
                 .unsigned_abs() as usize,
         };
@@ -2978,7 +2990,7 @@ where
 
     /// Rails `empty?`: no stored rows and no new records in the target.
     pub async fn empty<E: Executor>(&self, db: &E) -> Result<bool> {
-        Ok(self.size(db).await? == 0)
+        Ok(self.__in_size(db).await? == 0)
     }
 
     /// The new records in the target, in the order they were built (Rails `target.select(&:new_record?)`).
@@ -3004,7 +3016,7 @@ where
         let mut ids: Vec<Option<<R::Target as Keyed>::Key>> = match &self.rows {
             Some(rows) => rows.iter().map(|r| Some(r.key())).collect(),
             None => related_query::<R>(&self.key)
-                .ids(db)
+                .__in_ids(db)
                 .await?
                 .into_iter()
                 .map(Some)
@@ -3015,6 +3027,7 @@ where
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> Collection<R>
 where
     R: Relation,
@@ -3116,7 +3129,7 @@ where
             Some(through_hops::<R>(db.dialect())?)
         };
         for shape in built {
-            let row = shape.create(db).await?;
+            let row = shape.__in_create(db).await?;
             if let Some(hops) = &hops {
                 habtm_link(hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
             }
@@ -3141,16 +3154,21 @@ where
 /// `first_or_create` and `find_or_create_by` of a collection proxy: the first target (matching `condition`), or a
 /// new one made from `new` (with its join row on a `through` collection). `true` when it was created.
 macro_rules! or_create {
-    ({$($bound:tt)+}, $new:ident) => {
+    ($proxy:ident {$($where:tt)+} {$($bound:tt)+} $new:ident) => {
+        #[loco_orm_macros::terminals]
+        impl<R> $proxy<'_, R>
+        where
+            $($where)+
+        {
         /// The first target, or a new one made from `new` (`comments.first_or_create`).
         pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
         where
             E: $($bound)+,
             N: $new<R::Target>,
         {
-            match self.related().first(db).await? {
+            match self.related().__in_first(db).await? {
                 Some(found) => Ok((found, false)),
-                None => Ok((self.create(new, db).await?, true)),
+                None => Ok((self.__in_create(new, db).await?, true)),
             }
         }
 
@@ -3168,10 +3186,11 @@ macro_rules! or_create {
             N: $new<R::Target>,
             C: crate::expr::IntoCond<R::Target, I>,
         {
-            match self.related().filter(condition).first(db).await? {
+            match self.related().filter(condition).__in_first(db).await? {
                 Some(found) => Ok((found, false)),
-                None => Ok((self.create(new, db).await?, true)),
+                None => Ok((self.__in_create(new, db).await?, true)),
             }
+        }
         }
     };
 }
@@ -3179,6 +3198,7 @@ macro_rules! or_create {
 /// The read side of a collection proxy, the same for `has_many` and `has_many … through`.
 macro_rules! collection_reads {
     ($proxy:ident) => {
+        #[loco_orm_macros::terminals]
         impl<R> $proxy<'_, R>
         where
             R: Relation,
@@ -3204,7 +3224,7 @@ macro_rules! collection_reads {
             /// Read the collection into a [`Collection`] value (`post.comments.load`).
             pub async fn load<E: Executor>(&self, db: &E) -> Result<Collection<R>> {
                 let key = self.owner_key();
-                let rows = related_query::<R>(&key).all(db).await?;
+                let rows = related_query::<R>(&key).__in_all(db).await?;
                 Ok(Collection::new(key, rows))
             }
 
@@ -3227,7 +3247,7 @@ macro_rules! collection_reads {
             /// The keys of the children (`comment_ids`).
             pub async fn ids<E: Executor>(&self, db: &E) -> Result<Vec<<R::Target as Keyed>::Key>> {
                 report_method::<R, E>(db, crate::ast::MethodKind::Ids)?;
-                self.related().ids(db).await
+                self.related().__in_ids(db).await
             }
         }
     };
@@ -3236,6 +3256,7 @@ macro_rules! collection_reads {
 collection_reads!(HasManyOf);
 collection_reads!(ThroughManyOf);
 
+#[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>
 where
     R: Relation,
@@ -3250,19 +3271,18 @@ where
             Some(Bind::I16(n)) => Ok(i64::from(n)),
             Some(Bind::I32(n)) => Ok(i64::from(n)),
             Some(Bind::I64(n)) => Ok(n),
-            _ => self.related().count(db).await,
+            _ => self.related().__in_count(db).await,
         }
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>
 where
     R: Owns,
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    or_create!({Executor + Suits<<R::Target as Model>::Write>}, PartialRow);
-
     /// Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
     /// `Delete` destroys each child through its own delete, `DeleteAll` deletes the rows,
     /// `Nullify` (and `Restrict`) clears the key. Answers how many children there were.
@@ -3303,6 +3323,9 @@ where
     }
 }
 
+or_create!(HasManyOf { R: Owns, R::Source: Keyed + Writable, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write>} PartialRow);
+
+#[loco_orm_macros::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
@@ -3321,7 +3344,7 @@ where
         let (_, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = new.__partial();
         let key = <R::JoinRel as Relation>::source_key(self.owner).expect("an owner has a key"); // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
-        let middle = related_query::<R::JoinRel>(&key).first(db).await?;
+        let middle = related_query::<R::JoinRel>(&key).__in_first(db).await?;
         if let Some(middle) = middle {
             for (from, to) in to_target.source_cols().into_iter().zip(to_target.to_cols()) {
                 if let Some(bind) = super::tracked::read_attribute::<R::Join>(&middle, from) {
@@ -3333,6 +3356,7 @@ where
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
@@ -3340,8 +3364,6 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    or_create!({Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>}, NewRow);
-
     /// Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
     /// rows are destroyed (`Delete`), deleted (`DeleteAll`) or have their target key cleared
     /// (`Nullify`). Answers how many join rows.
@@ -3352,6 +3374,8 @@ where
         self.unlink(db, None, Some(how)).await
     }
 }
+
+or_create!(ThroughManyOf { R: ThroughJoin, R::Via: ThroughSource, R::Source: Keyed + Writable, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>} NewRow);
 
 // ---- has_and_belongs_to_many (D128) -------------------------------------------------------------
 
@@ -3508,6 +3532,7 @@ pub(super) async fn habtm_unlink<E: Executor>(
         .await
 }
 
+#[loco_orm_macros::terminals]
 impl<R> HabtmOf<'_, R>
 where
     R: crate::load::Habtm,
@@ -3576,7 +3601,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.push_all(std::slice::from_ref(target), db).await
+        self.__in_push_all(std::slice::from_ref(target), db).await
     }
 
     /// Link every target (`developer.projects.concat(a, b)`): one join row each, one statement.
@@ -3624,7 +3649,8 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.delete_all_of(std::slice::from_ref(target), db).await
+        self.__in_delete_all_of(std::slice::from_ref(target), db)
+            .await
     }
 
     /// Unlink every target in the list.
@@ -3732,7 +3758,7 @@ where
                 .filter(|k| !seen.contains(*k))
                 .cloned()
                 .collect();
-            <R::Target as Keyed>::find_many(keys, db).await
+            <R::Target as Keyed>::__in_find_many(keys, db).await
         }
         /// The wanted targets the existing links do not cover (a target listed twice needs two
         /// links): their key binds, and the targets themselves.
@@ -3818,11 +3844,11 @@ where
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows =
             rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
-        self.replace(&rows, db).await
+        self.__in_replace(&rows, db).await
     }
-
-    or_create!({Executor + Suits<<R::Target as Model>::Write>}, PartialRow);
 }
+
+or_create!(HabtmOf { R: crate::load::Habtm, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write>} PartialRow);
 
 // ---- set_ids inside a graph's transaction (HC, D223) ----------------------------------------------
 
@@ -4024,7 +4050,7 @@ where
         }
     }
     fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
-        self.run(db)
+        self.__in_run(db)
     }
 }
 
@@ -4039,6 +4065,6 @@ where
         crate::error::BulkMethod::UpsertAll
     }
     fn run_on(self, db: &E) -> impl Future<Output = Result<u64>> + Send {
-        self.run(db)
+        self.__in_run(db)
     }
 }

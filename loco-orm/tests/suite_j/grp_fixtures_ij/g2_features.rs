@@ -105,51 +105,57 @@ fn not_found(result: Result<()>) -> &'static str {
 }
 
 async fn user_there(db: &Db, id: Id<User>) -> Result<bool> {
-    User::query().filter(User::id.eq(id)).exists(db).await
+    User::query().filter(User::id.eq(id)).exists().on(db).await
 }
 
 async fn room_there(db: &Db, id: Id<Room>) -> Result<bool> {
-    Room::query().filter(Room::id.eq(id)).exists(db).await
+    Room::query().filter(Room::id.eq(id)).exists().on(db).await
 }
 
 /// `landlord.destroy!` removes the room (`has_one dependent`), whose own `belongs_to
 /// dependent` would remove the landlord again: it is left to the outer delete. Both are gone,
 /// each hook ran once, a second delete is `NotFound`.
 async fn guide_cascade_page(db: &Db) -> Result<()> {
-    let landlord = User::new().set(User::name, "Ada").create(db).await?;
+    let landlord = User::new().set(User::name, "Ada").create().on(db).await?;
     let room = Room::new()
         .set(Room::landlord_id, landlord.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let (users, rooms) = (
         USER_HOOKS.load(Ordering::SeqCst),
         ROOM_HOOKS.load(Ordering::SeqCst),
     );
-    landlord.clone().destroy(db).await?;
+    landlord.clone().destroy().on(db).await?;
     assert!(!user_there(db, landlord.id).await?);
     assert!(!room_there(db, room.id).await?);
     assert_eq!(USER_HOOKS.load(Ordering::SeqCst) - users, 1);
     assert_eq!(ROOM_HOOKS.load(Ordering::SeqCst) - rooms, 1);
     // The row is gone: deleting it again is `NotFound`, and so is a row never saved.
-    assert_eq!(not_found(landlord.clone().destroy(db).await), "User");
+    assert_eq!(not_found(landlord.clone().destroy().on(db).await), "User");
     let never = User {
         id: Id::new(9_999_999),
         name: "Nobody".to_owned(),
     };
-    assert_eq!(not_found(never.destroy(db).await), "User");
+    assert_eq!(not_found(never.destroy().on(db).await), "User");
     assert_eq!(USER_HOOKS.load(Ordering::SeqCst) - users, 1);
     Ok(())
 }
 
 /// A cascade that fails rolls the whole delete back: the owner and the room remain.
 async fn rollback_check(db: &Db) -> Result<()> {
-    let landlord = User::new().set(User::name, "Grace").create(db).await?;
+    let landlord = User::new().set(User::name, "Grace").create().on(db).await?;
     let room = Room::new()
         .set(Room::landlord_id, landlord.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    Note::new().set(Note::room_id, room.id).create(db).await?;
-    assert!(landlord.clone().destroy(db).await.is_err());
+    Note::new()
+        .set(Note::room_id, room.id)
+        .create()
+        .on(db)
+        .await?;
+    assert!(landlord.clone().destroy().on(db).await.is_err());
     assert!(user_there(db, landlord.id).await?);
     assert!(room_there(db, room.id).await?);
     Ok(())
@@ -157,20 +163,26 @@ async fn rollback_check(db: &Db) -> Result<()> {
 
 /// Two rows that each `has_one` the other with `dependent`: the walk ends, both are deleted.
 async fn twins_check(db: &Db) -> Result<()> {
-    let first = Twin::new().create(db).await?;
-    let second = Twin::new().set(Twin::other_id, first.id).create(db).await?;
+    let first = Twin::new().create().on(db).await?;
+    let second = Twin::new()
+        .set(Twin::other_id, first.id)
+        .create()
+        .on(db)
+        .await?;
     let first = first
         .change()
         .set(Twin::other_id, Some(second.id))
-        .update(db)
+        .update()
+        .on(db)
         .await?;
-    first.clone().destroy(db).await?;
+    first.clone().destroy().on(db).await?;
     let left = Twin::query()
         .filter(Cond::any_of([
             Twin::id.eq(first.id),
             Twin::id.eq(second.id),
         ]))
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(left, 0);
     Ok(())
@@ -184,25 +196,28 @@ async fn batches_check(db: &Db) -> Result<()> {
             .set(Pair::a, a)
             .set(Pair::b, b)
             .set(Pair::label, "x")
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     let mut seen = Vec::new();
     Pair::query()
         .batch_size(2)
         .in_batches()
-        .each(db, async |batch| {
+        .each(async |batch| {
             for pair in batch
                 .relation()
                 .order(Pair::a)
                 .order(Pair::b)
-                .all(db)
+                .all()
+                .on(db)
                 .await?
             {
                 seen.push((pair.a, pair.b));
             }
             Ok(())
         })
+        .on(db)
         .await?;
     assert_eq!(seen, [(1, 1), (1, 2), (2, 1)]);
     Ok(())
@@ -211,7 +226,7 @@ async fn batches_check(db: &Db) -> Result<()> {
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let _one = ONE_AT_A_TIME.lock().await;
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_cascade_page(db).await?;
     rollback_check(db).await?;
@@ -240,7 +255,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE g2_twins",
         "DROP TABLE g2_pairs",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

@@ -34,14 +34,15 @@ async fn associations__bidirectional_destroy_dependencies__test_bidirectional_de
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     clear();
-    let position = HyContentPosition::find(1, &tx).await.unwrap();
+    let position = HyContentPosition::find(1).on(&tx).await.unwrap();
     // `content_position.content`: `assert_not_nil` records the record.
     let content = position
         .related(HyContentPosition::content)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L17", &content);
-    position.destroy(&tx).await.unwrap();
+    position.destroy().on(&tx).await.unwrap();
     check("L21", &read(&POSITION_DESTROYED));
     check("L22", &read(&CONTENT_DESTROYED));
 }
@@ -53,14 +54,15 @@ async fn associations__bidirectional_destroy_dependencies__test_bidirectional_de
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     clear();
-    let content = HyContent::find(1, &tx).await.unwrap();
+    let content = HyContent::find(1).on(&tx).await.unwrap();
     // `content.content_position`.
     let position = content
         .related(HyContent::content_position)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L28", &position);
-    content.destroy(&tx).await.unwrap();
+    content.destroy().on(&tx).await.unwrap();
     check("L32", &read(&CONTENT_DESTROYED));
     check("L33", &read(&POSITION_DESTROYED));
 }

@@ -16,7 +16,7 @@ pub struct Essay {
 }
 
 async fn load(db: &Db) -> Result<Vec<Essay>> {
-    Essay::query().eager_load(Essay::writer).all(db).await
+    Essay::query().eager_load(Essay::writer).all().on(db).await
 }
 
 fn main() {}

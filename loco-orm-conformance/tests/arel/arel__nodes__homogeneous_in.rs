@@ -7,7 +7,7 @@ use loco_orm_conformance::prelude::*;
 async fn arel__nodes__homogeneous_in__test_in() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.in_list(["Bobby", "Robert"])).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L12", &sql);
 }

@@ -8,7 +8,7 @@ pub struct Post {
 }
 
 async fn go(post: Post, db: &Db) -> Result<Post> {
-    post.touch_columns(Post::title, db).await
+    post.touch_columns(Post::title).on(db).await
 }
 
 fn main() {}

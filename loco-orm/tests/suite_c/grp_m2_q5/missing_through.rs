@@ -60,13 +60,14 @@ async fn names(db: &Db, cond: Cond<Ma>) -> Result<Vec<String>> {
     Ma::filter(cond)
         .order(Ma::name)
         .select(Ma::name)
-        .all(db)
+        .all()
+        .on(db)
         .await
 }
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl.iter().chain(ROWS.iter()) {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     // One hop: NOT EXISTS, the same rows as the join.
     assert_eq!(names(db, Ma::bs.missing()).await?, ["a4"]);
@@ -86,7 +87,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .distinct()
         .order(Ma::name)
         .select(Ma::name)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(joined, ["a2", "a3", "a4"]);
     Ok(())
@@ -117,7 +119,8 @@ async fn postgres() -> Result<()> {
     let tables = ["ms_ds", "ms_cs", "ms_bs", "ms_as"];
     for t in tables {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     run(
@@ -131,7 +134,10 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     for t in tables {
-        raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(&db)
+            .await?;
     }
     Ok(())
 }

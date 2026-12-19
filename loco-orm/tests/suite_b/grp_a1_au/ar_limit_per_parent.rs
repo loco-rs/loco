@@ -41,18 +41,31 @@ fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
-    let _cy = Author::new().set(Author::name, "Cy").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
+    let _cy = Author::new()
+        .set(Author::name, "Cy")
+        .create()
+        .on(db)
+        .await?;
     let mut ann_books = Vec::new();
     for title in ["a1", "a2", "a3", "a4"] {
         ann_books.push(
             Book::new()
                 .set(Book::author_id, ann.id)
                 .set(Book::title, title)
-                .create(db)
+                .create()
+                .on(db)
                 .await?,
         );
     }
@@ -60,7 +73,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Book::new()
             .set(Book::author_id, bob.id)
             .set(Book::title, title)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     // Ann's newest book has two reviews, her oldest three.
@@ -73,7 +87,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     ] {
         Review::new()
             .set(Review::book_id, book.id)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
 
@@ -84,7 +99,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::books.order(Book::id.desc()).limit_per_parent(2))
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let titles: Vec<Vec<String>> = authors
         .iter()
@@ -103,12 +119,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::books.order(Book::id).limit_per_parent(10))
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors[0].books().len(), 4);
     let authors = Author::query()
         .includes(Author::books.order(Book::id).limit_per_parent(0))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert!(authors.iter().all(|a| a.books().is_empty()));
 
@@ -116,7 +134,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::reviews.limit_per_parent(2))
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let counts: Vec<usize> = authors.iter().map(|a| a.reviews().len()).collect();
     assert_eq!(counts, [2, 0, 0]);
@@ -131,7 +150,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 .includes(Book::reviews),
         )
         .filter(Author::name.eq("Ann"))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let books = authors[0].books();
     assert_eq!(books.len(), 1);
@@ -143,7 +163,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .includes(Author::books.order(Book::id.desc()).limit_per_parent(1))
         .with_count(Author::books)
         .filter(Author::name.eq("Ann"))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors[0].books().len(), 1);
     assert_eq!(authors[0].books_count(), 4);
@@ -185,7 +206,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["lp_reviews", "lp_books", "lp_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

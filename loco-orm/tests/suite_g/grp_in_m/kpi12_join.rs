@@ -41,37 +41,47 @@ const PG_DDL: [&str; 2] = [
 
 async fn setup(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
-    let red = Team::new().set(Team::name, "red").create(db).await.unwrap();
+    let red = Team::new()
+        .set(Team::name, "red")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     let blue = Team::new()
         .set(Team::name, "blue")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let _empty = Team::new()
         .set(Team::name, "empty")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let ann = Player::new()
         .set(Player::team_id, red.id)
         .set(Player::name, "ann")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let _bob = Player::new()
         .set(Player::team_id, red.id)
         .set(Player::coach_id, ann.id)
         .set(Player::name, "bob")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let _cy = Player::new()
         .set(Player::team_id, blue.id)
         .set(Player::coach_id, ann.id)
         .set(Player::name, "cy")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 }
@@ -83,7 +93,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .joins(Player::team)
         .order(Player::id)
         .select((Player::name, Team::name))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         inner,
@@ -96,14 +107,16 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .group(Team::name)
         .order(Team::name.asc())
         .select(Team::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(teams_inner, ["blue", "red"]);
     let teams_left: Vec<(String, Option<String>)> = Team::query()
         .left_joins(Team::players)
         .order((Team::name.asc(), Player::name.asc()))
         .select((Team::name, Player::name))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         teams_left,
@@ -120,7 +133,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         Player::query()
             .joins(Player::team)
             .filter(Team::name.eq("red"))
-            .count(ex)
+            .count()
+            .on(ex)
             .await?,
         2
     );
@@ -129,7 +143,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .join_alias::<Coach, _, _>(Player::coach)
         .order(Player::id)
         .select((Player::name, Coach::col(Player::name)))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         coached,
@@ -139,7 +154,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .left_join_alias::<Coach, _, _>(Player::coach)
         .order(Player::id)
         .select((Player::name, Coach::col(Player::name)))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         all,
@@ -169,7 +185,7 @@ async fn each_db(
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
         ] {
-            raw::execute(&sql).run(&admin).await.unwrap();
+            raw::execute(&sql).run().on(&admin).await.unwrap();
         }
         let o = opts(
             ConnectOptions::new(&pg_url)
@@ -246,7 +262,8 @@ async fn j_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();

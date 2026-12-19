@@ -65,6 +65,7 @@ impl<M: Keyed> std::fmt::Debug for Batch<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed> Batch<M> {
     /// The relation of this batch: `key IN (..)`, or the key range, over the batched query's
     /// own conditions. Sorted and limited by nothing.
@@ -96,7 +97,7 @@ impl<M: Keyed> Batch<M> {
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<M>> {
         match self.rows {
             Some(rows) => Ok(rows),
-            None => self.relation.all(db).await,
+            None => self.relation.__in_all(db).await,
         }
     }
 
@@ -106,7 +107,7 @@ impl<M: Keyed> Batch<M> {
         M: Writable,
         E: Executor + Suits<M::Write>,
     {
-        self.relation.delete_all(db).await
+        self.relation.__in_delete_all(db).await
     }
 }
 
@@ -233,6 +234,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
     /// The batch size (`batch_size`).
     pub const fn batch_size(&self) -> u64 {
@@ -675,7 +677,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
 
     /// The first batch, and no further statement (`in_batches.first`).
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<Batch<M>>> {
-        Ok(self.first_n(1, db).await?.into_iter().next())
+        Ok(self.__in_first_n(1, db).await?.into_iter().next())
     }
 
     /// The first `n` batches (`in_batches.first(n)`).
@@ -713,6 +715,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
     /// One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`).
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>
@@ -721,7 +724,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
     {
         let mut total = 0;
         self.drive(db, async |batch| {
-            total += batch.delete_all(db).await?;
+            total += batch.__in_delete_all(db).await?;
             Ok(true)
         })
         .await?;
@@ -730,7 +733,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
 
     /// One `UPDATE` per batch with the setters `set` applies to the batch's changeset;
     /// answers the rows written (`in_batches.update_all(title: "x")`):
-    /// `posts.in_batches(2).update_all(&db, |c| c.title("x"))`.
+    /// `posts.in_batches(2).update_all(|c| c.title("x")).on(&db)`.
     pub async fn update_all<E, F, R>(self, db: &E, set: F) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -743,7 +746,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         self.drive(db, async |batch| {
             let changes: M::Changes<ManyRows> = Changes::for_query(batch.relation.ast).into();
             let changes: Changes<M, ManyRows> = set(changes).into();
-            total += changes.update_all(db).await?;
+            total += changes.__in_update_all(db).await?;
             Ok(true)
         })
         .await?;
@@ -759,7 +762,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         let mut total = 0;
         self.drive(db, async |batch| {
             total += Changes::<M, ManyRows>::for_query(batch.relation.ast)
-                .touch_all(time, db)
+                .__in_touch_all(time, db)
                 .await?;
             Ok(true)
         })
@@ -779,7 +782,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         self.load(true)
             .drive(db, async |batch| {
                 for row in batch.rows.unwrap_or_default() {
-                    match row.destroy(db).await {
+                    match row.__in_destroy(db).await {
                         Ok(()) => total += 1,
                         // `throw :abort` in `before_destroy`: the row stays, uncounted.
                         Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}

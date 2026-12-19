@@ -24,7 +24,7 @@ pub struct Post {
 }
 
 async fn count(db: &Db) -> Result<usize> {
-    Ok(User::query().all(db).await?.len())
+    Ok(User::query().all().on(db).await?.len())
 }
 
 async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
@@ -34,18 +34,20 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxt_posts", "fxt_users"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxt_users (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxt_posts (id {pk}, user_id {int} NOT NULL REFERENCES fxt_users(id), title text NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
 
     let fired = Arc::new(AtomicUsize::new(0));
@@ -62,24 +64,24 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Post>("p:\n  user: a\n  title: T\n")?
         .refer(Post::user)
         .after_commit(hook.clone());
-    assert_eq!(fx.load_atomic(db).await?, 3);
+    assert_eq!(fx.load_atomic().on(db).await?, 3);
     assert_eq!(fired.load(Ordering::SeqCst), 1);
     assert_eq!(count(db).await?, 2);
-    raw::execute("DELETE FROM fxt_posts").run(db).await?;
-    raw::execute("DELETE FROM fxt_users").run(db).await?;
+    raw::execute("DELETE FROM fxt_posts").run().on(db).await?;
+    raw::execute("DELETE FROM fxt_users").run().on(db).await?;
 
     // In the caller's transaction: nothing fires until that commits.
     let tx = db.begin().await?;
-    fx.load_in(&tx).await?;
+    fx.load_atomic().on(&tx).await?;
     assert_eq!(fired.load(Ordering::SeqCst), 1, "not before the commit");
     tx.commit().await?;
     assert_eq!(fired.load(Ordering::SeqCst), 2);
-    raw::execute("DELETE FROM fxt_posts").run(db).await?;
-    raw::execute("DELETE FROM fxt_users").run(db).await?;
+    raw::execute("DELETE FROM fxt_posts").run().on(db).await?;
+    raw::execute("DELETE FROM fxt_users").run().on(db).await?;
 
     // A rolled-back caller transaction fires nothing and keeps nothing.
     let tx = db.begin().await?;
-    fx.load_in(&tx).await?;
+    fx.load_atomic().on(&tx).await?;
     tx.rollback().await?;
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0);
@@ -90,7 +92,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<User>("a:\n  name: A\n")?
         .table::<Post>("p:\n  user_id: 999\n  title: T\n")?
         .after_commit(hook);
-    assert!(bad.load_atomic(db).await.is_err(), "dangling foreign key");
+    assert!(
+        bad.load_atomic().on(db).await.is_err(),
+        "dangling foreign key"
+    );
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0, "rolled back");
     Ok(())

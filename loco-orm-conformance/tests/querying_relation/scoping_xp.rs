@@ -21,7 +21,8 @@ async fn scoping__relation_scoping__test_scoped_find_include() {
     let scoped = scope
         .all()
         .filter(TProject::id.eq(Id::new(2)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let ids: Vec<i64> = scoped.iter().map(|d| d.id.into_inner()).collect();

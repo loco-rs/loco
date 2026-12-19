@@ -12,7 +12,7 @@ pub struct Product {
 
 #[allow(dead_code)]
 async fn case(db: &Db) {
-    let product = Product::find(1, db).await.unwrap();
+    let product = Product::find(1).on(db).await.unwrap();
     let _ = product.change().set(Product::code, "NEW");
 }
 

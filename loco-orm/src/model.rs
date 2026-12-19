@@ -51,6 +51,7 @@ pub struct ColumnInfo {
 pub use crate::types::EncryptedColumn;
 
 /// A struct that maps to one table.
+#[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The struct's name, used in errors.
     const NAME: &'static str;
@@ -955,7 +956,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
-    /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts, db)`.
+    /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts)`.
     /// `Post::comments.filter(..)` counts a subset. The same count `with_count` loads, for rows
     /// that were read without it.
     fn count_for<'a, A, I, E>(
@@ -972,7 +973,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// [`Model::count_for`] keyed by the parents' key instead of aligned to the list (D1347):
-    /// `Post::count_for_keyed(Post::comments, &posts, db)` is a `HashMap<Id<Post>, i64>`. A
+    /// `Post::count_for_keyed(Post::comments, &posts)` is a `HashMap<Id<Post>, i64>`. A
     /// composite key is a tuple; a parent without a key has no entry.
     fn count_for_keyed<'a, A, I, E>(
         relation: A,
@@ -1075,7 +1076,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
-        async move { Self::query().sum(expr, db).await }
+        async move { Self::query().__in_sum(expr, db).await }
     }
 
     /// `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows.
@@ -1085,7 +1086,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
-        async move { Self::query().minimum(expr, db).await }
+        async move { Self::query().__in_minimum(expr, db).await }
     }
 
     /// `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows.
@@ -1095,7 +1096,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
-        async move { Self::query().maximum(expr, db).await }
+        async move { Self::query().__in_maximum(expr, db).await }
     }
 
     /// `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows.
@@ -1106,7 +1107,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         X::Scope: crate::scope::Within<Self::QueryScope, I>,
         E: Executor,
     {
-        async move { Self::query().average(expr, db).await }
+        async move { Self::query().__in_average(expr, db).await }
     }
 
     /// A query that matches nothing and sends no SQL.
@@ -1148,7 +1149,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().first(db).await }
+        async move { Query::<Self>::new().__in_first(db).await }
     }
 
     /// The last row, in primary-key order.
@@ -1156,7 +1157,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().last(db).await }
+        async move { Query::<Self>::new().__in_last(db).await }
     }
 
     /// The second row in primary-key order (Rails `Post.second`).
@@ -1164,7 +1165,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().second(db).await }
+        async move { Query::<Self>::new().__in_second(db).await }
     }
 
     /// The third row in primary-key order (Rails `Post.third`).
@@ -1172,7 +1173,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().third(db).await }
+        async move { Query::<Self>::new().__in_third(db).await }
     }
 
     /// The fourth row in primary-key order (Rails `Post.fourth`).
@@ -1180,7 +1181,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().fourth(db).await }
+        async move { Query::<Self>::new().__in_fourth(db).await }
     }
 
     /// The fifth row in primary-key order (Rails `Post.fifth`).
@@ -1188,7 +1189,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().fifth(db).await }
+        async move { Query::<Self>::new().__in_fifth(db).await }
     }
 
     /// The row before the last in primary-key order (Rails `Post.second_to_last`).
@@ -1196,7 +1197,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().second_to_last(db).await }
+        async move { Query::<Self>::new().__in_second_to_last(db).await }
     }
 
     /// The row two before the last in primary-key order (Rails `Post.third_to_last`).
@@ -1204,12 +1205,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     where
         Self: Ordered,
     {
-        async move { Query::<Self>::new().third_to_last(db).await }
+        async move { Query::<Self>::new().__in_third_to_last(db).await }
     }
 
     /// Any `n` rows, no order added (Rails `Post.take(n)`).
     fn take_n<E: Executor>(n: u64, db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send {
-        async move { Query::<Self>::new().take_n(n, db).await }
+        async move { Query::<Self>::new().__in_take_n(n, db).await }
     }
 
     /// Load every row and delete each through its own `delete`, hooks and `dependent:`
@@ -1220,7 +1221,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self: Record + Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { Query::<Self>::new().destroy_all(db).await }
+        async move { Query::<Self>::new().__in_destroy_all(db).await }
     }
 
     /// [`destroy_all`](Self::destroy_all) of the rows matching a condition (Rails
@@ -1232,7 +1233,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         E: Executor + Suits<Self::Write>,
     {
         let query = Query::<Self>::new().filter(condition);
-        async move { query.destroy_all(db).await }
+        async move { query.__in_destroy_all(db).await }
     }
 
     /// One `DELETE` of the rows matching a condition, no hooks (Rails `Post.delete_by(..)`).
@@ -1243,17 +1244,17 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         E: Executor + Suits<Self::Write>,
     {
         let query = Query::<Self>::new().filter(condition);
-        async move { query.delete_all(db).await }
+        async move { query.__in_delete_all(db).await }
     }
 
     /// The only row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows` for more.
     fn sole<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send {
-        async move { Query::<Self>::new().sole(db).await }
+        async move { Query::<Self>::new().__in_sole(db).await }
     }
 
     /// Whether the table has a row.
     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
-        async move { Query::<Self>::new().exists(db).await }
+        async move { Query::<Self>::new().__in_exists(db).await }
     }
 
     /// One page of rows in primary-key order, and the total. Pages start at 1.
@@ -1262,7 +1263,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         page_size: u64,
         db: &E,
     ) -> impl Future<Output = Result<Page<Self>>> + Send {
-        async move { Query::<Self>::new().paginate(page, page_size, db).await }
+        async move {
+            Query::<Self>::new()
+                .__in_paginate(page, page_size, db)
+                .await
+        }
     }
 
     /// The number of rows.
@@ -1717,6 +1722,7 @@ impl<M: Keyed> Hash for ByKey<M> {
 
 /// A model that has a primary key (Rails `primary_key`): `Key` is the type of that key (an `Id<Self>`
 /// unless the model says otherwise), and `key()` reads it from a record.
+#[loco_orm_macros::terminals]
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -1841,7 +1847,7 @@ pub trait Keyed: Ordered {
 
     /// The key of every row.
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send {
-        async move { Query::<Self>::new().ids(db).await }
+        async move { Query::<Self>::new().__in_ids(db).await }
     }
 
     /// The columns rows are addressed by when they are not the primary key (Rails
@@ -2474,8 +2480,9 @@ impl<M: FoundRow> Required<M> for Result<Option<M>> {
 }
 
 /// Operations on one stored record.
+#[loco_orm_macros::terminals]
 pub trait Record: Keyed {
-    /// The writer proxy of an association (`post.assoc(Post::comments).create(new, &db)`).
+    /// The writer proxy of an association (`post.assoc(Post::comments).create(new).on(&db)`).
     fn assoc<R: crate::write::Assoc<Source = Self>>(&self, _relation: R) -> R::Proxy<'_>
     where
         Self: Sized,
@@ -2574,7 +2581,7 @@ pub trait Record: Keyed {
         sets.fold(Changes::for_record(self.clone()), |c, (name, bind)| {
             c.set_named(name, bind)
         })
-        .update(db)
+        .__in_update(db)
     }
 
     /// Start a changeset for this record. Borrows the record (the changeset keeps its own
@@ -2703,7 +2710,7 @@ pub trait Record: Keyed {
         let changes = Changes::<Self, OneRow>::for_record(self.clone())
             .set_named(C::NAME, crate::types::Bind::Bool(flipped))
             .skip_validation();
-        async move { changes.update(db).await }
+        async move { changes.__in_update(db).await }
     }
 
     /// Rails `lock!`: read this row again `FOR UPDATE` (`SELECT .. FOR UPDATE` on PostgreSQL;
@@ -2715,7 +2722,7 @@ pub trait Record: Keyed {
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
         let key = self.key();
-        async move { Query::<Self>::new().lock().find(key, db).await }
+        async move { Query::<Self>::new().lock().__in_find(key, db).await }
     }
 
     /// Rails `record.with_lock { .. }`: begin a transaction, re-read this row `FOR UPDATE`
@@ -2724,14 +2731,29 @@ pub trait Record: Keyed {
     /// transaction options.
     fn with_lock<F, T, Er>(
         &self,
-        db: &crate::exec::Db,
         f: F,
-    ) -> impl Future<Output = std::result::Result<T, Er>>
+    ) -> crate::exec::Run<
+        impl std::future::IntoFuture<
+            Output = std::result::Result<T, Er>,
+            IntoFuture = impl Future<Output = std::result::Result<T, Er>>,
+        >,
+        crate::exec::PrimaryOnly,
+    >
     where
         F: AsyncFnOnce(&crate::exec::Transaction<'_>, Self) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
-        db.with_lock(self, crate::exec::TxOptions::default(), f)
+        crate::exec::Run::__lazy(move || async move {
+            let cur = crate::exec::Current::get()?;
+            let db = cur.__as_db().ok_or_else(|| {
+                Error::Configuration(
+                    "`with_lock` runs on a database; inside a transaction call `tx.with_lock(..)`"
+                        .into(),
+                )
+            })?;
+            db.with_lock(self, crate::exec::TxOptions::default(), f)
+                .await
+        })
     }
 
     /// Rails `destroy!`: delete this row with its callbacks (`before_destroy`, `around_destroy`,
@@ -2880,7 +2902,7 @@ pub trait Record: Keyed {
             let token = random_token(C::LENGTH);
             Changes::for_record(record)
                 .__set_bind::<C>(crate::types::SqlType::to_bind(&token))
-                .update(db)
+                .__in_update(db)
                 .await
         }
     }
@@ -3170,6 +3192,7 @@ impl<M: Keyed> Record for M {}
 /// A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4):
 /// `delete` and `delete_all` set the marker instead of deleting, every query filters
 /// `deleted_at IS NULL`, and these two undo or bypass it.
+#[loco_orm_macros::terminals]
 pub trait SoftDelete: Record {
     /// Clear the deletion marker and set `updated_at`, as an update: its hooks run, no
     /// validation does. The record as stored.
@@ -3424,12 +3447,12 @@ impl crate::exec::Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        lock_in(self.core, record, self.depth + 1, options.is_joinable(), f).await
+        lock_in(&self.core, record, self.depth + 1, options.is_joinable(), f).await
     }
 }
 
 async fn lock_in<M, F, T, Er>(
-    core: &crate::exec::TxCore,
+    core: &std::sync::Arc<crate::exec::TxCore>,
     record: &M,
     depth: u32,
     joinable: bool,
@@ -3442,7 +3465,7 @@ where
 {
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
-            let locked = Query::<M>::new().lock().find(record.key(), sp).await?;
+            let locked = Query::<M>::new().lock().__in_find(record.key(), sp).await?;
             f(sp, locked).await
         },
         depth,

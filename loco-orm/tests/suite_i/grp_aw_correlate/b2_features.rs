@@ -91,60 +91,74 @@ const POSTGRES_DDL: [&str; 4] = [
 /// same; one that succeeds takes both rows; a nested transaction block takes back only its own.
 async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
-        let author = Author::new().set(Author::name, "Test").create(tx).await?;
+        let author = Author::new()
+            .set(Author::name, "Test")
+            .create()
+            .on(tx)
+            .await?;
         let book = Book::new()
             .set(Book::author_id, author.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
-        let halted = book.destroy(tx).await.unwrap_err();
+        let halted = book.destroy().on(tx).await.unwrap_err();
         assert_eq!(halted.label(), "aborted");
-        assert_eq!(Book::query().count(tx).await?, 1);
-        assert_eq!(Author::query().count(tx).await?, 1);
+        assert_eq!(Book::query().count().on(tx).await?, 1);
+        assert_eq!(Author::query().count().on(tx).await?, 1);
 
         // Not a halt: any error from a dependent takes the owner's delete back.
         let broken = BrokenAuthor::new()
             .set(BrokenAuthor::name, "Broken")
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
         let book = BrokenBook::new()
             .set(BrokenBook::author_id, broken.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
-        let failed = book.destroy(tx).await.unwrap_err();
+        let failed = book.destroy().on(tx).await.unwrap_err();
         assert_eq!(failed.label(), "not_found");
-        assert_eq!(BrokenBook::query().count(tx).await?, 2);
+        assert_eq!(BrokenBook::query().count().on(tx).await?, 2);
 
         // The success path: both rows go.
         let plain = PlainAuthor::new()
             .set(PlainAuthor::name, "Plain")
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
         let book = PlainBook::new()
             .set(PlainBook::author_id, plain.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
-        book.destroy(tx).await?;
-        assert_eq!(PlainBook::query().count(tx).await?, 2);
-        assert_eq!(PlainAuthor::query().count(tx).await?, 2);
+        book.destroy().on(tx).await?;
+        assert_eq!(PlainBook::query().count().on(tx).await?, 2);
+        assert_eq!(PlainAuthor::query().count().on(tx).await?, 2);
         Ok::<_, Error>(())
     })
     .await?;
 
     // A nested block: the inner delete halts inside its own savepoint, the outer rows stay.
     db.transaction(async |tx| {
-        let author = Author::new().set(Author::name, "Nested").create(tx).await?;
+        let author = Author::new()
+            .set(Author::name, "Nested")
+            .create()
+            .on(tx)
+            .await?;
         let book = Book::new()
             .set(Book::author_id, author.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
-        let before = Book::query().count(tx).await?;
+        let before = Book::query().count().on(tx).await?;
         tx.transaction(async |inner| {
-            let halted = book.destroy(inner).await.unwrap_err();
+            let halted = book.destroy().on(inner).await.unwrap_err();
             assert_eq!(halted.label(), "aborted");
             Ok::<_, Error>(())
         })
         .await?;
-        assert_eq!(Book::query().count(tx).await?, before);
+        assert_eq!(Book::query().count().on(tx).await?, before);
         Ok::<_, Error>(())
     })
     .await
@@ -154,7 +168,7 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_halting_dependent_page(&db).await
 }
@@ -167,7 +181,7 @@ async fn postgres() -> Result<()> {
     };
     let db = connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_halting_dependent_page(&db).await
 }

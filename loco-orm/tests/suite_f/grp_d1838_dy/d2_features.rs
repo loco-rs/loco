@@ -74,7 +74,8 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "arr")
         .set(Pirate::ship, "Pearl")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // The create shape sets the readonly column.
     assert!(take(log)
@@ -110,7 +111,8 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
         .clone()
         .change()
         .will_change(Pirate::catchphrase)
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(written.catchphrase.as_deref(), Some("arr"));
     assert_eq!(update_of(&take(log)), sql_of_update[dialect]);
@@ -128,13 +130,18 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
         Some("Ahoy!")
     );
     assert!(change.changes().is_empty() && !change.will_save_change_to(Pirate::catchphrase));
-    let stored = change.update(db).await?;
+    let stored = change.update().on(db).await?;
     assert_eq!(stored.catchphrase.as_deref(), Some("arr"));
     assert!(take(log).iter().all(|s| !s.contains("Ahoy")));
 
     // `readonly`: set at create, read back, untouched by an update of the other columns.
     assert_eq!(pirate.ship.as_deref(), Some("Pearl"));
-    let moved = pirate.change().set(Pirate::parrot_id, 7).update(db).await?;
+    let moved = pirate
+        .change()
+        .set(Pirate::parrot_id, 7)
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(moved.ship.as_deref(), Some("Pearl"));
     // `upsert_all` skips readonly columns on conflict: `ship` stays, `parrot_id` moves.
     Pirate::upsert(
@@ -145,9 +152,10 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
     )
     .on_conflict(Pirate::catchphrase)
     .update_all_columns()
-    .run(db)
+    .run()
+    .on(db)
     .await?;
-    let upserted = Pirate::find(moved.id, db).await?;
+    let upserted = Pirate::find(moved.id).on(db).await?;
     assert_eq!(upserted.ship.as_deref(), Some("Pearl"));
     assert_eq!(upserted.parrot_id, Some(9));
     assert!(Pirate::query_constraints_list().is_none());
@@ -163,7 +171,7 @@ const UPDATE_SQL: [&str; 2] = [
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     let log = record(&db);
     guide_dirty(&db, &log, UPDATE_SQL, 0).await
@@ -177,10 +185,10 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     let log = record(&db);
     guide_dirty(&db, &log, UPDATE_SQL, 1).await?;
-    raw::execute("DROP TABLE d2_pirates").run(&db).await?;
+    raw::execute("DROP TABLE d2_pirates").run().on(&db).await?;
     Ok(())
 }

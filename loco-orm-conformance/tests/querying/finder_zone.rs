@@ -80,13 +80,15 @@ async fn finder__test_condition_utc_time_interpolation_with_default_timezone_loc
     let tx = cx.tx().await;
     let topic = LocalTopic::query()
         .order(LocalTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = LocalTopic::filter(LocalTopic::written_on.eq(topic.written_on.unwrap()))
         .order(LocalTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1596", &found.as_ref().map(AsTopic));
@@ -98,13 +100,15 @@ async fn finder__test_hash_condition_utc_time_interpolation_with_default_timezon
     let tx = cx.tx().await;
     let topic = LocalTopic::query()
         .order(LocalTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = LocalTopic::query()
         .order(LocalTopic::id)
-        .find_by(LocalTopic::written_on.eq(topic.written_on.unwrap()), &tx)
+        .find_by(LocalTopic::written_on.eq(topic.written_on.unwrap()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1605", &found.as_ref().map(AsTopic));

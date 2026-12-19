@@ -14,7 +14,8 @@ pub struct XqPgArray {
 
 async fn setup(cx: &Cx) {
     raw::execute("CREATE TABLE pg_arrays (id bigserial PRIMARY KEY, ratings integer[])")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }

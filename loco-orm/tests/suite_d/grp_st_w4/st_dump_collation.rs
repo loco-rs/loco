@@ -9,7 +9,7 @@ use loco_orm::raw;
 
 async fn dump(db: &Db, ddl: &[&str]) -> Result<String> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let only = DumpOptions::new().only(&["st_collated"]);
     Ok(db.dump_schema(&only).await?.render())

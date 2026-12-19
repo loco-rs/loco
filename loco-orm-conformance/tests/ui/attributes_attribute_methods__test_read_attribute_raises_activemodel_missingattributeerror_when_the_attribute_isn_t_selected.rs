@@ -11,7 +11,7 @@ pub struct Computer {
 }
 
 async fn partial(db: &Db) -> Result<i32> {
-    let ids: Vec<Id<Computer>> = Computer::query().select(Computer::id).all(db).await?;
+    let ids: Vec<Id<Computer>> = Computer::query().select(Computer::id).all().on(db).await?;
     Ok(ids[0].developer)
 }
 

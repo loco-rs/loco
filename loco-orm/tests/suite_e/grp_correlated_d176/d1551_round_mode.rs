@@ -15,17 +15,19 @@ pub struct Amt {
     pub v: Decimal,
 }
 
-// Ties are exact in binary, so SQLite's double sees them as ties.
-const VALUES: [&str; 14] = [
+// The last five are not exact in binary: 19.99 * 100 is 1998.9999999999998 as a double, and
+// 2.675 * 100 is 267.49999999999997, which SQLite must still floor to 1999 and see as a tie.
+const VALUES: [&str; 19] = [
     "0", "0.5", "1.5", "2.5", "3.5", "-0.5", "-1.5", "-2.5", "0.125", "0.375", "-0.125", "2.25",
-    "0.3", "-7.6",
+    "0.3", "-7.6", "19.99", "-19.99", "2.675", "-2.675", "12.345",
 ];
 
 async fn check(db: &Db) -> Result<()> {
     for v in VALUES {
         Amt::new()
             .set(Amt::v, v.parse::<Decimal>().unwrap())
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     let modes = [
@@ -40,7 +42,8 @@ async fn check(db: &Db) -> Result<()> {
             let rows: Vec<(Decimal, Decimal)> = Amt::query()
                 .select((Amt::v, round_mode(Amt::v, digits, mode)))
                 .order(Amt::id)
-                .all(db)
+                .all()
+                .on(db)
                 .await?;
             assert_eq!(rows.len(), VALUES.len());
             for (v, got) in rows {
@@ -62,7 +65,8 @@ async fn sqlite_matches_rust_decimal() -> Result<()> {
     raw::execute(
         "CREATE TABLE d1551_amounts (id INTEGER PRIMARY KEY AUTOINCREMENT, v NUMERIC NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
     check(&db).await
 }
@@ -74,12 +78,17 @@ async fn postgres_matches_rust_decimal() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1551_amounts")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE d1551_amounts (id BIGSERIAL PRIMARY KEY, v NUMERIC(18,4) NOT NULL)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let r = check(&db).await;
-    raw::execute("DROP TABLE d1551_amounts").run(&db).await?;
+    raw::execute("DROP TABLE d1551_amounts")
+        .run()
+        .on(&db)
+        .await?;
     r
 }

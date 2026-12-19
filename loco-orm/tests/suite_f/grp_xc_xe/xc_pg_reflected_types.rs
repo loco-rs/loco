@@ -24,7 +24,7 @@ async fn domain_and_composite_columns_report_their_own_type_names() {
         "CREATE TABLE xc_rt (id bigserial PRIMARY KEY, price xc_custom_money, address xc_full_address, \
          obj_id oid, many xc_custom_money[])",
     ] {
-        raw::execute(s).run(&db).await.unwrap();
+        raw::execute(s).run().on(&db).await.unwrap();
     }
     let t = db.schema().table("xc_rt").await.unwrap().unwrap();
     let col = |n: &str| t.columns.iter().find(|c| c.name == n).unwrap().clone();
@@ -55,13 +55,19 @@ async fn domain_and_composite_columns_report_their_own_type_names() {
     // An array of a domain stays an array.
     assert!(col("many").array);
 
-    raw::execute("DROP TABLE xc_rt").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_rt")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     raw::execute("DROP DOMAIN xc_custom_money")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE xc_full_address")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

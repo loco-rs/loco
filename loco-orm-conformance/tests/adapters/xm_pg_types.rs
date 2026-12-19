@@ -24,11 +24,13 @@ pub struct PostgresqlDomain {
 
 async fn domain_setup(cx: &Cx) {
     raw::execute("CREATE DOMAIN custom_money AS numeric(8,2)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     raw::execute("CREATE TABLE postgresql_domains (id bigserial PRIMARY KEY, price custom_money)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -55,9 +57,10 @@ async fn adapters__postgresql__domain__test_domain_acts_like_basetype() {
     let cx = Cx::isolated(&[]).await;
     domain_setup(&cx).await;
     // `create price: ""`: a blank price casts to nil.
-    PostgresqlDomain::new().create(cx.db()).await.unwrap();
+    PostgresqlDomain::new().create().on(cx.db()).await.unwrap();
     let record = PostgresqlDomain::query()
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();
@@ -65,10 +68,11 @@ async fn adapters__postgresql__domain__test_domain_acts_like_basetype() {
     let record = record
         .change()
         .set(PostgresqlDomain::price, "34.15".parse::<Decimal>().unwrap())
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = record.reload(cx.db()).await.unwrap();
+    let record = record.reload().on(cx.db()).await.unwrap();
     check("L47", &record.price);
 }
 
@@ -82,11 +86,13 @@ pub struct Ltree {
 
 async fn ltree_setup(cx: &Cx) {
     raw::execute("CREATE EXTENSION IF NOT EXISTS ltree")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     raw::execute("CREATE TABLE ltrees (id bigserial PRIMARY KEY, path ltree)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -114,7 +120,8 @@ async fn adapters__postgresql__ltree__test_write() {
     ltree_setup(&cx).await;
     let saved = Ltree::new()
         .set(Ltree::path, LtreeValue::parse("1.2.3.4").unwrap())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await;
     // `assert ltree.save!`
     check("L38", &saved.is_ok());
@@ -128,10 +135,11 @@ async fn adapters__postgresql__ltree__test_select() {
     let cx = Cx::isolated(&[]).await;
     ltree_setup(&cx).await;
     raw::execute("INSERT INTO ltrees (path) VALUES ('1.2.3')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let ltree = Ltree::query().first(cx.db()).await.unwrap().unwrap();
+    let ltree = Ltree::query().first().on(cx.db()).await.unwrap().unwrap();
     check("L44", &ltree.path.map(|p| p.as_str().to_owned()));
 }
 
@@ -145,7 +153,8 @@ pub struct Tsvector {
 
 async fn tsvector_setup(cx: &Cx) {
     raw::execute("CREATE TABLE tsvectors (id bigserial PRIMARY KEY, text_vector tsvector)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -173,10 +182,16 @@ async fn adapters__postgresql__full_text__test_update_tsvector() {
     tsvector_setup(&cx).await;
     let made = Tsvector::new()
         .set(Tsvector::text_vector, TsvectorValue::new("'text' 'vector'"))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let first = Tsvector::query().first(cx.db()).await.unwrap().unwrap();
+    let first = Tsvector::query()
+        .first()
+        .on(cx.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L34", &first.text_vector.as_ref().map(|t| t.0.clone()));
     let _ = made;
     let first = first
@@ -185,10 +200,11 @@ async fn adapters__postgresql__full_text__test_update_tsvector() {
             Tsvector::text_vector,
             TsvectorValue::new("'new' 'text' 'vector'"),
         )
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let reloaded = first.reload(cx.db()).await;
+    let reloaded = first.reload().on(cx.db()).await;
     check_held("L38", &["assert"], reloaded.is_ok());
     check(
         "L39",

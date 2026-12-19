@@ -33,7 +33,7 @@ pub struct Mentor {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().includes(Developer::audit_logs).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::audit_logs).first().on(db).await?.unwrap();
     let _ = dev.mentor();
     Ok(())
 }

@@ -12,10 +12,11 @@ async fn relation__update_all__test_update_all_with_non_standard_table_name() {
     let n = WarehouseThing::filter(WarehouseThing::id.eq(Id::new(1)))
         .change()
         .set(WarehouseThing::value, 0)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L46", &n.map(|n| i64::try_from(n).unwrap()));
-    let thing = WarehouseThing::find(Id::new(1), &tx).await.unwrap();
+    let thing = WarehouseThing::find(Id::new(1)).on(&tx).await.unwrap();
     check("L47", &thing.value);
 }
 
@@ -24,7 +25,12 @@ async fn relation__update_all__test_update_all_with_blank_argument() {
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
     // `Comment.update_all({})`: an empty list of attributes to change.
-    let r = Comment::query().all_rows().change().update_all(&tx).await;
+    let r = Comment::query()
+        .all_rows()
+        .change()
+        .update_all()
+        .on(&tx)
+        .await;
     check_err("L51", &r);
 }
 
@@ -40,25 +46,31 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     };
     check(
         "L511",
-        &limited().size(&tx).await.map(|n| i64::try_from(n).unwrap()),
+        &limited()
+            .size()
+            .on(&tx)
+            .await
+            .map(|n| i64::try_from(n).unwrap()),
     );
     check(
         "L512",
         &limited()
             .limit(2)
-            .size(&tx)
+            .size()
+            .on(&tx)
             .await
             .map(|n| i64::try_from(n).unwrap()),
     );
     let n = limited()
         .change()
         .set(Post::body, "bulk update!")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L513", &n.map(|n| i64::try_from(n).unwrap()));
-    let welcome = Post::find(Id::new(1), &tx).await.unwrap();
+    let welcome = Post::find(Id::new(1)).on(&tx).await.unwrap();
     check("L514", &welcome.body);
-    let thinking = Post::find(Id::new(2), &tx).await.unwrap();
+    let thinking = Post::find(Id::new(2)).on(&tx).await.unwrap();
     check("L515", &thinking.body);
 }
 
@@ -76,15 +88,16 @@ fn david() -> Query<TouchDeveloper> {
 async fn relation__update_all__test_touch_all_with_given_time() {
     let cx = Cx::new(DEVELOPERS).await;
     let tx = cx.tx().await;
-    let _before = david().first(&tx).await.unwrap().unwrap();
+    let _before = david().first().on(&tx).await.unwrap().unwrap();
     // `Time.utc(2015, 2, 16, 4, 54, 0)`.
     let new_time = loco_orm::Timestamp::from_timestamp(1_424_062_440, 0).unwrap_or_default();
     david()
         .change()
-        .touch_all_columns(TouchDeveloper::legacy_created_at, Some(new_time), &tx)
+        .touch_all_columns(TouchDeveloper::legacy_created_at, Some(new_time))
+        .on(&tx)
         .await
         .unwrap();
-    let after = david().first(&tx).await.unwrap().unwrap();
+    let after = david().first().on(&tx).await.unwrap().unwrap();
     // `refute_equal previously, developer.created_at` records the new value.
     check("L317", &after.legacy_created_at);
     check("L318", &after.legacy_updated_at);
@@ -106,11 +119,11 @@ fn jamis() -> Query<TouchDeveloper> {
 async fn relation__update_all__test_touch_all_updates_records_timestamps() {
     let cx = Cx::at(DEVELOPERS, now()).await;
     let tx = cx.tx().await;
-    let david_before = david().first(&tx).await.unwrap().unwrap();
-    let jamis_before = jamis().first(&tx).await.unwrap().unwrap();
-    david().change().touch_all(None, &tx).await.unwrap();
-    let david_after = david().first(&tx).await.unwrap().unwrap();
-    let jamis_after = jamis().first(&tx).await.unwrap().unwrap();
+    let david_before = david().first().on(&tx).await.unwrap().unwrap();
+    let jamis_before = jamis().first().on(&tx).await.unwrap().unwrap();
+    david().change().touch_all(None).on(&tx).await.unwrap();
+    let david_after = david().first().on(&tx).await.unwrap().unwrap();
+    let jamis_after = jamis().first().on(&tx).await.unwrap().unwrap();
     check_instants(
         "L281",
         Instants::NotEqual,
@@ -129,13 +142,14 @@ async fn relation__update_all__test_touch_all_updates_records_timestamps() {
 async fn relation__update_all__test_touch_all_with_custom_timestamp() {
     let cx = Cx::at(DEVELOPERS, now()).await;
     let tx = cx.tx().await;
-    let before = david().first(&tx).await.unwrap().unwrap();
+    let before = david().first().on(&tx).await.unwrap().unwrap();
     david()
         .change()
-        .touch_all_columns(TouchDeveloper::legacy_created_at, None, &tx)
+        .touch_all_columns(TouchDeveloper::legacy_created_at, None)
+        .on(&tx)
         .await
         .unwrap();
-    let after = david().first(&tx).await.unwrap().unwrap();
+    let after = david().first().on(&tx).await.unwrap().unwrap();
     check_instants(
         "L292",
         Instants::NotEqual,
@@ -156,13 +170,14 @@ async fn relation__update_all__test_touch_all_with_custom_timestamp() {
 async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
     let cx = Cx::at(DEVELOPERS, now()).await;
     let tx = cx.tx().await;
-    let before = david().first(&tx).await.unwrap().unwrap();
+    let before = david().first().on(&tx).await.unwrap().unwrap();
     david()
         .change()
-        .touch_all_columns(TouchDeveloper::legacy_updated_at, None, &tx)
+        .touch_all_columns(TouchDeveloper::legacy_updated_at, None)
+        .on(&tx)
         .await
         .unwrap();
-    let after = david().first(&tx).await.unwrap().unwrap();
+    let after = david().first().on(&tx).await.unwrap().unwrap();
     check_instants(
         "L305",
         Instants::Equal,

@@ -33,7 +33,8 @@ async fn pg_type(db: &Db) -> String {
          WHERE table_schema = current_schema() AND table_name = 'strings' \
            AND column_name = 'somedate'",
     )
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap();
     t
@@ -109,7 +110,8 @@ async fn string_to_timestamp_keeps_the_values() {
             .await
             .unwrap();
         raw::execute("INSERT INTO strings (somedate) VALUES ('2026-03-01 12:00:00+00')")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         Migrator::new(&db, two(F(base), F(op))).up().await.unwrap();
@@ -119,13 +121,15 @@ async fn string_to_timestamp_keeps_the_values() {
                 "SELECT count(*) FROM strings \
                  WHERE somedate = '2026-03-01 12:00:00+00'::timestamptz",
             )
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap();
             assert_eq!(n, 1);
         } else {
             let (n,): (i64,) = raw::query("SELECT count(*) FROM strings")
-                .one(&db)
+                .one()
+                .on(&db)
                 .await
                 .unwrap();
             assert_eq!(n, 1, "the rebuild keeps the row");
@@ -178,7 +182,8 @@ async fn pg_default(db: &Db, table: &str, column: &str) -> Option<String> {
     )
     .bind(table.to_owned())
     .bind(column.to_owned())
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap();
     d
@@ -258,7 +263,8 @@ async fn array_columns_take_array_defaults_and_cannot_be_cast_blindly() {
         Some("'{}'::text[]")
     );
     raw::execute("INSERT INTO pg_arrays (a_string) VALUES ('x')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     // A `varchar` column does not cast to `varchar[]` without a `USING`.

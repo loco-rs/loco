@@ -28,7 +28,7 @@ pub struct Item {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     assert_eq!(Tag::LABELS, ["red", "blue", "plain"]);
     assert_eq!(Tag::from_label("red"), Some(Tag::Red));
@@ -40,16 +40,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Item::new()
         .set(Item::name, "a")
         .set(Item::tag, Tag::Red)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Item::new()
         .set(Item::name, "b")
         .set(Item::tag, Tag::Blue)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let stored: Vec<(String, Option<String>)> =
         raw::query("SELECT name, tag FROM xi_enum_tags ORDER BY id")
-            .all(db)
+            .all()
+            .on(db)
             .await?;
     assert_eq!(
         stored,
@@ -60,17 +63,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let red = Item::filter(Item::tag.eq(Tag::Red))
         .select(Item::name)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(red, ["a"]);
     Item::filter(Item::tag.eq(Tag::Red))
         .change()
         .set(Item::tag, Tag::Blue)
-        .update_all(db)
+        .update_all()
+        .on(db)
         .await?;
-    let blues = Item::filter(Item::tag.eq(Tag::Blue)).count(db).await?;
+    let blues = Item::filter(Item::tag.eq(Tag::Blue)).count().on(db).await?;
     assert_eq!(blues, 2);
-    let read = Item::query().order(Item::id).first(db).await?.unwrap();
+    let read = Item::query().order(Item::id).first().on(db).await?.unwrap();
     assert_eq!(read.tag.map(|t| t.label()), Some("blue"));
     Ok(())
 }
@@ -96,6 +101,9 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE xi_enum_tags").run(&db).await?;
+    raw::execute("DROP TABLE xi_enum_tags")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

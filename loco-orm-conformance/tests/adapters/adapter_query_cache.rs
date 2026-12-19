@@ -17,12 +17,13 @@ async fn adapter__test_create_with_query_cache() {
     let tx = cx.tx().await;
     // `@connection.enable_query_cache!`
     let cache = Cached::new(&tx);
-    let _count = Post::query().count(&cache).await.unwrap_or(-1);
+    let _count = Post::query().count().on(&cache).await.unwrap_or(-1);
     raw::execute("INSERT INTO posts(title, body) VALUES ('', '')")
-        .run(&cache)
+        .run()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `assert_equal count + 1, Post.count`: the second count is a fresh read, not the cached one.
-    let after = Post::query().count(&cache).await.unwrap_or(-1);
+    let after = Post::query().count().on(&cache).await.unwrap_or(-1);
     check("L460", &after);
 }

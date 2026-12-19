@@ -100,7 +100,7 @@ async fn fixtures__test_yaml_file_with_invalid_column() {
     let fx = Fixtures::new()
         .table_file::<Parrot>(file("naked/yml/parrots.yml"))
         .unwrap();
-    let loaded = fx.load(&tx).await;
+    let loaded = fx.load().on(&tx).await;
     check_err("L558", &loaded);
     let message = match loaded {
         Err(loco_orm::Error::Configuration(m)) => m,
@@ -119,8 +119,8 @@ async fn fixtures__test_yaml_file_with_symbol_columns() {
     let fx = Fixtures::new()
         .table_file::<Tree>(file("naked/yml/trees.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    check("L568", &Tree::find(Id::new(1), &tx).await.unwrap());
+    fx.load().on(&tx).await.unwrap();
+    check("L568", &Tree::find(Id::new(1)).on(&tx).await.unwrap());
 }
 
 #[tokio::test]

@@ -156,35 +156,41 @@ fn unscoped_keeps_the_type_condition() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Ok(())
 }
 
 /// `Dog.create`, `Cat.create`, `Animal.create`: the subtype writes its own `kind`.
 async fn guide_sti(db: &Db) -> Result<()> {
-    let rex = Dog::new().set(Dog::name, "Rex").create(db).await?;
-    let bit = Puppy::new().set(Puppy::name, "Bit").create(db).await?;
-    let tom = Cat::new().set(Cat::name, "Tom").create(db).await?;
-    let thing = Animal::new().set(Animal::name, "Thing").create(db).await?;
+    let rex = Dog::new().set(Dog::name, "Rex").create().on(db).await?;
+    let bit = Puppy::new().set(Puppy::name, "Bit").create().on(db).await?;
+    let tom = Cat::new().set(Cat::name, "Tom").create().on(db).await?;
+    let thing = Animal::new()
+        .set(Animal::name, "Thing")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(rex.kind, Kind::Dog);
     assert_eq!(bit.kind, Kind::Puppy);
     assert_eq!(tom.kind, Kind::Cat);
     assert_eq!(thing.kind, None);
 
     // A subtype counts its descendants; the base counts everything.
-    assert_eq!(Animal::query().count(db).await?, 4);
-    assert_eq!(Dog::query().count(db).await?, 2);
-    assert_eq!(Puppy::query().count(db).await?, 1);
-    assert_eq!(Cat::query().count(db).await?, 1);
+    assert_eq!(Animal::query().count().on(db).await?, 4);
+    assert_eq!(Dog::query().count().on(db).await?, 2);
+    assert_eq!(Puppy::query().count().on(db).await?, 1);
+    assert_eq!(Cat::query().count().on(db).await?, 1);
     // `Cat.find(dog_id)` is `RecordNotFound`.
     assert!(matches!(
-        Cat::find(Id::new(rex.id.into_inner()), db).await,
+        Cat::find(Id::new(rex.id.into_inner())).on(db).await,
         Err(Error::NotFound { .. })
     ));
 
     // The family answers what each base row is.
-    let all = AnyAnimal::all(Animal::query().order(Animal::id.asc()), db).await?;
+    let all = AnyAnimal::all(Animal::query().order(Animal::id.asc()))
+        .on(db)
+        .await?;
     let kinds: Vec<Option<Kind>> = all.iter().map(AnyAnimal::kind).collect();
     assert_eq!(
         kinds,
@@ -192,7 +198,9 @@ async fn guide_sti(db: &Db) -> Result<()> {
     );
     assert!(matches!(&all[1], AnyAnimal::Puppy(p) if p.name == "Bit"));
     assert!(matches!(
-        AnyAnimal::find(Id::<Animal>::new(tom.id.into_inner()), db).await?,
+        AnyAnimal::find(Id::<Animal>::new(tom.id.into_inner()))
+            .on(db)
+            .await?,
         AnyAnimal::Cat(_)
     ));
 
@@ -209,11 +217,12 @@ async fn guide_sti(db: &Db) -> Result<()> {
     let renamed = Cat::query()
         .change()
         .set(Cat::name, "Felix")
-        .update_all(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(renamed, 1);
-    assert_eq!(Dog::query().delete_all(db).await?, 2);
-    assert_eq!(Animal::query().count(db).await?, 2);
+    assert_eq!(Dog::query().delete_all().on(db).await?, 2);
+    assert_eq!(Animal::query().count().on(db).await?, 2);
     Ok(())
 }
 
@@ -222,29 +231,31 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_sti(db).await?;
 
     // An association to a subtype is read through its condition.
-    let ann = Owner::new().set(Owner::name, "Ann").create(db).await?;
+    let ann = Owner::new().set(Owner::name, "Ann").create().on(db).await?;
     let rex = Dog::new()
         .set(Dog::name, "Rex")
         .set(Dog::owner_id, ann.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    Cat::new().set(Cat::name, "Tom").create(db).await?;
-    let dogs = ann.related(Owner::dogs).all(db).await?;
+    Cat::new().set(Cat::name, "Tom").create().on(db).await?;
+    let dogs = ann.related(Owner::dogs).all().on(db).await?;
     assert_eq!(dogs.len(), 1);
     assert_eq!(dogs[0].id, rex.id);
-    let owner = rex.related(Dog::owner).sole(db).await?;
+    let owner = rex.related(Dog::owner).sole().on(db).await?;
     assert_eq!(owner.id, ann.id);
 
     // A discriminator outside the closed set is `Error::Decode`, never a panic.
     raw::execute("INSERT INTO t2_animals (kind, name) VALUES ('Dragon', 'Smaug')")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert!(matches!(
-        AnyAnimal::all(Animal::query(), db).await,
+        AnyAnimal::all(Animal::query()).on(db).await,
         Err(Error::Decode { .. })
     ));
     // The subtypes never select it.
-    assert_eq!(Dog::query().count(db).await?, 1);
+    assert_eq!(Dog::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -263,7 +274,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE t2_animals", "DROP TABLE t2_owners"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

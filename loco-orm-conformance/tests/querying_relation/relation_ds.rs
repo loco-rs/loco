@@ -16,9 +16,17 @@ const JOIN_FIXTURES: &[&str] = &["developers", "projects", "developers_projects"
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let count = DeveloperFilteredOnJoins::query().count(&tx).await.unwrap();
+    let count = DeveloperFilteredOnJoins::query()
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L274", &count);
-    let first = DeveloperFilteredOnJoins::query().first(&tx).await.unwrap();
+    let first = DeveloperFilteredOnJoins::query()
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L275", &first.map(StarSelect));
 }
 
@@ -29,12 +37,13 @@ async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joi
     DeveloperFilteredOnJoins::query()
         .change()
         .set(DeveloperFilteredOnJoins::salary, Some(65000))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let david = Developer::find(Id::new(1), &tx).await.unwrap();
+    let david = Developer::find(Id::new(1)).on(&tx).await.unwrap();
     check("L280", &david.salary);
-    let jamis = Developer::find(Id::new(2), &tx).await.unwrap();
+    let jamis = Developer::find(Id::new(2)).on(&tx).await.unwrap();
     check("L283", &jamis.salary);
 }
 
@@ -42,17 +51,27 @@ async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joi
 async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joins() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
-    check("L287", &Relation("DeveloperFilteredOnJoins", before));
-    DeveloperFilteredOnJoins::query()
-        .delete_all(&tx)
+    let before = DeveloperFilteredOnJoins::query()
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
+    check("L287", &Relation("DeveloperFilteredOnJoins", before));
+    DeveloperFilteredOnJoins::query()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let after = DeveloperFilteredOnJoins::query()
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L291", &Relation("DeveloperFilteredOnJoins", after));
     let others = RDeveloper::query()
         .order(RDeveloper::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -66,14 +85,15 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.create_with(projects_attributes: [{ name: "p1" }]).scoping { Developer.create!(name: "Aaron") }`.
-    let before = CwProject::query().count(&tx).await.unwrap();
+    let before = CwProject::query().count().on(&tx).await.unwrap();
     let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
     CwDeveloper::query()
         .create_with_nested(CwDeveloper::projects, params)
-        .create(CwDeveloper::new().set(CwDeveloper::name, "Aaron"), &tx)
+        .create(CwDeveloper::new().set(CwDeveloper::name, "Aaron"))
+        .on(&tx)
         .await
         .unwrap();
-    let after = CwProject::query().count(&tx).await.unwrap();
+    let after = CwProject::query().count().on(&tx).await.unwrap();
     check("L558/1:assert_equal", &(after - before));
 }
 
@@ -93,7 +113,7 @@ async fn null_relation__test_none_chainable_to_existing_scope_extension_method()
     let (answer, sql) = capture(async {
         let none = DsTopic::query().none();
         let answer = none.anonymous_one();
-        none.all(&tx).await.map(|rows| (answer, rows.len()))
+        none.all().on(&tx).await.map(|rows| (answer, rows.len()))
     })
     .await;
     let (answer, rows) = answer.unwrap();

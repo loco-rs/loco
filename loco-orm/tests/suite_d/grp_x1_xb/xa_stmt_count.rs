@@ -49,7 +49,8 @@ fn data(seen: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
 async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
     for db in common::dbs("xa_stmt_counts").await {
         raw::execute("DROP TABLE IF EXISTS xa_counts")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -60,20 +61,23 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
         raw::execute(&format!(
             "CREATE TABLE xa_counts ({id}, code varchar(10) NOT NULL UNIQUE, hits integer NOT NULL)"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         for (code, hits) in [("a", 1), ("b", 2), ("c", 3)] {
             Count::new()
                 .set(Count::code, code)
                 .set(Count::hits, hits)
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }
         let seen = watch(&db);
         let rows = Count::filter(Count::code.in_list(["a", "c"]))
-            .all(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows.len(), 2);
@@ -83,7 +87,8 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
         Count::upsert(Count::new().set(Count::code, "a").set(Count::hits, 10))
             .on_conflict(Count::code)
             .update_all_columns()
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let first = data(&seen);
@@ -96,7 +101,8 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
         Count::upsert(Count::new().set(Count::code, "b").set(Count::hits, 20))
             .on_conflict(Count::code)
             .update_all_columns()
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let after: Vec<String> = seen.lock().unwrap()[before..].to_vec();

@@ -85,7 +85,8 @@ async fn post(db: &Db, title: &str, views: i64, published: bool) -> Post {
         .set(Post::title, title)
         .set(Post::views, views)
         .set(Post::published_at, published.then(loco_rs::clock::now))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .expect("create post")
 }
@@ -100,10 +101,16 @@ async fn find_by_and_required() {
     let db = sqlite().await;
     post(&db, "hello", 1, true).await;
 
-    let found = Post::find_by(Post::title.eq("hello"), &db).await.unwrap();
+    let found = Post::find_by(Post::title.eq("hello"))
+        .on(&db)
+        .await
+        .unwrap();
     assert!(found.is_some());
 
-    let missing = Post::find_by(Post::title.eq("nope"), &db).await.required();
+    let missing = Post::find_by(Post::title.eq("nope"))
+        .on(&db)
+        .await
+        .required();
     assert!(matches!(missing, Err(orm::Error::NotFound { .. })));
 }
 
@@ -121,7 +128,8 @@ async fn chained_conditions() {
         .filter(Post::views.gt(10))
         .filter(Post::published_at.is_not_null())
         .order(Post::id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     // `contains` is case-sensitive: "LOCO loud" does not match.
@@ -129,7 +137,8 @@ async fn chained_conditions() {
 
     let any = Post::filter(Cond::any_of([Post::views.eq(5), Post::views.eq(50)]))
         .order(Post::id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&any), ["loco quiet", "LOCO loud"]);
@@ -138,7 +147,8 @@ async fn chained_conditions() {
         Post::views.eq(20),
         Post::published_at.is_null(),
     ]))
-    .all(&db)
+    .all()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(titles(&all), ["loco draft"]);
@@ -154,14 +164,16 @@ async fn case_insensitive_search_on_user_input() {
     let term = "100%";
     let pattern = format!("%{}%", orm::sanitize_like(term, '!'));
     let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape('!')))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     // The `%` in the input is literal, so "1000 Rust tips" does not match.
     assert_eq!(titles(&found), ["100% Rust"]);
 
     let found = Post::filter(Post::title.ilike("%rust%"))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(found.len(), 2);
@@ -188,7 +200,8 @@ async fn optional_filters() {
                 .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
                 .filter(params.min_views.map(|v| Post::views.ge(v)))
                 .order(Post::id)
-                .all(&db)
+                .all()
+                .on(&db)
                 .await
                 .unwrap()
         }
@@ -211,7 +224,8 @@ async fn optional_filters() {
     // errors.md §2: `None::<Cond<Post>>` adds no condition at all.
     let everything = Post::query()
         .filter(None::<Cond<Post>>)
-        .count(&db)
+        .count()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(everything, 3);
@@ -225,14 +239,18 @@ async fn none_filter_does_not_make_a_bulk_write_filtered() {
 
     let err = Post::query()
         .filter(None::<Cond<Post>>)
-        .delete_all(&db)
+        .delete_all()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(
         err.to_string().contains("all_rows"),
         "unexpected error: {err}"
     );
-    assert_eq!(Post::query().all_rows().delete_all(&db).await.unwrap(), 1);
+    assert_eq!(
+        Post::query().all_rows().delete_all().on(&db).await.unwrap(),
+        1
+    );
 }
 
 /// query-data.md §4 and §5: half-open ranges, `between`, `order` with `.desc()`.
@@ -245,7 +263,8 @@ async fn ranges_and_ordering() {
 
     let half_open = Post::filter(Post::views.ge(5) & Post::views.lt(15))
         .order(Post::id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&half_open), ["b", "c"]);
@@ -253,7 +272,8 @@ async fn ranges_and_ordering() {
     let between = Post::filter(Post::views.between(5, 15))
         .order(Post::views.desc())
         .order(Post::id.desc())
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&between), ["d", "c", "b"]);
@@ -269,7 +289,8 @@ async fn paginate() {
 
     let page = Post::query()
         .order(Post::id)
-        .paginate(2, 2, &db)
+        .paginate(2, 2)
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&page.items), ["p2", "p3"]);
@@ -277,7 +298,8 @@ async fn paginate() {
 
     let first = Post::query()
         .order(Post::id)
-        .paginate(0, 2, &db)
+        .paginate(0, 2)
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.page, 1);
@@ -298,13 +320,15 @@ async fn raw_sql(db: &Db, dialect_placeholders: (&str, &str)) {
     ))
     .bind(7_i64)
     .bind("raw")
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert_eq!(affected, 1);
 
     let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, views FROM doc_posts")
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(rows, [("raw".to_string(), 7)]);
@@ -313,7 +337,8 @@ async fn raw_sql(db: &Db, dialect_placeholders: (&str, &str)) {
         .portable()
         .bind(8_i64)
         .bind("raw")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(affected, 1);
@@ -321,7 +346,8 @@ async fn raw_sql(db: &Db, dialect_placeholders: (&str, &str)) {
         orm::raw::query("SELECT title, views FROM doc_posts WHERE views = ?")
             .portable()
             .bind(8_i64)
-            .first(db)
+            .first()
+            .on(db)
             .await
             .unwrap();
     assert_eq!(first, Some(("raw".to_string(), 8)));
@@ -342,7 +368,8 @@ async fn raw_sql_on_postgres() {
     let name = format!("docs_samples_{}", std::process::id());
     let admin = Db::connect(&base).await.expect("admin connection");
     orm::raw::execute(&format!("CREATE DATABASE {name}"))
-        .run(&admin)
+        .run()
+        .on(&admin)
         .await
         .unwrap();
     let url = format!("{}/{name}", base.rsplit_once('/').unwrap().0);
@@ -352,7 +379,8 @@ async fn raw_sql_on_postgres() {
         db.close().await;
     }
     orm::raw::execute(&format!("DROP DATABASE {name}"))
-        .run(&admin)
+        .run()
+        .on(&admin)
         .await
         .unwrap();
 }
@@ -367,11 +395,13 @@ async fn bulk_update() {
     let updated = Post::filter(Post::published_at.is_null())
         .change()
         .set(Post::views, 99)
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(updated, 1);
-    let b = Post::find_by(Post::title.eq("b"), &db)
+    let b = Post::find_by(Post::title.eq("b"))
+        .on(&db)
         .await
         .required()
         .unwrap();
@@ -389,12 +419,14 @@ async fn multi_tenancy() {
     let db = sqlite().await;
     let ours = Tenant::new()
         .set(Tenant::name, "ours")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let theirs = Tenant::new()
         .set(Tenant::name, "theirs")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let tenant_id = ours.id;
@@ -405,14 +437,16 @@ async fn multi_tenancy() {
     };
     let document = Document::query()
         .in_tenant(tenant_id)
-        .create(Document::new().set(Document::title, params.title), &db)
+        .create(Document::new().set(Document::title, params.title))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(document.tenant_id, ours.id);
 
     let other = Document::query()
         .in_tenant(theirs.id)
-        .create(Document::new().set(Document::title, "secret"), &db)
+        .create(Document::new().set(Document::title, "secret"))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(other.tenant_id, theirs.id);
@@ -420,7 +454,8 @@ async fn multi_tenancy() {
     // §4: reads see only the tenant's rows.
     let documents = Document::query()
         .in_tenant(tenant_id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(documents.len(), 1);
@@ -428,7 +463,8 @@ async fn multi_tenancy() {
     let document_id = document.id.into_inner();
     let found = Document::query()
         .in_tenant(tenant_id)
-        .find(Id::new(document_id), &db)
+        .find(Id::new(document_id))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(found.title, "plan");
@@ -436,7 +472,8 @@ async fn multi_tenancy() {
     // Another tenant's id behaves like a missing row.
     let cross = Document::query()
         .in_tenant(tenant_id)
-        .find(other.id, &db)
+        .find(other.id)
+        .on(&db)
         .await;
     assert!(matches!(cross, Err(orm::Error::NotFound { .. })));
 
@@ -448,7 +485,8 @@ async fn multi_tenancy() {
         .in_tenant(tenant_id)
         .change()
         .set(Document::title, params.title)
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(updated, 1);
@@ -457,18 +495,20 @@ async fn multi_tenancy() {
         .in_tenant(tenant_id)
         .change()
         .set(Document::title, "hijacked")
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(cross_update, 0);
 
     let deleted = Document::filter(Document::id.eq(Id::new(document_id)))
         .in_tenant(tenant_id)
-        .delete_all(&db)
+        .delete_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(deleted, 1);
 
-    let untouched = Document::find(other.id, &db).await.unwrap();
+    let untouched = Document::find(other.id).on(&db).await.unwrap();
     assert_eq!(untouched.title, "secret");
 }

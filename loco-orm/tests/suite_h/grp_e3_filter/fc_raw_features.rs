@@ -33,7 +33,11 @@ async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
             "?".to_owned()
         }
     };
-    let firm = Firm::new().set(Firm::name, "RailsCore").create(db).await?;
+    let firm = Firm::new()
+        .set(Firm::name, "RailsCore")
+        .create()
+        .on(db)
+        .await?;
     for limit in [50_i32, 55] {
         raw::execute(&format!(
             "INSERT INTO fcr_accounts (firm_id, credit_limit) VALUES ({}, {})",
@@ -42,7 +46,8 @@ async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
         ))
         .bind(firm.id)
         .bind(limit)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     }
 
@@ -55,7 +60,8 @@ async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
     );
     let row = raw::query::<WithValues<Firm, (f64,)>>(&sql)
         .bind(firm.id)
-        .one(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(row.model, firm);
     assert_eq!(row.values.0, 52.5);
@@ -67,7 +73,8 @@ async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
     );
     let row = raw::query::<WithValues<Firm, (i64, Option<String>)>>(&sql)
         .bind(firm.id)
-        .one(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(row.model, firm);
     assert_eq!(row.values, (7, None));
@@ -78,7 +85,7 @@ async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for ddl in SQLITE_DDL {
-        raw::execute(ddl).run(&db).await?;
+        raw::execute(ddl).run().on(&db).await?;
     }
     guide_with_values(&db, false).await
 }
@@ -91,10 +98,13 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for ddl in POSTGRES_DDL {
-        raw::execute(ddl).run(&db).await?;
+        raw::execute(ddl).run().on(&db).await?;
     }
     guide_with_values(&db, true).await?;
-    raw::execute("DROP TABLE fcr_accounts").run(&db).await?;
-    raw::execute("DROP TABLE fcr_firms").run(&db).await?;
+    raw::execute("DROP TABLE fcr_accounts")
+        .run()
+        .on(&db)
+        .await?;
+    raw::execute("DROP TABLE fcr_firms").run().on(&db).await?;
     Ok(())
 }

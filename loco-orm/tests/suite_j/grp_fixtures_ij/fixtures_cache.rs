@@ -15,7 +15,8 @@ pub struct User {
 
 async fn names(db: &Db) -> Result<Vec<String>> {
     let mut v: Vec<String> = User::query()
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|u| u.name)
@@ -30,25 +31,28 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         _ => "bigint PRIMARY KEY",
     };
     raw::execute("DROP TABLE IF EXISTS fxk_users")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     raw::execute(&format!(
         "CREATE TABLE fxk_users (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
 
     let cache = FixtureCache::new();
     let one = Fixtures::new().table::<User>("a:\n  name: A\n")?;
 
     // First load writes; the second is skipped even though the data was changed meanwhile.
-    assert_eq!(cache.load(&one, db).await?, Some(1));
+    assert_eq!(cache.load(&one).on(db).await?, Some(1));
     assert!(cache.loaded(&one));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(
-        cache.load(&one, db).await?,
+        cache.load(&one).on(db).await?,
         None,
         "unchanged set is skipped"
     );
@@ -57,21 +61,22 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     // A changed set loads again, replacing the old rows.
     let two = Fixtures::new().table::<User>("a:\n  name: A\nb:\n  name: B\n")?;
     assert_ne!(one.fingerprint(), two.fingerprint());
-    assert_eq!(cache.load(&two, db).await?, Some(2));
+    assert_eq!(cache.load(&two).on(db).await?, Some(2));
     assert_eq!(names(db).await?, ["A", "B"]);
 
     // Invalidation forces a reload of the same set.
     cache.invalidate();
     assert!(!cache.loaded(&two));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    assert_eq!(cache.load(&two, db).await?, Some(2));
+    assert_eq!(cache.load(&two).on(db).await?, Some(2));
     assert_eq!(names(db).await?, ["A", "B"]);
 
     // A clone shares the cache.
     let shared = cache.clone();
-    assert_eq!(shared.load(&two, db).await?, None);
+    assert_eq!(shared.load(&two).on(db).await?, None);
     Ok(())
 }
 

@@ -46,43 +46,48 @@ pub struct Receipt {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     let m = Message::new()
         .set(Message::subject, "m")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let c = Comment::new()
         .set(Comment::body, "c")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let keep = Message::new()
         .set(Message::subject, "keep")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let rm = Receipt::new()
         .set(Receipt::entryable, m.id)
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let rc = Receipt::new()
         .set(Receipt::entryable, c.id)
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     LOG.lock().unwrap().clear();
-    rm.destroy(db).await.unwrap();
+    rm.destroy().on(db).await.unwrap();
     assert_eq!(
         std::mem::take(&mut *LOG.lock().unwrap()),
         ["message m by_association=false"]
     );
-    assert_eq!(Message::query().count(db).await.unwrap(), 1);
-    rc.destroy(db).await.unwrap();
-    assert_eq!(Comment::query().count(db).await.unwrap(), 0);
-    assert_eq!(Message::find(keep.id, db).await.unwrap().subject, "keep");
+    assert_eq!(Message::query().count().on(db).await.unwrap(), 1);
+    rc.destroy().on(db).await.unwrap();
+    assert_eq!(Comment::query().count().on(db).await.unwrap(), 0);
+    assert_eq!(Message::find(keep.id).on(db).await.unwrap().subject, "keep");
 }
 
 #[tokio::test]
@@ -119,7 +124,8 @@ async fn postgres_morph_dependent() {
     )
     .await;
     raw::execute("DROP TABLE xc_md_messages, xc_md_comments, xc_md_receipts")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

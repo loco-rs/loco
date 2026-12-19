@@ -47,7 +47,8 @@ async fn first_row(m: &Mig, columns: &[&str]) -> Value {
         columns.join(", ")
     );
     let rs = raw::select_all(&sql)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("query: {e}"));
     let row = rs.rows().first().expect("no `times` column");

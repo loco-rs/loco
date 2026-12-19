@@ -47,8 +47,8 @@ async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment
         "L40",
         &foo.attribute(ViFooP0P6::updated_at).map(|t| t.nanosecond()),
     );
-    let saved = foo.create(m.db()).await.expect("ok");
-    let foo = ViFooP0P6::find(saved.id, m.db()).await.expect("ok");
+    let saved = foo.create().on(m.db()).await.expect("ok");
+    let foo = ViFooP0P6::find(saved.id).on(m.db()).await.expect("ok");
     check("L45", &foo.created_at.map(|t| t.nanosecond()));
     check("L46", &foo.updated_at.map(|t| t.nanosecond()));
 }
@@ -70,8 +70,11 @@ async fn date_time_precision__test_no_datetime_precision_isnt_truncated_on_assig
         &foo.attribute(ViFooNoPrecision::updated_at)
             .map(|t| t.nanosecond()),
     );
-    let saved = foo.create(m.db()).await.expect("ok");
-    let foo = ViFooNoPrecision::find(saved.id, m.db()).await.expect("ok");
+    let saved = foo.create().on(m.db()).await.expect("ok");
+    let foo = ViFooNoPrecision::find(saved.id)
+        .on(m.db())
+        .await
+        .expect("ok");
     check("L64", &foo.created_at.map(|t| t.nanosecond()));
     check("L65", &foo.updated_at.map(|t| t.nanosecond()));
 }
@@ -90,11 +93,13 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
     ViFooP0P4::new()
         .set(ViFooP0P4::created_at, date)
         .set(ViFooP0P4::updated_at, date)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .expect("ok");
     let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .expect("ok");
     let record = |foo: &ViFooP0P4| {
@@ -109,7 +114,8 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
     check(
         "L103",
         &ViFooP0P4::filter(ViFooP0P4::updated_at.eq(date))
-            .count(m.db())
+            .count()
+            .on(m.db())
             .await
             .unwrap(),
     );
@@ -159,11 +165,13 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     ViFooTz::new()
         .set(ViFooTz::created_at, date)
         .set(ViFooTz::updated_at, date)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .expect("ok");
     let found = ViFooTz::filter(ViFooTz::created_at.eq(date))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .expect("ok");
     let stamp = |t: Option<chrono::DateTime<chrono::Utc>>| {
@@ -180,7 +188,8 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     check(
         "L143",
         &ViFooTz::filter(ViFooTz::updated_at.eq(date))
-            .count(m.db())
+            .count()
+            .on(m.db())
             .await
             .unwrap(),
     );
@@ -309,7 +318,8 @@ async fn date_time_precision__test_writing_a_blank_attribute() {
     // `Foo.create!(happened_at: nil)` and `happened_at: ""`: a blank string casts to nil.
     let nil = XnFoo::new()
         .set(XnFoo::happened_at, None)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check("L180", &nil.happened_at);
@@ -318,7 +328,8 @@ async fn date_time_precision__test_writing_a_blank_attribute() {
             XnFoo::happened_at,
             cast::datetime("").map(|t| t.naive_utc()),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check("L181", &blank.happened_at);
@@ -332,7 +343,8 @@ async fn date_time_precision__test_writing_a_date_attribute() {
     let date = NaiveDate::from_ymd_opt(2001, 2, 3).unwrap();
     let made = XnFoo::new()
         .set(XnFoo::happened_at, date.and_hms_opt(0, 0, 0).unwrap())
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check("L190", &made.happened_at.map(|t| t.date().to_string()));
@@ -364,13 +376,15 @@ async fn date_time_precision__test_writing_a_blank_attribute_timestamptz() {
     };
     let nil = XnFooTz::new()
         .set(XnFooTz::happened_at, None)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check("L200", &nil.happened_at);
     let blank = XnFooTz::new()
         .set(XnFooTz::happened_at, cast::datetime(""))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check("L201", &blank.happened_at);
@@ -388,7 +402,8 @@ async fn date_time_precision__test_writing_a_date_attribute_timestamptz() {
             XnFooTz::happened_at,
             date.and_hms_opt(0, 0, 0).unwrap().and_utc(),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check(
@@ -442,18 +457,21 @@ async fn zone_aware_precision(keys: [&str; 7], timestamptz: bool) {
         ZoneFoo::new()
             .set(ZoneFoo::created_at, given(date))
             .set(ZoneFoo::updated_at, given(date))
-            .create(m.db())
+            .create()
+            .on(m.db())
             .await
             .expect("ok");
         let found = ZoneFoo::filter(ZoneFoo::created_at.eq(given(date)))
-            .first(m.db())
+            .first()
+            .on(m.db())
             .await
             .expect("ok");
         check_passes(keys[0], found.is_some());
         check(
             keys[1],
             &ZoneFoo::filter(ZoneFoo::updated_at.eq(given(date)))
-                .count(m.db())
+                .count()
+                .on(m.db())
                 .await
                 .unwrap(),
         );

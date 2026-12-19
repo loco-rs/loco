@@ -86,21 +86,22 @@ fn params(json: &str) -> Vec<NbItemParams> {
 
 async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     take_log();
-    let owner = NbOwner::new().create(db).await?;
+    let owner = NbOwner::new().create().on(db).await?;
 
     // New entries: before_add then after_add, entry by entry, in the order given.
     Graph::of(&owner)
         .nested(NbOwner::items, params(r#"[{"name": "a"}, {"name": "b"}]"#))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(take_log(), ["before a", "after a", "before b", "after b"]);
-    assert_eq!(NbItem::query().count(db).await?, 2);
+    assert_eq!(NbItem::query().count().on(db).await?, 2);
 
     // An update and a destroy entry fire neither callback.
-    let items = NbItem::query().order(NbItem::id).all(db).await?;
+    let items = NbItem::query().order(NbItem::id).all().on(db).await?;
     let json = format!(
         r#"[{{"id": {}, "name": "renamed"}}, {{"id": {}, "_destroy": true}}]"#,
         items[0].id.get(),
@@ -108,10 +109,11 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     Graph::of(&owner)
         .nested(NbOwner::items, params(&json))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(take_log(), Vec::<String>::new());
-    assert_eq!(NbItem::query().count(db).await?, 1);
+    assert_eq!(NbItem::query().count().on(db).await?, 1);
 
     // An Err from before_add aborts the save: the entry before the veto is rolled back too.
     let err = Graph::of(&owner)
@@ -119,20 +121,22 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
             NbOwner::items,
             params(r#"[{"name": "c"}, {"name": "veto"}]"#),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(err.is_err());
     assert_eq!(take_log(), ["before c", "after c", "before veto"]);
-    assert_eq!(NbItem::query().count(db).await?, 1);
+    assert_eq!(NbItem::query().count().on(db).await?, 1);
 
     // So does an Err from after_add.
     let err = Graph::of(&owner)
         .nested(NbOwner::items, params(r#"[{"name": "late"}]"#))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(err.is_err());
     assert_eq!(take_log(), ["before late", "after late"]);
-    assert_eq!(NbItem::query().count(db).await?, 1);
+    assert_eq!(NbItem::query().count().on(db).await?, 1);
     Ok(())
 }
 

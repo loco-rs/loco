@@ -180,7 +180,7 @@ async fn statements(
 
 async fn setup(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Ok(())
 }
@@ -189,7 +189,8 @@ async fn add_tag(db: &impl Writes<Tag>, name: &str, qty: i64) -> Result<Tag> {
     Tag::new()
         .set(Tag::name, name)
         .set(Tag::qty, qty)
-        .create(db)
+        .create()
+        .on(db)
         .await
 }
 
@@ -220,7 +221,11 @@ async fn guide_transaction(db: &Db) -> Result<()> {
         .await;
     assert!(matches!(outcome, Err(AppError::Deliberate)));
     assert_eq!(
-        Tag::query().filter(Tag::name.eq("lost")).count(db).await?,
+        Tag::query()
+            .filter(Tag::name.eq("lost"))
+            .count()
+            .on(db)
+            .await?,
         0
     );
     // Without an error type of your own the block fails with `loco_orm::Error`.
@@ -240,7 +245,7 @@ async fn guide_transaction(db: &Db) -> Result<()> {
 
 async fn transaction_with_app_error(db: &Db) -> Result<()> {
     guide_transaction(db).await?;
-    assert_eq!(Tag::query().count(db).await?, 2);
+    assert_eq!(Tag::query().count().on(db).await?, 2);
     Ok(())
 }
 
@@ -262,7 +267,7 @@ async fn guide_pagination(db: &Db) -> Result<()> {
     for n in 1..=5 {
         add_tag(db, &format!("t{n}"), n).await?;
     }
-    let page: Page<Tag> = Tag::query().order(Tag::id).paginate(2, 2, db).await?;
+    let page: Page<Tag> = Tag::query().order(Tag::id).paginate(2, 2).on(db).await?;
     assert_eq!(
         (
             page.page,
@@ -282,7 +287,7 @@ async fn paginate_clamps_zero(db: &Db) -> Result<()> {
     for n in 1..=3 {
         add_tag(db, &format!("t{n}"), n).await?;
     }
-    let page = Tag::query().order(Tag::id).paginate(0, 0, db).await?;
+    let page = Tag::query().order(Tag::id).paginate(0, 0).on(db).await?;
     assert_eq!(
         (
             page.page,
@@ -292,11 +297,12 @@ async fn paginate_clamps_zero(db: &Db) -> Result<()> {
         ),
         (1, 1, 1, 3)
     );
-    let beyond = Tag::query().order(Tag::id).paginate(9, 2, db).await?;
+    let beyond = Tag::query().order(Tag::id).paginate(9, 2).on(db).await?;
     assert_eq!((beyond.items.len(), beyond.total_items), (0, 3));
     let none = Tag::query()
         .filter(Tag::qty.gt(100))
-        .paginate(1, 5, db)
+        .paginate(1, 5)
+        .on(db)
         .await?;
     assert_eq!((none.total_items, none.total_pages), (0, 0));
     Ok(())
@@ -304,37 +310,42 @@ async fn paginate_clamps_zero(db: &Db) -> Result<()> {
 
 /// Guide §calculations.
 async fn guide_calculations(db: &Db) -> Result<()> {
-    assert_eq!(Score::query().sum(Score::points, db).await?, Some(0));
-    assert_eq!(Score::query().minimum(Score::points, db).await?, None);
-    assert_eq!(Score::query().average(Score::points, db).await?, None);
+    assert_eq!(Score::query().sum(Score::points).on(db).await?, Some(0));
+    assert_eq!(Score::query().minimum(Score::points).on(db).await?, None);
+    assert_eq!(Score::query().average(Score::points).on(db).await?, None);
     for (points, ratio) in [(2, 0.5), (4, 1.5), (9, 2.0)] {
         Score::new()
             .set(Score::points, points)
             .set(Score::ratio, ratio)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
-    assert_eq!(Score::query().sum(Score::points, db).await?, Some(15));
-    assert_eq!(Score::query().minimum(Score::points, db).await?, Some(2));
-    assert_eq!(Score::query().maximum(Score::points, db).await?, Some(9));
-    assert_eq!(Score::query().average(Score::points, db).await?, Some(5.0));
-    assert_eq!(Score::query().sum(Score::ratio, db).await?, Some(4.0));
+    assert_eq!(Score::query().sum(Score::points).on(db).await?, Some(15));
+    assert_eq!(Score::query().minimum(Score::points).on(db).await?, Some(2));
+    assert_eq!(Score::query().maximum(Score::points).on(db).await?, Some(9));
+    assert_eq!(
+        Score::query().average(Score::points).on(db).await?,
+        Some(5.0)
+    );
+    assert_eq!(Score::query().sum(Score::ratio).on(db).await?, Some(4.0));
     // Only the matching rows; an order on the query does not break the aggregate.
     let big = || Score::query().filter(Score::points.gt(2)).order(Score::id);
-    assert_eq!(big().sum(Score::points, db).await?, Some(13));
-    assert_eq!(big().maximum(Score::ratio, db).await?, Some(2.0));
+    assert_eq!(big().sum(Score::points).on(db).await?, Some(13));
+    assert_eq!(big().maximum(Score::ratio).on(db).await?, Some(2.0));
     // Rails keeps the limit and offset on the one-row aggregate statement
     // (`execute_simple_calculation`): an offset leaves no row (a zero sum), a limit of one keeps it.
     assert_eq!(
         Score::query()
             .limit(1)
             .offset(1)
-            .sum(Score::points, db)
+            .sum(Score::points)
+            .on(db)
             .await?,
         Some(0)
     );
     assert_eq!(
-        Score::query().limit(1).sum(Score::points, db).await?,
+        Score::query().limit(1).sum(Score::points).on(db).await?,
         Some(15)
     );
     Ok(())
@@ -343,12 +354,13 @@ async fn guide_calculations(db: &Db) -> Result<()> {
 async fn select_one_tuple(db: &Db) -> Result<()> {
     add_tag(db, "one", 7).await?;
     add_tag(db, "two", 8).await?;
-    let (total,): (Option<i64>,) = Tag::query().select((sum(Tag::qty),)).one(db).await?;
+    let (total,): (Option<i64>,) = Tag::query().select((sum(Tag::qty),)).one().on(db).await?;
     assert_eq!(total, Some(15));
     let names: Vec<(String,)> = Tag::query()
         .order(Tag::id)
         .select((Tag::name,))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(names, [("one".to_owned(),), ("two".to_owned(),)]);
     Ok(())
@@ -359,16 +371,16 @@ async fn find_or_create_by_reports_created(db: &Db) -> Result<()> {
         .find_or_create_by(
             Tag::name.eq("x"),
             Tag::new().set(Tag::qty, 1).set(Tag::name, "x"),
-            db,
         )
+        .on(db)
         .await?;
     assert!(created);
     let (found, created) = Tag::query()
         .find_or_create_by(
             Tag::name.eq("x"),
             Tag::new().set(Tag::qty, 9).set(Tag::name, "x"),
-            db,
         )
+        .on(db)
         .await?;
     assert!(!created);
     assert_eq!((found.id, found.qty), (made.id, 1));
@@ -380,8 +392,8 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
         .create_or_find_by(
             Tag::name.eq("y"),
             Tag::new().set(Tag::qty, 1).set(Tag::name, "y"),
-            db,
         )
+        .on(db)
         .await?;
     assert!(created);
     // The row exists and the model validates `unique`: Rails' `create` returns the invalid record
@@ -392,8 +404,8 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
             .create_or_find_by(
                 Tag::name.eq("y"),
                 Tag::new().set(Tag::qty, 2).set(Tag::name, "y"),
-                tx,
             )
+            .on(tx)
             .await;
         assert!(
             refused
@@ -402,47 +414,43 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
                 .is_some_and(|e| e.validation().is_some()),
             "{refused:?}"
         );
-        assert_eq!(Tag::query().count(tx).await?, 1);
+        assert_eq!(Tag::query().count().on(tx).await?, 1);
         Ok::<_, loco_orm::Error>(())
     })
     .await?;
     let _ = made;
     // An index-only unique column, inside a transaction: the refused insert must not abort
     // it (on PostgreSQL), so a later statement in the same transaction still runs.
-    Slug::new().set(Slug::code, "same").create(db).await?;
+    Slug::new().set(Slug::code, "same").create().on(db).await?;
     db.transaction(async |tx| {
         let (found, created) = Slug::query()
-            .create_or_find_by(
-                Slug::code.eq("same"),
-                Slug::new().set(Slug::code, "same"),
-                tx,
-            )
+            .create_or_find_by(Slug::code.eq("same"), Slug::new().set(Slug::code, "same"))
+            .on(tx)
             .await?;
         assert!(!created);
         assert_eq!(found.code, "same");
         let (fresh, created) = Slug::query()
-            .create_or_find_by(
-                Slug::code.eq("other"),
-                Slug::new().set(Slug::code, "other"),
-                tx,
-            )
+            .create_or_find_by(Slug::code.eq("other"), Slug::new().set(Slug::code, "other"))
+            .on(tx)
             .await?;
         assert!(created);
-        assert_eq!(Slug::query().count(tx).await?, 2);
+        assert_eq!(Slug::query().count().on(tx).await?, 2);
         let _ = fresh;
         Ok::<_, loco_orm::Error>(())
     })
     .await?;
-    assert_eq!(Slug::query().count(db).await?, 2);
+    assert_eq!(Slug::query().count().on(db).await?, 2);
     // The same through the database's own unique index, past the validation.
     raw::execute("INSERT INTO b7e_tags (name, qty) VALUES ('z', 1)")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let violation = Tag::new()
         .set(Tag::name, "z")
         .set(Tag::qty, 2)
         .skip_validation()
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert!(violation.is_unique_violation());
@@ -450,7 +458,7 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
 }
 
 async fn error_clone_and_predicates(db: &Db) -> Result<()> {
-    let missing = Tag::find(Id::<Tag>::new(404), db).await.unwrap_err();
+    let missing = Tag::find(Id::<Tag>::new(404)).on(db).await.unwrap_err();
     let copy = missing.clone();
     assert!(copy.is_not_found() && missing.is_not_found());
     assert!(!copy.is_unique_violation() && copy.validation().is_none());
@@ -462,7 +470,7 @@ async fn error_clone_and_predicates(db: &Db) -> Result<()> {
 
 async fn validation_details_codes(db: &Db) -> Result<()> {
     raw::execute("INSERT INTO b7e_rules (b, c, d, e, f, g, h, j) VALUES ('bbbb','c','dd',5,5,'x','y','taken')")
-        .run(db)
+        .run().on(db)
         .await?;
     let error = Rule::new()
         .set(Rule::a, None::<String>)
@@ -475,7 +483,8 @@ async fn validation_details_codes(db: &Db) -> Result<()> {
         .set(Rule::h, "x")
         .set(Rule::i, Some("present".to_owned()))
         .set(Rule::j, "taken")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     let errors = error.validation().expect("a validation error");
@@ -587,13 +596,14 @@ async fn db_debug_hides_password() -> Result<()> {
 async fn reset_key_sequence_after_explicit_keys(db: &Db) -> Result<()> {
     // Rows with explicit keys leave a PostgreSQL sequence behind; resetting moves it on.
     raw::execute("INSERT INTO b7e_tags (id, name, qty) VALUES (10, 'ten', 1), (20, 'twenty', 2)")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     db.reset_key_sequence::<Tag>().await?;
     let next = add_tag(db, "next", 3).await?;
     assert_eq!(*next.id.get(), 21);
     // Empty table: nothing to move to, and no error.
-    raw::execute("DELETE FROM b7e_scores").run(db).await?;
+    raw::execute("DELETE FROM b7e_scores").run().on(db).await?;
     db.reset_key_sequence::<Score>().await?;
     Ok(())
 }
@@ -602,10 +612,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     macro_rules! fresh {
         ($check:ident) => {{
             setup(db, ddl).await?;
-            raw::execute("DELETE FROM b7e_tags").run(db).await?;
-            raw::execute("DELETE FROM b7e_scores").run(db).await?;
-            raw::execute("DELETE FROM b7e_rules").run(db).await?;
-            raw::execute("DELETE FROM b7e_slugs").run(db).await?;
+            raw::execute("DELETE FROM b7e_tags").run().on(db).await?;
+            raw::execute("DELETE FROM b7e_scores").run().on(db).await?;
+            raw::execute("DELETE FROM b7e_rules").run().on(db).await?;
+            raw::execute("DELETE FROM b7e_slugs").run().on(db).await?;
             $check(db).await?;
         }};
     }
@@ -684,7 +694,8 @@ async fn postgres_run() -> Result<()> {
         "comments", "posts", "people", "tags", "scores", "rules", "slugs",
     ] {
         raw::execute(&format!("DROP TABLE b7e_{table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

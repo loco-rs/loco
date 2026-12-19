@@ -24,21 +24,23 @@ async fn multi_dimensional_and_uniqueness() {
         "DROP TABLE IF EXISTS ag_arr_more",
         "CREATE TABLE ag_arr_more (id bigserial PRIMARY KEY, tags varchar[] NOT NULL DEFAULT '{}', grid varchar[][] NOT NULL DEFAULT '{}', nums integer[][] NOT NULL DEFAULT '{}')",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     // Uniqueness validation over an array value.
     ArrMore::new()
         .set(ArrMore::tags, vec!["a".to_owned(), "b".to_owned()])
         .set(ArrMore::grid, Vec::<Vec<String>>::new())
         .set(ArrMore::nums, Vec::<Vec<i32>>::new())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let dup = ArrMore::new()
         .set(ArrMore::tags, vec!["a".to_owned(), "b".to_owned()])
         .set(ArrMore::grid, Vec::<Vec<String>>::new())
         .set(ArrMore::nums, Vec::<Vec<i32>>::new())
-        .create(&db)
+        .create()
+        .on(&db)
         .await;
     println!("dup: {dup:?}");
     assert!(dup.is_err(), "duplicate array must fail validation");
@@ -53,21 +55,24 @@ async fn multi_dimensional_and_uniqueness() {
         .set(ArrMore::tags, vec!["z".to_owned()])
         .set(ArrMore::grid, grid.clone())
         .set(ArrMore::nums, nums.clone())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = ArrMore::find(row.id, &db).await.unwrap();
+    let found = ArrMore::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.grid, grid);
     assert_eq!(found.nums, nums);
     // Written by SQL, a ragged or deeper array is refused, not flattened.
     raw::execute("INSERT INTO ag_arr_more (tags, grid) VALUES ('{q}', '{{{a}}}')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let rows = ArrMore::query().all(&db).await;
+    let rows = ArrMore::query().all().on(&db).await;
     assert!(rows.is_err(), "{rows:?}");
     raw::execute("DROP TABLE ag_arr_more")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

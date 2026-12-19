@@ -34,7 +34,7 @@ async fn probe(db: &Db) -> Result<()> {
     Shop::query()
         .eager_load(Shop::items.eager_load(Item::tags))
         .filter(Note::text.eq("x"))
-        .all(db)
+        .all().on(db)
         .await?;
     Ok(())
 }

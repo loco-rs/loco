@@ -23,7 +23,7 @@ async fn pg() -> Option<Db> {
 }
 
 async fn exec(db: &Db, sql: &str) {
-    let _ = raw::execute(sql).run(db).await;
+    let _ = raw::execute(sql).run().on(db).await;
 }
 
 // ---- serial_test ------------------------------------------------------------------------
@@ -41,7 +41,7 @@ async fn serial_flags(db: &Db, table: &str) -> Vec<(String, String, bool)> {
 
 async fn serial_table(db: &Db, table: &str, ddl: &str) -> Vec<(String, String, bool)> {
     exec(db, &format!("DROP TABLE IF EXISTS \"{table}\"")).await;
-    raw::execute(ddl).run(db).await.unwrap();
+    raw::execute(ddl).run().on(db).await.unwrap();
     let out = serial_flags(db, table).await;
     exec(db, &format!("DROP TABLE \"{table}\"")).await;
     out

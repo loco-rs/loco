@@ -13,13 +13,12 @@
 //! ```
 //! # use loco_orm::prelude::*; #[model] struct Post { id: Id<Post> } #[model] struct Book { id: Id<Book>, name: String }
 //! # fn main() {} async fn run(db: Db) -> Result<()> {
-//! let posts = loco_orm::encryption_context::without_encryption(async { Post::all(&db).await }).await;
-//! loco_orm::encryption_context::protecting_encrypted_data(async { Book::find_by(Book::name.eq("Dune"), &db).await }).await;
+//! let posts = loco_orm::encryption_context::without_encryption(async { Post::all().on(&db).await }).await;
+//! loco_orm::encryption_context::protecting_encrypted_data(async { Book::find_by(Book::name.eq("Dune")).on(&db).await }).await;
 //! # Ok(()) }
 //! ```
 
 use std::cell::RefCell;
-use std::future::Future;
 use std::sync::Arc;
 
 use crate::crypto::{EncryptionError, ErrorKind, Res};
@@ -128,8 +127,11 @@ fn merged(ctx: &EncryptionContext) -> RefCell<EncryptionContext> {
 }
 
 /// Run `future` with `ctx` layered over the current context.
-pub async fn with_encryption_context<F: Future>(ctx: EncryptionContext, future: F) -> F::Output {
-    CURRENT.scope(merged(&ctx), future).await
+pub async fn with_encryption_context<F: IntoFuture>(
+    ctx: EncryptionContext,
+    future: F,
+) -> F::Output {
+    CURRENT.scope(merged(&ctx), future.into_future()).await
 }
 
 /// [`with_encryption_context`] for synchronous code.
@@ -140,7 +142,7 @@ pub fn with_encryption_context_sync<R>(ctx: EncryptionContext, f: impl FnOnce() 
 }
 
 /// Run `future` without encrypting or decrypting (Rails `without_encryption`).
-pub async fn without_encryption<F: Future>(future: F) -> F::Output {
+pub async fn without_encryption<F: IntoFuture>(future: F) -> F::Output {
     with_encryption_context(EncryptionContext::new().mode(Mode::Null), future).await
 }
 
@@ -150,7 +152,7 @@ pub fn without_encryption_sync<R>(f: impl FnOnce() -> R) -> R {
 }
 
 /// Run `future` in protected mode (Rails `protecting_encrypted_data`).
-pub async fn protecting_encrypted_data<F: Future>(future: F) -> F::Output {
+pub async fn protecting_encrypted_data<F: IntoFuture>(future: F) -> F::Output {
     with_encryption_context(EncryptionContext::new().mode(Mode::Protected), future).await
 }
 

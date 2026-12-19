@@ -366,7 +366,8 @@ async fn connection_adapters__connection_handler__test_clean_up_connection_handl
         }
         for c in &held {
             loco_orm::raw::query::<(i32,)>("SELECT 1")
-                .one(c)
+                .one()
+                .on(c)
                 .await
                 .unwrap();
         }

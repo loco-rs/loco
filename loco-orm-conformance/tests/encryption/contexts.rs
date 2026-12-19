@@ -19,10 +19,12 @@ async fn setup(tx: &Transaction<'_>) -> (EncPost, String) {
     let post = EncPost::new()
         .set(EncPost::title, Encrypted::new(CLEAR))
         .set(EncPost::body, Encrypted::new("Some body"))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
-    let cipher = PostDisk::find(Id::new(*post.id.get()), tx)
+    let cipher = PostDisk::find(Id::new(*post.id.get()))
+        .on(tx)
         .await
         .unwrap()
         .title;
@@ -30,7 +32,8 @@ async fn setup(tx: &Transaction<'_>) -> (EncPost, String) {
 }
 
 async fn stored_title(tx: &Transaction<'_>, post: &EncPost) -> String {
-    PostDisk::find(Id::new(*post.id.get()), tx)
+    PostDisk::find(Id::new(*post.id.get()))
+        .on(tx)
         .await
         .unwrap()
         .title
@@ -63,11 +66,12 @@ async fn encryption__contexts__test_with_encryption_context_lets_you_override_pr
     let tx = cx.tx().await;
     let (post, cipher) = setup(&tx).await;
     with_encryption_context(EncryptionContext::new().mode(Mode::Null), async {
-        let read = EncPost::find(post.id, &tx).await.unwrap();
+        let read = EncPost::find(post.id).on(&tx).await.unwrap();
         check_held("L20", &["assert_equal"], read.title.0 == cipher);
         read.change()
             .set(EncPost::title, Encrypted::new("Some new title"))
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
     })
@@ -116,11 +120,12 @@ async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_
     let tx = cx.tx().await;
     let (post, cipher) = setup(&tx).await;
     let updated = without_encryption(async {
-        let read = EncPost::find(post.id, &tx).await.unwrap();
+        let read = EncPost::find(post.id).on(&tx).await.unwrap();
         check_held("L56", &["assert_equal"], read.title.0 == cipher);
         read.change()
             .set(EncPost::title, Encrypted::new("Some new title"))
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -136,7 +141,8 @@ async fn encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_e
     let made = without_encryption(async {
         EncBook::new()
             .set(EncBook::name, Some(Encrypted::new("Dune")))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
     })
     .await;
@@ -150,7 +156,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attr
     let tx = cx.tx().await;
     let (post, cipher) = setup(&tx).await;
     protecting_encrypted_data(async {
-        let read = EncPost::find(post.id, &tx).await.unwrap();
+        let read = EncPost::find(post.id).on(&tx).await.unwrap();
         check_held("L74", &["assert_equal"], read.title.0 == cipher);
     })
     .await;
@@ -163,12 +169,14 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
     let tx = cx.tx().await;
     let book = EncBook::new()
         .set(EncBook::name, Some(Encrypted::new("Dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     protecting_encrypted_data(async {
         let found = EncBook::filter(EncBook::name.eq(Encrypted::<Det>::new("Dune")))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check_held(
@@ -186,8 +194,8 @@ async fn encryption__contexts__test_can_t_encrypt_or_decrypt_in_protected_mode()
     let tx = cx.tx().await;
     let (post, _) = setup(&tx).await;
     protecting_encrypted_data(async {
-        check_err("L88", &post.encrypt(&tx).await);
-        check_err("L92", &post.decrypt(&tx).await);
+        check_err("L88", &post.encrypt().on(&tx).await);
+        check_err("L92", &post.decrypt().on(&tx).await);
     })
     .await;
 }
@@ -202,7 +210,8 @@ async fn encryption__contexts__test_protecting_encrypted_data_will_raise_a_valid
         let r = post
             .change()
             .set(EncPost::title, Encrypted::new("Some new title"))
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await;
         check_err("L100", &r);
     })

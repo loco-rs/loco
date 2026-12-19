@@ -12,7 +12,7 @@ async fn go(db: &Connection) -> Result<u64> {
     Book::upsert_all([Book::new().set(Book::isbn, "1")])
         .on_conflict(Book::isbn)
         .ignore()
-        .run(db)
+        .run().on(db)
         .await
 }
 

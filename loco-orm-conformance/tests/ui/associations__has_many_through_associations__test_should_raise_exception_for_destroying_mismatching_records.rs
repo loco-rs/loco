@@ -25,7 +25,7 @@ pub struct Post {
 }
 
 async fn destroy(welcome: Post, thinking: Post, db: &Db) -> Result<u64> {
-    welcome.assoc(Post::people).destroy(&thinking, db).await
+    welcome.assoc(Post::people).destroy(&thinking).on(db).await
 }
 
 fn main() {}

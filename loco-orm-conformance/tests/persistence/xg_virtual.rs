@@ -12,7 +12,8 @@ async fn dirty__test_virtual_attribute_will_change() {
     let tx = cx.tx().await;
     let parrot = LiveParrot::new()
         .set(LiveParrot::name, "Ruby")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = parrot
@@ -56,7 +57,7 @@ async fn dirty__test_attribute_will_change_doesn_t_try_to_save_non_persistable_a
         &["assert_predicate"],
         record.will_save_change_to(VirtualPerson::non_persisted_attribute),
     );
-    check_held("L776", &["assert"], record.create(&tx).await.is_ok());
+    check_held("L776", &["assert"], record.create().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -66,14 +67,16 @@ async fn dirty__test_virtual_attributes_are_not_written_with_partial_writes_off(
     let created = VirtualPerson::new()
         .set(VirtualPerson::first_name, "Sean")
         .will_change(VirtualPerson::non_persisted_attribute)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_held("L789", &["assert"], created.is_ok());
     let record = created.unwrap();
     let saved = record
         .change()
         .will_change(VirtualPerson::non_persisted_attribute)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check_held("L793", &["assert"], saved.is_ok());
 }

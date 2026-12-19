@@ -464,8 +464,8 @@ impl Change for Tune {
 # let db = Db::connect("sqlite::memory:").await?;
 let migrator = Migrator::new(&db, Migrations::new().add(1, "base", Base).add(2, "tune", Tune));
 migrator.up().await?;
-raw::execute("INSERT INTO tallies (label) VALUES ('a')").run(&db).await?;
-let (votes,): (i64,) = raw::query("SELECT votes FROM tallies").one(&db).await?;
+raw::execute("INSERT INTO tallies (label) VALUES ('a')").run().on(&db).await?;
+let (votes,): (i64,) = raw::query("SELECT votes FROM tallies").one().on(&db).await?;
 assert_eq!(votes, 5);
 let reverted = migrator.down(1).await;
 assert!(matches!(reverted, Err(Error::Irreversible { .. })));
@@ -811,11 +811,11 @@ impl Change for Seeded {
         s.create_table("seed_tags", |t| { t.id(); t.string("name"); });
         s.run_with_down(
             |db| Box::pin(async move {
-                raw::execute("INSERT INTO seed_tags (name) VALUES ('rust')").run(db).await?;
+                raw::execute("INSERT INTO seed_tags (name) VALUES ('rust')").run().on(db).await?;
                 Ok(())
             }),
             |db| Box::pin(async move {
-                raw::execute("DELETE FROM seed_tags").run(db).await?;
+                raw::execute("DELETE FROM seed_tags").run().on(db).await?;
                 Ok(())
             }),
         );
@@ -827,7 +827,7 @@ async fn main() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     let migrator = Migrator::new(&db, Migrations::new().add(20240101, "Seed tags", Seeded));
     migrator.up().await?;
-    assert_eq!(raw::query::<(String,)>("SELECT name FROM seed_tags").all(&db).await?.len(), 1);
+    assert_eq!(raw::query::<(String,)>("SELECT name FROM seed_tags").all().on(&db).await?.len(), 1);
     migrator.down(1).await?;   // the down step runs, then the table is dropped
     Ok(())
 }
@@ -941,9 +941,9 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 # #[tokio::main]
 # async fn main() -> Result<()> {
 # let db = Db::connect("sqlite::memory:").await?;
-# raw::execute("CREATE TABLE sr_authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL)").run(&db).await?;
-# raw::execute("CREATE TABLE sr_posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES sr_authors(id), slug TEXT NOT NULL)").run(&db).await?;
-raw::execute("CREATE INDEX by_slug ON sr_posts (slug)").run(&db).await?;
+# raw::execute("CREATE TABLE sr_authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL)").run().on(&db).await?;
+# raw::execute("CREATE TABLE sr_posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES sr_authors(id), slug TEXT NOT NULL)").run().on(&db).await?;
+raw::execute("CREATE INDEX by_slug ON sr_posts (slug)").run().on(&db).await?;
 let schema = db.schema();
 assert!(schema.index_exists_of(Post::slug).await?);          // an index on exactly that column
 assert!(!schema.index_exists_of(Post::author_id).await?);
@@ -1061,7 +1061,7 @@ with `psql` flags and environment; `StructureLoad` carries those options.
 # let (from, to) = (dir.join("from.sqlite3"), dir.join("to.sqlite3"));
 # let (from_url, to_url) = (format!("sqlite://{}?mode=rwc", from.display()), format!("sqlite://{}?mode=rwc", to.display()));
 # let source = Db::connect(&from_url).await?;
-# raw::execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)").run(&source).await?;
+# raw::execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)").run().on(&source).await?;
 # source.close().await;
 let file = dir.join("structure.sql");
 structure::dump(&from_url, &file, &StructureDump::default()).await?;

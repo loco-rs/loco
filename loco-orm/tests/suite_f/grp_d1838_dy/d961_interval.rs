@@ -19,12 +19,14 @@ async fn sqlite_refuses() -> Result<()> {
     raw::execute(
         "CREATE TABLE d961_spans (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, len TEXT)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
     let err = Span::new()
         .set(Span::label, "x")
         .set(Span::len, PgInterval::days(1))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
@@ -39,12 +41,14 @@ async fn interval_round_trip_and_order() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d961_spans")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d961_spans (id bigserial PRIMARY KEY, label text NOT NULL, len interval)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
 
     // Months, days and time stay apart: a day is not 24 hours, a month is not 30 days.
@@ -52,20 +56,26 @@ async fn interval_round_trip_and_order() -> Result<()> {
     let a = Span::new()
         .set(Span::label, "mixed")
         .set(Span::len, mixed)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     let b = Span::new()
         .set(Span::label, "neg")
         .set(Span::len, PgInterval::new(-1, -2, -3))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let c = Span::new().set(Span::label, "none").create(&db).await?;
-    assert_eq!(Span::find(a.id, &db).await?.len, Some(mixed));
+    let c = Span::new()
+        .set(Span::label, "none")
+        .create()
+        .on(&db)
+        .await?;
+    assert_eq!(Span::find(a.id).on(&db).await?.len, Some(mixed));
     assert_eq!(
-        Span::find(b.id, &db).await?.len,
+        Span::find(b.id).on(&db).await?.len,
         Some(PgInterval::new(-1, -2, -3))
     );
-    assert_eq!(Span::find(c.id, &db).await?.len, None);
+    assert_eq!(Span::find(c.id).on(&db).await?.len, None);
 
     // The builders and the `chrono::Duration` conversion agree with what PostgreSQL stores.
     assert_eq!(PgInterval::years(1), PgInterval::months(12));
@@ -84,17 +94,19 @@ async fn interval_round_trip_and_order() -> Result<()> {
     let hours25 = Span::new()
         .set(Span::label, "h25")
         .set(Span::len, PgInterval::hours(25))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     let found = Span::query()
         .filter(Span::len.gt(PgInterval::days(1)))
         .order(Span::label.asc())
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
     let labels: Vec<_> = found.iter().map(|s| s.label.as_str()).collect();
     assert_eq!(labels, ["h25", "mixed"]);
     assert_eq!(
-        Span::find(hours25.id, &db).await?.len,
+        Span::find(hours25.id).on(&db).await?.len,
         Some(PgInterval::hours(25))
     );
     Ok(())

@@ -90,10 +90,11 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_no
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let user = User::new().create(&tx).await.unwrap();
+    let user = User::new().create().on(&tx).await.unwrap();
     let owned_room = Room::new()
         .set(Room::owner_id, user.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `user.room` reads `rooms.user_id`, which is NULL: no room, and `owned_room.user` none.
@@ -101,7 +102,8 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_no
         "L99",
         &user
             .related(User::room)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(|r| r.id),
@@ -110,14 +112,25 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_no
         "L100",
         &owned_room
             .related(Room::user)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(|u| u.id),
     );
-    let owner = owned_room.related(Room::owner).first(&tx).await.unwrap();
+    let owner = owned_room
+        .related(Room::owner)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L102", &owner);
-    let room = user.related(User::owned_room).first(&tx).await.unwrap();
+    let room = user
+        .related(User::owned_room)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L103", &room);
 }
 
@@ -237,31 +250,36 @@ async fn associations__inverse_associations__test_this_inverse_stuff() {
     let tx = cx.tx().await;
     let firm = SxFirm::new()
         .set(SxFirm::name, "Adequate Holdings")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     SxProject::new()
         .set(SxProject::name, "Project 1")
         .set(SxProject::firm_id, firm.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     SxLeadDeveloper::new()
         .set(SxLeadDeveloper::name, "Gorbypuff")
         .set(SxLeadDeveloper::firm_id, firm.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let new_project = SxProject::query()
         .order(SxProject::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L319", &inverse_of(SxProject::lead_developer).is_some());
     let lead = new_project
         .related(SxProject::lead_developer)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L320", &lead.is_some());
@@ -277,7 +295,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
         .includes(Human::face)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let human = &humans[0];
@@ -296,7 +315,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
         .includes(Human::face)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -307,7 +327,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .filter(Human::name.eq("Gordon"))
         .includes(Human::face)
         .order(Human::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -326,7 +347,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // `#0` is the first interest; the rest of the loop reads a name changed through another
@@ -342,7 +364,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L466", &humans[0].interests()[0].human().unwrap().name);
@@ -350,7 +373,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .filter(Human::name.eq("Gordon"))
         .includes(Human::interests)
         .order(Human::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L476", &humans[0].interests()[0].human().unwrap().name);
@@ -362,10 +386,14 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
     // `Interest.delete_all`: no interest fixtures are loaded, so every id below is invalid.
     let cx = Cx::new(&["humans"]).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     check_err(
         "L646",
-        &human.related(Human::interests).find(245_324_523, &tx).await,
+        &human
+            .related(Human::interests)
+            .find(245_324_523)
+            .on(&tx)
+            .await,
     );
     // `human.interests.find([8432342, ..])` (L649): `find` takes one key, and a list is a
     // `filter(id in ..)` that answers the rows found, never an error.
@@ -376,10 +404,10 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
 ) {
     let cx = Cx::new(&["humans"]).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     // `find()` with no id cannot be written: `find` takes the key. The nearest call, a key that
     // no row has, raises the same class; the error names the model and its key.
-    let found = human.related(Human::interests).find(0, &tx).await;
+    let found = human.related(Human::interests).find(0).on(&tx).await;
     check_err("L655", &found);
     let model = match found {
         Err(loco_orm::Error::NotFound { model, .. }) => model,
@@ -399,7 +427,8 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
         .includes(Face::human)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // `human.face` is the face the human was loaded through: no statement for it. The changes to
@@ -424,7 +453,8 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
         .includes(Face::human)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -441,7 +471,8 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         .filter(Face::description.eq("trusting"))
         .includes(Face::human)
         .order(Face::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -466,7 +497,8 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     let faces = Face::query()
         .filter(Face::description.eq("confused"))
         .includes(Face::polymorphic_human)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // The parent is reached through the face's polymorphic reference; the face is then read
@@ -478,7 +510,8 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     let human = Human::query()
         .filter(Human::id.eq(owner.id))
         .includes(Human::polymorphic_face)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -496,7 +529,8 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     let faces = Face::query()
         .filter(Face::description.eq("confused"))
         .includes(Face::polymorphic_human)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // The parent is reached through the face's polymorphic reference; the face is then read
@@ -508,7 +542,8 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     let human = Human::query()
         .filter(Human::id.eq(owner.id))
         .includes(Human::polymorphic_face)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -525,7 +560,7 @@ async fn associations__inverse_associations__test_trying_to_access_inverses_that
     let tx = cx.tx().await;
     // `Face#puzzled_polymorphic_human` names an inverse nothing declares: reading it is fine.
     // `assert_nothing_raised { Face.first.puzzled_polymorphic_human }`: the read succeeds.
-    let face = Face::query().first(&tx).await.unwrap().unwrap();
+    let face = Face::query().first().on(&tx).await.unwrap().unwrap();
     check("L1041/0:assert", &face.puzzled_polymorphic_human.is_none());
 }
 
@@ -539,7 +574,8 @@ async fn associations__inverse_associations__test_that_we_can_create_association
     // first (declaration order), then the zine, then one `UPDATE` of both foreign keys.
     let interest = HsInterest::query()
         .order(HsInterest::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -552,7 +588,8 @@ async fn associations__inverse_associations__test_that_we_can_create_association
             HsInterest::human,
             Graph::create(HsHuman::new().set(HsHuman::name, "Gordon")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1071", &saved.is_ok());
 }
@@ -565,16 +602,18 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     let interest = Interest::new()
         .set(Interest::human_id, Some(human.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let proxy = human.assoc(Human::interests);
     human
         .related(Human::interests)
-        .find(interest.id, &tx)
+        .find(interest.id)
+        .on(&tx)
         .await
         .unwrap();
     check("L608", &!proxy.collection().loaded());
@@ -587,14 +626,16 @@ async fn wrong_parent_interest(
     tx: &Transaction<'_>,
     combine: impl FnOnce(Query<Interest>) -> Query<Interest>,
 ) -> Human {
-    let interest = Interest::find(636_861_409, tx).await.unwrap();
+    let interest = Interest::find(636_861_409).on(tx).await.unwrap();
     let created = Human::new()
         .set(Human::name, "wrong human")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let found = combine(created.related(Human::interests).unloaded())
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap()
         .into_iter()
@@ -603,7 +644,8 @@ async fn wrong_parent_interest(
 
     found
         .related(Interest::human)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap()
@@ -623,10 +665,11 @@ async fn associations__inverse_associations__test_unscope_does_not_set_inverse_w
 async fn associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let interest = Interest::find(636_861_409, &tx).await.unwrap();
+    let interest = Interest::find(636_861_409).on(&tx).await.unwrap();
     let human = interest
         .related(Interest::human)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -691,17 +734,19 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
     Book::filter(Book::id.eq(Id::new(tlg)))
         .change()
         .set(Book::author_visibility, Some(1))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let book = Book::find(tlg, &tx).await.unwrap();
+    let book = Book::find(tlg).on(&tx).await.unwrap();
     let sub = book
         .assoc(Book::subscriptions)
         .build(Subscription::new())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let read = |sub: &Subscription| sub.related(Subscription::book).first(&tx);
+    let read = |sub: &Subscription| sub.related(Subscription::book).first().on(&tx);
     check("L150", &read(&sub).await.unwrap().map(|b| b.id));
     // L155 `assert_not subscription_reflection.scope`; L156 `assert book_reflection.scope`.
     check(
@@ -723,12 +768,13 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
 async fn interest_is_not_shared(line_base: u32, label: i64, topic_one: &str) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut interest = Interest::find(Id::new(label), &tx).await.unwrap();
+    let mut interest = Interest::find(Id::new(label)).on(&tx).await.unwrap();
     let human_id = interest.human_id.unwrap();
     let humans = Human::query()
         .filter(Human::id.eq(human_id))
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let human_interests = humans[0].interests();
@@ -789,22 +835,29 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     let humans = Human::query()
         .filter(Human::id.eq(human.id))
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let human = &humans[0];
     human
         .assoc(Human::interests)
-        .create(Interest::new(), &tx)
+        .create(Interest::new())
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L834",
-        &human.related(Human::interests).count(&tx).await.unwrap(),
+        &human
+            .related(Human::interests)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -814,20 +867,27 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     let interest = Interest::new()
         .set(Interest::human_id, Some(human.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     human
         .assoc(Human::interests)
-        .push(&interest, &tx)
+        .push(&interest)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L844",
-        &human.related(Human::interests).count(&tx).await.unwrap(),
+        &human
+            .related(Human::interests)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -840,23 +900,34 @@ async fn associations__inverse_associations__test_belongs_to_should_find_inverse
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     check_held("L204", &["assert_equal"], has_inverse(XSubscription::book));
-    let book = XBook::new().create(&tx).await.unwrap();
+    let book = XBook::new().create().on(&tx).await.unwrap();
     Graph::of(&book)
         .through(
             XBook::subscribers,
             XSubscriber::new().set(XSubscriber::nick, "Nickname"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let subscribers = book.related(XBook::subscribers).all(&tx).await.unwrap();
+    let subscribers = book
+        .related(XBook::subscribers)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L211",
         &loco_orm_conformance::ar::assoc::q3::Relation("Subscriber", subscribers),
     );
     check(
         "L212",
-        &book.related(XBook::subscribers).count(&tx).await.unwrap(),
+        &book
+            .related(XBook::subscribers)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -872,10 +943,10 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let before = ADD_CALLED.load(Ordering::SeqCst);
     let interest = CbInterest::query()
         .includes(CbInterest::human_with_callbacks)
-        .find(
-            Id::new(loco_orm_conformance::fixtures::interests::TRAINSPOTTING),
-            &tx,
-        )
+        .find(Id::new(
+            loco_orm_conformance::fixtures::interests::TRAINSPOTTING,
+        ))
+        .on(&tx)
         .await
         .unwrap();
     let human = interest.human_with_callbacks();
@@ -894,16 +965,17 @@ async fn associations__inverse_associations__test_should_not_try_to_set_inverse_
     use loco_orm_conformance::ar::assoc::xi::{PHuman, PInterest};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut interest = PInterest::find(
-        Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
-        &tx,
-    )
+    let mut interest = PInterest::find(Id::new(
+        loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING,
+    ))
+    .on(&tx)
     .await
     .unwrap();
     let humans = PHuman::query()
         .filter(PHuman::name.eq("Gordon"))
         .includes(PHuman::polymorphic_interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let human_interests = humans[0].polymorphic_interests();
@@ -929,10 +1001,10 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let before = ADD_CALLED.load(Ordering::SeqCst);
     let interest = CbPInterest::query()
         .includes(CbPInterest::polymorphic_human)
-        .find(
-            Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
-            &tx,
-        )
+        .find(Id::new(
+            loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING,
+        ))
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -950,16 +1022,18 @@ async fn associations__inverse_associations__test_recursive_model_has_many_inver
     use loco_orm_conformance::ar::assoc::xi::XiBranch;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let main = XiBranch::new().create(&tx).await.unwrap();
+    let main = XiBranch::new().create().on(&tx).await.unwrap();
     let feature = main
         .assoc(XiBranch::branches)
-        .create(XiBranch::new(), &tx)
+        .create(XiBranch::new())
+        .on(&tx)
         .await
         .unwrap();
     let mut branches = feature.assoc(XiBranch::branches).collection();
     let topic = branches.build(XiBranch::new());
     // `topic.branch` is `feature`, `.branch` is `main`.
-    let parent = XiBranch::find(topic.get(XiBranch::branch_id).unwrap(), &tx)
+    let parent = XiBranch::find(topic.get(XiBranch::branch_id).unwrap())
+        .on(&tx)
         .await
         .unwrap();
     // The id is a sequence's state (Rails does not flag it volatile): compared masked.
@@ -967,7 +1041,8 @@ async fn associations__inverse_associations__test_recursive_model_has_many_inver
         "L854",
         &parent
             .related(XiBranch::branch)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap(),
@@ -983,16 +1058,22 @@ async fn associations__inverse_associations__test_building_has_many_parent_assoc
     let tx = cx.tx().await;
     let graph = Graph::create(Interest::new()).belongs_to(Interest::human, Human::new());
     check("L919", &(graph.inverse_size(Interest::human) as i64));
-    let interest = graph.save(&tx).await.unwrap();
+    let interest = graph.save().on(&tx).await.unwrap();
     let human = interest
         .related(Interest::human)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check(
         "L921",
-        &human.related(Human::interests).count(&tx).await.unwrap(),
+        &human
+            .related(Human::interests)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -1029,12 +1110,14 @@ async fn associations__inverse_associations__test_inverse_should_be_set_on_compo
     );
     let author = Graph::create(XiAuthor::new().set(XiAuthor::name, "John"))
         .has_many(XiAuthor::books, book)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let saved = author
         .related(XiAuthor::books)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1045,7 +1128,8 @@ async fn check_order_of(book: &loco_orm_conformance::ar::assoc::xi::XiBook, tx: 
     use loco_orm_conformance::ar::assoc::xi::XiBook;
     let order = book
         .related(XiBook::order)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap();

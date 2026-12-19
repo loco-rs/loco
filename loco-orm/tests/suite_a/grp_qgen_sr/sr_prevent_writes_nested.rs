@@ -14,12 +14,12 @@ pub struct Note {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     let guard = db.preventing_writes();
     assert!(guard.is_preventing_writes());
 
-    let refused = Note::new().set(Note::body, "a").create(&guard).await;
+    let refused = Note::new().set(Note::body, "a").create().on(&guard).await;
     assert!(
         matches!(refused, Err(Error::ReadOnly { .. })),
         "{refused:?}"
@@ -30,15 +30,16 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert!(!inner.is_preventing_writes());
     let made = Note::new()
         .set(Note::body, "b")
-        .create(inner)
+        .create()
+        .on(inner)
         .await
         .unwrap();
     assert_eq!(made.body, "b");
 
     // The guard is untouched: it still refuses, and still reads what was written.
-    let again = Note::new().set(Note::body, "c").create(&guard).await;
+    let again = Note::new().set(Note::body, "c").create().on(&guard).await;
     assert!(matches!(again, Err(Error::ReadOnly { .. })), "{again:?}");
-    assert_eq!(Note::query().count(&guard).await.unwrap(), 1);
+    assert_eq!(Note::query().count().on(&guard).await.unwrap(), 1);
 }
 
 #[tokio::test]

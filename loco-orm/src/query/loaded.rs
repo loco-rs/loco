@@ -12,6 +12,7 @@ use crate::model::{Column, Model};
 use crate::query::{count_rows, exists_rows, Query};
 use crate::types::Nullability;
 
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// How many rows the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
     /// limit and an offset respected.
@@ -27,7 +28,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Whether no row matches (Rails `none?`).
     pub async fn has_none<E: Executor>(self, db: &E) -> Result<bool> {
-        self.is_empty(db).await
+        self.__in_is_empty(db).await
     }
 
     /// Whether more than one row matches (Rails `many?`): counts at most two, and a `limit(1)`
@@ -50,7 +51,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         self.ast.cap(1);
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// Load the rows and keep them (Rails `load`): the handle answers `size`, `is_empty`,
@@ -60,7 +61,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         Ok(Loaded {
-            rows: Some(self.all(db).await?),
+            rows: Some(self.__in_all(db).await?),
         })
     }
 }
@@ -150,6 +151,7 @@ impl<T> Loaded<T> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
     /// Rails `first_or_create([{..}, {..}])`: the first matching row alone when there is one,
     /// else every shape created through this query (`create_all`); the first error stops it.
@@ -159,9 +161,9 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
         N: crate::write::PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        match self.clone().first(db).await? {
+        match self.clone().__in_first(db).await? {
             Some(found) => Ok(vec![found]),
-            None => self.create_all(rows, db).await,
+            None => self.__in_create_all(rows, db).await,
         }
     }
 
@@ -173,9 +175,9 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
         N: crate::write::PartialRow<M>,
         F: FnOnce() -> N,
     {
-        match self.clone().first(db).await? {
+        match self.clone().__in_first(db).await? {
             Some(found) => Ok((found, false)),
-            None => self.create(build(), db).await.map(|made| (made, true)),
+            None => self.__in_create(build(), db).await.map(|made| (made, true)),
         }
     }
 }

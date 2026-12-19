@@ -54,7 +54,7 @@ async fn attribute_methods__test_respond_to() {
 async fn attribute_methods__test_respond_to_with_a_custom_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let keyboard = Keyboard::new().create(&tx).await.unwrap();
+    let keyboard = Keyboard::new().create().on(&tx).await.unwrap();
     let methods = AttributeMethods::<Keyboard>::new();
     check("L254", &keyboard.key_number);
     check("L255", &keyboard.key_number);
@@ -69,7 +69,8 @@ async fn attribute_methods__test_undeclared_attribute_method_does_not_affect_res
     let tx = cx.tx().await;
     let topic = AtTopic::new()
         .set(AtTopic::title, "Budget")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let methods = AttributeMethods::<AtTopic>::new();
@@ -86,7 +87,8 @@ async fn attribute_methods__test_declared_prefixed_attribute_method_affects_resp
     let tx = cx.tx().await;
     let topic = AtTopic::new()
         .set(AtTopic::title, "Budget")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for prefix in ["default_", "title_"] {
@@ -104,7 +106,8 @@ async fn attribute_methods__test_declared_suffixed_attribute_method_affects_resp
     let tx = cx.tx().await;
     let topic = AtTopic::new()
         .set(AtTopic::title, "Budget")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for suffix in ["_default", "_title_default", "_it!", "_candidate=", "able?"] {
@@ -122,7 +125,8 @@ async fn attribute_methods__test_declared_affixed_attribute_method_affects_respo
     let tx = cx.tx().await;
     let topic = AtTopic::new()
         .set(AtTopic::title, "Budget")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for (prefix, suffix) in [

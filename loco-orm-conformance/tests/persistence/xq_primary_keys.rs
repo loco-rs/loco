@@ -91,11 +91,13 @@ async fn primary_keys__test_id_column_that_is_not_primary_key() {
     let tx = cx.tx().await;
     NonPrimaryKey::new()
         .set(NonPrimaryKey::id, Some(100))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let actual = NonPrimaryKey::filter(NonPrimaryKey::id.eq(100))
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

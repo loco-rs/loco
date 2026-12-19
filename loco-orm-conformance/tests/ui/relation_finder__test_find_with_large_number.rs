@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn find(db: &Db) -> Result<Topic> {
-    Topic::find(Id::new(9999999999999999999999999999999), db).await
+    Topic::find(Id::new(9999999999999999999999999999999)).on(db).await
 }
 
 fn main() {}

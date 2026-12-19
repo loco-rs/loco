@@ -14,14 +14,16 @@ async fn data_type_of_range_types() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS ea21_kinds")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE ea21_kinds (date_range daterange, num_range numrange, ts_range tsrange, \
          tstz_range tstzrange, int4_range int4range, int8_range int8range)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let cols = db.schema().columns("ea21_kinds").await.unwrap();
@@ -33,7 +35,8 @@ async fn data_type_of_range_types() {
     assert_eq!(ty("int4_range"), Some(T::Int4Range));
     assert_eq!(ty("int8_range"), Some(T::Int8Range));
     raw::execute("DROP TABLE ea21_kinds")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

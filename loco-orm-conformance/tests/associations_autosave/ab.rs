@@ -43,20 +43,25 @@ async fn autosave_association__test_should_not_load_the_associated_model_4() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Ship::new()
         .set(Ship::name, "Nights Dirty Lightning")
         .set(Ship::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `@pirate.catchphrase = "Arr"; @pirate.save!` under `assert_queries_count(3)`: the save is
     // one `UPDATE` in its own transaction; the has_one ship is not read.
-    let (saved, sql) =
-        capture(Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr")).save(&tx))
-            .await;
+    let (saved, sql) = capture(
+        Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
+            .save()
+            .on(&tx),
+    )
+    .await;
     saved.unwrap();
     check("L1797", &(sql.statements.len() + WRAP));
 }
@@ -67,20 +72,25 @@ async fn autosave_association__test_should_not_load_the_associated_model_5() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let ship = Ship::new()
         .set(Ship::name, "Nights Dirty Lightning")
         .set(Ship::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `@ship.name = "The Vile Serpent"; @ship.save!` under `assert_queries_count(3)`: one
     // `UPDATE`; the belongs_to pirate is not read.
-    let (saved, sql) =
-        capture(Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent")).save(&tx))
-            .await;
+    let (saved, sql) = capture(
+        Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent"))
+            .save()
+            .on(&tx),
+    )
+    .await;
     saved.unwrap();
     check("L1999", &(sql.statements.len() + WRAP));
 }
@@ -91,8 +101,13 @@ async fn tags_of(
     tx: &Transaction<'_>,
 ) -> (Option<i32>, Option<i32>) {
     (
-        CountedTaggedPost::find(post, tx).await.unwrap().tags_count,
-        CountedTaggedComment::find(comment, tx)
+        CountedTaggedPost::find(post)
+            .on(tx)
+            .await
+            .unwrap()
+            .tags_count,
+        CountedTaggedComment::find(comment)
+            .on(tx)
             .await
             .unwrap()
             .tags_count,
@@ -103,9 +118,9 @@ async fn tags_of(
 async fn associations__belongs_to_associations__test_polymorphic_counter_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let tagging = CountingTagging::find(1, &tx).await.unwrap();
-    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
-    let comment = CountedTaggedComment::find(1, &tx).await.unwrap();
+    let tagging = CountingTagging::find(1).on(&tx).await.unwrap();
+    let post = CountedTaggedPost::find(1).on(&tx).await.unwrap();
+    let comment = CountedTaggedComment::find(1).on(&tx).await.unwrap();
     check("L1393", &comment.id);
     // `tagging.taggable = comment; tagging.save!`: the post counts one fewer, the comment one
     // more (`post.reload.tags_count` / `comment.reload.tags_count` after the write).
@@ -115,7 +130,8 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
             CountingTagging::taggable,
             CountingTaggingTaggable::CountedTaggedComment(comment.id),
         )
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (post_tags, comment_tags) = tags_of(post.id, comment.id, &tx).await;
@@ -128,7 +144,8 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
             CountingTagging::taggable,
             CountingTaggingTaggable::CountedTaggedPost(post.id),
         )
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (post_tags, comment_tags) = tags_of(post.id, comment.id, &tx).await;
@@ -146,23 +163,35 @@ async fn associations__belongs_to_associations__test_destroying_polymorphic_chil
     // first value of the same one).
     let toy = Toy::new()
         .set(Toy::toy_id, Id::new(900))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let sponsor = SponsorWithTouchInverse::new()
         .set(SponsorWithTouchInverse::sponsorable, toy.toy_id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let before = SponsorWithTouchInverse::query().count(&tx).await.unwrap() as i64;
+    let before = SponsorWithTouchInverse::query()
+        .count()
+        .on(&tx)
+        .await
+        .unwrap() as i64;
     // `SponsorWithTouchInverse.find(sponsor.id).destroy`: the touch of the parent never loaded.
-    SponsorWithTouchInverse::find(sponsor.id, &tx)
+    SponsorWithTouchInverse::find(sponsor.id)
+        .on(&tx)
         .await
         .unwrap()
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .unwrap();
-    let after = SponsorWithTouchInverse::query().count(&tx).await.unwrap() as i64;
+    let after = SponsorWithTouchInverse::query()
+        .count()
+        .on(&tx)
+        .await
+        .unwrap() as i64;
     check("L1616", &(after - before));
     check("L1616/1:assert_equal", &after);
 }
@@ -174,13 +203,15 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     let firm = Firm::query()
         .filter(Firm::type_.eq("Firm"))
         .order(Firm::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let account = Account::query()
         .order(Account::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -190,7 +221,8 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     let (saved, sql) = capture(
         Graph::update(firm.clone().change().set(Firm::name, renamed))
             .has_one(Firm::account, Graph::of(&account))
-            .save(&tx),
+            .save()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -200,7 +232,8 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     let (saved, sql) = capture(
         Graph::of(&firm)
             .has_one(Firm::account, Graph::of(&account))
-            .save(&tx),
+            .save()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -215,7 +248,8 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     let (saved, sql) = capture(
         Graph::create(copy())
             .has_one(Firm::account, Graph::of(&account))
-            .save(&tx),
+            .save()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -227,7 +261,8 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
                 Firm::account,
                 Account::new().set(Account::credit_limit, account.credit_limit.unwrap()),
             )
-            .save(&tx),
+            .save()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -241,12 +276,14 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
     let tx = cx.tx().await;
     // `Bird.lease_connection.add_index :birds, :name, unique: true`
     loco_orm::raw::execute("CREATE UNIQUE INDEX index_birds_on_name ON birds (name)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut birds = Vec::new();
@@ -254,10 +291,8 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(
-                    Bird::new().set(Bird::name, format!("unique_birds_{i}")),
-                    &tx,
-                )
+                .create(Bird::new().set(Bird::name, format!("unique_birds_{i}")))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -270,7 +305,8 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
             Pirate::birds,
             Bird::new().set(Bird::name, birds[0].name.clone().unwrap()),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -278,7 +314,8 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
         &pirate
             .related(Pirate::birds)
             .order(Bird::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .len(),
@@ -295,7 +332,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
     let (rows, sql) = capture(
         AbClient::query()
             .join_alias::<FirmWithPrimaryKeysCompanies, _, _>(AbClient::firm_with_primary_key)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -307,28 +345,28 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
 async fn associations__join_model__test_belongs_to_polymorphic_with_counter_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let post = CountedTaggedPost::find(1).on(&tx).await.unwrap();
     check("L333", &post.tags_count);
     // `posts(:welcome).taggings.create(tag: tags(:general))`
     let tagging = post
         .assoc(CountedTaggedPost::taggings)
-        .create(
-            CountingTagging::new().set(CountingTagging::tag_id, Id::<AbTag>::new(1)),
-            &tx,
-        )
+        .create(CountingTagging::new().set(CountingTagging::tag_id, Id::<AbTag>::new(1)))
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L335",
-        &CountedTaggedPost::find(post.id, &tx)
+        &CountedTaggedPost::find(post.id)
+            .on(&tx)
             .await
             .unwrap()
             .tags_count,
     );
-    tagging.destroy(&tx).await.unwrap();
+    tagging.destroy().on(&tx).await.unwrap();
     check(
         "L337",
-        &CountedTaggedPost::find(post.id, &tx)
+        &CountedTaggedPost::find(post.id)
+            .on(&tx)
             .await
             .unwrap()
             .tags_count,
@@ -339,23 +377,27 @@ async fn associations__join_model__test_belongs_to_polymorphic_with_counter_cach
 async fn associations__has_many_through_associations__test_update_counter_caches_on_delete() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let post = CountedTaggedPost::find(1).on(&tx).await.unwrap();
     // `post.tags.create!(name: "doomed")`
     let tag = post
         .assoc(CountedTaggedPost::tags)
-        .create(AbTag::new().set(AbTag::name, "doomed"), &tx)
+        .create(AbTag::new().set(AbTag::name, "doomed"))
+        .on(&tx)
         .await
         .unwrap();
-    let before = CountedTaggedPost::find(post.id, &tx)
+    let before = CountedTaggedPost::find(post.id)
+        .on(&tx)
         .await
         .unwrap()
         .tags_count;
     // `posts(:welcome).tags.delete(tag)`
     post.assoc(CountedTaggedPost::tags)
-        .delete(&tag, &tx)
+        .delete(&tag)
+        .on(&tx)
         .await
         .unwrap();
-    let after = CountedTaggedPost::find(post.id, &tx)
+    let after = CountedTaggedPost::find(post.id)
+        .on(&tx)
         .await
         .unwrap()
         .tags_count;
@@ -484,7 +526,8 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut birds = Vec::new();
@@ -492,14 +535,18 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(Bird::new().set(Bird::name, name), &tx)
+                .create(Bird::new().set(Bird::name, name))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
     }
-    let (saved, sql) =
-        capture(Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr")).save(&tx))
-            .await;
+    let (saved, sql) = capture(
+        Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
+            .save()
+            .on(&tx),
+    )
+    .await;
     let pirate = saved.unwrap();
     check("L2164", &(sql.statements.len() + WRAP));
     let (saved, sql) = capture(
@@ -517,7 +564,8 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
                         .set(Bird::name, "Privateers Greed"),
                 ),
             )
-            .save(&tx),
+            .save()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -529,17 +577,17 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
     macro_rules! habtm_variant {
         ($class:literal, $Pirate:ty, $Parrot:ty, $rel:expr) => {{
             use_class($class);
-            let pirate = <$Pirate>::new().set(<$Pirate>::catchphrase, CATCH).create(&tx).await.unwrap();
+            let pirate = <$Pirate>::new().set(<$Pirate>::catchphrase, CATCH).create().on(&tx).await.unwrap();
             for name in ["Posideons Killer", "Killer bandita Dionne"] {
                 Graph::of(&pirate)
                     .habtm($rel, <$Parrot>::new().set(<$Parrot>::name, name))
-                    .save(&tx)
+                    .save().on(&tx)
                     .await
                     .unwrap();
             }
-            let parrots = pirate.related($rel).order(<$Parrot>::id).all(&tx).await.unwrap();
+            let parrots = pirate.related($rel).order(<$Parrot>::id).all().on(&tx).await.unwrap();
             let (saved, sql) =
-                capture(Graph::update(pirate.clone().change().set(<$Pirate>::catchphrase, "Arr")).save(&tx)).await;
+                capture(Graph::update(pirate.clone().change().set(<$Pirate>::catchphrase, "Arr")).save().on(&tx)).await;
             let pirate = saved.unwrap();
             check("L2164", &(sql.statements.len() + WRAP));
             let (saved, sql) = capture(
@@ -552,7 +600,7 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
                         $rel,
                         Graph::update(parrots[1].clone().change().set(<$Parrot>::name, "Privateers Greed")),
                     )
-                    .save(&tx),
+                    .save().on(&tx),
             )
             .await;
             saved.unwrap();

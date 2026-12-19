@@ -624,7 +624,8 @@ async fn connection_pool__test_keepalive_notices_problems() {
         .unwrap();
     raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
         .bind(pid as i32)
-        .one(&admin)
+        .one()
+        .on(&admin)
         .await
         .unwrap();
     admin.close().await;
@@ -880,11 +881,11 @@ async fn connection_pool__test_new_connection_no_query() {
     pool.with_connection(async |_| {}).await.unwrap();
     pool.flush(Some(0.0)).await;
     check("L112", &len(&db));
-    let ((), verdict) =
-        loco_orm::query_assertions::check_queries_count(&db, Some(0), false, async {
-            pool.with_connection(async |_| {}).await.unwrap()
-        })
-        .await;
+    let ((), verdict) = loco_orm::query_assertions::check_queries_count(Some(0), false, async {
+        pool.with_connection(async |_| {}).await.unwrap()
+    })
+    .on(&db)
+    .await;
     check_held("L114", &["assert_no_queries"], verdict.is_ok());
 }
 

@@ -52,23 +52,30 @@ async fn runs_on_both_dialects() {
     for url in urls {
         let db = Db::connect(&url).await.unwrap();
         raw::execute("DROP TABLE IF EXISTS cfd_posts")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute("CREATE TABLE cfd_posts (id integer, created_at integer)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute("INSERT INTO cfd_posts VALUES (1, 5), (2, 3), (2, 3)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let sql = format!(
             "SELECT DISTINCT {} FROM cfd_posts ORDER BY created_at DESC",
             cfd("id", &["created_at desc"])
         );
-        let n = raw::execute(&sql).run(&db).await;
+        let n = raw::execute(&sql).run().on(&db).await;
         assert!(n.is_ok(), "{url}: {n:?}");
-        raw::execute("DROP TABLE cfd_posts").run(&db).await.unwrap();
+        raw::execute("DROP TABLE cfd_posts")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
     }
 }

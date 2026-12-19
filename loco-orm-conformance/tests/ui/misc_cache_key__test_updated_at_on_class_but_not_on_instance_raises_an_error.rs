@@ -17,7 +17,7 @@ fn needs_a_record<M: CacheKey>(_row: &M) {}
 async fn version(db: &Db) -> Result<()> {
     let row = CacheMeWithVersion::query()
         .select(CacheMeWithVersion::id)
-        .first(db)
+        .first().on(db)
         .await?;
     needs_a_record(&row);
     Ok(())

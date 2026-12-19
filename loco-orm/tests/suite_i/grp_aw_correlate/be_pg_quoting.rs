@@ -49,7 +49,8 @@ async fn pg_applies_them() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS beq_floats")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Migrator::new(&db, Migrations::new().add(1, "q", F(make)))
@@ -58,22 +59,26 @@ async fn pg_applies_them() {
         .await
         .unwrap();
     raw::execute("INSERT INTO beq_floats DEFAULT VALUES")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (nan, inf, ninf): (f64, f64, f64) = raw::query("SELECT nan, inf, ninf FROM beq_floats")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert!(nan.is_nan());
     assert_eq!(inf, f64::INFINITY);
     assert_eq!(ninf, f64::NEG_INFINITY);
     raw::execute("DROP TABLE beq_floats")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
 }

@@ -41,7 +41,7 @@ async fn serial_is_decided_by_the_sequence_name() -> Result<()> {
         // LongerSequenceNameDetectionTest: names over 63 bytes are cut by Postgres.
         format!("CREATE TABLE {long} (seq serial, bigseq bigserial)"),
     ] {
-        raw::execute(&sql).run(&db).await?;
+        raw::execute(&sql).run().on(&db).await?;
     }
     assert_eq!(
         flags(&db, "bps_serials").await,
@@ -60,7 +60,10 @@ async fn serial_is_decided_by_the_sequence_name() -> Result<()> {
     assert!(flags(&db, "bps_foo").await.iter().all(|c| c.2));
     assert!(flags(&db, long).await.iter().all(|c| c.2));
     for t in ["bps_serials", "bps_big", "bps_foo_bar", "bps_foo", long] {
-        raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(&db)
+            .await?;
     }
     Ok(())
 }

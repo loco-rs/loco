@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn partial(db: &Db) -> Result<Option<String>> {
-    let titles: Vec<Option<String>> = Topic::query().select(Topic::title).all(db).await?;
+    let titles: Vec<Option<String>> = Topic::query().select(Topic::title).all().on(db).await?;
     Ok(titles[0].author_name.clone())
 }
 

@@ -163,38 +163,42 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
         "fx_authors",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fx_authors (id {pk}, name {text} NOT NULL, active {boolean} NOT NULL, born {date}, score {double} NOT NULL, created_at {ts} NOT NULL, updated_at {ts} NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_posts (id {pk}, author_id {int} NOT NULL REFERENCES fx_authors(id), title {text} NOT NULL, meta {json} NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_comments (id {pk}, body {text} NOT NULL, commentable_type {text} NOT NULL, commentable_id {int} NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_tickets (id {pk}, status INTEGER NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_tags (id {pk}, name {text} NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_posts_tags (post_id {int} NOT NULL, tag_id {int} NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     Ok(())
 }
@@ -210,14 +214,14 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     {
         // Loaded in a transaction, then rolled back by dropping it: the next test starts clean.
         let tx = db.begin().await?;
-        assert_eq!(fx.load(&tx).await?, 9);
-        let david: Author = fx.get("david", &tx).await?;
+        assert_eq!(fx.load().on(&tx).await?, 9);
+        let david: Author = fx.get("david").on(&tx).await?;
         assert_eq!(david.id.into_inner(), identify("david"));
         assert_eq!(david.name, "David david", "$LABEL is the row's label");
         assert!(david.active, "DEFAULTS fills what the row leaves out");
         assert!((david.score - 1.5).abs() < f64::EPSILON);
         assert_eq!(david.born.unwrap().to_string(), "1979-10-15");
-        let mary: Author = fx.get("mary", &tx).await?;
+        let mary: Author = fx.get("mary").on(&tx).await?;
         assert!(!mary.active, "a row overrides DEFAULTS");
         assert_eq!(mary.created_at.to_rfc3339(), "2020-01-02T03:04:05+00:00");
         assert_ne!(
@@ -226,36 +230,42 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         );
 
         // A label reference writes the foreign key; the association walks it.
-        let welcome: Post = fx.get("welcome", &tx).await?;
+        let welcome: Post = fx.get("welcome").on(&tx).await?;
         assert_eq!(welcome.author_id.into_inner(), identify("david"));
         assert_eq!(welcome.meta.0["tags"][1], "b");
-        let author = welcome.related(Post::author).first(&tx).await?.unwrap();
+        let author = welcome
+            .related(Post::author)
+            .first()
+            .on(&tx)
+            .await?
+            .unwrap();
         assert_eq!(author.name, "David david");
         let tags = welcome
             .related(Post::tags)
             .order(Tag::name)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await?;
         assert_eq!(
             tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
             ["ORM", "Rust"],
             "inline habtm labels wrote the join rows"
         );
-        let second: Post = fx.get("second", &tx).await?;
-        assert_eq!(second.related(Post::tags).all(&tx).await?.len(), 1);
-        assert_eq!(Author::query().all(&tx).await?.len(), 2);
+        let second: Post = fx.get("second").on(&tx).await?;
+        assert_eq!(second.related(Post::tags).all().on(&tx).await?.len(), 1);
+        assert_eq!(Author::query().all().on(&tx).await?.len(), 2);
         assert_eq!(fx.labels::<Post>(), ["welcome", "second"]);
     }
     assert_eq!(
-        Author::query().all(db).await?.len(),
+        Author::query().all().on(db).await?.len(),
         0,
         "dropping the transaction rolled the fixtures back"
     );
 
     // An unknown label is an error naming it; so are a key that is no column and a bad value.
     let tx = db.begin().await?;
-    fx.load(&tx).await?;
-    let e = fx.get::<Author, _>("nobody", &tx).await.unwrap_err();
+    fx.load().on(&tx).await?;
+    let e = fx.get::<Author>("nobody").on(&tx).await.unwrap_err();
     assert!(e.to_string().contains("nobody"), "{e}");
     drop(tx);
     for (yaml, needle) in [
@@ -271,7 +281,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         // An unknown ERB expression is refused when the table is added, the rest at load.
         let e = match Fixtures::new().table::<Author>(yaml) {
             Err(e) => e,
-            Ok(fx) => fx.load(&tx).await.unwrap_err(),
+            Ok(fx) => fx.load().on(&tx).await.unwrap_err(),
         };
         // PostgreSQL spells it "not-null violation": compare case-insensitively with the hyphen as a space.
         let text = e.to_string().to_lowercase().replace('-', " ");
@@ -294,13 +304,13 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap()
         .refer_morph("commentable", Comment::commentable);
     let tx = db.begin().await?;
-    poly.load(&tx).await?;
-    let first = poly.get::<Comment, _>("first", &tx).await?;
+    poly.load().on(&tx).await?;
+    let first = poly.get::<Comment>("first").on(&tx).await?;
     assert_eq!(
         first.commentable,
         Commentable::from(Id::<Post>::new(identify("welcome")))
     );
-    let second = poly.get::<Comment, _>("second", &tx).await?;
+    let second = poly.get::<Comment>("second").on(&tx).await?;
     assert_eq!(
         second.commentable,
         Commentable::from(Id::<Author>::new(identify("david")))
@@ -315,7 +325,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
             .table::<Comment>(bad)
             .unwrap()
             .refer_morph("commentable", Comment::commentable)
-            .load(&tx)
+            .load()
+            .on(&tx)
             .await
             .unwrap_err();
         assert!(e.to_string().contains("label (Type)"), "{e}");
@@ -332,13 +343,13 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .enum_names(Ticket::status, &names);
     assert_eq!(tickets.labels::<Ticket>().len(), 2);
     let tx = db.begin().await?;
-    tickets.load(&tx).await?;
+    tickets.load().on(&tx).await?;
     assert_eq!(
-        tickets.get::<Ticket, _>("one", &tx).await?.status,
+        tickets.get::<Ticket>("one").on(&tx).await?.status,
         Status::Live
     );
     assert_eq!(
-        tickets.get::<Ticket, _>("two", &tx).await?.status,
+        tickets.get::<Ticket>("two").on(&tx).await?.status,
         Status::Draft
     );
     drop(tx);
@@ -348,7 +359,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Ticket>("x:\n  status: nope\n")
         .unwrap()
         .enum_names(Ticket::status, &names)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap_err();
     assert!(e.to_string().contains("draft, live"), "{e}");
@@ -367,9 +379,9 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // Fixtures written to a database stay when the transaction commits.
     let tx = db.begin().await?;
-    fx.load(&tx).await?;
+    fx.load().on(&tx).await?;
     tx.commit().await?;
-    assert_eq!(Post::query().all(db).await?.len(), 2);
+    assert_eq!(Post::query().all().on(db).await?.len(), 2);
     for table in [
         "fx_comments",
         "fx_posts_tags",
@@ -377,7 +389,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "fx_tags",
         "fx_authors",
     ] {
-        raw::execute(&format!("DROP TABLE {table}")).run(db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run()
+            .on(db)
+            .await?;
     }
     Ok(())
 }

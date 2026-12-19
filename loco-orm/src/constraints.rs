@@ -64,7 +64,7 @@ pub async fn set_constraints<E: Primary>(
         });
     }
     raw::execute(&set_constraints_sql(mode, names))
-        .run(db)
+        .__in_run(db)
         .await?;
     Ok(())
 }

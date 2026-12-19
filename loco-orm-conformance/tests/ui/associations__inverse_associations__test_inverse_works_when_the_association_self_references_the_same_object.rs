@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::xi::SelfComment;
 
 async fn shared(db: &Db) -> Result<()> {
-    let comment = SelfComment::query().includes(SelfComment::children).first(db).await?.unwrap();
+    let comment = SelfComment::query().includes(SelfComment::children).first().on(db).await?.unwrap();
     comment.children()[0].parent().unwrap().body = String::new();
     Ok(())
 }

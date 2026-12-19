@@ -84,27 +84,36 @@ const POSTGRES_DDL: [&str; 10] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
 
     // A decimal keeps every place it was given (class: decimal-precision-lost).
     let amount: Decimal = "19.987654".parse().unwrap();
-    let saved = Price::new().set(Price::amount, amount).create(db).await?;
-    let read = Price::find(saved.id, db).await?;
+    let saved = Price::new()
+        .set(Price::amount, amount)
+        .create()
+        .on(db)
+        .await?;
+    let read = Price::find(saved.id).on(db).await?;
     assert_eq!(read.amount, amount);
 
     // An RFC 3339 text with an offset is the instant it names, not the wall clock
     // (class: timestamp-offset-dropped).
     raw::execute("INSERT INTO mu_events (at) VALUES ('2020-01-01T12:00:00+02:00')")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    let event = Event::query().first(db).await?.unwrap();
+    let event = Event::query().first().on(db).await?.unwrap();
     let expected: Timestamp = "2020-01-01T10:00:00Z".parse().unwrap();
     assert_eq!(event.at, expected);
 
     // `paginate` owns limit and offset, and the total is of the query without them, even when
     // the caller's query already carried a limit (class: paginate-total-is-window).
-    let shelf = Shelf::new().set(Shelf::name, "main").create(db).await?;
+    let shelf = Shelf::new()
+        .set(Shelf::name, "main")
+        .create()
+        .on(db)
+        .await?;
     let mut ids = Vec::new();
     for (title, archived, pinned) in [
         ("a", false, true),
@@ -118,22 +127,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Note::title, title)
             .set(Note::archived, archived)
             .set(Note::pinned, pinned)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
         ids.push(note.id);
     }
     let page = Note::query()
         .order(Note::id)
         .limit(2)
-        .paginate(1, 3, db)
+        .paginate(1, 3)
+        .on(db)
         .await?;
     assert_eq!(page.total_items, 4, "total_items counts every live note");
     assert_eq!(page.items.len(), 3);
 
     // `Model::count` reads through the default scope like every other finder
     // (class: count-skips-default-scope); `unscoped` sees the archived note too.
-    assert_eq!(Note::count(db).await?, 4);
-    assert_eq!(Note::unscoped().count(db).await?, 5);
+    assert_eq!(Note::count().on(db).await?, 4);
+    assert_eq!(Note::unscoped().count().on(db).await?, 5);
 
     // A composite key is compared component by component in declaration order: `(1, 2)` and
     // `(2, 1)` are two rows, and each is found by its own key.
@@ -141,22 +152,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 2)
         .set(CpkBook::title, "one-two")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     CpkBook::new()
         .set(CpkBook::author_id, 2)
         .set(CpkBook::id, 1)
         .set(CpkBook::title, "two-one")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    assert_eq!(CpkBook::find((1, 2), db).await?.title, "one-two");
-    assert_eq!(CpkBook::find((2, 1), db).await?.title, "two-one");
+    assert_eq!(CpkBook::find((1, 2)).on(db).await?.title, "one-two");
+    assert_eq!(CpkBook::find((2, 1)).on(db).await?.title, "two-one");
     assert!(matches!(
-        CpkBook::find((2, 2), db).await,
+        CpkBook::find((2, 2)).on(db).await,
         Err(Error::NotFound { .. })
     ));
     // `find_many` addresses rows by the same key.
-    let many = CpkBook::find_many([(1, 2)], db).await?;
+    let many = CpkBook::find_many([(1, 2)]).on(db).await?;
     assert_eq!(many.len(), 1);
     assert_eq!(many[0].title, "one-two");
 
@@ -165,7 +178,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let mut walked = Vec::new();
     let walk = CpkBook::query()
         .batch_size(1)
-        .find_each(db, async |book| {
+        .find_each(async |book| {
             walked.push((book.author_id, book.id));
             if walked.len() > 6 {
                 return Err(Error::Configuration(
@@ -174,6 +187,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             }
             Ok(())
         })
+        .on(db)
         .await;
     walk?;
     assert_eq!(walked, [(1, 2), (2, 1)]);
@@ -182,13 +196,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // archived, in a preload and through `related` (class: default-scope-dropped-by-relation-scope).
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
     assert_eq!(
-        titles(shelf.related(Shelf::pinned).order(Note::id).all(db).await?),
+        titles(
+            shelf
+                .related(Shelf::pinned)
+                .order(Note::id)
+                .all()
+                .on(db)
+                .await?
+        ),
         ["a", "d"]
     );
     let loaded = Shelf::query()
         .includes(Shelf::pinned)
         .filter(Shelf::id.eq(shelf.id))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(loaded.pinned().len(), 2);
@@ -216,7 +238,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE mu_events",
         "DROP TABLE mu_cpk_books",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

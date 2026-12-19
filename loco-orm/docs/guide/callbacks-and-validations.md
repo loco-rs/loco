@@ -69,14 +69,14 @@ update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)
 #     };
 # }
 # async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
-let ann = user!("ann@example.com").create(db).await?;
+let ann = user!("ann@example.com").create().on(db).await?;
 // A second row with the same email is `taken`, and nothing is inserted.
-let dup = user!("ann@example.com").create(db).await.unwrap_err();
+let dup = user!("ann@example.com").create().on(db).await.unwrap_err();
 assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
 // Updating the record itself does not count its own row.
-ann.clone().change().set(User::email, "ann@example.com").update(db).await?;
+ann.clone().change().set(User::email, "ann@example.com").update().on(db).await?;
 // `on = update` runs only on an update.
-let no_note = ann.clone().change().set(User::note, " ").update(db).await;
+let no_note = ann.clone().change().set(User::note, " ").update().on(db).await;
 assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 # Ok(()) }
 ```
@@ -200,8 +200,8 @@ its owner (`tags_count`). The join row is deleted by key and counted down, as `h
 # }
 # async fn run(db: &Db, post: &Post) -> Result<()> {
 // Tagging: #[polymorphic(Post, counter_cache = tags_count)] taggable   (or belongs_to(.., counter_cache))
-let tag = post.assoc(Post::tags).create(Tag::new().set(Tag::name, "doomed"), db).await?;   // posts.tags_count + 1
-post.assoc(Post::tags).delete(&tag, db).await?;                                  // DELETE taggings; posts.tags_count - 1
+let tag = post.assoc(Post::tags).create(Tag::new().set(Tag::name, "doomed")).on(db).await?;   // posts.tags_count + 1
+post.assoc(Post::tags).delete(&tag).on(db).await?;                                  // DELETE taggings; posts.tags_count - 1
 # Ok(()) }
 ```
 
@@ -262,12 +262,12 @@ the join row that links the two is written in the same save with both keys:
 // post.people = [person]; post.save
 let post = Graph::create(Post::new().set(Post::title, "Hello"))
     .through(Post::people, Person::new().set(Person::name, "Sean"))
-    .save(db)
+    .save().on(db)
     .await?;                      // INSERT posts, INSERT people, INSERT readers (post_id, person_id)
 
-Graph::of(&post).through(Post::people, Graph::of(&sean)).save(db).await?;   // linked once, however often it is saved
-Graph::of(&post).through_with(Post::people, Person::new().set(Person::name, "Bob"), Reader::new().set(Reader::skimmer, true)).save(db).await?;
-Graph::of(&post).through(Post::people, Destroy(sean)).save(db).await?;     // the join rows go, the person stays
+Graph::of(&post).through(Post::people, Graph::of(&sean)).save().on(db).await?;   // linked once, however often it is saved
+Graph::of(&post).through_with(Post::people, Person::new().set(Person::name, "Bob"), Reader::new().set(Reader::skimmer, true)).save().on(db).await?;
+Graph::of(&post).through(Post::people, Destroy(sean)).save().on(db).await?;     // the join rows go, the person stays
 # Ok(()) }
 ```
 
@@ -349,7 +349,7 @@ record that was attached as a create shape and not saved yet (Rails `post.people
 
 Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).
 
-**A first or last with no order.** `Edge.all.first` raises `MissingRequiredOrderError` when `Edge` has no key and no `implicit_order_column`. A model with neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`, and `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` (and `Edge::first(db)`) do not compile for it. Name the order instead: `first_in_order(order, db)` and `last_in_order(order, db)` add it to the query's own and read one row.
+**A first or last with no order.** `Edge.all.first` raises `MissingRequiredOrderError` when `Edge` has no key and no `implicit_order_column`. A model with neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`, and `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` (and `Edge::first().on(db)`) do not compile for it. Name the order instead: `first_in_order(order, db)` and `last_in_order(order, db)` add it to the query's own and read one row.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -358,10 +358,10 @@ Rails finds these mistakes when the line runs; here the compiler finds them. Eac
 pub struct Edge { pub source_id: i64, pub sink_id: i64 }
 
 # async fn run(db: &Db) -> Result<()> {
-Edge::query().first_in_order(Edge::source_id, db).await?;            // Edge.order(:source_id).first
-Edge::query().last_in_order(Edge::source_id, db).await?;             // Edge.order(:source_id).last
-Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).await?;
-// Edge::query().first(db)                                           // does not compile: `Edge` is not `Ordered`
+Edge::query().first_in_order(Edge::source_id).on(db).await?;            // Edge.order(:source_id).first
+Edge::query().last_in_order(Edge::source_id).on(db).await?;             // Edge.order(:source_id).last
+Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc()).on(db).await?;
+// Edge::query().first().on(db)                                           // does not compile: `Edge` is not `Ordered`
 # Ok(()) }
 ```
 
@@ -386,9 +386,9 @@ Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).awa
 # async fn run(db: &Db) -> Result<()> {
 # let owner: Owner = any();
 # let red: Tag = any();
-owner.assoc(Owner::tags).push(&red, db).await?;                      // tags through links, source `Link::tag` is a belongs_to
-owner.assoc(Owner::tags).delete(&red, db).await?;
-// author.assoc(Author::comments).push(&comment, db)                 // does not compile: `Post::comments` is a has_many
+owner.assoc(Owner::tags).push(&red).on(db).await?;                      // tags through links, source `Link::tag` is a belongs_to
+owner.assoc(Owner::tags).delete(&red).on(db).await?;
+// author.assoc(Author::comments).push(&comment).on(db)                 // does not compile: `Post::comments` is a has_many
 # Ok(()) }
 ```
 
@@ -403,8 +403,8 @@ owner.assoc(Owner::tags).delete(&red, db).await?;
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run().on(db).await?;
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run().on(db).await?;
 // Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
 # Ok(()) }
 ```
@@ -431,7 +431,7 @@ Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hit
 // #[model(table_name = "shops")]
 // #[has_many(items: Item, foreign_key = shop_ref)]                     // Item::shop_ref, column `shop_id`
 // pub struct Shop { pub id: Id<Shop>, pub name: String }
-let shop = Shop::query().includes(Shop::items).sole(db).await?;
+let shop = Shop::query().includes(Shop::items).sole().on(db).await?;
 # Ok(()) }
 ```
 
@@ -448,8 +448,8 @@ let shop = Shop::query().includes(Shop::items).sole(db).await?;
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::name).update(Book::hits).run().on(db).await;   // Err(Configuration("No unique index found for name"))
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).run().on(db).await?;   // `isbn` is UNIQUE
 # Ok(()) }
 ```
 
@@ -611,12 +611,12 @@ updates it as a record, so `before_update`, validations and `after_write` run pe
 # async fn run(tx: Db, a: Topic, b: Topic) -> Result<()> {
 let rows = Topic::query()
     .filter(Topic::id.in_list([a.id, b.id]))
-    .update(&tx, |c| c.set(Topic::title, "adequaterecord"))
+    .update(|c| c.set(Topic::title, "adequaterecord")).on(&tx)
     .await?;
 # Ok(()) }
 ```
 
-The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
+The ids form is `Query::update_ids([id1, id2], |i, c| c.title(..)).on(&tx)` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
 
 The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
 The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
@@ -625,9 +625,9 @@ The first failure (a validation, an `Error::Aborted` from a hook) stops the run 
 
 A row compared with exactly one tuple renders as Rails writes it: `(a, b).in_list([(1, 2)])` is `a = ? AND b = ?` and `not_in_list` is `NOT (a = ? AND b = ?)`; two or more tuples stay `(a, b) IN ((..), (..))`.
 
-An `order` with no limit on `update_all`/`delete_all` stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`), as Rails keeps it. `Author::query().all_rows().order(Author::id.desc()).change().rekey_with(expr).update_all(&db)` writes the single-column key (`SET id = id + 1`); `rekey_with` panics on a composite or missing key (D394).
+An `order` with no limit on `update_all`/`delete_all` stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`), as Rails keeps it. `Author::query().all_rows().order(Author::id.desc()).change().rekey_with(expr).update_all().on(&db)` writes the single-column key (`SET id = id + 1`); `rekey_with` panics on a composite or missing key (D394).
 
-A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
+A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first().on(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
 
 ## 152. Nested entries as targets, and their add callbacks (AG, D392)
 
@@ -656,7 +656,7 @@ let graph = Graph::of(&pirate).nested(Pirate::birds, params);
 for bird in graph.targets(Pirate::birds) {
     if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
 }
-graph.save(db).await?;
+graph.save().on(db).await?;
 # Ok(()) }
 ```
 
@@ -766,7 +766,7 @@ calls, the later one in front. `before_validation`, `validate`, `before_*`, `aro
 A callback that fails with `Error::aborted` is Rails' `throw(:abort)`: the write is `Err` (Rails answers
 `false`; the bang forms raise). Its message is `RecordNotSaved`'s, "Failed to save the record". A halt in
 `before_validation` or `after_validation` is `Error::Validation` with no errors ("Validation failed: ", Rails'
-`RecordInvalid`). `update_columns` is `.change()..no_touch().update_all(db)`: no callbacks, no validation, no
+`RecordInvalid`). `update_columns` is `.change()..no_touch().update_all().on(db)`: no callbacks, no validation, no
 `updated_at`.
 
 ```rust
@@ -971,7 +971,7 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
 #[validate(presence, strict)]                    pub code: Option<String>,
 # }
 # async fn run(db: Db) {
-match Member::new().create(&db).await { Err(Error::StrictValidation { message, .. }) => { /* "Code can't be blank" */ } _ => {} }
+match Member::new().create().on(&db).await { Err(Error::StrictValidation { message, .. }) => { /* "Code can't be blank" */ } _ => {} }
 # }
 ```
 

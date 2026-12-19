@@ -34,7 +34,7 @@ async fn range_and_uuid_defaults_dump_as_values() -> Result<()> {
            tz tstzrange DEFAULT '[2024-01-01 00:00:00+00,2025-01-01 00:00:00+00)', \
            expr int4range DEFAULT int4range(1, 5))",
     ] {
-        raw::execute(sql).run(&db).await?;
+        raw::execute(sql).run().on(&db).await?;
     }
     let dump = db
         .dump_schema(&DumpOptions::new().only(&["be_dump_ranges"]))
@@ -104,6 +104,9 @@ async fn range_and_uuid_defaults_dump_as_values() -> Result<()> {
         Infinitable::Finite(loco_orm::Date::from_ymd_opt(2024, 1, 1).expect("date"))
             ..Infinitable::Infinity,
     );
-    raw::execute("DROP TABLE be_dump_ranges").run(&db).await?;
+    raw::execute("DROP TABLE be_dump_ranges")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

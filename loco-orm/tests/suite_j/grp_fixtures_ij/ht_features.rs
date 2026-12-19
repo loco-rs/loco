@@ -99,7 +99,7 @@ const POSTGRES_DDL: [&str; 10] = [
 ];
 
 async fn counts(post: &Post, db: &Transaction<'_>) -> Result<(i32, i32, i32)> {
-    let post = Post::find(post.id, db).await?;
+    let post = Post::find(post.id).on(db).await?;
     Ok((
         post.tags_count,
         post.tags_with_destroy_count,
@@ -180,71 +180,88 @@ fn a_scope_that_unscopes_reads_past_the_default_scope() {
 
 async fn guide_ht_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
-        let post = Post::new().create(tx).await?;
+        let post = Post::new().create().on(tx).await?;
 
         // A plain unlink takes the join rows off the join model's counter (Rails `delete_all`
         // then `update_counter(-count, through_reflection)`).
         let tag = post
             .assoc(Post::tags)
-            .create(Tag::new().set(Tag::name, "a"), tx)
+            .create(Tag::new().set(Tag::name, "a"))
+            .on(tx)
             .await?;
         assert_eq!(counts(&post, tx).await?, (1, 0, 0));
-        post.assoc(Post::tags).delete(&tag, tx).await?;
+        post.assoc(Post::tags).delete(&tag).on(tx).await?;
         assert_eq!(counts(&post, tx).await?, (0, 0, 0));
 
         // `dependent: :destroy` destroys the join row and takes the relation's own count with it.
         let tag = post
             .assoc(Post::tags)
-            .create(Tag::new().set(Tag::name, "b"), tx)
+            .create(Tag::new().set(Tag::name, "b"))
+            .on(tx)
             .await?;
         post.clone()
             .change()
             .set(Post::tags_with_destroy_count, 1)
-            .update(tx)
+            .update()
+            .on(tx)
             .await?;
         assert_eq!(counts(&post, tx).await?, (1, 1, 0));
-        post.assoc(Post::tags_with_destroy).delete(&tag, tx).await?;
+        post.assoc(Post::tags_with_destroy)
+            .delete(&tag)
+            .on(tx)
+            .await?;
         assert_eq!(counts(&post, tx).await?, (0, 0, 0));
 
         // `dependent: :nullify` clears the tag on the join row: it stays, `tags_count` stays,
         // and the relation's own count goes.
-        let np = Post::new().create(tx).await?;
+        let np = Post::new().create().on(tx).await?;
         let tag = np
             .assoc(Post::tags)
-            .create(Tag::new().set(Tag::name, "n"), tx)
+            .create(Tag::new().set(Tag::name, "n"))
+            .on(tx)
             .await?;
         np.clone()
             .change()
             .set(Post::tags_with_nullify_count, 1)
-            .update(tx)
+            .update()
+            .on(tx)
             .await?;
-        np.assoc(Post::tags_with_nullify).delete(&tag, tx).await?;
+        np.assoc(Post::tags_with_nullify)
+            .delete(&tag)
+            .on(tx)
+            .await?;
         assert_eq!(counts(&np, tx).await?, (1, 0, 0));
         assert_eq!(
             Tagging::query()
                 .filter(Tagging::tag_id.is_null())
-                .count(tx)
+                .count()
+                .on(tx)
                 .await?,
             1
         );
         assert_eq!(
             Tagging::query()
                 .filter(Tagging::tag_id.eq(tag.id))
-                .count(tx)
+                .count()
+                .on(tx)
                 .await?,
             0
         );
 
         // A polymorphic source is written with its type: `tag.tagged_posts.create`.
-        let tag = Tag::new().set(Tag::name, "c").create(tx).await?;
-        let other = tag.assoc(Tag::tagged_posts).create(Post::new(), tx).await?;
-        assert_eq!(other.related(Post::tags).count(tx).await?, 1);
+        let tag = Tag::new().set(Tag::name, "c").create().on(tx).await?;
+        let other = tag
+            .assoc(Tag::tagged_posts)
+            .create(Post::new())
+            .on(tx)
+            .await?;
+        assert_eq!(other.related(Post::tags).count().on(tx).await?, 1);
         assert_eq!(counts(&other, tx).await?, (1, 0, 0));
-        tag.assoc(Tag::tagged_posts).push(&post, tx).await?;
-        assert_eq!(tag.related(Tag::tagged_posts).count(tx).await?, 2);
+        tag.assoc(Tag::tagged_posts).push(&post).on(tx).await?;
+        assert_eq!(tag.related(Tag::tagged_posts).count().on(tx).await?, 2);
         // Replacing the targets removes the join rows and takes each target's counter down.
-        tag.assoc(Tag::tagged_posts).replace(&[], tx).await?;
-        assert_eq!(tag.related(Tag::tagged_posts).count(tx).await?, 0);
+        tag.assoc(Tag::tagged_posts).replace(&[]).on(tx).await?;
+        assert_eq!(tag.related(Tag::tagged_posts).count().on(tx).await?, 0);
         assert_eq!(counts(&other, tx).await?, (0, 0, 0));
         assert_eq!(counts(&post, tx).await?, (0, 0, 0));
 
@@ -252,25 +269,27 @@ async fn guide_ht_page(db: &Db) -> Result<()> {
         Reader::new()
             .set(Reader::post_id, post.id)
             .set(Reader::skimmer, true)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
         Reader::new()
             .set(Reader::post_id, post.id)
             .set(Reader::skimmer, false)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
-        assert_eq!(post.related(Post::readers).count(tx).await?, 1);
-        assert_eq!(post.related(Post::all_readers).count(tx).await?, 2);
+        assert_eq!(post.related(Post::readers).count().on(tx).await?, 1);
+        assert_eq!(post.related(Post::all_readers).count().on(tx).await?, 2);
 
         // `distinct.sum(:n)` is `SUM(DISTINCT n)`.
         for n in [1, 1, 2] {
-            Num::new().set(Num::n, n).create(tx).await?;
+            Num::new().set(Num::n, n).create().on(tx).await?;
         }
-        assert_eq!(Num::query().sum(Num::n, tx).await?, Some(4));
-        assert_eq!(Num::query().distinct().sum(Num::n, tx).await?, Some(3));
-        assert_eq!(Num::query().average(Num::n, tx).await?, Some(4.0 / 3.0));
+        assert_eq!(Num::query().sum(Num::n).on(tx).await?, Some(4));
+        assert_eq!(Num::query().distinct().sum(Num::n).on(tx).await?, Some(3));
+        assert_eq!(Num::query().average(Num::n).on(tx).await?, Some(4.0 / 3.0));
         assert_eq!(
-            Num::query().distinct().average(Num::n, tx).await?,
+            Num::query().distinct().average(Num::n).on(tx).await?,
             Some(1.5)
         );
         Ok::<_, Error>(())
@@ -282,7 +301,7 @@ async fn guide_ht_page(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_ht_page(&db).await
 }
@@ -295,7 +314,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_ht_page(&db).await
 }

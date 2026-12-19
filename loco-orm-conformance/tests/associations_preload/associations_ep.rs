@@ -22,7 +22,8 @@ async fn associations__eager__test_duplicate_middle_objects() {
     let comments = EpComment::query()
         .filter(EpComment::post_id.eq(Id::<EpPost>::new(1)))
         .includes(EpComment::post.includes(EpPost::author))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async {
@@ -55,35 +56,41 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
     let car_post = HbPost::new()
         .set(EpPost::title, "foo")
         .set(EpPost::body, "I like cars!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let general = HbCategory::query()
         .filter(HbCategory::name.eq("General"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let technology = HbCategory::query()
         .filter(HbCategory::name.eq("Technology"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     general
         .assoc(HbCategory::posts)
-        .push(&car_post, &tx)
+        .push(&car_post)
+        .on(&tx)
         .await
         .unwrap();
     technology
         .assoc(HbCategory::posts)
-        .push(&car_post, &tx)
+        .push(&car_post)
+        .on(&tx)
         .await
         .unwrap();
     HbComment::new()
         .set(EpComment::post_id, car_post.id)
         .set(EpComment::body, "hmm")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `includes: { posts: :comments }` where `posts.id`: the join keeps the one post, whose
@@ -92,7 +99,8 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
         .eager_load(HbCategory::posts.eager_load(HbPost::comments))
         .filter(HbPost::id.eq(car_post.id))
         .order(HbCategory::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let rows: Vec<loco_orm::Result<Vec<HbComment>>> = categories
@@ -113,7 +121,8 @@ async fn associations__eager__test_order_on_join_table_with_include_and_limit() 
         .eager_load(Developer::developers_projects.eager_load(DevelopersProject::project))
         .order(DevelopersProject::joined_on.desc())
         .limit(5)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1180", &developers.len());
@@ -127,7 +136,8 @@ async fn associations__eager__test_preloading_of_instance_dependent_associations
     let authors = EpAuthor::query()
         .includes(EpAuthor::posts_with_signature)
         .order(EpAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1507", &authors.is_empty());
@@ -140,7 +150,8 @@ async fn associations__eager__test_eager_loading_of_instance_dependent_associati
     let tx = cx.tx().await;
     let result = EpAuthor::query()
         .eager_load(EpAuthor::posts_with_signature)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L1515", &result);
     let message = result.unwrap_err().to_string();
@@ -159,7 +170,8 @@ async fn associations__eager__test_preloading_of_optional_instance_dependent_ass
     let authors = EpAuthor::query()
         .includes(EpAuthor::posts_mentioning_author)
         .order(EpAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1523", &authors.is_empty());
@@ -172,7 +184,8 @@ async fn associations__eager__test_eager_loading_of_optional_instance_dependent_
     let tx = cx.tx().await;
     let result = EpAuthor::query()
         .eager_load(EpAuthor::posts_mentioning_author)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L1531", &result);
     let message = result.unwrap_err().to_string();
@@ -190,19 +203,22 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
     let tx = cx.tx().await;
     let club = EpClub::new()
         .set(EpClub::name, "Aaron cool banana club")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     EpMembership::new()
         .set(EpMembership::club_id, club.id)
         .set(EpMembership::member_id, 9001)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     EpMembership::new()
         .set(EpMembership::club_id, club.id)
         .set(EpMembership::member_id, 9002)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Club.joins(:memberships).preload(:membership)`: the join repeats the club once per
@@ -211,7 +227,8 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
         .joins(EpClub::memberships)
         .includes(EpClub::membership)
         .filter(EpClub::id.eq(club.id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async {
@@ -235,14 +252,15 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
 async fn associations__test_preload_grouped_queries_of_through_records() {
     let cx = Cx::new(THROUGH).await;
     let tx = cx.tx().await;
-    let david = K1Author::find(1, &tx).await.unwrap();
+    let david = K1Author::find(1).on(&tx).await.unwrap();
     // `[:hello_post_comments, :comments]`: the two posts statements differ by scope, the comments
     // statement is one for both.
     let (_, sql) = capture(async {
         Preloader::on(vec![david])
             .includes(K1Author::hello_post_comments)
             .includes(K1Author::comments)
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -255,16 +273,18 @@ async fn associations__test_preload_grouped_queries_of_through_records() {
 async fn associations__test_preload_does_not_group_same_scope_different_key_name() {
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
-    let post = EpPost::find(1, &tx).await.unwrap();
+    let post = EpPost::find(1).on(&tx).await.unwrap();
     let last = EpAuthor::query()
         .order(EpAuthor::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let postesque = EpPostesque::new()
         .set(EpPostesque::author_name, last.name.clone())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
@@ -272,7 +292,8 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
         Preloader::on(vec![post])
             .includes(EpPost::author)
             .also(Preloader::on(vec![postesque]).includes(EpPostesque::author))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
     })
     .await;
@@ -284,17 +305,19 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
 async fn associations__test_preload_with_available_records_with_through_association() {
     let cx = Cx::new(THROUGH).await;
     let tx = cx.tx().await;
-    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let david = NaAuthor::find(1).on(&tx).await.unwrap();
     let categories = Category::query()
         .order(Category::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // One statement reads the middle records (essays); the categories come from the pool.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![david])
             .includes(NaAuthor::essay_category.available(categories.clone()))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -309,31 +332,35 @@ async fn associations__test_preload_with_available_records_with_through_associat
 async fn associations__test_preload_with_only_some_records_available_with_through_associations() {
     let cx = Cx::new(THROUGH).await;
     let tx = cx.tx().await;
-    let mary = NaAuthor::find(2, &tx).await.unwrap();
-    let dave = NaAuthor::find(1, &tx).await.unwrap();
+    let mary = NaAuthor::find(2).on(&tx).await.unwrap();
+    let dave = NaAuthor::find(1).on(&tx).await.unwrap();
     let technology = Category::query()
         .filter(Category::name.eq("Technology"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let mary_essay = Essay::query()
         .filter(Essay::writer_id.eq("Mary"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     mary_essay
         .change()
         .set(Essay::category_id, Some(technology.name.clone()))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // The pool holds only mary's category: one statement for the essays, one for dave's category.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![mary, dave])
             .includes(NaAuthor::essay_category.available([technology.clone()]))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })

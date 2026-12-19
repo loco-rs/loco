@@ -240,6 +240,6 @@ pub async fn create_table<M: crate::model::Model>(db: &Db) -> Result<()> {
         })
         .collect();
     let sql = format!("CREATE TABLE \"{}\" ({})", M::TABLE, cols.join(", "));
-    crate::raw::execute(&sql).run(db).await?;
+    crate::raw::execute(&sql).run().on(db).await?;
     Ok(())
 }

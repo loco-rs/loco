@@ -18,7 +18,7 @@ async fn ts_devs(cx: &Cx) {
     raw::execute(
         "CREATE TABLE pg_ts_devs (id bigserial PRIMARY KEY, name text NOT NULL, updated_at timestamptz)",
     )
-    .run(cx.db())
+    .run().on(cx.db())
     .await
     .unwrap();
 }
@@ -56,14 +56,16 @@ async fn adapters__postgresql__timestamp__test_save_infinity_and_beyond() {
     let up = TsDev::new()
         .set(TsDev::name, "aaron")
         .set(TsDev::updated_at, Infinitable::Infinity)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L141", &float_of(&up.updated_at));
     let down = TsDev::new()
         .set(TsDev::name, "aaron")
         .set(TsDev::updated_at, Infinitable::NegInfinity)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L144", &float_of(&down.updated_at));
@@ -79,14 +81,16 @@ async fn adapters__postgresql__timestamp__test_load_infinity_and_beyond() {
     raw::execute(
         "INSERT INTO pg_ts_devs (name, updated_at) VALUES ('up', 'infinity'), ('down', '-infinity')",
     )
-    .run(cx.db())
+    .run().on(cx.db())
     .await
     .unwrap();
-    let up = TsDev::find_by(TsDev::name.eq("up"), cx.db())
+    let up = TsDev::find_by(TsDev::name.eq("up"))
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();
-    let down = TsDev::find_by(TsDev::name.eq("down"), cx.db())
+    let down = TsDev::find_by(TsDev::name.eq("down"))
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();
@@ -104,10 +108,12 @@ async fn bc(name: &str, date: Timestamp, line: &str) {
     TsDev::new()
         .set(TsDev::name, name)
         .set(TsDev::updated_at, Infinitable::Finite(date))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let found = TsDev::find_by(TsDev::name.eq(name), cx.db())
+    let found = TsDev::find_by(TsDev::name.eq(name))
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();

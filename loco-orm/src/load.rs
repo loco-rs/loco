@@ -10,8 +10,10 @@ use std::future::Future;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
+use crate::error::fx::{FxHashMap, FxHashSet};
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
@@ -25,7 +27,7 @@ const BIND_CHUNK: usize = 10_000;
 /// A bind as a map key, without formatting it: an integer key (every `Id`) is held as itself,
 /// anything else as its `Debug` text. Two binds are the same key exactly when their `Debug` text
 /// is the same, as before; the integer case just skips the `String`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum BindKey {
     /// A `smallint` (0), `integer` (1) or `bigint` (2) key and its value; the width is kept because a
     /// `smallint` 5 and a `bigint` 5 are different binds.
@@ -117,7 +119,7 @@ impl Plan {
                     tag: tag.to_owned(),
                     shape,
                     keys: Vec::new(),
-                    seen: crate::error::fx::FxHashSet::default(),
+                    seen: FxHashSet::with_capacity_and_hasher(keys.len(), <_>::default()),
                     build,
                     ran: false,
                 });
@@ -146,7 +148,7 @@ impl Plan {
 
     /// Send one statement per shape (per `BIND_CHUNK` keys), then the rounds the followers ask for.
     pub(crate) async fn run<E: Executor>(mut self, db: &E) -> Result<Fetched> {
-        let mut out: Vec<(SelectAst, Vec<crate::driver::Row>)> = Vec::new();
+        let mut fetched = Fetched::default();
         loop {
             let mut sent = false;
             // An entry of an expected shape waits while any other statement is pending.
@@ -177,7 +179,7 @@ impl Plan {
                         rows.extend(db.__fetch(statement).await?);
                     }
                 }
-                out.push((entry.shape.clone(), rows));
+                fetched.entries.push((entry.shape.clone(), rows));
             }
             if !sent {
                 break;
@@ -188,9 +190,6 @@ impl Plan {
                 }
                 break;
             }
-            let fetched = Fetched {
-                entries: std::mem::take(&mut out),
-            };
             let before = self.entries.len();
             let followers = std::mem::take(&mut self.followers);
             for follower in &followers {
@@ -200,20 +199,31 @@ impl Plan {
             let added = std::mem::take(&mut self.followers);
             self.followers = followers;
             self.followers.extend(added);
-            out = fetched.entries;
             if self.entries.len() == before && !self.entries.iter().any(|entry| !entry.ran) {
                 break;
             }
         }
-        Ok(Fetched { entries: out })
+        Ok(fetched)
     }
 }
 
 /// The rows a [`Plan`] read, by statement shape.
 #[doc(hidden)]
+#[derive(Default)]
 pub struct Fetched {
     entries: Vec<(SelectAst, Vec<crate::driver::Row>)>,
+    /// The chains walked so far (`walk_stages`): a through preload plans and reads one walk.
+    walks: Mutex<Vec<Walk>>,
 }
+
+/// A walk: (relation, from, stage), owners, the shapes walked, the entries then held, the result.
+type Walk = (
+    (std::any::TypeId, usize, usize),
+    Vec<Bind>,
+    Vec<SelectAst>,
+    usize,
+    Arc<Walked>,
+);
 
 impl Fetched {
     /// Whether a statement of this shape has been sent.
@@ -2621,14 +2631,11 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
                 .iter()
                 .map(|parent| R::source_key(parent).map(|key| bkey(&key.to_bind())))
                 .collect();
-            let mut unique: Vec<Bind> = Vec::new();
-            let mut seen = crate::error::fx::FxHashSet::default();
-            for key in parents.iter().filter_map(R::source_key) {
-                let bind = key.to_bind();
-                if seen.insert(bkey(&bind)) {
-                    unique.push(bind);
-                }
-            }
+            let binds = parents
+                .iter()
+                .filter_map(R::source_key)
+                .map(|key| key.to_bind());
+            let unique = distinct_by(binds, bkey);
             let width = first.source_cols().len();
             let mut counts: crate::error::fx::FxHashMap<BindKey, i64> = Default::default();
             for chunk in unique.chunks(chunk_of(width)) {
@@ -4676,29 +4683,57 @@ fn no_decoder() -> Error {
     Error::Configuration("a link with no key decoder".into())
 }
 
+/// The distinct `items` by `key`, first seen first.
+fn distinct_by<T, K: Hash + Eq>(
+    items: impl IntoIterator<Item = T>,
+    key: impl Fn(&T) -> K,
+) -> Vec<T> {
+    let items = items.into_iter();
+    let mut seen =
+        FxHashSet::with_capacity_and_hasher(items.size_hint().1.unwrap_or(0), <_>::default());
+    items.filter(|item| seen.insert(key(item))).collect()
+}
+
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
-fn walk_stages(
-    t: TargetMeta,
+fn walk_stages<R: Relation>(
     hops: &[Hop],
     owners: &[Bind],
     fetched: &Fetched,
     from: usize,
     stage: usize,
-) -> Result<Walked> {
+) -> Result<Arc<Walked>> {
+    let t = TargetMeta::of::<R::Target>();
+    let at = (std::any::TypeId::of::<R>(), from, stage);
+    let shapes: Vec<SelectAst> = (from..stage.min(hops.len() - 1))
+        .map(|k| stage_select(t, hops, k, None))
+        .collect();
+    let mut walks = fetched.walks.lock().unwrap_or_else(PoisonError::into_inner);
+    // Rows read after a walk count only when no later entry is (a twin of) a walked shape.
+    let fresh = |upto: usize| {
+        !fetched.entries[upto..]
+            .iter()
+            .any(|(known, _)| shapes.iter().any(|s| known == s || star_twin(known, s)))
+    };
+    if let Some(walk) = walks
+        .iter()
+        .find(|w| w.0 == at && w.1 == owners && w.2 == shapes && fresh(w.3))
+    {
+        return Ok(walk.4.clone());
+    }
     let mut keys: Vec<Bind> = owners.to_vec();
     let mut levels = Vec::new();
-    for k in from..stage.min(hops.len() - 1) {
-        let wanted: crate::error::fx::FxHashSet<BindKey> = keys.iter().map(bkey).collect();
+    for (k, shape) in (from..).zip(&shapes) {
+        let wanted: FxHashSet<BindKey> = keys.iter().map(bkey).collect();
         let decode_match = hops[k].key.ok_or_else(no_decoder)?;
         let decode_next = hops[k + 1].key.ok_or_else(no_decoder)?;
         let mut pairs = Vec::new();
         let mut next: Vec<Bind> = Vec::new();
-        let mut seen = crate::error::fx::FxHashSet::default();
-        let mut taken = crate::error::fx::FxHashSet::default();
+        let (mut seen, mut taken) = (FxHashSet::default(), FxHashSet::default());
+        seen.reserve(keys.len());
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
-        for row in fetched.rows(&stage_select(t, hops, k, None)) {
+        for row in fetched.rows(shape) {
             let (at_match, at_next) = match slots {
                 Some(slots) => slots,
                 None => {
@@ -4713,21 +4748,42 @@ fn walk_stages(
             else {
                 continue;
             };
-            if wanted.contains(&bkey(&m)) {
+            let (m, key) = (bkey(&m), bkey(&n));
+            if wanted.contains(&m) {
                 // A `has_one` link hands one row per owner on (the first of its order).
-                if hops[k].scope.first && !taken.insert(bkey(&m)) {
+                if hops[k].scope.first && !taken.insert(m.clone()) {
                     continue;
                 }
-                if seen.insert(bkey(&n)) {
-                    next.push(n.clone());
+                if seen.insert(key.clone()) {
+                    next.push(n);
                 }
-                pairs.push((m, n));
+                pairs.push((m, key));
             }
         }
+        pairs.sort_by(|a, b| a.0.cmp(&b.0));
         levels.push(pairs);
         keys = next;
     }
-    Ok((levels, keys))
+    let walked = Arc::new((levels, keys));
+    walks.push((
+        at,
+        owners.to_vec(),
+        shapes,
+        fetched.entries.len(),
+        walked.clone(),
+    ));
+    Ok(walked)
+}
+
+/// Call `found` with each key `key` reaches through `levels` (pairs sorted by from key), in walk order.
+fn reach(levels: &[Vec<(BindKey, BindKey)>], key: &BindKey, found: &mut dyn FnMut(&BindKey)) {
+    let Some((pairs, rest)) = levels.split_first() else {
+        return found(key);
+    };
+    let at = pairs.partition_point(|(m, _)| m < key);
+    for (_, n) in pairs[at..].iter().take_while(|(m, _)| m == key) {
+        reach(rest, n, found);
+    }
 }
 
 /// The statement that reads the targets of `chunk`'s keys, owner key last.
@@ -4906,23 +4962,12 @@ where
     }
 
     /// The pool row of `key` on the last link (the target's column the link compares).
-    fn pool_by_key(&self, hop: &Hop) -> crate::error::fx::FxHashMap<BindKey, R::Target> {
-        let mut pooled: crate::error::fx::FxHashMap<BindKey, R::Target> = Default::default();
-        if !self.pool_applies_to(hop) {
-            return pooled;
-        }
-        let Some(at) = <R::Target as Model>::COLUMNS
-            .iter()
-            .position(|c| c.name == hop.to_col)
-        else {
-            return pooled;
-        };
-        for row in &self.pool {
-            if let Some(bind) = row.__bind_at(at) {
-                pooled.insert(bkey(&bind), row.clone());
-            }
-        }
-        pooled
+    fn pool_by_key(&self, hop: &Hop) -> FxHashMap<BindKey, R::Target> {
+        let columns = <R::Target as Model>::COLUMNS;
+        let at = columns.iter().position(|c| c.name == hop.to_col);
+        let at = at.filter(|_| self.pool_applies_to(hop));
+        let bound = |row: &R::Target| Some((bkey(&row.__bind_at(at?)?), row.clone()));
+        self.pool.iter().filter_map(bound).collect()
     }
 
     fn pool_applies_to(&self, hop: &Hop) -> bool {
@@ -5085,15 +5130,11 @@ where
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
-        let owners: Vec<Bind> = {
-            let mut seen = crate::error::fx::FxHashSet::default();
-            parents
-                .iter()
-                .filter_map(R::source_key)
-                .map(|key| key.to_bind())
-                .filter(|bind| seen.insert(bkey(bind)))
-                .collect()
-        };
+        let binds = parents
+            .iter()
+            .filter_map(R::source_key)
+            .map(|key| key.to_bind());
+        let owners = distinct_by(binds, bkey);
         if owners.is_empty() {
             return;
         }
@@ -5117,18 +5158,9 @@ where
                     owners.clone()
                 } else {
                     let Some(fetched) = fetched else { return };
-                    match walk_stages(
-                        TargetMeta::of::<R::Target>(),
-                        &hops,
-                        &owners,
-                        fetched,
-                        start,
-                        k,
-                    ) {
-                        Ok((_, keys)) => keys,
-                        // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
-                        Err(_) => Vec::new(),
-                    }
+                    // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
+                    let walked = walk_stages::<R>(&hops, &owners, fetched, start, k);
+                    walked.map(|walked| walked.1.clone()).unwrap_or_default()
                 };
                 let keys: Vec<Bind> = if k + 1 == hops.len() {
                     keys.into_iter()
@@ -5215,7 +5247,7 @@ where
             .collect();
         rows.extend(self.hop_rows(parents, fetched)?);
         if <R::Card as Cardinality>::SINGLE {
-            let mut seen = crate::error::fx::FxHashSet::default();
+            let mut seen = FxHashSet::default();
             rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
         }
         Ok(rows)
@@ -5227,93 +5259,63 @@ where
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
-        let owner_keys: Vec<(R::Key, Bind)> = {
-            let mut seen = crate::error::fx::FxHashSet::default();
-            parents
-                .iter()
-                .filter_map(R::source_key)
-                .map(|key| {
-                    let bind = key.to_bind();
-                    (key, bind)
-                })
-                .filter(|(_, bind)| seen.insert(bkey(bind)))
-                .collect()
-        };
-        let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
+        let keyed = parents
+            .iter()
+            .filter_map(R::source_key)
+            .map(|key| (key.to_bind(), key));
+        let owner_keys = distinct_by(keyed, |(bind, _)| bkey(bind));
+        let owners: Vec<Bind> = owner_keys.iter().map(|(bind, _)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
-        let (levels, _) = walk_stages(
-            TargetMeta::of::<R::Target>(),
-            &hops,
-            &first_keys,
-            fetched,
-            start,
-            last,
-        )?;
+        let walked = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
-        let width = target_slot(
-            TargetMeta::of::<R::Target>(),
-            hops[last].to_table,
-            hops[last].to_col,
-        )
-        .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        // Every target the last stage read (and the pool holds), and the ones each key reaches.
-        let mut items: Vec<(usize, R::Target)> = Vec::new();
-        let mut reach: crate::error::fx::FxHashMap<BindKey, Vec<usize>> = Default::default();
-        let shape = stage_select(TargetMeta::of::<R::Target>(), &hops, last, None);
+        let t = TargetMeta::of::<R::Target>();
+        let width = target_slot(t, hops[last].to_table, hops[last].to_col)
+            .unwrap_or(<R::Target as Model>::COLUMNS.len());
+        // Every target the last stage read (a pooled key's row stands in for them), by key.
+        let pooled = self.pool_by_key(&hops[last]);
+        let mut items: Vec<(BindKey, usize, R::Target)> = Vec::new();
+        let shape = stage_select(t, &hops, last, None);
         for (index, row) in fetched.rows(&shape).enumerate() {
-            if let Some(key) = decode_last(row, width)? {
-                reach.entry(bkey(&key)).or_default().push(items.len());
-                items.push((index, <R::Target as Model>::__found(row, 0)?));
+            if let Some(key) = decode_last(row, width)?.map(|key| bkey(&key))
+                && !pooled.contains_key(&key)
+            {
+                items.push((key, index, <R::Target as Model>::__found(row, 0)?));
             }
         }
-        for (name, row) in self.pool_by_key(&hops[last]) {
-            reach.insert(name, vec![items.len()]);
-            items.push((0, row));
-        }
-        // Each middle stage, last first: a key reaches what its next keys reach, in walk order.
-        for pairs in levels.into_iter().rev() {
-            let mut up: crate::error::fx::FxHashMap<BindKey, Vec<usize>> = Default::default();
-            for (m, n) in pairs {
-                if let Some(at) = reach.get(&bkey(&n)) {
-                    up.entry(bkey(&m)).or_default().extend_from_slice(at);
-                }
-            }
-            reach = up;
-        }
+        items.extend(pooled.into_iter().map(|(key, row)| (key, 0, row)));
+        items.sort_by(|a, b| a.0.cmp(&b.0));
         // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
         // returned them when the scope has an order (`through_association.rb:33`).
-        let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
-        let distinct = hops.last().is_some_and(|h| h.scope.distinct);
-        let mut rows = Vec::new();
-        for (key, bind) in owner_keys {
+        let scope = &hops[last].scope;
+        let mut rows = Vec::with_capacity(owner_keys.len());
+        let (mut mine, mut seen) = (Vec::new(), FxHashSet::default());
+        for (bind, key) in owner_keys {
             let name = bkey(&bind);
-            let starts: Vec<BindKey> = match (&skipped, &self.middle) {
+            let mut reached = |start: &BindKey| {
+                reach(&walked.0, start, &mut |n| {
+                    let at = items.partition_point(|item| item.0 < *n);
+                    mine.extend(items[at..].iter().take_while(|item| item.0 == *n));
+                });
+            };
+            match (&skipped, &self.middle) {
                 (Some(_), Some((_, pairs))) => pairs
                     .iter()
                     .filter(|(k, _)| bkey(k) == name)
-                    .map(|(_, n)| bkey(n))
-                    .collect(),
-                _ => vec![name],
-            };
-            let mut mine: Vec<&(usize, R::Target)> = starts
-                .iter()
-                .filter_map(|k| reach.get(k))
-                .flatten()
-                .map(|&i| &items[i])
-                .collect();
-            if distinct {
+                    .for_each(|(_, n)| reached(&bkey(n))),
+                _ => reached(&name),
+            }
+            if scope.distinct {
                 // `records.uniq!`: one entry per row the target statement returned.
-                let mut seen = crate::error::fx::FxHashSet::default();
-                mine.retain(|(index, _)| seen.insert(*index));
+                seen.clear();
+                mine.retain(|(_, index, _)| seen.insert(*index));
             }
-            if ordered {
-                mine.sort_by_key(|(index, _)| *index);
+            if !scope.order.is_empty() {
+                mine.sort_by_key(|(_, index, _)| *index);
             }
-            rows.extend(
-                mine.into_iter()
-                    .map(|(_, row)| (row.clone(), Some(key.clone()))),
-            );
+            for (_, _, row) in mine.drain(..) {
+                rows.push((row.clone(), Some(key.clone())));
+            }
         }
         Ok(rows)
     }
@@ -5356,7 +5358,7 @@ where
             }
         }
         if <R::Card as Cardinality>::SINGLE {
-            let mut seen = crate::error::fx::FxHashSet::default();
+            let mut seen = FxHashSet::default();
             rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
         }
         Ok(rows)
@@ -5805,6 +5807,7 @@ where
 }
 
 /// Methods on a relation constant.
+#[loco_orm_macros::terminals]
 pub trait RelationOps: Relation {
     /// Load the relation together with a relation of its target.
     fn includes<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
@@ -5845,7 +5848,7 @@ pub trait RelationOps: Relation {
 
     /// The number of related rows of each of `parents`, in one grouped statement per chunk of
     /// parents and aligned to `parents` (`counts[i]` is `parents[i]`'s count; a parent with none, or
-    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts, db)` is the same call
+    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts)` is the same call
     /// from the model (D1341).
     fn count_for<E: Executor>(
         self,
@@ -6275,7 +6278,11 @@ pub trait Counted: Relation {
         key: &Self::Key,
         db: &E,
     ) -> impl Future<Output = Result<i64>> + Send {
-        async move { crate::query::related_query::<Self>(key).count(db).await }
+        async move {
+            crate::query::related_query::<Self>(key)
+                .__in_count(db)
+                .await
+        }
     }
 }
 
@@ -6691,11 +6698,7 @@ pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
     scope: fn(Query<M>) -> Query<M>,
     db: &E,
 ) -> Result<crate::error::fx::FxHashMap<M::Key, M>> {
-    let mut seen = crate::error::fx::FxHashSet::default();
-    let unique: Vec<M::Key> = keys
-        .into_iter()
-        .filter(|k| seen.insert(k.clone()))
-        .collect();
+    let unique = distinct_by(keys, M::Key::clone);
     let mut out = crate::error::fx::FxHashMap::default();
     if unique.is_empty() {
         return Ok(out);
@@ -6720,11 +6723,7 @@ pub async fn load_by_column<M: Model, E: Executor>(
     keys: Vec<String>,
     db: &E,
 ) -> Result<crate::error::fx::FxHashMap<String, M>> {
-    let mut seen = crate::error::fx::FxHashSet::default();
-    let unique: Vec<String> = keys
-        .into_iter()
-        .filter(|k| seen.insert(k.clone()))
-        .collect();
+    let unique = distinct_by(keys, String::clone);
     let mut out = crate::error::fx::FxHashMap::default();
     for chunk in unique.chunks(chunk_of(1)) {
         let mut ast = Query::<M>::new().into_ast();
@@ -6761,7 +6760,7 @@ impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
 // ---------------------------------------------------------------------------
 // A preloader over rows already in hand (Rails `Preloader`, D207).
 //
-// `Preloader::on(rows).includes(Post::author).run(&db)` loads the relations for rows the caller
+// `Preloader::on(rows).includes(Post::author).run()` loads the relations for rows the caller
 // holds with the statements `Query::includes(..).preload_onto(rows, db)` sends (D185); a relation can be
 // given target rows that are reused instead of read ([`Include::available`]). Rows of several
 // models load together with `also`: includes of different preloaders that read the same target,
@@ -6789,6 +6788,7 @@ impl<M: Model> Preloader<M, ()> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     /// Load a relation: a relation constant or an [`Include`]
     /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
@@ -6922,6 +6922,7 @@ impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Extending<M, Old, L> {
     /// Load the new relations; the old ones come back as they were, with no statement for them.
     ///
@@ -7024,6 +7025,7 @@ pub struct OverRows<M: Model, L: LoadSet<M>> {
     loads: L,
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, L: LoadSet<M>> OverRows<M, L> {
     /// Load the plain rows; the loaded rows are returned untouched.
     ///
@@ -7092,6 +7094,7 @@ pub struct Group<A, B> {
     second: B,
 }
 
+#[loco_orm_macros::terminals]
 impl<A: Participant, B: Participant> Group<A, B> {
     /// Load every member; includes with an equal statement shape send one statement.
     ///
@@ -7350,8 +7353,8 @@ type Grouped<R, N> = Vec<(
     <N as LoadSet<<R as Relation>::Target>>::Values,
 )>;
 
-/// Per-hop `(from, to)` key pairs of a walk, and the keys it ended on.
-type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);
+/// Per-hop `(from, to)` key pairs of a walk (by from key, in walk order), and the keys it ended on.
+type Walked = (Vec<Vec<(BindKey, BindKey)>>, Vec<Bind>);
 
 /// The database a polymorphic target model is read from when the executor routes by a registry
 /// ([`Db::routed_by`](crate::Db::routed_by)); `None` reads it from the executor itself.

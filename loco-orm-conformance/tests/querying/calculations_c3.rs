@@ -35,7 +35,8 @@ async fn calculations__test_should_group_by_multiple_fields_when_table_name_is_t
         TooLong::new()
             .set(TooLong::toooooooo_long_a_id, 1)
             .set(TooLong::toooooooo_long_b_id, 2)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -45,7 +46,8 @@ async fn calculations__test_should_group_by_multiple_fields_when_table_name_is_t
             (TooLong::toooooooo_long_a_id, TooLong::toooooooo_long_b_id),
             count(),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L196", &res.map(grouped::map));
 }
@@ -60,7 +62,8 @@ async fn calculations__test_should_generate_valid_sql_with_joins_and_group() {
         .joins(AuditLog::developer)
         .group(AuditLog::id)
         .select((AuditLog::id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L257", &counted.map(grouped::map));
 }
@@ -71,7 +74,8 @@ async fn calculations__test_should_calculate_against_given_relation() {
     let tx = cx.tx().await;
     let developer = Developer::new()
         .set(Developer::name, "developer")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Rails' `before_create` builds "Computer created"; the two creates follow.
@@ -81,7 +85,8 @@ async fn calculations__test_should_calculate_against_given_relation() {
             AuditLog::new()
                 .set(AuditLog::message, message)
                 .set(AuditLog::developer_id, developer.id)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -91,7 +96,8 @@ async fn calculations__test_should_calculate_against_given_relation() {
         .joins(AuditLog::developer)
         .group(AuditLog::id)
         .select((AuditLog::id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L269", &c.len());
@@ -122,7 +128,8 @@ async fn calculations__test_should_not_use_alias_for_grouped_field() {
             .order(Account::firm_id.asc())
             .group(Account::firm_id)
             .select((Account::firm_id, sum(Account::credit_limit)))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L276", &groups_by(&sql, "\"accounts\".\"firm_id\""));
@@ -141,13 +148,14 @@ const DISTINCT_COUNT: &str = r"\ASELECT COUNT\(DISTINCT\b";
 async fn calculations__test_apply_distinct_in_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (first, sql) = capture(Account::query().distinct().count(&tx)).await;
+    let (first, sql) = capture(Account::query().distinct().count().on(&tx)).await;
     first.unwrap();
     let (grouped_rows, grouped_sql) = capture(
         Account::query()
             .group(Account::firm_id)
             .select((count_distinct(Account::id), Account::firm_id))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     grouped_rows.unwrap();
@@ -169,7 +177,7 @@ async fn calculations__test_count_with_eager_loading_and_custom_order() {
     };
     // `count` and `count(:all)` are the same call.
     for occurrence in 0..2 {
-        let (n, sql) = capture(posts().count(&tx)).await;
+        let (n, sql) = capture(posts().count().on(&tx)).await;
         let key = format!("L{}#0", 386 + occurrence);
         check(&key, &sql.statements.len());
         // Rails sends `count(:all)` over an eager load as a derived table; Loco has the one
@@ -192,7 +200,8 @@ async fn calculations__test_count_with_eager_loading_and_custom_select_and_order
             Post::query()
                 .eager_load(Post::comments)
                 .order(Comment::id.asc())
-                .count(&tx),
+                .count()
+                .on(&tx),
         )
         .await;
         let key = format!("L{}#0", 392 + occurrence);
@@ -216,7 +225,8 @@ async fn calculations__test_count_with_eager_loading_and_custom_order_and_distin
                 .eager_load(Post::comments)
                 .order(Comment::id.asc())
                 .distinct()
-                .count(&tx),
+                .count()
+                .on(&tx),
         )
         .await;
         let key = format!("L{}#0", 398 + occurrence);
@@ -246,7 +256,8 @@ async fn calculations__test_distinct_joins_count_with_group_by() {
     for line in [434, 435, 436, 437] {
         let rows = per_post()
             .select((Comment::post_id, count_distinct(Post::author_id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &rows.map(grouped::map));
     }
@@ -254,7 +265,8 @@ async fn calculations__test_distinct_joins_count_with_group_by() {
     for line in [440, 441] {
         let rows = per_post()
             .select((Comment::post_id, count_distinct(Post::id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &rows.map(grouped::map));
     }
@@ -268,14 +280,16 @@ async fn calculations__test_should_count_selected_field_with_include() {
     let all = Account::query()
         .includes(Account::firm)
         .distinct()
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L638", &all);
     let credit_limits = Account::query()
         .includes(Account::firm)
         .select(Account::credit_limit)
         .distinct()
-        .count_values(&tx)
+        .count_values()
+        .on(&tx)
         .await;
     check("L639", &credit_limits);
     // `count("DISTINCT credit_limit")` and `count("DISTINCT(credit_limit)")`.
@@ -283,7 +297,8 @@ async fn calculations__test_should_count_selected_field_with_include() {
         let n = Account::query()
             .includes(Account::firm)
             .select(count_distinct(Account::credit_limit))
-            .one(&tx)
+            .one()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &n);
     }
@@ -297,35 +312,41 @@ async fn calculations__test_should_count_scoped_select_with_options() {
         .all_rows()
         .change()
         .set(Account::credit_limit, None::<i32>)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let last = Account::query()
         .order(Account::id.asc())
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let first = Account::query()
         .order(Account::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     last.change()
         .set(Account::credit_limit, 49)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     first
         .change()
         .set(Account::credit_limit, 51)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let n = Account::filter(Account::credit_limit.ge(50))
         .select(Account::credit_limit)
-        .count_values(&tx)
+        .count_values()
+        .on(&tx)
         .await;
     check("L665", &n);
 }
@@ -344,7 +365,7 @@ async fn calculations__test_should_count_field_of_root_table_with_conflicting_gr
     // spelling, a typed column); the third form's `select("DISTINCT posts.author_id")` is
     // dropped by `count(:all)`, so it is the same count.
     for line in [757, 758, 759] {
-        let rows = per_post().all(&tx).await;
+        let rows = per_post().all().on(&tx).await;
         check(&format!("L{line}"), &rows.map(grouped::map));
     }
 }
@@ -357,14 +378,16 @@ async fn calculations__test_async_pluck_on_loaded_relation() {
     // async pluck asks the database again.
     let loaded = Topic::query()
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let from_loaded: Vec<Id<Topic>> = loaded.iter().map(|t| t.id).collect();
     let asked = Topic::query()
         .order(Topic::id.asc())
         .select(Topic::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // `#0` is the promise flag of `assert_async_equal`; the values are `#1`, the loaded read
@@ -377,17 +400,18 @@ async fn calculations__test_async_pluck_on_loaded_relation() {
 async fn calculations__test_pluck_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = Topic::query().find(1, &tx).await.unwrap();
+    let first = Topic::query().find(1).on(&tx).await.unwrap();
     let relation = || Topic::filter(Topic::id.eq(first.id));
-    let approved = relation().select(Topic::approved).all(&tx).await;
+    let approved = relation().select(Topic::approved).all().on(&tx).await;
     check("L936", &approved);
-    let last_read = relation().select(Topic::last_read).all(&tx).await;
+    let last_read = relation().select(Topic::last_read).all().on(&tx).await;
     check("L937", &last_read);
-    let written_on = relation().select(Topic::written_on).all(&tx).await;
+    let written_on = relation().select(Topic::written_on).all().on(&tx).await;
     check("L938", &written_on);
     let mins = relation()
         .select((min(Topic::written_on), min(Topic::replies_count)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     // SQLite hands Rails the text of `min(written_on)` (an aggregate has no declared type
     // there), which is what Rails recorded; PostgreSQL types it as a time.
@@ -413,7 +437,8 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
     let tx = cx.tx().await;
     let company = Company::new()
         .set(Company::name, "test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Contract#update_metadata` (before_save): the JSON the callback writes.
@@ -427,11 +452,13 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
         .set(Contract::company_id, company.id)
         .set(Contract::developer_id, Id::new(7))
         .set(Contract::metadata, metadata)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let stored = Contract::query()
-        .find(contract.id.into_inner(), &tx)
+        .find(contract.id.into_inner())
+        .on(&tx)
         .await
         .unwrap();
     // `company.contracts.first.metadata`, then the joined pluck of the same column.
@@ -439,7 +466,8 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
     let plucked = Company::query()
         .joins(Company::contracts)
         .select(Contract::metadata)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let parsed = |texts: Vec<Option<String>>| -> Vec<serde_json::Value> {
@@ -459,17 +487,25 @@ async fn company_with_five_contracts(tx: &Transaction<'_>, scope: Option<[i64; 2
         Some(ids) => {
             Company::filter(Company::id.in_list(ids.map(Id::new)))
                 .order(Company::id.asc())
-                .first(tx)
+                .first()
+                .on(tx)
                 .await
         }
-        None => Company::query().order(Company::id.asc()).first(tx).await,
+        None => {
+            Company::query()
+                .order(Company::id.asc())
+                .first()
+                .on(tx)
+                .await
+        }
     }
     .unwrap()
     .unwrap();
     for _ in 0..5 {
         Contract::new()
             .set(Contract::company_id, company.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap();
     }
@@ -488,16 +524,18 @@ async fn calculations__test_ids_on_relation() {
     let tx = cx.tx().await;
     let company = Company::query()
         .order(Company::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     Contract::new()
         .set(Contract::company_id, company.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let ids = company.related(Company::contracts).ids(&tx).await;
+    let ids = company.related(Company::contracts).ids().on(&tx).await;
     check("L1106", &ids);
 }
 
@@ -508,7 +546,7 @@ async fn calculations__test_ids_on_loaded_relation() {
     // `loaded_companies.ids` on a loaded relation is a read of the loaded rows (D178): the
     // value is what Rails asserts inside `assert_queries_count(0)`. Rails sorts both sides, so
     // the sorted ids are the asserted value.
-    let loaded = Company::query().all(&tx).await.unwrap();
+    let loaded = Company::query().all().on(&tx).await.unwrap();
     check(
         "L1112#0/0:assert_equal",
         &sorted(loaded.iter().map(|c| c.id).collect()),
@@ -521,7 +559,8 @@ async fn calculations__test_ids_on_loaded_relation_with_scope() {
     let tx = cx.tx().await;
     let scoped = [Id::<Company>::new(1), Id::new(2)];
     let loaded = Company::filter(Company::id.in_list(scoped))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -536,20 +575,27 @@ async fn calculations__test_ids_with_polymorphic_relation_join() {
     let tx = cx.tx().await;
     let part = ShipPart::new()
         .set(ShipPart::name, "has trinket")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Trinket::new()
         .set(Trinket::looter, TrinketLooter::from(part.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let ids = ShipPart::query().joins(ShipPart::trinkets).ids(&tx).await;
+    let ids = ShipPart::query()
+        .joins(ShipPart::trinkets)
+        .ids()
+        .on(&tx)
+        .await;
     check("L1151", &ids);
     // `async_ids` is the same call; the flag is that it agrees with the synchronous one.
     let asked = ShipPart::query()
         .joins(ShipPart::trinkets)
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await
         .unwrap();
     // `L1152#0` is the promise flag of `assert_async_equal`; the values are `#1`.
@@ -564,7 +610,8 @@ async fn calculations__test_ids_with_eager_load() {
     company_with_five_contracts(&tx, None).await;
     let ids = Company::query()
         .eager_load(Company::contracts)
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await;
     check("L1158", &ids.map(sorted));
 }
@@ -574,7 +621,11 @@ async fn calculations__test_ids_with_preload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     company_with_five_contracts(&tx, None).await;
-    let ids = Company::query().includes(Company::contracts).ids(&tx).await;
+    let ids = Company::query()
+        .includes(Company::contracts)
+        .ids()
+        .on(&tx)
+        .await;
     check("L1164", &ids.map(sorted));
 }
 
@@ -584,7 +635,11 @@ async fn calculations__test_ids_with_includes() {
     let tx = cx.tx().await;
     company_with_five_contracts(&tx, None).await;
     // `includes` without a reference to the table preloads, and `ids` reads no relation.
-    let ids = Company::query().includes(Company::contracts).ids(&tx).await;
+    let ids = Company::query()
+        .includes(Company::contracts)
+        .ids()
+        .on(&tx)
+        .await;
     check("L1170", &ids.map(sorted));
 }
 
@@ -595,21 +650,24 @@ async fn calculations__test_ids_with_includes_and_non_primary_key_order() {
     // `Company.all.each { |company| company.update!(rating: rating += 1) }`.
     let companies = Company::query()
         .order(Company::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (n, company) in companies.iter().enumerate() {
         Company::filter(Company::id.eq(company.id))
             .change()
             .set(Company::rating, i64::try_from(n).unwrap() + 2)
-            .update_all(&tx)
+            .update_all()
+            .on(&tx)
             .await
             .unwrap();
     }
     let ids = CompanyRow::query()
         .includes(CompanyRow::comments)
         .order(CompanyRow::rating.asc())
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await;
     // The ratings follow the order `Company.all` read the rows in. PostgreSQL reads them in
     // physical order (the recorded ids are `2, 1, 3, ..`), which no explicit order can name;
@@ -629,7 +687,8 @@ async fn calculations__test_ids_with_includes_and_scope() {
     company_with_five_contracts(&tx, Some(scoped)).await;
     let ids = Company::filter(Company::id.in_list(scoped.map(Id::new)))
         .includes(Company::contracts)
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await;
     check("L1183", &ids.map(sorted));
 }
@@ -640,20 +699,23 @@ async fn calculations__test_ids_with_includes_and_table_scope() {
     let tx = cx.tx().await;
     let company = Company::query()
         .order(Company::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let contract = Contract::new()
         .set(Contract::company_id, company.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `where("contracts.id" => ..)` references the table: an eager load.
     let ids = Company::query()
         .eager_load(Company::contracts)
         .filter(Contract::id.eq(contract.id))
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await;
     check("L1189", &ids);
 }
@@ -664,20 +726,23 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
     let tx = cx.tx().await;
     let company = Company::query()
         .order(Company::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let contract = Contract::new()
         .set(Contract::company_id, company.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Reading the loaded rows' ids sends no statement (D178); the value is what Rails asserts.
     let loaded = Company::query()
         .eager_load(Company::contracts)
         .filter(Contract::id.eq(contract.id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -694,13 +759,15 @@ async fn calculations__test_ids_with_includes_limit_and_empty_result() {
     let limit_zero = Topic::query()
         .includes(Topic::replies)
         .limit(0)
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await;
     check("L1202", &limit_zero);
     let contradiction = Topic::filter(Topic::id.in_list(none))
         .includes(Topic::replies)
         .limit(1)
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await;
     check("L1203", &contradiction);
 }
@@ -714,7 +781,8 @@ async fn calculations__test_ids_with_includes_offset() {
             .includes(Topic::replies)
             .order(Topic::id.asc())
             .offset(offset)
-            .ids(&tx)
+            .ids()
+            .on(&tx)
     };
     check("L1207", &ids(4).await);
     check("L1208", &ids(5).await);
@@ -729,14 +797,16 @@ async fn calculations__test_pluck_with_includes_limit_and_empty_result() {
         .includes(Topic::replies)
         .limit(0)
         .select(Topic::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1212", &limit_zero);
     let contradiction = Topic::filter(Topic::id.in_list(none))
         .includes(Topic::replies)
         .limit(1)
         .select(Topic::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1213", &contradiction);
 }
@@ -751,7 +821,8 @@ async fn calculations__test_pluck_with_includes_offset() {
             .order(Topic::id.asc())
             .offset(offset)
             .select(Topic::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     check("L1217", &ids(4).await);
     check("L1218", &ids(5).await);
@@ -774,7 +845,8 @@ async fn calculations__test_pluck_with_join() {
     for line in [1222, 1223, 1224] {
         let ids = replies_with_parent()
             .select((Reply::id, Reply::id))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &ids);
     }
@@ -789,7 +861,8 @@ async fn calculations__test_pluck_with_join_alias() {
     for line in [1228, 1229, 1230] {
         let ids = replies_with_parent()
             .select((Reply::id, ParentTopic::col(Topic::id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &ids);
     }
@@ -804,7 +877,7 @@ async fn grouped_by_firm<T: Copy>(
     rows: Vec<(Option<Id<Company>>, T)>,
     label: i64,
 ) -> Option<T> {
-    let company = Company::query().find(label, tx).await.unwrap();
+    let company = Company::query().find(label).on(tx).await.unwrap();
     rows.into_iter()
         .find(|(key, _)| *key == Some(company.id))
         .map(|(_, v)| v)
@@ -817,7 +890,8 @@ async fn calculations__test_should_group_by_summed_association() {
     let rows = Account::query()
         .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (line, label) in [
@@ -840,7 +914,8 @@ async fn calculations__test_should_calculate_grouped_association_with_invalid_fi
     let rows = Account::query()
         .group(Account::firm_id)
         .select((Account::firm_id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (line, label) in [
@@ -865,7 +940,8 @@ async fn calculations__test_should_calculate_grouped_association_with_foreign_ke
         .left_joins(Account::firm)
         .group(Account::firm_id)
         .select((Account::firm_id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (line, label) in [
@@ -909,7 +985,8 @@ async fn calculations__test_pluck_without_column_names() {
                 EnCompany::status,
             ),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L930",
@@ -946,7 +1023,8 @@ async fn calculations__test_pluck_type_cast_with_conflict_column_names() {
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
         .select((EnTopic::last_read, EnBook::last_read))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L955", &actual);
 }
@@ -962,7 +1040,8 @@ async fn calculations__test_pluck_type_cast_with_joins_without_table_name_qualif
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
         .select((EnBook::format, EnBook::last_read))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L980", &actual);
 }
@@ -977,7 +1056,8 @@ async fn calculations__test_pluck_type_cast_with_left_joins_without_table_name_q
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
         .select((EnBook::format, EnBook::last_read))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L980", &actual);
 }
@@ -993,7 +1073,8 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
         .select((EnBook::format, EnBook::last_read))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L980", &actual);
 }
@@ -1008,7 +1089,7 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
 async fn calculations__test_async_pluck_none_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ids = Topic::query().none().select(Topic::id).all(&tx).await;
+    let ids = Topic::query().none().select(Topic::id).all().on(&tx).await;
     check("L919#1", &ids);
 }
 
@@ -1019,13 +1100,15 @@ async fn calculations__test_ids_async_on_loaded_relation() {
     // `loaded_companies.async_ids` asks the database again: the ids of an ordered read.
     let loaded = Company::query()
         .order(Company::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let from_loaded: Vec<Id<Company>> = loaded.iter().map(|c| c.id).collect();
     let asked = Company::query()
         .order(Company::id.asc())
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await
         .unwrap();
     check("L1128#1", &from_loaded);
@@ -1047,7 +1130,8 @@ async fn calculations__test_pluck_with_hash_argument_with_multiple_tables() {
             .order((Post::id.asc(), Comment::id.asc()))
             .limit(3)
             .select((Post::id, Comment::id, Comment::body))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &rows);
     }
@@ -1064,7 +1148,8 @@ async fn calculations__test_pluck_with_qualified_name_on_loaded() {
             .join_alias::<RepliesTopics, _, _>(Topic::replies)
             .order(Topic::id.asc())
             .select((Topic::id, RepliesTopics::col(Reply::id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check(&format!("L{line}"), &rows);
     }
@@ -1078,7 +1163,8 @@ async fn calculations__test_pluck_columns_with_same_name() {
         .join_alias::<RepliesTopics, _, _>(Topic::replies)
         .order(Topic::id.asc())
         .select((Topic::title, RepliesTopics::col(Reply::title)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1330", &rows);
 }

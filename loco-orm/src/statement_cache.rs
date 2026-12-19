@@ -11,7 +11,7 @@
 //! let by_name = StatementCache::<Book, (String,)>::new(|(name,)| {
 //!     Book::filter(Book::name.eq(name))
 //! });
-//! let books = by_name.execute(("my book".to_owned(),), &db).await?;
+//! let books = by_name.execute(("my book".to_owned(),)).on(&db).await?;
 //! # Ok(()) }
 //! ```
 
@@ -185,6 +185,7 @@ pub struct StatementCache<M: Model, A: Params> {
     _args: PhantomData<fn(A) -> M>,
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, A: Params> StatementCache<M, A> {
     /// Build the cached query. `build` runs once, now, with a slot for each value the
     /// statement will be called with.

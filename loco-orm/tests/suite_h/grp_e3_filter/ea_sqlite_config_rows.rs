@@ -27,11 +27,13 @@ async fn index_on_missing_column(strict: Option<bool>) -> Result<u64> {
     }
     let db = Db::connect_with(o).await.unwrap();
     raw::execute("CREATE TABLE testings (id INTEGER PRIMARY KEY)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(r#"CREATE INDEX idx_missing ON testings ("non_existent")"#)
-        .run(&db)
+        .run()
+        .on(&db)
         .await
 }
 

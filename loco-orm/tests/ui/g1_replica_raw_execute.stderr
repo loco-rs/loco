@@ -1,12 +1,14 @@
-error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
- --> tests/ui/g1_replica_raw_execute.rs:5:61
+error[E0277]: `Replica` cannot run this write
+ --> tests/ui/g1_replica_raw_execute.rs:5:66
   |
-5 |     let _ = loco_orm::raw::execute("DELETE FROM posts").run(&db.replica()).await;
-  |                                                         --- ^^^^^^^^^^^^^ this executor cannot write
-  |                                                         |
-  |                                                         required by a bound introduced by this call
+5 |     let _ = loco_orm::raw::execute("DELETE FROM posts").run().on(&db.replica()).await;
+  |                                                               -- ^^^^^^^^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+  |                                                               |
+  |                                                               required by a bound introduced by this call
   |
   = help: the trait `Primary` is not implemented for `Replica`
+  = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
+  = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
   = help: the following other types implement trait `Primary`:
             Cached<'_, E>
             Connection
@@ -17,54 +19,9 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             loco_orm::Db
             loco_orm::Savepoint<'_>
           and $N others
-note: required by a bound in `RawExecute::run`
- --> src/raw.rs
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
+note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
+ --> src/exec/erased.rs
   |
-  |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
-  |                         ^^^^^^^ required by this bound in `RawExecute::run`
-
-error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
- --> tests/ui/g1_replica_raw_execute.rs:5:13
-  |
-5 |     let _ = loco_orm::raw::execute("DELETE FROM posts").run(&db.replica()).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor cannot write
-  |
-  = help: the trait `Primary` is not implemented for `Replica`
-  = help: the following other types implement trait `Primary`:
-            Cached<'_, E>
-            Connection
-            NoTouch<'_, E>
-            PreventWrites<'_, E>
-            Routed
-            loco_orm::Current
-            loco_orm::Db
-            loco_orm::Savepoint<'_>
-          and $N others
-note: required by a bound in `RawExecute::run`
- --> src/raw.rs
-  |
-  |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
-  |                         ^^^^^^^ required by this bound in `RawExecute::run`
-
-error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
- --> tests/ui/g1_replica_raw_execute.rs:5:76
-  |
-5 |     let _ = loco_orm::raw::execute("DELETE FROM posts").run(&db.replica()).await;
-  |                                                                            ^^^^^ this executor cannot write
-  |
-  = help: the trait `Primary` is not implemented for `Replica`
-  = help: the following other types implement trait `Primary`:
-            Cached<'_, E>
-            Connection
-            NoTouch<'_, E>
-            PreventWrites<'_, E>
-            Routed
-            loco_orm::Current
-            loco_orm::Db
-            loco_orm::Savepoint<'_>
-          and $N others
-note: required by a bound in `RawExecute::run`
- --> src/raw.rs
-  |
-  |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
-  |                         ^^^^^^^ required by this bound in `RawExecute::run`
+  |     pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
+  |                  ^^^^^^^^^^^^^^^ required by this bound in `Run::<F, PrimaryOnly<W>>::on`

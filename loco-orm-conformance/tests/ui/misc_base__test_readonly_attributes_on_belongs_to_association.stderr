@@ -1,7 +1,7 @@
 error[E0277]: `.set` takes a settable column of `ReadonlyAuthorPost` and a value for it
   --> tests/ui/misc_base__test_readonly_attributes_on_belongs_to_association.rs:18:31
    |
-18 |     let _ = post.change().set(ReadonlyAuthorPost::author_id, author2.id.get()).update(tx).await;
+18 |     let _ = post.change().set(ReadonlyAuthorPost::author_id, author2.id.get()).update().on(tx).await;
    |                           --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a settable column of `ReadonlyAuthorPost`, or not a value of its type
    |                           |
    |                           required by a bound introduced by this call

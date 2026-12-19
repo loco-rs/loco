@@ -7,9 +7,12 @@
 //! compiled once per model, whatever it runs on. The price is a boxed future per statement
 //! and an indirect call per question asked of the executor.
 
-use std::future::Future;
+use std::future::{Future, IntoFuture};
+use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::Arc;
+
+use tokio::task::futures::TaskLocalFuture;
 
 use super::TxRef;
 use super::{sealed, Db, Deferred, DeletingRows, Dialect, Executor, Hooks, Isolation, Savepoint};
@@ -88,7 +91,10 @@ macro_rules! dyn_exec {
         $(impl Executor for $ty { dyn_exec!(@forward $methods); })*
     };
     (@trait {$($kind:ident $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty;)*}) => {
-        pub(crate) trait DynExec: Send + Sync {
+        /// [`Executor`] made object-safe: what a [`Run::on`] scope holds.
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait DynExec: Send + Sync {
             $(dyn_exec!(@sig $kind $dyn ($($arg: $t),*) -> $ret);)*
         }
         impl<E: Executor> DynExec for E {
@@ -97,6 +103,19 @@ macro_rules! dyn_exec {
     };
     (@forward {$($kind:ident $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty;)*}) => {
         $(dyn_exec!(@to_dyn $kind $name $dyn ($($arg: $t),*) -> $ret);)*
+    };
+    (@sig share $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
+        fn $dyn(&self) -> $ret;
+    };
+    (@blanket share $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
+        fn $dyn(&self) -> $ret {
+            self.$name()
+        }
+    };
+    (@to_dyn share $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
+        fn $name(&self) -> $ret {
+            self.slotted()
+        }
     };
     (@sig sync $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
         fn $dyn(&self, $($arg: $t),*) -> $ret;
@@ -134,6 +153,7 @@ macro_rules! dyn_exec {
 dyn_exec!(for [Erased<'_>, Current]; {
     sync dialect dyn_dialect() -> Dialect;
     sync now dyn_now() -> Timestamp;
+    share __share dyn_share() -> Slotted;
     async __fetch dyn_fetch(statement: Statement) -> Vec<Row>;
     async __stream dyn_stream(statement: Statement) -> RowCursor;
     async __fetch_first dyn_fetch_first(statement: Statement) -> Option<Row>;
@@ -162,3 +182,135 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __as_db dyn_as_db() -> Option<&Db>;
     sync __bulk_pool dyn_bulk_pool() -> Option<&Db>;
 });
+
+/// A statement waiting to run: `.await` runs it on the executor in scope ([`Current`]: the
+/// enclosing transaction or [`Db::scope`], else the default database); `.on(&e)` runs it on `e`
+/// (Rails `Post.connected_to(..)`). `K` is [`AnyExec`] for a read, [`PrimaryOnly`] for a write.
+#[must_use = "a statement does nothing until it is awaited"]
+pub struct Run<F, K = AnyExec>(F, PhantomData<K>);
+
+/// [`Run`]'s marker for a read: any executor runs it.
+pub struct AnyExec;
+/// [`Run`]'s marker for a write of kind `W`: only an executor that [`Suits`](super::Suits) it
+/// runs it (a `Connection` takes only one-statement writes).
+pub struct PrimaryOnly<W = super::SingleStatement>(PhantomData<W>);
+/// [`Run`]'s marker for a row-locking read: only a [`Lockable`](Lockable) executor runs it.
+pub struct Locking;
+
+impl<F: IntoFuture, K> Run<F, K> {
+    #[doc(hidden)]
+    pub const fn __new(fut: F) -> Self {
+        Self(fut, PhantomData)
+    }
+
+    fn scoped(self, slot: Slotted) -> Run<On<F>, K> {
+        Run(On(self.0, slot), PhantomData)
+    }
+}
+
+impl<C: FnOnce() -> T, T: Future, K> Run<Lazy<C>, K> {
+    /// A statement whose body `start` builds only when it is awaited, so the statement holds
+    /// its arguments, not the whole future, until then (debug builds copy it at every move).
+    #[doc(hidden)]
+    pub const fn __lazy(start: C) -> Self {
+        Self(Lazy(start), PhantomData)
+    }
+}
+
+impl<F: IntoFuture> Run<F, AnyExec> {
+    /// Run on `on` instead of the executor in scope. A database whose transaction block is
+    /// open around this call runs in that transaction (Rails).
+    pub fn on<E: Executor>(self, on: &E) -> Run<On<F>> {
+        self.scoped(on.__share())
+    }
+}
+
+impl<F: IntoFuture, W> Run<F, PrimaryOnly<W>> {
+    /// Run on `on` instead of the executor in scope. A database whose transaction block is
+    /// open around this call runs in that transaction (Rails).
+    pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
+        self.scoped(on.__share())
+    }
+}
+
+impl<F: IntoFuture> Run<F, Locking> {
+    /// Run on `on` instead of the executor in scope; `on` must be able to take row locks.
+    pub fn on<E: Lockable>(self, on: &E) -> Run<On<F>, Locking> {
+        self.scoped(on.__share())
+    }
+}
+
+impl<F: IntoFuture, K> IntoFuture for Run<F, K> {
+    type Output = F::Output;
+    type IntoFuture = F::IntoFuture;
+    fn into_future(self) -> F::IntoFuture {
+        self.0.into_future()
+    }
+}
+
+/// A [`Run`] body built when awaited.
+#[doc(hidden)]
+pub struct Lazy<C>(C);
+
+impl<C: FnOnce() -> T, T: Future> IntoFuture for Lazy<C> {
+    type Output = T::Output;
+    type IntoFuture = T;
+    fn into_future(self) -> T {
+        (self.0)()
+    }
+}
+
+/// A [`Run`] body and the executor [`Run::on`] named: awaited, the body runs in its scope.
+#[doc(hidden)]
+pub struct On<F>(F, Slotted);
+
+impl<F: IntoFuture> IntoFuture for On<F> {
+    type Output = F::Output;
+    type IntoFuture = TaskLocalFuture<Arc<dyn DynExec>, F::IntoFuture>;
+    fn into_future(self) -> Self::IntoFuture {
+        super::SCOPED.scope((self.1).0, self.0.into_future())
+    }
+}
+
+/// An executor as a statement's scope holds it: owned, so it outlives the borrow [`Run::on`]
+/// was given.
+#[doc(hidden)]
+pub struct Slotted(pub(crate) Arc<dyn DynExec>);
+
+impl Slotted {
+    pub(crate) fn of<E: Executor + 'static>(e: E) -> Self {
+        Self(Arc::new(e))
+    }
+}
+
+impl Current {
+    fn slotted(&self) -> Slotted {
+        match &self.0 {
+            Slot::Db(db) => db.__share(),
+            Slot::Shared(inner) => Slotted(Arc::clone(inner)),
+        }
+    }
+}
+
+impl Erased<'_> {
+    fn slotted(&self) -> Slotted {
+        self.exec().dyn_share()
+    }
+}
+
+/// An executor that can take row locks: the primary, not a `Replica` (D71.5).
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot take row locks; `lock` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
+    label = "this executor reads a replica"
+)]
+pub trait Lockable: super::Executor {}
+
+impl Lockable for super::Db {}
+impl Lockable for super::Connection {}
+impl Lockable for super::Transaction<'_> {}
+impl Lockable for super::Savepoint<'_> {}
+impl<E: Lockable> Lockable for super::Cached<'_, E> {}
+impl<E: super::Executor> Lockable for super::AsPrimary<'_, E> {}
+impl<E: Lockable> Lockable for super::PreventWrites<'_, E> {}
+impl Lockable for super::Current {}

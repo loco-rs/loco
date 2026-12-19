@@ -56,7 +56,8 @@ fn only(events: &[String], wanted: &str, name: &str) -> Vec<Sym> {
 }
 
 async fn first(db: &Db) -> TopicWithCallbacks {
-    TopicWithCallbacks::find(Id::new(topics::FIRST), db)
+    TopicWithCallbacks::find(Id::new(topics::FIRST))
+        .on(db)
         .await
         .unwrap()
 }
@@ -67,7 +68,7 @@ async fn transaction_callbacks__test_call_after_commit_after_transaction_commits
     let first = first(cx.db()).await;
     take_events();
     // `@first.save!` with nothing changed still writes as far as callbacks go.
-    first.change().update(cx.db()).await.unwrap();
+    first.change().update().on(cx.db()).await.unwrap();
     check("L118", &plain(&take_events()));
 }
 
@@ -81,7 +82,8 @@ async fn transaction_callbacks__test_dont_call_any_callbacks_after_transaction_c
     let saved = first
         .change()
         .set(TopicWithCallbacks::content, "abort")
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await;
     check("L129", &saved.is_ok());
     check("L130", &plain(&take_events()));
@@ -97,7 +99,8 @@ async fn transaction_callbacks__test_dont_call_any_callbacks_after_explicit_tran
     let saved = first
         .change()
         .set(TopicWithCallbacks::content, "abort")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     tx.commit().await.unwrap();
     check("L142", &saved.is_ok());
@@ -109,7 +112,7 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_update_based_on_p
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
-    let first = first.change().update(cx.db()).await.unwrap();
+    let first = first.change().update().on(cx.db()).await.unwrap();
     // The blocks are added after the first save, so what it fired is not history.
     take_events();
     // `@first.abort_before_update = true; @first.transaction { @first.save }`.
@@ -117,7 +120,8 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_update_based_on_p
     let _halted = first
         .change()
         .set(TopicWithCallbacks::content, "abort")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     tx.commit().await.unwrap();
     check("L154", &on_ops(&take_events()));
@@ -128,12 +132,12 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
-    first.clone().destroy(cx.db()).await.unwrap();
+    first.clone().destroy().on(cx.db()).await.unwrap();
     take_events();
     // The record is gone; destroying it again does nothing and fires nothing (Rails also
     // sets `abort_before_destroy`, which a deleted row cannot show).
     let tx = cx.db().begin().await.unwrap();
-    let _again = first.destroy(&tx).await;
+    let _again = first.destroy().on(&tx).await;
     tx.commit().await.unwrap();
     check("L164", &on_ops(&take_events()));
 }
@@ -145,7 +149,8 @@ async fn transaction_callbacks__test_only_call_after_commit_on_save_after_transa
     take_events();
     let record = TopicWithCallbacks::new()
         .set(TopicWithCallbacks::title, "New topic")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     // `after_commit_block(:save)`: `after_save_commit` is create and update.
@@ -160,7 +165,8 @@ async fn transaction_callbacks__test_only_call_after_commit_on_save_after_transa
     record
         .change()
         .set(TopicWithCallbacks::title, "Another topic")
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
     // Rails' history is cumulative; the first save's event is still in it.
@@ -175,7 +181,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_update_after_tran
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    first.change().update(cx.db()).await.unwrap();
+    first.change().update().on(cx.db()).await.unwrap();
     check("L182", &on_ops(&take_events()));
 }
 
@@ -185,7 +191,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_destroy_after_tra
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    first.destroy(cx.db()).await.unwrap();
+    first.destroy().on(cx.db()).await.unwrap();
     check("L189", &on_ops(&take_events()));
 }
 
@@ -196,7 +202,8 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_after_tran
     take_events();
     TopicWithCallbacks::new()
         .set(TopicWithCallbacks::title, "New topic")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L197", &on_ops(&take_events()));
@@ -212,7 +219,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_top_level_transac
     let mut inside = Vec::new();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.transaction(async |nested| first.change().update(nested).await)
+            tx.transaction(async |nested| first.change().update().on(nested).await)
                 .await?;
             inside = plain(&take_events());
             Ok(())
@@ -229,16 +236,18 @@ async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_lock
     take_events();
     let person = PersonWithCallbacks::new()
         .set(PersonWithCallbacks::first_name, "first name")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let person = person
         .change()
         .set(PersonWithCallbacks::first_name, "another name")
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    person.destroy(cx.db()).await.unwrap();
+    person.destroy().on(cx.db()).await.unwrap();
     check("L586", &on_ops(&take_events()));
 }
 
@@ -246,25 +255,35 @@ async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_lock
 async fn transaction_callbacks__test_after_commit_on_multiple_actions() {
     let cx = Cx::isolated(FIXTURES).await;
     take_events();
-    let topic = TopicOnMultipleActions::new().create(cx.db()).await.unwrap();
+    let topic = TopicOnMultipleActions::new()
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
     let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
     check("L617", &names(take_events()));
     let topic = topic
         .change()
         .set(TopicOnMultipleActions::approved, true)
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
     check("L622", &names(take_events()));
-    topic.destroy(cx.db()).await.unwrap();
+    topic.destroy().on(cx.db()).await.unwrap();
     check("L626", &names(take_events()));
 }
 
 #[tokio::test]
 async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_transaction() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicOnDestroyOrUpdate::new().create(cx.db()).await.unwrap();
-    let clone = TopicOnDestroyOrUpdate::find(topic.id, cx.db())
+    let topic = TopicOnDestroyOrUpdate::new()
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let clone = TopicOnDestroyOrUpdate::find(topic.id)
+        .on(cx.db())
         .await
         .unwrap();
     take_events();
@@ -272,8 +291,8 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_tr
     // same row inside the transaction of the first delete.
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            let inner = clone.destroy(tx).await;
-            let outer = topic.destroy(tx).await;
+            let inner = clone.destroy().on(tx).await;
+            let outer = topic.destroy().on(tx).await;
             Ok((inner.is_ok(), outer.is_ok()))
         })
         .await
@@ -287,15 +306,20 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_tr
 #[tokio::test]
 async fn transaction_callbacks__test_trigger_once_on_multiple_deletions() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicOnDestroyOrUpdate::new().create(cx.db()).await.unwrap();
-    let clone = TopicOnDestroyOrUpdate::find(topic.id, cx.db())
+    let topic = TopicOnDestroyOrUpdate::new()
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let clone = TopicOnDestroyOrUpdate::find(topic.id)
+        .on(cx.db())
         .await
         .unwrap();
     take_events();
-    topic.clone().destroy(cx.db()).await.unwrap();
+    topic.clone().destroy().on(cx.db()).await.unwrap();
     // The second and third deletes find nothing to delete and fire nothing.
-    let _second = topic.destroy(cx.db()).await;
-    let _third = clone.destroy(cx.db()).await;
+    let _second = topic.destroy().on(cx.db()).await;
+    let _third = clone.destroy().on(cx.db()).await;
     check(
         "L801",
         &only(&take_events(), "commit:destroy", "commit_on_destroy"),
@@ -305,17 +329,23 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletions() {
 #[tokio::test]
 async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicOnDestroyOrUpdate::new().create(cx.db()).await.unwrap();
-    let clone = TopicOnDestroyOrUpdate::find(topic.id, cx.db())
+    let topic = TopicOnDestroyOrUpdate::new()
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let clone = TopicOnDestroyOrUpdate::find(topic.id)
+        .on(cx.db())
         .await
         .unwrap();
     take_events();
-    topic.destroy(cx.db()).await.unwrap();
+    topic.destroy().on(cx.db()).await.unwrap();
     // `topic_clone.save` finds the row gone: the update matches nothing.
     let _gone = clone
         .change()
         .set(TopicOnDestroyOrUpdate::author_name, "Test Author")
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await;
     check(
         "L855",
@@ -329,18 +359,20 @@ async fn transaction_callbacks__test_callback_on_action_with_condition() {
     take_events();
     let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
     let topic = TopicOnActionAndCondition::new()
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L886", &names(take_events()));
     let topic = topic
         .change()
         .set(TopicOnActionAndCondition::approved, true)
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
     check("L891", &names(take_events()));
-    topic.destroy(cx.db()).await.unwrap();
+    topic.destroy().on(cx.db()).await.unwrap();
     check("L895", &names(take_events()));
 }
 
@@ -358,13 +390,14 @@ macro_rules! callback_order {
             let cx = Cx::isolated(&[]).await;
             let db = cx.db();
             take_order();
-            let topic = $model::new().create(db).await.unwrap();
+            let topic = $model::new().create().on(db).await.unwrap();
             check($lines[0], &take_order());
 
             let topic = topic
                 .change()
                 .set($model::approved, true)
-                .update(db)
+                .update()
+                .on(db)
                 .await
                 .unwrap();
             check($lines[1], &take_order());
@@ -374,17 +407,18 @@ macro_rules! callback_order {
                     .clone()
                     .change()
                     .set($model::approved, false)
-                    .update(tx)
+                    .update()
+                    .on(tx)
                     .await?;
                 tx.set_rollback_only();
                 Ok(())
             })
             .await
             .unwrap();
-            let topic = $model::query().first(db).await.unwrap().unwrap();
+            let topic = $model::query().first().on(db).await.unwrap().unwrap();
             check($lines[2], &take_order());
 
-            topic.destroy(db).await.unwrap();
+            topic.destroy().on(db).await.unwrap();
             check($lines[3], &take_order());
         }
     };
@@ -409,11 +443,12 @@ async fn transaction_callbacks__test_only_call_after_commit_on_update_after_tran
     let cx = Cx::isolated(FIXTURES).await;
     use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
     // `add_transaction_execution_blocks @first`: the model's own `after_commit(on: ..)` callbacks.
-    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db())
+    let first = TouchedTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
     take_log();
-    first.touch(cx.db()).await.unwrap();
+    first.touch().on(cx.db()).await.unwrap();
     check("L238", &take_log());
 }
 
@@ -424,11 +459,12 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     use std::sync::atomic::Ordering;
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
-    let pet = TouchingPet::query().first(db).await.unwrap().unwrap();
+    let pet = TouchingPet::query().first().on(db).await.unwrap().unwrap();
     OWNER_COMMITTED.store(false, Ordering::SeqCst);
     pet.change()
         .set(TouchingPet::name, "Fluffy the Third")
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
@@ -461,7 +497,10 @@ async fn transaction_callbacks__test_call_after_rollback_after_transaction_rolls
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    rolled_back(&cx, async |tx| first.change().update(tx).await.map(|_| ())).await;
+    rolled_back(&cx, async |tx| {
+        first.change().update().on(tx).await.map(|_| ())
+    })
+    .await;
     check("L263", &plain(&take_events()));
 }
 
@@ -471,7 +510,10 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_tr
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    rolled_back(&cx, async |tx| first.change().update(tx).await.map(|_| ())).await;
+    rolled_back(&cx, async |tx| {
+        first.change().update().on(tx).await.map(|_| ())
+    })
+    .await;
     // `add_transaction_execution_blocks`: only the `on: :update` rollback block ran.
     let rollbacks: Vec<String> = take_events()
         .into_iter()
@@ -485,11 +527,12 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_tr
 ) {
     use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
     let cx = Cx::isolated(FIXTURES).await;
-    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db())
+    let first = TouchedTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
     take_log();
-    rolled_back(&cx, async |tx| first.touch(tx).await.map(|_| ())).await;
+    rolled_back(&cx, async |tx| first.touch().on(tx).await.map(|_| ())).await;
     check("L285", &take_log());
 }
 
@@ -499,7 +542,7 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_destroy_after_t
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    rolled_back(&cx, async |tx| first.destroy(tx).await.map(|_| ())).await;
+    rolled_back(&cx, async |tx| first.destroy().on(tx).await.map(|_| ())).await;
     let rollbacks: Vec<String> = take_events()
         .into_iter()
         .filter(|e| e.starts_with("rollback"))
@@ -515,7 +558,8 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_create_after_tr
     rolled_back(&cx, async |tx| {
         TopicWithCallbacks::new()
             .set(TopicWithCallbacks::title, "New topic")
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .map(|_| ())
     })
@@ -531,17 +575,18 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_create_after_tr
 async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = D2Topic::find(Id::new(topics::FIRST), cx.db())
+    let first = D2Topic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
-    let second = D2Topic::find(Id::new(3), cx.db()).await.unwrap();
+    let second = D2Topic::find(Id::new(3)).on(cx.db()).await.unwrap();
     let (first_id, second_id) = (*first.id.get(), *second.id.get());
     take_rows();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            first.change().update(tx).await?;
+            first.change().update().on(tx).await?;
             tx.transaction::<_, _, loco_orm::Error>(async |inner| {
-                second.change().update(inner).await?;
+                second.change().update().on(inner).await?;
                 inner.set_rollback_only();
                 Ok(())
             })
@@ -560,17 +605,18 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_
 async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = D2Topic::find(Id::new(topics::FIRST), cx.db())
+    let first = D2Topic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
     let id = *first.id.get();
     take_rows();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            first.clone().change().update(tx).await?;
+            first.clone().change().update().on(tx).await?;
             for _ in 0..2 {
                 tx.transaction::<_, _, loco_orm::Error>(async |inner| {
-                    first.clone().change().update(inner).await?;
+                    first.clone().change().update().on(inner).await?;
                     inner.set_rollback_only();
                     Ok(())
                 })
@@ -593,7 +639,7 @@ use loco_orm_conformance::ar::assoc::d2::{take_names, D2Destroy, D2Multi};
 async fn transaction_callbacks__test_before_commit_actions() {
     let cx = Cx::isolated(FIXTURES).await;
     take_names();
-    D2Multi::new().create(cx.db()).await.unwrap();
+    D2Multi::new().create().on(cx.db()).await.unwrap();
     let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
     check("L634", &names);
 }
@@ -601,8 +647,8 @@ async fn transaction_callbacks__test_before_commit_actions() {
 #[tokio::test]
 async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = D2Destroy::new().create(cx.db()).await.unwrap();
-    let clone = D2Destroy::find(topic.id, cx.db()).await.unwrap();
+    let topic = D2Destroy::new().create().on(cx.db()).await.unwrap();
+    let clone = D2Destroy::find(topic.id).on(cx.db()).await.unwrap();
     take_names();
     // `before_destroy_for_transaction`: the clone updates and destroys itself first.
     rolled_back(&cx, async |tx| {
@@ -610,24 +656,26 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
             .clone()
             .change()
             .set(D2Destroy::author_name, "Test Author")
-            .update(tx)
+            .update()
+            .on(tx)
             .await?;
         clone
             .clone()
             .change()
             .set(D2Destroy::author_name, "Test Author Clone")
-            .update(tx)
+            .update()
+            .on(tx)
             .await?;
-        clone.clone().destroy(tx).await?;
-        let _gone = topic.clone().destroy(tx).await;
+        clone.clone().destroy().on(tx).await?;
+        let _gone = topic.clone().destroy().on(tx).await;
         Ok(())
     })
     .await;
     // Neither record is destroyed once the transaction is undone, and each still has the
     // change it was about to save.
     let (topic, clone) = (
-        D2Destroy::find(topic.id, cx.db()).await,
-        D2Destroy::find(clone.id, cx.db()).await,
+        D2Destroy::find(topic.id).on(cx.db()).await,
+        D2Destroy::find(clone.id).on(cx.db()).await,
     );
     check("L834", &topic.is_ok());
     check("L835", &clone.is_ok());
@@ -659,7 +707,7 @@ async fn transaction_callbacks__test_save_in_after_create_commit_wont_invoke_ext
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let _ = take_commits();
-    BeCommitTopic::new().create(cx.db()).await.unwrap();
+    BeCommitTopic::new().create().on(cx.db()).await.unwrap();
     let history: Vec<Sym> = take_commits().iter().map(|n| Sym::new(n)).collect();
     check("L221", &history);
 }
@@ -673,18 +721,19 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
     let _ = take_valid_outcomes();
     let first = BeValidTopic::new()
         .set(BeValidTopic::title, "foo")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     // The hook ran, its update failed validation, and the committed row keeps its title.
     let outcomes = take_valid_outcomes();
-    let stored = BeValidTopic::find(first.id, db).await;
+    let stored = BeValidTopic::find(first.id).on(db).await;
     let kept = stored
         .as_ref()
         .is_ok_and(|t| t.title.as_deref() == Some("foo"));
     check("L428", &(kept && outcomes == ["validation"]));
     check("L429", &first.id.get());
-    stored.unwrap().destroy(db).await.unwrap();
+    stored.unwrap().destroy().on(db).await.unwrap();
 }
 
 /// `before_commit { update(title: ..) }` writes in the committing transaction. A hook works on
@@ -697,13 +746,13 @@ async fn transaction_callbacks__test_before_commit_update_in_same_transaction() 
     let db = cx.db();
     let topic = db
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            BeBeforeCommitTopic::new().create(tx).await
+            BeBeforeCommitTopic::new().create().on(tx).await
         })
         .await
         .unwrap();
-    let fresh = BeBeforeCommitTopic::find(topic.id, db).await.unwrap();
+    let fresh = BeBeforeCommitTopic::find(topic.id).on(db).await.unwrap();
     check("L642", &fresh.title);
-    check("L643", &topic.reload(db).await.unwrap().title);
+    check("L643", &topic.reload().on(db).await.unwrap().title);
 }
 
 /// One callback per row per transaction, run for the last instance saved
@@ -719,13 +768,15 @@ async fn transaction_callbacks__test_created_callback_called_on_last_to_save_of_
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let topic = TopicWithTitleHistory::new()
                 .set(TopicWithTitleHistory::title, "A")
-                .create(tx)
+                .create()
+                .on(tx)
                 .await?;
-            let again = TopicWithTitleHistory::find(*topic.id.get(), tx).await?;
+            let again = TopicWithTitleHistory::find(*topic.id.get()).on(tx).await?;
             again
                 .change()
                 .set(TopicWithTitleHistory::title, "B")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -740,24 +791,29 @@ async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_
     let cx = Cx::isolated(FIXTURES).await;
     let topic = TopicWithTitleHistory::new()
         .set(TopicWithTitleHistory::title, "one")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
                 .change()
                 .set(TopicWithTitleHistory::title, "two")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
                 .change()
                 .set(TopicWithTitleHistory::title, "three")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -772,22 +828,27 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
     let cx = Cx::isolated(FIXTURES).await;
     let topic = TopicWithTitleHistory::new()
         .set(TopicWithTitleHistory::title, "one")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
                 .change()
                 .set(TopicWithTitleHistory::title, "two")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
-                .destroy(tx)
+                .destroy()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -802,21 +863,25 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_ins
     let cx = Cx::isolated(FIXTURES).await;
     let topic = TopicWithTitleHistory::new()
         .set(TopicWithTitleHistory::title, "one")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            TopicWithTitleHistory::find(*topic.id.get(), tx)
+            TopicWithTitleHistory::find(*topic.id.get())
+                .on(tx)
                 .await?
-                .destroy(tx)
+                .destroy()
+                .on(tx)
                 .await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
             topic
                 .change()
                 .set(TopicWithTitleHistory::title, "two")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await
                 .ok();
             Ok(())
@@ -842,13 +907,15 @@ async fn transaction_callbacks__test_created_callback_called_on_first_to_save_in
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let topic = TopicWithTitleHistory::new()
                 .set(TopicWithTitleHistory::title, "A")
-                .create(tx)
+                .create()
+                .on(tx)
                 .await?;
-            let again = TopicWithTitleHistory::find(*topic.id.get(), tx).await?;
+            let again = TopicWithTitleHistory::find(*topic.id.get()).on(tx).await?;
             again
                 .change()
                 .set(TopicWithTitleHistory::title, "B")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -865,24 +932,29 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_in
         .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
     let topic = TopicWithTitleHistory::new()
         .set(TopicWithTitleHistory::title, "one")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
                 .change()
                 .set(TopicWithTitleHistory::title, "two")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
                 .change()
                 .set(TopicWithTitleHistory::title, "three")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -899,22 +971,27 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_wh
         .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
     let topic = TopicWithTitleHistory::new()
         .set(TopicWithTitleHistory::title, "one")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
                 .change()
                 .set(TopicWithTitleHistory::title, "two")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
-            TopicWithTitleHistory::find(id, tx)
+            TopicWithTitleHistory::find(id)
+                .on(tx)
                 .await?
-                .destroy(tx)
+                .destroy()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -931,21 +1008,25 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_i
         .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
     let topic = TopicWithTitleHistory::new()
         .set(TopicWithTitleHistory::title, "one")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            TopicWithTitleHistory::find(*topic.id.get(), tx)
+            TopicWithTitleHistory::find(*topic.id.get())
+                .on(tx)
                 .await?
-                .destroy(tx)
+                .destroy()
+                .on(tx)
                 .await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
             topic
                 .change()
                 .set(TopicWithTitleHistory::title, "two")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await
                 .ok();
             Ok(())
@@ -964,7 +1045,7 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_i
 use loco_orm_conformance::ar::tx::{self, Act, Plan, TxReply, TxTopic};
 
 async fn hooked_first(db: &Db) -> TxTopic {
-    TxTopic::find(Id::new(topics::FIRST), db).await.unwrap()
+    TxTopic::find(Id::new(topics::FIRST)).on(db).await.unwrap()
 }
 
 #[tokio::test]
@@ -974,14 +1055,16 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_after_tran
     drop(tx::take_events());
     let topic = TxTopic::new()
         .set(TxTopic::title, "New topic")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     // `topic.replies.create` has no content: the reply is invalid and nothing commits.
     let reply = topic
         .assoc(TxTopic::replies)
         .build(TxReply::new())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await;
     match reply {
         Err(Error::Validation(_)) => {}
@@ -1001,7 +1084,7 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_swallow_er
     // `Topic.transaction { @first.save! }`: the commit callback's error is the block's.
     let block = cx
         .db()
-        .transaction::<_, _, Error>(async |tx| first.change().update(tx).await)
+        .transaction::<_, _, Error>(async |tx| first.change().update().on(tx).await)
         .await;
     check_err("L380", &block);
 }
@@ -1012,8 +1095,8 @@ async fn save_two_new(db: &Db, rollback: bool) -> (Option<i64>, Option<i64>, Res
     let (mut first, mut second) = (None, None);
     let block = db
         .transaction::<_, _, Error>(async |tx| {
-            first = Some(*TxTopic::new().create(tx).await?.id.get());
-            second = Some(*TxTopic::new().create(tx).await?.id.get());
+            first = Some(*TxTopic::new().create().on(tx).await?.id.get());
+            second = Some(*TxTopic::new().create().on(tx).await?.id.get());
             if rollback {
                 tx.set_rollback_only();
             }
@@ -1041,7 +1124,8 @@ async fn transaction_callbacks__test_after_commit_callback_when_raise_should_not
     check("L402", &first);
     check("L403", &second);
     tx::arm(Plan::default());
-    let reloaded = TxTopic::find(Id::new(first.unwrap()), cx.db())
+    let reloaded = TxTopic::find(Id::new(first.unwrap()))
+        .on(cx.db())
         .await
         .unwrap();
     check("L404", &reloaded);
@@ -1059,7 +1143,7 @@ async fn transaction_callbacks__test_after_rollback_callback_should_not_swallow_
     let block = cx
         .db()
         .transaction::<_, _, Error>(async |tx| {
-            first.change().update(tx).await?;
+            first.change().update().on(tx).await?;
             // `raise ActiveRecord::Rollback`
             tx.set_rollback_only();
             Ok(())
@@ -1089,7 +1173,8 @@ async fn transaction_callbacks__test_after_rollback_callback_when_raise_should_r
     let gone = async |id: Option<i64>| {
         TxTopic::query()
             .filter(TxTopic::id.eq(Id::new(id.unwrap())))
-            .first(db)
+            .first()
+            .on(db)
             .await
             .unwrap()
             .map(|t| *t.id.get())
@@ -1101,7 +1186,7 @@ async fn transaction_callbacks__test_after_rollback_callback_when_raise_should_r
 #[tokio::test]
 async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
     let cx = Cx::isolated(FIXTURES).await;
-    let make = async || TxTopic::new().create(cx.db()).await.unwrap();
+    let make = async || TxTopic::new().create().on(cx.db()).await.unwrap();
     let (record_1, record_2, record_3) = (make().await, make().await, make().await);
     tx::arm(Plan {
         commit: vec![
@@ -1114,9 +1199,9 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
     let block = cx
         .db()
         .transaction::<_, _, Error>(async |tx| {
-            record_1.clone().change().update(tx).await?;
-            record_2.clone().change().update(tx).await?;
-            record_3.clone().change().update(tx).await?;
+            record_1.clone().change().update().on(tx).await?;
+            record_2.clone().change().update().on(tx).await?;
+            record_3.clone().change().update().on(tx).await?;
             Ok(())
         })
         .await;
@@ -1137,9 +1222,9 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
     });
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
-            record_1.clone().change().update(tx).await?;
-            record_2.clone().change().update(tx).await?;
-            record_3.clone().change().update(tx).await?;
+            record_1.clone().change().update().on(tx).await?;
+            record_2.clone().change().update().on(tx).await?;
+            record_3.clone().change().update().on(tx).await?;
             Ok(())
         })
         .await
@@ -1163,16 +1248,18 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt
     drop(tx::take_events());
     let reply = TxReply::new()
         .set(TxReply::content, "foo")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let reply = reply
         .change()
         .set(TxReply::content, "bar")
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let reply = reply.change().update(cx.db()).await.unwrap();
+    let reply = reply.change().update().on(cx.db()).await.unwrap();
     drop(reply);
     let history: Vec<Sym> = tx::take_events().into_iter().map(Sym::new).collect();
     check("L231", &history);
@@ -1189,7 +1276,7 @@ async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
         "DROP TABLE IF EXISTS ea_fc_children",
         "CREATE TABLE ea_fc_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL)",
     ] {
-        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
     FC_HISTORY.lock().unwrap().clear();
     let committed = cx
@@ -1198,7 +1285,8 @@ async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
             EaFcChild::new()
                 .set(EaFcChild::id, Id::new(1))
                 .set(EaFcChild::parent_id, 99)
-                .create(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -1212,7 +1300,8 @@ async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
         .collect();
     check("L326", &history);
     loco_orm::raw::execute("DROP TABLE ea_fc_children")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }

@@ -20,7 +20,8 @@ async fn setup(cx: &Cx) {
     raw::execute(
         "CREATE TABLE bytea_data_type (id bigserial PRIMARY KEY, payload bytea, serialized bytea)",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
 }
@@ -88,10 +89,11 @@ async fn adapters__postgresql__bytea__test_read_value() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     raw::execute("insert into bytea_data_type (payload) VALUES ('\\x1f')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = ByteaDataType::first(cx.db()).await.unwrap().unwrap();
+    let record = ByteaDataType::first().on(cx.db()).await.unwrap().unwrap();
     check("L62", &record.payload);
 }
 
@@ -103,10 +105,11 @@ async fn adapters__postgresql__bytea__test_read_nil_value() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     raw::execute("insert into bytea_data_type (payload) VALUES (null)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = ByteaDataType::first(cx.db()).await.unwrap().unwrap();
+    let record = ByteaDataType::first().on(cx.db()).await.unwrap().unwrap();
     check("L69", &record.payload);
 }
 
@@ -119,13 +122,14 @@ async fn adapters__postgresql__bytea__test_write_value() {
     setup(&cx).await;
     let record = ByteaDataType::new()
         .set(ByteaDataType::payload, Some(vec![0x1f]))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     // `assert_not_predicate record, :new_record?`: the create returned a stored row.
     check(
         "L76",
-        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+        &ByteaDataType::find(record.id).on(cx.db()).await.is_ok(),
     );
     check("L77", &record.payload);
 }
@@ -142,17 +146,19 @@ async fn adapters__postgresql__bytea__test_write_binary() {
     check("L100", &(data.len() > 1));
     let record = ByteaDataType::new()
         .set(ByteaDataType::payload, Some(data))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check(
         "L102",
-        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+        &ByteaDataType::find(record.id).on(cx.db()).await.is_ok(),
     );
     check("L103", &record.payload);
     check(
         "L104",
-        &ByteaDataType::find(record.id, cx.db())
+        &ByteaDataType::find(record.id)
+            .on(cx.db())
             .await
             .unwrap()
             .payload,
@@ -168,17 +174,19 @@ async fn adapters__postgresql__bytea__test_write_nil() {
     setup(&cx).await;
     let record = ByteaDataType::new()
         .set(ByteaDataType::payload, None)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check(
         "L109",
-        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+        &ByteaDataType::find(record.id).on(cx.db()).await.is_ok(),
     );
     check("L110", &record.payload);
     check(
         "L111",
-        &ByteaDataType::find(record.id, cx.db())
+        &ByteaDataType::find(record.id)
+            .on(cx.db())
             .await
             .unwrap()
             .payload,
@@ -195,10 +203,11 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_value() {
     // `@type.deserialize(data)` of binary data is the same bytes: stored and read back.
     let record = ByteaDataType::new()
         .set(ByteaDataType::payload, Some(vec![0x1f, 0x8b]))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let stored = ByteaDataType::find(record.id, cx.db()).await.unwrap();
+    let stored = ByteaDataType::find(record.id).on(cx.db()).await.unwrap();
     check("L51", &stored.payload);
 }
 
@@ -211,9 +220,10 @@ async fn adapters__postgresql__bytea__test_type_case_nil() {
     setup(&cx).await;
     let record = ByteaDataType::new()
         .set(ByteaDataType::payload, None)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let stored = ByteaDataType::find(record.id, cx.db()).await.unwrap();
+    let stored = ByteaDataType::find(record.id).on(cx.db()).await.unwrap();
     check("L55", &stored.payload);
 }

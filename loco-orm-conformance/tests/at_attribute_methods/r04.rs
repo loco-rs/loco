@@ -26,10 +26,11 @@ async fn attribute_methods__test_integers_as_nil() {
     // `AutoId.create(value: "")`: a blank string casts to nil.
     let made = AutoIdTest::new()
         .set(AutoIdTest::value, small(cast::integer("")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = AutoIdTest::find(made.auto_id, &tx).await.unwrap();
+    let found = AutoIdTest::find(made.auto_id).on(&tx).await.unwrap();
     check("L225", &found.value);
 }
 
@@ -37,7 +38,7 @@ async fn attribute_methods__test_integers_as_nil() {
 async fn attribute_methods__test_id_before_type_cast_with_a_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let keyboard = Keyboard::new().create(&tx).await.unwrap();
+    let keyboard = Keyboard::new().create().on(&tx).await.unwrap();
     // `keyboard.key_number = "10"`: the text is kept with its cast value.
     let key_number = Casted::from_user("10", cast::integer);
     // `id_before_type_cast` is the primary key's (`key_number`'s) text.
@@ -179,7 +180,8 @@ async fn attribute_methods__test_converted_values_are_returned_after_assignment(
     let saved = Developer::new()
         .set(Developer::name, name.clone())
         .set(Developer::salary, small(*salary.value()))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L773", &saved.salary);
@@ -222,7 +224,7 @@ async fn attribute_methods__test_came_from_user() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A record read from the database: its values are the database's.
-    let model = AtTopic::first(&tx).await.unwrap().unwrap();
+    let model = AtTopic::first().on(&tx).await.unwrap().unwrap();
     let from_db = Casted::from_database(model.id.to_string(), Some(model.id.to_string()));
     check("L1363", &!from_db.came_from_user());
     // `model.id = "omg"`: text a user typed.

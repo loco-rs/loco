@@ -93,16 +93,16 @@ async fn validations__length_validation__test_validates_size_of_respects_records
     // `owner.pets.build`: valid, and it saves.
     let with_pet = || Graph::create(VaOwner::new()).has_many(VaOwner::pets, VaPet::new());
     check("L55", &with_pet().validate().is_ok());
-    let saved = with_pet().save(&tx).await;
+    let saved = with_pet().save().on(&tx).await;
     check("L56", &saved.is_ok());
     let owner = saved.unwrap();
-    let pet = VaPet::query().first(&tx).await.unwrap().unwrap();
+    let pet = VaPet::query().first().on(&tx).await.unwrap().unwrap();
     // `owner.update pets_attributes: [{ _destroy: 1, id: pet.id }]`: the only pet is marked for
     // destruction, so it no longer counts towards the minimum.
     let destroy = || Graph::of(&owner).has_many(VaOwner::pets, Destroy(pet.clone()));
-    check("L59", &destroy().save(&tx).await.is_ok());
+    check("L59", &destroy().save().on(&tx).await.is_ok());
     check("L60", &destroy().validate().is_err());
     check("L61", &any(&destroy().validate()));
-    let n = VaPet::query().count(&tx).await.unwrap();
+    let n = VaPet::query().count().on(&tx).await.unwrap();
     check("L62", &n);
 }

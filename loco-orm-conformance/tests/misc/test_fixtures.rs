@@ -9,7 +9,8 @@ use loco_orm_conformance::prelude::*;
 /// The title of the one `zines` row.
 async fn title<E: loco_orm::Executor>(db: &E) -> String {
     let (title,) = raw::query::<(String,)>("SELECT title FROM zines")
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     title
@@ -21,11 +22,13 @@ async fn title<E: loco_orm::Executor>(db: &E) -> String {
 async fn run(transactional: bool, keys: [&str; 4]) {
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO zines (id, title) VALUES (1, 'Hello')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check(keys[0], &title(cx.db()).await);
@@ -33,10 +36,10 @@ async fn run(transactional: bool, keys: [&str; 4]) {
     let update = "UPDATE zines SET title = 'Goodbye' WHERE id = 1";
     if transactional {
         let tx = cx.tx().await;
-        raw::execute(update).run(&tx).await.unwrap();
+        raw::execute(update).run().on(&tx).await.unwrap();
         // dropped here: rolled back
     } else {
-        raw::execute(update).run(cx.db()).await.unwrap();
+        raw::execute(update).run().on(cx.db()).await.unwrap();
     }
     check_passes(keys[2], true);
     check(keys[3], &title(cx.db()).await);
@@ -71,18 +74,21 @@ async fn test_fixtures__test_use_transactional_tests_defaults_to_true() {
     let cx = Cx::isolated(&[]).await;
     // `ActiveRecord::TestFixtures` defaults to transactional tests: a `Cx::tx()` write is not kept.
     raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     {
         let tx = cx.tx().await;
         raw::execute("INSERT INTO zines (id, title) VALUES (1, 'kept?')")
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap();
     }
     let (rows,) = raw::query::<(i64,)>("SELECT count(*) FROM zines")
-        .one(cx.db())
+        .one()
+        .on(cx.db())
         .await
         .unwrap();
     check("L17", &(rows == 0));
@@ -93,7 +99,8 @@ async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_me
     use loco_orm_conformance::schema::z::Zine;
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     // `fixtures :all` from a directory holding `zines.yml`, in a transactional test.
@@ -101,10 +108,15 @@ async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_me
         .table::<Zine>("going_out:\n  title: Hello\n")
         .unwrap();
     let tx = cx.tx().await;
-    fixtures.load_in(&tx).await.unwrap();
-    let first = Zine::query().first(&tx).await.unwrap().map(|z| z.title);
+    fixtures.load().on(&tx).await.unwrap();
+    let first = Zine::query()
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .map(|z| z.title);
     check("L54", &first.flatten());
-    let by_label = fixtures.get::<Zine, _>("going_out", &tx).await.unwrap();
+    let by_label = fixtures.get::<Zine>("going_out").on(&tx).await.unwrap();
     check("L55", &by_label.title);
     check_passes("L67", true);
 }

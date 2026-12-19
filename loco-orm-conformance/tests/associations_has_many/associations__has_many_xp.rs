@@ -10,7 +10,12 @@ use loco_orm_conformance::prelude::*;
 async fn rows(tx: &Transaction<'_>, clients: &[Client]) -> Vec<Company> {
     let mut out = Vec::new();
     for c in clients {
-        out.push(Company::find(Id::new(c.id.into_inner()), tx).await.unwrap());
+        out.push(
+            Company::find(Id::new(c.id.into_inner()))
+                .on(tx)
+                .await
+                .unwrap(),
+        );
     }
     out
 }
@@ -21,11 +26,11 @@ const FIXTURES: &[&str] = &["companies", "developers", "accounts"];
 async fn associations__has_many_associations__test_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let clients = |text: &str| firm.related(Firm::clients).filter(condition(text));
-    let typed = clients("\"type\" = 'Client'").all(&tx).await.unwrap();
+    let typed = clients("\"type\" = 'Client'").all().on(&tx).await.unwrap();
     check("L830", &(typed.len() as i64));
-    let summit = clients("name = 'Summit'").all(&tx).await.unwrap();
+    let summit = clients("name = 'Summit'").all().on(&tx).await.unwrap();
     check("L831", &(summit.len() as i64));
 }
 
@@ -33,16 +38,18 @@ async fn associations__has_many_associations__test_find_all() {
 async fn associations__has_many_associations__test_find_all_sanitized() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let clients = || firm.related(Firm::clients);
     let summit: Vec<Client> = clients()
         .filter(condition("name = 'Summit'"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let positional = clients()
         .filter(condition("name = ?").bind("Summit".to_owned()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     loco_orm_conformance::oracle::check_held("L876#0", &["assert_equal"], positional == summit);
@@ -50,7 +57,8 @@ async fn associations__has_many_associations__test_find_all_sanitized() {
     check("L876#0", &found.iter().map(AsRails).collect::<Vec<_>>());
     let named = clients()
         .filter(condition("name = :name").bind_named("name", "Summit".to_owned()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     loco_orm_conformance::oracle::check_held("L877#0", &["assert_equal"], named == summit);
@@ -62,18 +70,20 @@ async fn associations__has_many_associations__test_find_all_sanitized() {
 async fn associations__has_many_associations__test_find_first_sanitized() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let clients = || firm.related(Firm::clients);
     let positional = clients()
         .filter(condition("\"type\" = ?").bind("Client".to_owned()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let found = rows(&tx, positional.as_slice()).await.pop();
     check("L890", &found.as_ref().map(AsRails));
     let named = clients()
         .filter(condition("\"type\" = :type").bind_named("type", "Client".to_owned()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let found = rows(&tx, named.as_slice()).await.pop();

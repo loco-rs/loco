@@ -19,7 +19,7 @@ pub struct MissingTable {
 async fn asynchronous_queries__test_async_select_failure() {
     let cx = Cx::isolated_file(&["posts"]).await;
     let db = cx.db();
-    let mut loading = MissingTable::query().load_async(db);
+    let mut loading = MissingTable::query().load_async().on(db).await.unwrap();
     check("L15", &loading.get().await.map(|_| true));
 }
 
@@ -30,10 +30,13 @@ async fn asynchronous_queries__test_async_query_from_transaction() {
     check_held(
         "L22",
         &["assert_nothing_raised"],
-        Post::query().count_async(db).is_ok(),
+        Post::query().count_async().on(db).await.is_ok(),
     );
     let tx = db.begin().await.unwrap();
-    check("L28", &Post::query().count_async(&tx).map(|_| true));
+    check(
+        "L28",
+        &Post::query().count_async().on(&tx).await.map(|_| true),
+    );
 }
 
 #[tokio::test]
@@ -41,10 +44,10 @@ async fn asynchronous_queries__test_async_query_cache() {
     let cx = Cx::isolated_file(&["posts"]).await;
     let db = cx.db();
     let cache = Cached::new(db);
-    let _ = Post::query().count(&cache).await;
+    let _ = Post::query().count().on(&cache).await;
     // A cached result is complete at once: reading it sends no statement and nothing is left scheduled.
     let (done, sql) = loco_orm_conformance::sql::capture(async {
-        let mut loading = Post::query().count_async(&cache).unwrap();
+        let mut loading = Post::query().count_async().on(&cache).await.unwrap();
         let read = loading.get().await.is_ok();
         read && !loading.is_scheduled()
     })
@@ -70,7 +73,7 @@ async fn asynchronous_queries__test_async_query_foreground_fallback() {
     let db = cx.db();
     let seen = watch(db, "does_not_exists");
     // No executor takes the query (`schedule_query` stubbed out): it runs in the foreground.
-    let loaded = MissingTable::query().load_now(db).await;
+    let loaded = MissingTable::query().load_now().on(db).await;
     check("L63", &loaded.map(|_| true));
     let seen = *seen.lock().unwrap();
     check("L69", &seen.is_some());
@@ -82,7 +85,7 @@ async fn asynchronous_queries__test_async_select_all() {
     let cx = Cx::isolated_file(&["posts"]).await;
     let db = cx.db();
     let seen = watch(db, "posts");
-    let mut loading = Post::query().load_async(db);
+    let mut loading = Post::query().load_async().on(db).await.unwrap();
     check_held(
         "L113",
         &["assert_equal"],

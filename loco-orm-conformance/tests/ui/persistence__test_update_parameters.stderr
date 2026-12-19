@@ -1,16 +1,18 @@
-error[E0061]: this method takes 1 argument but 2 arguments were supplied
+error[E0061]: this method takes 0 arguments but 2 arguments were supplied
   --> tests/ui/persistence__test_update_parameters.rs:14:20
    |
 14 |     topic.change().update(None::<()>, db).await
-   |                    ^^^^^^ ---------- unexpected argument #1 of type `Option<()>`
+   |                    ^^^^^^ ----------  -- unexpected argument #2 of type `&loco_orm::Db`
+   |                           |
+   |                           unexpected argument #1 of type `Option<()>`
    |
 note: method defined here
   --> $WORKSPACE/loco-orm/src/write/changeset.rs
    |
    |     fn update<E>(self, db: &E) -> impl Future<Output = Result<Self::Model>> + Send
    |        ^^^^^^
-help: remove the extra argument
+help: remove the extra arguments
    |
 14 -     topic.change().update(None::<()>, db).await
-14 +     topic.change().update(db).await
+14 +     topic.change().update().await
    |

@@ -813,7 +813,7 @@ impl Routed {
             .await?;
         let outcome = {
             let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
-            f(&guard).await
+            super::scoped(&guard, f(&guard)).await
         };
         match outcome {
             Ok(value) => {
@@ -1058,6 +1058,9 @@ impl<C: SelectorContext> Resolver<C> {
 
 impl sealed::Sealed for Routed {}
 impl Executor for Routed {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(self.clone())
+    }
     fn dialect(&self) -> Dialect {
         self.db.dialect()
     }

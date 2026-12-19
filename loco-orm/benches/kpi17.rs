@@ -326,7 +326,7 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
         match op {
             0 => {
                 let id = (i as i64 % SEEDED_POSTS) + 1;
-                let p = Post::find(Id::<Post>::new(id), db).await.unwrap();
+                let p = Post::find(Id::<Post>::new(id)).on(db).await.unwrap();
                 assert_eq!(p.id.get(), &id);
                 black_box(p);
             }
@@ -335,7 +335,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                     .filter(Post::votes.ge(0))
                     .order(Post::id.asc())
                     .limit(100)
-                    .all(db)
+                    .all()
+                    .on(db)
                     .await
                     .unwrap();
                 assert_eq!(v.len(), 100);
@@ -345,7 +346,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                 let p = Post::new()
                     .set(Post::user_id, Id::<User>::new(1))
                     .set(Post::title, format!("new {i}"))
-                    .create(db)
+                    .create()
+                    .on(db)
                     .await
                     .unwrap();
                 assert!(*p.id.get() > SEEDED_POSTS);
@@ -357,7 +359,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                         .set(Post::user_id, Id::<User>::new(1))
                         .set(Post::title, format!("bulk {j}"))
                 }))
-                .run(db)
+                .run()
+                .on(db)
                 .await
                 .unwrap();
                 assert_eq!(r, im_rows() as u64);
@@ -370,7 +373,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                 let upd = held
                     .change()
                     .set(Post::title, title.clone())
-                    .update(db)
+                    .update()
+                    .on(db)
                     .await
                     .unwrap();
                 assert_eq!(upd.title, title);
@@ -381,7 +385,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                     .includes(User::posts.includes(Post::comments))
                     .order(User::id.asc())
                     .limit(USERS as u64)
-                    .all(db)
+                    .all()
+                    .on(db)
                     .await
                     .unwrap();
                 assert_eq!(users.len() as i64, USERS);
@@ -427,7 +432,8 @@ async fn raw_op(op: usize, raw: &Raw, it: usize, n: &mut u64) {
 
 async fn cleanup(db: &Db) {
     loco_orm::raw::execute(&format!("DELETE FROM k17_posts WHERE id > {SEEDED_POSTS}"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -498,7 +504,7 @@ async fn run(
         }
     };
     HELD.with(|h| *h.borrow_mut() = None);
-    let held = Post::find(Id::<Post>::new(1), &db).await.unwrap();
+    let held = Post::find(Id::<Post>::new(1)).on(&db).await.unwrap();
     HELD.with(|h| *h.borrow_mut() = Some(held));
     let (mut ln, mut rn) = (0, 0);
     let mut out = Vec::new();

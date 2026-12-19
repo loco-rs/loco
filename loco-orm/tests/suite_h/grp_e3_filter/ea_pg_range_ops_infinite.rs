@@ -31,14 +31,16 @@ async fn infinite_range_operators() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS ea19_bands")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE ea19_bands (id bigserial PRIMARY KEY, name text NOT NULL, \
          reading numrange NOT NULL, plain int4range NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     for (name, reading, plain) in [
@@ -58,7 +60,8 @@ async fn infinite_range_operators() {
             .set(Band::name, name)
             .set(Band::reading, reading)
             .set(Band::plain, plain)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -67,15 +70,22 @@ async fn infinite_range_operators() {
 
     // A point asked as the closed range [n,n]; the unbounded top holds any size.
     let has = |n| Band::filter(Band::reading.contains(point(n))).order(Band::id);
-    assert_eq!(names(has(5).all(&db).await.unwrap()), ["low"]);
-    assert_eq!(names(has(12).all(&db).await.unwrap()), Vec::<String>::new());
-    assert_eq!(names(has(1_000_000_000).all(&db).await.unwrap()), ["high"]);
+    assert_eq!(names(has(5).all().on(&db).await.unwrap()), ["low"]);
+    assert_eq!(
+        names(has(12).all().on(&db).await.unwrap()),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        names(has(1_000_000_000).all().on(&db).await.unwrap()),
+        ["high"]
+    );
 
     let top = PgRange::new(Included(d(100)), Excluded(Infinitable::Infinity));
     assert_eq!(
         names(
             Band::filter(Band::reading.overlaps(top.clone()))
-                .all(&db)
+                .all()
+                .on(&db)
                 .await
                 .unwrap()
         ),
@@ -84,7 +94,8 @@ async fn infinite_range_operators() {
     assert_eq!(
         names(
             Band::filter(Band::reading.is_empty())
-                .all(&db)
+                .all()
+                .on(&db)
                 .await
                 .unwrap()
         ),
@@ -94,7 +105,8 @@ async fn infinite_range_operators() {
     assert_eq!(
         names(
             Band::filter(Band::plain.contains_value(40))
-                .all(&db)
+                .all()
+                .on(&db)
                 .await
                 .unwrap()
         ),
@@ -103,7 +115,8 @@ async fn infinite_range_operators() {
     let lows: Vec<(String, Option<i32>)> = Band::query()
         .select((Band::name, Band::plain.lower_bound()))
         .order(Band::id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -116,7 +129,8 @@ async fn infinite_range_operators() {
     );
     // The infinite bound reads back.
     let high = Band::filter(Band::name.eq("high"))
-        .first(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -125,7 +139,8 @@ async fn infinite_range_operators() {
         PgRange::new(Included(d(35)), Excluded(Infinitable::Infinity))
     );
     raw::execute("DROP TABLE ea19_bands")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

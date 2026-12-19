@@ -48,7 +48,7 @@ Parent::id.in_query(Kid::query().filter(cond.clone()).select(Kid::parent_id));
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond.clone()));
 Parent::kids.any(cond.clone());
 Kid::query().distinct().select(Kid::a);         // distinct + count / count_distinct
-Kid::query().filter(cond).select(Kid::b).all(db).await?; // pluck; .first(db) is pick
+Kid::query().filter(cond).select(Kid::b).all().on(db).await?; // pluck; .first().on(db) is pick
 Parent::query().includes(Parent::kids.order(Kid::id)); // preload; .eager_load(Parent::kids)
 # Ok(()) }
 ```
@@ -78,11 +78,11 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 # async fn run(db: &Db) -> Result<()> {
 # let cond: Cond<Item> = any();
 # let rows = vec![Item::new().set(Item::owner_id, Id::<Owner>::new(1i64)).set(Item::code, "a").set(Item::hits, 1i64)];
-Item::filter(cond).change().set(Item::hits, Item::hits + 2).update_all(db).await?;
+Item::filter(cond).change().set(Item::hits, Item::hits + 2).update_all().on(db).await?;
 Item::query().joins(Item::owner).filter(Owner::a.lt(3))
-    .change().set(Item::hits, joined::<Item, _>(Owner::a)).update_all(db).await?;
+    .change().set(Item::hits, joined::<Item, _>(Owner::a)).update_all().on(db).await?;
 Item::upsert_all(rows).on_conflict(Item::code)
-    .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
+    .set(Item::hits, Item::hits + excluded(Item::hits)).run().on(db).await?;
 # Ok(()) }
 ```
 
@@ -142,7 +142,7 @@ transactions locking rows in opposite order, and `TxOptions::new().statement_tim
 # use loco_orm::{prelude::*, raw, TxOptions};
 # async fn run(db: &Db) -> Result<()> {
 let r = db.transaction_with(TxOptions::new().statement_timeout(Duration::from_millis(150)), async |tx| {
-    raw::execute("SELECT pg_sleep(3)").run(tx).await
+    raw::execute("SELECT pg_sleep(3)").run().on(tx).await
 }).await;
 assert_eq!(r.unwrap_err().label(), "statement_timeout");
 # Ok(()) }
@@ -296,8 +296,8 @@ are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. 
 
 ## 453. A JSON, CTE, window and bulk-write workout (SX, D1116)
 
-The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_all(..).returning(tx)` and `upsert_all(..).set(col, excluded(col))` with `.returning(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
+The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_all(..).returning().on(tx)` and `upsert_all(..).set(col, excluded(col))` with `.returning().on(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
 
 Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
-**`insert_all` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+**`insert_all` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.

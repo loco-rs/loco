@@ -29,7 +29,8 @@ async fn setup() -> Cx {
     let cx = Cx::isolated(&[]).await;
     for sql in SETUP {
         raw::execute(sql)
-            .run(cx.db())
+            .run()
+            .on(cx.db())
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
@@ -68,26 +69,29 @@ async fn assert_cycle(db: &Db, pairs: &[(&str, Option<&str>)], n: usize) {
     let hash = store(pairs);
     let x = HstoreRow::new()
         .set(HstoreRow::tags, Some(hash.clone()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let x = HstoreRow::find(x.id, db).await.unwrap();
+    let x = HstoreRow::find(x.id).on(db).await.unwrap();
     check(
         &format!("L371#{n}"),
         &as_hash(&x.tags.clone().unwrap_or_default()),
     );
     let x = HstoreRow::new()
         .set(HstoreRow::tags, Some(Hstore::new()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let x = x
         .change()
         .set(HstoreRow::tags, Some(hash))
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
-    let x = HstoreRow::find(x.id, db).await.unwrap();
+    let x = HstoreRow::find(x.id).on(db).await.unwrap();
     check(&format!("L378#{n}"), &as_hash(&x.tags.unwrap_or_default()));
 }
 
@@ -96,23 +100,26 @@ async fn assert_array_cycle(db: &Db, array: &[Option<Hstore>]) {
     let value = HstoreArray(array.to_vec());
     let x = HstoreRow::new()
         .set(HstoreRow::payload, Some(value.clone()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let x = HstoreRow::find(x.id, db).await.unwrap();
+    let x = HstoreRow::find(x.id).on(db).await.unwrap();
     check("L357#0", &as_hashes(&x.payload.unwrap_or_default()));
     let x = HstoreRow::new()
         .set(HstoreRow::payload, Some(HstoreArray::default()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let x = x
         .change()
         .set(HstoreRow::payload, Some(value))
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
-    let x = HstoreRow::find(x.id, db).await.unwrap();
+    let x = HstoreRow::find(x.id).on(db).await.unwrap();
     check("L364#0", &as_hashes(&x.payload.unwrap_or_default()));
 }
 
@@ -270,14 +277,16 @@ async fn adapters__postgresql__hstore__test_rewrite() {
     }
     let cx = setup().await;
     raw::execute("insert into hstores (tags) VALUES ('1=>2')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let x = HstoreRow::query().sole(cx.db()).await.unwrap();
+    let x = HstoreRow::query().sole().on(cx.db()).await.unwrap();
     let saved = x
         .change()
         .set(HstoreRow::tags, Some(store(&[("\"a'", Some("b"))])))
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await;
     check("L238", &saved.is_ok());
 }
@@ -289,10 +298,11 @@ async fn adapters__postgresql__hstore__test_select() {
     }
     let cx = setup().await;
     raw::execute("insert into hstores (tags) VALUES ('1=>2')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let x = HstoreRow::query().sole(cx.db()).await.unwrap();
+    let x = HstoreRow::query().sole().on(cx.db()).await.unwrap();
     check("L244", &as_hash(&x.tags.unwrap_or_default()));
 }
 
@@ -303,10 +313,11 @@ async fn adapters__postgresql__hstore__test_select_multikey() {
     }
     let cx = setup().await;
     raw::execute("insert into hstores (tags) VALUES ('1=>2,2=>3')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let x = HstoreRow::query().sole(cx.db()).await.unwrap();
+    let x = HstoreRow::query().sole().on(cx.db()).await.unwrap();
     check("L274", &as_hash(&x.tags.unwrap_or_default()));
 }
 
@@ -350,7 +361,7 @@ async fn adapters__postgresql__hstore__test_default() {
     raw::execute(
         "ALTER TABLE hstores ADD COLUMN permissions hstore DEFAULT '\"users\"=>\"read\", \"articles\"=>\"write\"'",
     )
-    .run(cx.db())
+    .run().on(cx.db())
     .await
     .unwrap();
     let column = cx
@@ -368,7 +379,8 @@ async fn adapters__postgresql__hstore__test_default() {
     // `Hstore.new.permissions`: the value an insert with no values gives it.
     let (text,) =
         raw::query::<(String,)>("INSERT INTO hstores DEFAULT VALUES RETURNING permissions::text")
-            .first(cx.db())
+            .first()
+            .on(cx.db())
             .await
             .unwrap()
             .unwrap();
@@ -401,12 +413,14 @@ async fn adapters__postgresql__hstore__test_disable_enable_hstore() {
     let cx = setup().await;
     check("L43", &enabled(cx.db()).await);
     raw::execute("DROP EXTENSION IF EXISTS hstore CASCADE")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L45", &enabled(cx.db()).await);
     raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L47", &enabled(cx.db()).await);
@@ -543,19 +557,20 @@ async fn adapters__postgresql__hstore__test_with_store_accessors() {
     let draft = x.attribute(HstoreRow::settings);
     check("L120", &key(&draft, "language"));
     check("L121", &key(&draft, "timezone"));
-    let saved = x.create(db).await.unwrap();
-    let x = HstoreRow::query().sole(db).await.unwrap();
+    let saved = x.create().on(db).await.unwrap();
+    let x = HstoreRow::query().sole().on(db).await.unwrap();
     check("L125", &key(&x.settings, "language"));
     check("L126", &key(&x.settings, "timezone"));
     let _ = saved;
     let x = x
         .change()
         .set(HstoreRow::settings, Some(lang_tz("de", "GMT")))
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     let _ = x;
-    let x = HstoreRow::query().sole(db).await.unwrap();
+    let x = HstoreRow::query().sole().on(db).await.unwrap();
     check("L132", &key(&x.settings, "language"));
     check("L133", &key(&x.settings, "timezone"));
 }
@@ -592,8 +607,8 @@ async fn adapters__postgresql__hstore__test_changes_with_store_accessors() {
     let before = key(&HstoreRow::new().attribute(HstoreRow::settings), "language");
     check("L160", &before);
     check("L161", &(before, now));
-    let saved = x.create(db).await.unwrap();
-    let reloaded = HstoreRow::find(saved.id, db).await.unwrap();
+    let saved = x.create().on(db).await.unwrap();
+    let reloaded = HstoreRow::find(saved.id).on(db).await.unwrap();
     check_held(
         "L164",
         &["refute"],
@@ -620,7 +635,8 @@ async fn adapters__postgresql__hstore__test_changes_in_place() {
     let db = cx.db();
     let hstore = HstoreRow::new()
         .set(HstoreRow::settings, Some(Hstore::new().with("one", "two")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let hstore = hstore
@@ -629,10 +645,11 @@ async fn adapters__postgresql__hstore__test_changes_in_place() {
             HstoreRow::settings,
             Some(Hstore::new().with("one", "two").with("three", "four")),
         )
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
-    let hstore = HstoreRow::find(hstore.id, db).await.unwrap();
+    let hstore = HstoreRow::find(hstore.id).on(db).await.unwrap();
     check("L179", &key(&hstore.settings, "three"));
     check_held(
         "L180",
@@ -653,7 +670,8 @@ async fn adapters__postgresql__hstore__test_dirty_from_user_equal() {
         .with("key", "value");
     let hstore = HstoreRow::new()
         .set(HstoreRow::settings, Some(settings.clone()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     // The same pairs, assigned in the other order.
@@ -680,10 +698,11 @@ async fn adapters__postgresql__hstore__test_hstore_dirty_from_database_equal() {
         .with("key", "value");
     let hstore = HstoreRow::new()
         .set(HstoreRow::settings, Some(settings.clone()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let hstore = HstoreRow::find(hstore.id, db).await.unwrap();
+    let hstore = HstoreRow::find(hstore.id).on(db).await.unwrap();
     check(
         "L197",
         &as_hash(&hstore.settings.clone().unwrap_or_default()),

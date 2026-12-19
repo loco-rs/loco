@@ -159,7 +159,7 @@ async fn courses_answers(
 /// What the Rails tests assert of a loaded cache, inside `assert_no_queries(include_schema: true)`: three
 /// columns, three in the hash, the data source, the key and one index of `courses`.
 async fn assert_answers_without_queries(db: &Db, cache: &mut SchemaCache, key: &str) {
-    let (_answers, verdict) = check_queries_count(db, Some(0), true, async {
+    let (_answers, verdict) = check_queries_count(Some(0), true, async {
         (
             cache.columns(db, "courses").await.unwrap().len(),
             cache.data_source_exists(db, "courses").await.unwrap(),
@@ -171,6 +171,7 @@ async fn assert_answers_without_queries(db: &Db, cache: &mut SchemaCache, key: &
             cache.indexes(db, "courses").await.unwrap().len(),
         )
     })
+    .on(db)
     .await;
     check(key, &queries_sent(0, &verdict));
 }
@@ -265,9 +266,10 @@ async fn connection_adapters__schema_cache__test_clear_data_source_cache() {
             .is_some_and(|b| b),
     );
     cache.clear_data_source_cache("courses");
-    let (_, verdict) = check_queries_count(db, Some(1), true, async {
+    let (_, verdict) = check_queries_count(Some(1), true, async {
         cache.data_source_exists(db, "courses").await.unwrap()
     })
+    .on(db)
     .await;
     check("L396", &queries_sent(1, &verdict));
 }
@@ -382,7 +384,7 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump() {
     let cx = Cx::new(&[]).await;
     let mut cache = SchemaCache::load(&asset("schema_dump_5_1.yml")).unwrap();
     let db = cx.db();
-    let (answers, verdict) = check_queries_count(db, Some(0), false, async {
+    let (answers, verdict) = check_queries_count(Some(0), false, async {
         (
             cache.columns(db, "posts").await.unwrap().len(),
             cache.data_source_exists(db, "posts").await.unwrap(),
@@ -393,6 +395,7 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump() {
                 .and_then(|k| k.into_iter().next()),
         )
     })
+    .on(db)
     .await;
     // The 11 columns, the data source and the key `id` the YAML holds, with no statement sent.
     let held = answers.0 == 11 && answers.1 == Some(true) && answers.2.as_deref() == Some("id");
@@ -412,9 +415,10 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_ind
     let cx = Cx::new(&[]).await;
     let mut cache = SchemaCache::load(&asset("schema_dump_5_1.yml")).unwrap();
     let db = cx.db();
-    let (indexes, verdict) = check_queries_count(db, None, true, async {
+    let (indexes, verdict) = check_queries_count(None, true, async {
         cache.indexes(db, "courses").await.unwrap().len()
     })
+    .on(db)
     .await;
     // The dump holds no indexes: the one index of `courses` is read from the database (at least one statement).
     let sent = queries_sent(0, &verdict);
@@ -429,11 +433,12 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
     let db = cx.db();
     let postgres = db.dialect() == loco_orm::Dialect::Postgres;
     let (answers, verdict) =
-        check_queries_count(db, if postgres { None } else { Some(0) }, true, async {
+        check_queries_count(if postgres { None } else { Some(0) }, true, async {
             let columns = cache.columns(db, "courses").await.unwrap();
             let cast = cache.fetch_cast_type(db, "courses", "name").await.unwrap();
             (columns.len(), cast)
         })
+        .on(db)
         .await;
     let held = answers.0 == 3 && answers.1.as_deref() == Some("string");
     // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog (at least one statement).

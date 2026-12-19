@@ -33,7 +33,7 @@ pub struct Project {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().first(db).await?.unwrap();
+    let dev = Developer::query().first().on(db).await?.unwrap();
     let _ = dev.projects();
     Ok(())
 }

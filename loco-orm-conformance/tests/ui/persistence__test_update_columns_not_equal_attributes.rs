@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn save(topic: Topic, db: &Db) -> Result<Topic> {
-    topic.change().set(Topic::title, "A New Topic").set(Topic::does_not_exist, "test").update(db).await
+    topic.change().set(Topic::title, "A New Topic").set(Topic::does_not_exist, "test").update().on(db).await
 }
 
 fn main() {}

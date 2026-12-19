@@ -95,7 +95,7 @@ fn message(error: &Error) -> String {
 }
 
 async fn count(db: &Db) -> i64 {
-    Note::query().count(db).await.unwrap()
+    Note::query().count().on(db).await.unwrap()
 }
 
 async fn guide_failing_callbacks(db: &Db) -> Result<()> {
@@ -103,7 +103,8 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     set_boom(1);
     let saved = Note::new()
         .set(Note::body, "one")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(message(&saved), "before_commit raised");
@@ -115,7 +116,8 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     set_boom(2);
     let saved = Note::new()
         .set(Note::body, "two")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(message(&saved), "after_commit raised");
@@ -135,7 +137,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     take();
     let block = db
         .transaction::<_, _, Error>(async |tx| {
-            Note::new().set(Note::body, "three").create(tx).await?;
+            Note::new().set(Note::body, "three").create().on(tx).await?;
             tx.set_rollback_only();
             Ok(())
         })
@@ -145,7 +147,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     assert_eq!(count(db).await, 1);
     let own = db
         .transaction::<_, _, Error>(async |tx| {
-            Note::new().set(Note::body, "four").create(tx).await?;
+            Note::new().set(Note::body, "four").create().on(tx).await?;
             Err::<(), _>(Error::Configuration("the block's own".into()))
         })
         .await
@@ -159,7 +161,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
         .transaction::<_, _, Error>(async |tx| {
             let inner = tx
                 .transaction::<_, (), Error>(async |sp| {
-                    Note::new().set(Note::body, "five").create(sp).await?;
+                    Note::new().set(Note::body, "five").create().on(sp).await?;
                     Err(Error::Configuration("the savepoint's own".into()))
                 })
                 .await
@@ -178,7 +180,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_failing_callbacks(db).await?;
     // `Db::after_commit`: nothing is open, so it runs at once.
@@ -209,17 +211,20 @@ async fn sqlite_begin_takes_the_write_lock() -> Result<()> {
     let url = format!("sqlite://{}?mode=rwc", path.display());
     let a = Db::connect(&url).await?;
     let b = Db::connect(&url).await?;
-    raw::execute(SQLITE_DDL[0]).run(&a).await?;
+    raw::execute(SQLITE_DDL[0]).run().on(&a).await?;
     let reader = a.begin().await?;
     let waiting = tokio::time::timeout(
         std::time::Duration::from_millis(300),
-        raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')").run(&b),
+        raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')")
+            .run()
+            .on(&b),
     )
     .await;
     assert!(waiting.is_err(), "the writer got through: {waiting:?}");
     reader.rollback().await?;
     raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')")
-        .run(&b)
+        .run()
+        .on(&b)
         .await?;
     std::fs::remove_file(&path).ok();
     Ok(())

@@ -68,14 +68,14 @@ macro_rules! setup {
         let cx = Cx::new(&[]).await;
         let $tx = cx.tx().await;
         let $fx = foxy();
-        $fx.load(&$tx).await.unwrap();
+        $fx.load().on(&$tx).await.unwrap();
     };
 }
 
 #[tokio::test]
 async fn fixtures__test_populates_timestamp_columns() {
     setup!(tx, fx);
-    let george: LiveParrot = fx.get("george", &tx).await.unwrap();
+    let george: LiveParrot = fx.get("george").on(&tx).await.unwrap();
     for at in [
         george.created_at,
         george.created_on,
@@ -90,7 +90,7 @@ async fn fixtures__test_populates_timestamp_columns() {
 async fn fixtures__test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false(
 ) {
     setup!(tx, fx);
-    let pearl: Ship = fx.get("black_pearl", &tx).await.unwrap();
+    let pearl: Ship = fx.get("black_pearl").on(&tx).await.unwrap();
     for at in [
         pearl.created_at,
         pearl.created_on,
@@ -104,7 +104,7 @@ async fn fixtures__test_does_not_populate_timestamp_columns_if_model_has_set_rec
 #[tokio::test]
 async fn fixtures__test_populates_all_columns_with_the_same_time() {
     setup!(tx, fx);
-    let george: LiveParrot = fx.get("george", &tx).await.unwrap();
+    let george: LiveParrot = fx.get("george").on(&tx).await.unwrap();
     let mut last = None;
     for current in [
         george.created_at,
@@ -122,7 +122,7 @@ async fn fixtures__test_populates_all_columns_with_the_same_time() {
 #[tokio::test]
 async fn fixtures__test_only_populates_columns_that_exist() {
     setup!(tx, fx);
-    let blackbeard: Pirate = fx.get("blackbeard", &tx).await.unwrap();
+    let blackbeard: Pirate = fx.get("blackbeard").on(&tx).await.unwrap();
     check_instant_set("L1379", blackbeard.created_on);
     check_instant_set("L1380", blackbeard.updated_on);
 }
@@ -130,8 +130,8 @@ async fn fixtures__test_only_populates_columns_that_exist() {
 #[tokio::test]
 async fn fixtures__test_generates_unique_ids() {
     setup!(tx, fx);
-    let george: LiveParrot = fx.get("george", &tx).await.unwrap();
-    let louis: LiveParrot = fx.get("louis", &tx).await.unwrap();
+    let george: LiveParrot = fx.get("george").on(&tx).await.unwrap();
+    let louis: LiveParrot = fx.get("louis").on(&tx).await.unwrap();
     check("L1389", &george.id);
     check("L1390", &louis.id);
 }
@@ -139,15 +139,20 @@ async fn fixtures__test_generates_unique_ids() {
 #[tokio::test]
 async fn fixtures__test_automatically_sets_primary_key() {
     setup!(tx, fx);
-    let pearl: Ship = fx.get("black_pearl", &tx).await.unwrap();
+    let pearl: Ship = fx.get("black_pearl").on(&tx).await.unwrap();
     check("L1394", &pearl);
 }
 
 #[tokio::test]
 async fn fixtures__test_resolves_belongs_to_symbols() {
     setup!(tx, fx);
-    let blackbeard: Pirate = fx.get("blackbeard", &tx).await.unwrap();
-    let parrot = blackbeard.related(Pirate::parrot).first(&tx).await.unwrap();
+    let blackbeard: Pirate = fx.get("blackbeard").on(&tx).await.unwrap();
+    let parrot = blackbeard
+        .related(Pirate::parrot)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1402", &parrot);
 }
 
@@ -162,9 +167,10 @@ async fn fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_ke
         .habtm(Developer::shared_computers)
         .table_file::<Computer>(file("computers.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let workstation: Computer = fx.get("workstation", &tx).await.unwrap();
-    let developer = Developer::find(Id::new(workstation.developer), &tx)
+    fx.load().on(&tx).await.unwrap();
+    let workstation: Computer = fx.get("workstation").on(&tx).await.unwrap();
+    let developer = Developer::find(Id::new(workstation.developer))
+        .on(&tx)
         .await
         .unwrap();
     check("L1406", &developer);
@@ -173,13 +179,23 @@ async fn fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_ke
 #[tokio::test]
 async fn fixtures__test_supports_join_tables() {
     setup!(tx, fx);
-    let blackbeard: Pirate = fx.get("blackbeard", &tx).await.unwrap();
-    let george: LiveParrot = fx.get("george", &tx).await.unwrap();
-    let louis: LiveParrot = fx.get("louis", &tx).await.unwrap();
-    let parrots = blackbeard.related(Pirate::parrots).all(&tx).await.unwrap();
+    let blackbeard: Pirate = fx.get("blackbeard").on(&tx).await.unwrap();
+    let george: LiveParrot = fx.get("george").on(&tx).await.unwrap();
+    let louis: LiveParrot = fx.get("louis").on(&tx).await.unwrap();
+    let parrots = blackbeard
+        .related(Pirate::parrots)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1410", &parrots.iter().any(|p| p.id == george.id));
     check("L1411", &parrots.iter().any(|p| p.id == louis.id));
-    let pirates = george.related(LiveParrot::pirates).all(&tx).await.unwrap();
+    let pirates = george
+        .related(LiveParrot::pirates)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1412", &pirates.iter().any(|p| p.id == blackbeard.id));
 }
 
@@ -193,15 +209,16 @@ async fn fixtures__test_supports_timestamps_in_join_tables() {
         .habtm(Developer::shared_computers)
         .table_file::<Computer>(file("computers.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let david: Developer = fx.get("david", &tx).await.unwrap();
-    let laptop: Computer = fx.get("laptop", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let david: Developer = fx.get("david").on(&tx).await.unwrap();
+    let laptop: Computer = fx.get("laptop").on(&tx).await.unwrap();
     check_instant_set("L1416", david.legacy_created_at);
     check_instant_set("L1417", Some(laptop.created_at.naive_utc()));
     let joined = ComputersDeveloper::query()
         .filter(ComputersDeveloper::developer_id.eq(david.id.into_inner()))
         .filter(ComputersDeveloper::computer_id.eq(laptop.id.into_inner()))
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await
         .unwrap();
     check_instant_set("L1424", joined.map(|j| j.created_at.naive_utc()));
@@ -214,9 +231,14 @@ async fn parrot_has_treasure(
     parrot: &str,
     treasure: &str,
 ) -> bool {
-    let parrot: LiveParrot = fx.get(parrot, tx).await.unwrap();
+    let parrot: LiveParrot = fx.get(parrot).on(tx).await.unwrap();
     let want = Id::<TreasureRow>::new(identify(treasure));
-    let all = parrot.related(LiveParrot::treasures).all(tx).await.unwrap();
+    let all = parrot
+        .related(LiveParrot::treasures)
+        .all()
+        .on(tx)
+        .await
+        .unwrap();
     all.iter().any(|t| t.id == want)
 }
 
@@ -270,7 +292,7 @@ async fn fixtures__test_supports_yaml_arrays() {
 #[tokio::test]
 async fn fixtures__test_strips_defaults_key() {
     setup!(tx, fx);
-    let defaults = fx.get::<LiveParrot, _>("DEFAULTS", &tx).await;
+    let defaults = fx.get::<LiveParrot>("DEFAULTS").on(&tx).await;
     check_err("L1445", &defaults);
     for treasure in ["sapphire", "ruby"] {
         check(
@@ -283,37 +305,37 @@ async fn fixtures__test_strips_defaults_key() {
 #[tokio::test]
 async fn fixtures__test_supports_label_interpolation() {
     setup!(tx, fx);
-    let frederick: LiveParrot = fx.get("frederick", &tx).await.unwrap();
+    let frederick: LiveParrot = fx.get("frederick").on(&tx).await.unwrap();
     check("L1452", &frederick.name);
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_label_string_interpolation() {
     setup!(tx, fx);
-    let mark: Pirate = fx.get("mark", &tx).await.unwrap();
+    let mark: Pirate = fx.get("mark").on(&tx).await.unwrap();
     check("L1456", &mark.catchphrase);
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_label_interpolation_for_integer_label() {
     setup!(tx, fx);
-    let one: Pirate = fx.get("1", &tx).await.unwrap();
+    let one: Pirate = fx.get("1").on(&tx).await.unwrap();
     check("L1460", &one.catchphrase);
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_polymorphic_belongs_to() {
     setup!(tx, fx);
-    let sapphire: Treasure = fx.get("sapphire", &tx).await.unwrap();
+    let sapphire: Treasure = fx.get("sapphire").on(&tx).await.unwrap();
     let TreasureLooter::Pirate(id) = sapphire.looter else {
         panic!("the looter is a pirate")
     };
-    check("L1464", &Pirate::find(id, &tx).await.unwrap());
-    let ruby: Treasure = fx.get("ruby", &tx).await.unwrap();
+    check("L1464", &Pirate::find(id).on(&tx).await.unwrap());
+    let ruby: Treasure = fx.get("ruby").on(&tx).await.unwrap();
     let TreasureLooter::LiveParrot(id) = ruby.looter else {
         panic!("the looter is a parrot")
     };
-    check("L1465", &LiveParrot::find(id, &tx).await.unwrap());
+    check("L1465", &LiveParrot::find(id).on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -321,8 +343,8 @@ async fn fixtures__test_only_generates_a_pk_if_necessary() {
     setup!(tx, fx);
     // `m = Matey.take; m.pirate = pirates(:blackbeard); m.target = pirates(:redbeard)`: the
     // table has no primary key and the fixtures wrote none.
-    let _matey = Matey::query().take(&tx).await.unwrap();
-    let redbeard: Pirate = fx.get("redbeard", &tx).await.unwrap();
+    let _matey = Matey::query().take().on(&tx).await.unwrap();
+    let redbeard: Pirate = fx.get("redbeard").on(&tx).await.unwrap();
     check("L1469", &redbeard);
 }
 
@@ -343,7 +365,8 @@ async fn fixtures__test_does_not_raise_if_no_fk_violations() {
         .unwrap()
         .table::<FkPointingToNonExistentObject>("first:\n  fk_object_to_point_to_id: 1\n")
         .unwrap()
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await;
     check_holds("L934", loaded.is_ok());
 }
@@ -355,8 +378,8 @@ async fn fixtures__test_model_class_in_fixture_file_is_respected() {
     let fx = Fixtures::new()
         .table_file::<Post>(file("other_posts.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let post: Post = fx.get("second_welcome", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let post: Post = fx.get("second_welcome").on(&tx).await.unwrap();
     let _ = post;
     check(
         "L1005",
@@ -410,21 +433,21 @@ async fn fixtures__test_ignores_books_fixtures() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = other_books();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     for (key, label) in [
         ("L1555", "published"),
         ("L1556", "published_paperback"),
         ("L1557", "published_ebook"),
     ] {
-        check_err(key, &fx.get::<Book, _>(label, &tx).await.map(|_| ()));
+        check_err(key, &fx.get::<Book>(label).on(&tx).await.map(|_| ()));
     }
-    check("L1559", &Book::query().count(&tx).await.unwrap());
-    let awdr: Book = fx.get("awdr", &tx).await.unwrap();
+    check("L1559", &Book::query().count().on(&tx).await.unwrap());
+    let awdr: Book = fx.get("awdr").on(&tx).await.unwrap();
     check("L1560", &awdr.name);
     check("L1561", &awdr.status);
     check("L1562", &awdr.format);
     check("L1563", &awdr.language);
-    let rfr: Book = fx.get("rfr", &tx).await.unwrap();
+    let rfr: Book = fx.get("rfr").on(&tx).await.unwrap();
     check("L1565", &rfr.name);
     check("L1566", &rfr.format);
     check("L1567", &rfr.status);
@@ -435,15 +458,16 @@ async fn fixtures__test_ignores_parrots_fixtures() {
     setup!(tx, fx);
     check_err(
         "L1571",
-        &fx.get::<LiveParrot, _>("DEFAULT", &tx).await.map(|_| ()),
+        &fx.get::<LiveParrot>("DEFAULT").on(&tx).await.map(|_| ()),
     );
     check_err(
         "L1572",
-        &fx.get::<LiveParrot, _>("DEAD_PARROT", &tx)
+        &fx.get::<LiveParrot>("DEAD_PARROT")
+            .on(&tx)
             .await
             .map(|_| ()),
     );
-    let polly: LiveParrot = fx.get("polly", &tx).await.unwrap();
+    let polly: LiveParrot = fx.get("polly").on(&tx).await.unwrap();
     check("L1574", &polly.parrot_sti_class);
 }
 
@@ -456,10 +480,15 @@ async fn fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in
         .table_file::<Doubloon>(file("doubloons.yml"))
         .unwrap()
         .refer(Doubloon::pirate);
-    fx.load(&tx).await.unwrap();
-    let doubloon: Doubloon = fx.get("blackbeards_doubloon", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let doubloon: Doubloon = fx.get("blackbeards_doubloon").on(&tx).await.unwrap();
     check("L1595", &doubloon);
-    let pirate = doubloon.related(Doubloon::pirate).first(&tx).await.unwrap();
+    let pirate = doubloon
+        .related(Doubloon::pirate)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1596", &pirate);
 }
 
@@ -471,7 +500,7 @@ async fn fixtures__test_generates_the_correct_value() {
         .table_file::<Author>(file("primary_key_error/primary_key_error.yml"))
         .unwrap()
         .refer(Author::owned_essay);
-    let loaded = fx.load(&tx).await.map(|_| ());
+    let loaded = fx.load().on(&tx).await.map(|_| ());
     check_err("L1658", &loaded);
     let message = match loaded {
         Err(loco_orm::Error::Configuration(m)) => m,
@@ -535,7 +564,7 @@ macro_rules! cpk_setup {
         let cx = Cx::new(&[]).await;
         let $tx = cx.tx().await;
         let $fx = cpk();
-        $fx.load(&$tx).await.unwrap();
+        $fx.load().on(&$tx).await.unwrap();
     };
 }
 
@@ -543,7 +572,8 @@ macro_rules! cpk_setup {
 async fn fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures() {
     cpk_setup!(tx, fx);
     let book: CpkBook = fx
-        .get_composite("cpk_great_author_first_book", &tx)
+        .get_composite("cpk_great_author_first_book")
+        .on(&tx)
         .await
         .unwrap();
     check("L1794", &vec![book.author_id, book.id]);
@@ -555,12 +585,14 @@ async fn fixtures__test_generates_composite_primary_key_for_partially_filled_fix
 async fn fixtures__test_generates_composite_primary_key_ids() {
     cpk_setup!(tx, fx);
     let order: CpkOrder = fx
-        .get_composite("cpk_groceries_order_1", &tx)
+        .get_composite("cpk_groceries_order_1")
+        .on(&tx)
         .await
         .unwrap();
     check("L1800", &vec![order.shop_id, order.id]);
     let book: CpkBook = fx
-        .get_composite("cpk_great_author_first_book", &tx)
+        .get_composite("cpk_great_author_first_book")
+        .on(&tx)
         .await
         .unwrap();
     check("L1803", &book.author_id);
@@ -571,7 +603,8 @@ async fn fixtures__test_generates_composite_primary_key_ids() {
 async fn fixtures__test_generates_composite_primary_key_with_unique_components() {
     cpk_setup!(tx, fx);
     let order: CpkOrder = fx
-        .get_composite("cpk_groceries_order_1", &tx)
+        .get_composite("cpk_groceries_order_1")
+        .on(&tx)
         .await
         .unwrap();
     let mut parts = vec![order.shop_id, order.id];
@@ -583,12 +616,12 @@ async fn fixtures__test_generates_composite_primary_key_with_unique_components()
 #[tokio::test]
 async fn fixtures__test_resolves_associations_using_composite_primary_keys() {
     cpk_setup!(tx, fx);
-    let review: Review = fx.get("first_book_review", &tx).await.unwrap();
+    let review: Review = fx.get("first_book_review").on(&tx).await.unwrap();
     check(
         "L1815",
         &vec![review.author_id.unwrap(), review.number.unwrap()],
     );
-    let book = review.related(Review::book).first(&tx).await.unwrap();
+    let book = review.related(Review::book).first().on(&tx).await.unwrap();
     check("L1816", &book);
 }
 
@@ -597,25 +630,27 @@ async fn fixtures__test_resolves_associations_using_composite_primary_keys_with_
 ) {
     cpk_setup!(tx, fx);
     let review: Review = fx
-        .get("second_book_review_for_book_with_partial_pk_defined", &tx)
+        .get("second_book_review_for_book_with_partial_pk_defined")
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1823",
         &vec![review.author_id.unwrap(), review.number.unwrap()],
     );
-    let book = review.related(Review::book).first(&tx).await.unwrap();
+    let book = review.related(Review::book).first().on(&tx).await.unwrap();
     check("L1824", &book);
 }
 
 #[tokio::test]
 async fn fixtures__test_association_with_custom_primary_key() {
     cpk_setup!(tx, fx);
-    let agreement: OrderAgreement = fx.get("order_agreement_three", &tx).await.unwrap();
+    let agreement: OrderAgreement = fx.get("order_agreement_three").on(&tx).await.unwrap();
     check("L1833", &agreement.order_id.unwrap());
     let order = agreement
         .related(OrderAgreement::order)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1834", &order);
@@ -687,10 +722,10 @@ async fn fixtures__test_resolves_enums() {
             Book::boolean_status,
             &[("enabled", true), ("disabled", false)],
         );
-    fx.load(&tx).await.unwrap();
-    let awdr: Book = fx.get("awdr", &tx).await.unwrap();
-    let rfr: Book = fx.get("rfr", &tx).await.unwrap();
-    let ddd: Book = fx.get("ddd", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let awdr: Book = fx.get("awdr").on(&tx).await.unwrap();
+    let rfr: Book = fx.get("rfr").on(&tx).await.unwrap();
+    let ddd: Book = fx.get("ddd").on(&tx).await.unwrap();
     check("L1499", &(awdr.status == Some(BookStatus::Published)));
     check("L1500", &(awdr.last_read == Some(LastRead::Read)));
     check("L1501", &(rfr.status == Some(BookStatus::Proposed)));
@@ -703,7 +738,7 @@ async fn fixtures__test_resolves_enums() {
 #[tokio::test]
 async fn fixtures__test_preserves_existing_fixture_data() {
     setup!(tx, fx);
-    let redbeard: Pirate = fx.get("redbeard", &tx).await.unwrap();
+    let redbeard: Pirate = fx.get("redbeard").on(&tx).await.unwrap();
     check("L1384", &redbeard.created_on.map(|t| t.date()));
     check("L1385", &redbeard.updated_on.map(|t| t.date()));
 }
@@ -712,7 +747,7 @@ async fn fixtures__test_preserves_existing_fixture_data() {
 #[tokio::test]
 async fn fixtures__test_preserves_existing_primary_key() {
     setup!(tx, fx);
-    let interceptor: Ship = fx.get("interceptor", &tx).await.unwrap();
+    let interceptor: Ship = fx.get("interceptor").on(&tx).await.unwrap();
     check("L1398", &interceptor.id);
 }
 
@@ -720,9 +755,9 @@ async fn fixtures__test_preserves_existing_primary_key() {
 #[tokio::test]
 async fn fixtures__test_resolves_enums_in_sti_subclasses() {
     setup!(tx, fx);
-    let george: LiveParrot = fx.get("george", &tx).await.unwrap();
-    let louis: LiveParrot = fx.get("louis", &tx).await.unwrap();
-    let frederick: LiveParrot = fx.get("frederick", &tx).await.unwrap();
+    let george: LiveParrot = fx.get("george").on(&tx).await.unwrap();
+    let louis: LiveParrot = fx.get("louis").on(&tx).await.unwrap();
+    let frederick: LiveParrot = fx.get("frederick").on(&tx).await.unwrap();
     check_held(
         "L1488",
         &["assert_predicate"],

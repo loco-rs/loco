@@ -257,7 +257,8 @@ pub async fn john(tx: &impl Primary) -> StoreUser {
                 is_a_good_guy: Some(true),
             }),
         )
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .expect("john")
 }

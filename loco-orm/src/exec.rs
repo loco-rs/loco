@@ -44,8 +44,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
-pub use erased::Current;
 pub(crate) use erased::Erased;
+pub use erased::{AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
@@ -839,6 +839,9 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn dialect(&self) -> Dialect;
     /// The clock, truncated to microseconds.
     fn now(&self) -> Timestamp;
+    /// This executor in a form a statement's scope holds for its whole run ([`Run::on`]).
+    #[doc(hidden)]
+    fn __share(&self) -> erased::Slotted;
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
@@ -1009,7 +1012,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     {
         async move {
             let cache = Cached::new(self);
-            let out = f(&cache).await;
+            let out = scoped(&cache, f(&cache)).await;
             cache.clear();
             out
         }
@@ -1290,11 +1293,12 @@ impl WriteKind for MultiStatement {
     note = "a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)"
 )]
 #[doc(hidden)]
-pub trait Suits<W> {}
+pub trait Suits<W>: Primary {}
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
 /// A pool runs a multi-statement write in a transaction of its own (D87).
 impl Suits<MultiStatement> for Db {}
+impl Suits<MultiStatement> for Current {}
 /// So does a query cache over a pool.
 impl Suits<MultiStatement> for Cached<'_, Db> {}
 
@@ -1422,8 +1426,38 @@ impl<E: Primary> RawConnection<'_, E> {
 // The executor of the enclosing [`Db::scope`] or transaction block (D3822).
 tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }
 
-/// The process default database (D3822): the first pool opened, or [`Db::set_default`]'s.
-static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);
+/// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
+/// unnamed statements on that handle, guards and cache included.
+pub(crate) fn scoped<E: Executor, F: Future>(
+    on: &E,
+    fut: F,
+) -> tokio::task::futures::TaskLocalFuture<Arc<dyn DynExec>, F> {
+    SCOPED.scope(on.__share().0, fut)
+}
+
+/// The process default database (D3822): [`Db::set_default`]'s, else the one pool open.
+static DEFAULT: RwLock<Fallback> = RwLock::new(Fallback::Opened(Vec::new()));
+
+/// Which pool statements naming none use outside every scope.
+enum Fallback {
+    /// [`Db::set_default`]'s pool, while it is open.
+    Set(WeakDb),
+    /// The pools [`Db::connect`] opened: the default while exactly one is still open.
+    Opened(Vec<WeakDb>),
+}
+
+impl Fallback {
+    fn resolve(&self) -> Option<Db> {
+        match self {
+            Self::Set(db) => db.upgrade(),
+            Self::Opened(dbs) => {
+                let mut open = dbs.iter().filter_map(WeakDb::upgrade);
+                let db = open.next()?;
+                open.next().is_none().then_some(db)
+            }
+        }
+    }
+}
 
 /// A [`Db`] that does not keep its pool open.
 struct WeakDb {
@@ -1456,12 +1490,10 @@ impl Current {
             return Ok(scoped);
         }
         let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
-        match default.as_ref().and_then(WeakDb::upgrade) {
+        match default.resolve() {
             Some(db) => Ok(Self(Slot::Db(db))),
             None => Err(Error::Configuration(
-                "no database to run on: pass one (`&db`), run inside `db.scope(..)`, or open one \
-                 with `Db::connect` (or name it with `db.set_default()`)"
-                    .into(),
+                "no database in scope: call .on(&db), or run inside Db::scope / a request".into(),
             )),
         }
     }
@@ -2116,18 +2148,26 @@ impl Db {
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         db.scoped = Some(Arc::new(db.clone()));
         let mut default = DEFAULT.write().unwrap_or_else(PoisonError::into_inner);
-        if default.as_ref().is_none_or(|d| d.upgrade().is_none()) {
-            *default = Some(db.downgrade());
+        match &mut *default {
+            Fallback::Opened(dbs) => {
+                dbs.retain(|d| d.inner.strong_count() > 0);
+                dbs.push(db.downgrade());
+            }
+            Fallback::Set(set) if set.inner.strong_count() == 0 => {
+                *default = Fallback::Opened(vec![db.downgrade()]);
+            }
+            Fallback::Set(_) => {}
         }
         drop(default);
         Ok(db)
     }
 
     /// Make this the database statements use when none is named and no [`Db::scope`] is open
-    /// ([`Current`], D3822). The first pool [`Db::connect`] opens is the default until then. The
-    /// default does not keep the pool open: once every handle to it is dropped there is none.
+    /// ([`Current`], D3822). Until then the default is the pool [`Db::connect`] opened while it
+    /// is the only one open; with two open there is none. The default does not keep the pool
+    /// open: once every handle to it is dropped there is none.
     pub fn set_default(&self) {
-        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Some(self.downgrade());
+        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Fallback::Set(self.downgrade());
     }
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
@@ -2145,6 +2185,10 @@ impl Db {
         make: impl FnOnce() -> F,
     ) -> impl Future<Output = F::Output> {
         SCOPED.scope(self.slot(), async move { make().await })
+    }
+
+    fn same_pool(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
     }
 
     /// The scope slot: the one `connect` built (D3837), or a fresh one for a derived handle.
@@ -2500,7 +2544,7 @@ impl Db {
             replica,
             conn.slot_id(),
         );
-        Ok(Connection {
+        Ok(Connection(Arc::new(HeldConn {
             replica,
             id,
             conn: Mutex::new(conn),
@@ -2516,7 +2560,7 @@ impl Db {
             tx: StdMutex::new(ConnTx::default()),
             events: StdMutex::new(None),
             health: StdMutex::new(Health::fresh()),
-        })
+        })))
     }
 
     fn pool_of(&self, replica: bool) -> &driver::Pool {
@@ -3095,6 +3139,14 @@ impl Db {
 
 impl sealed::Sealed for Db {}
 impl Executor for Db {
+    fn __share(&self) -> erased::Slotted {
+        // `.on(&db)` inside a transaction block open on the same database joins that block.
+        let joined = SCOPED.try_with(|s| {
+            let tx = s.dyn_tx_ref()?;
+            tx.core().pool.same_pool(self).then(|| Arc::clone(s))
+        });
+        erased::Slotted(joined.ok().flatten().unwrap_or_else(|| self.slot()))
+    }
     fn dialect(&self) -> Dialect {
         self.inner.dialect
     }
@@ -3247,6 +3299,9 @@ pub struct Replica {
 
 impl sealed::Sealed for Replica {}
 impl Executor for Replica {
+    fn __share(&self) -> erased::Slotted {
+        erased::Slotted::of(self.clone())
+    }
     fn dialect(&self) -> Dialect {
         self.db.inner.dialect
     }
@@ -3320,6 +3375,9 @@ impl RoleDb {
 
 impl sealed::Sealed for RoleDb {}
 impl Executor for RoleDb {
+    fn __share(&self) -> erased::Slotted {
+        erased::Slotted::of(self.clone())
+    }
     fn dialect(&self) -> Dialect {
         self.db.inner.dialect
     }
@@ -3347,8 +3405,52 @@ impl Executor for RoleDb {
     }
 }
 
+/// The executor a wrapper (a cache, a guard) wraps: borrowed, or held by the copy of the
+/// wrapper a [`Run::on`] scope keeps.
+pub(crate) enum By<'a, E> {
+    Ref(&'a E),
+    Own(Arc<E>),
+}
+
+impl<E> Clone for By<'_, E> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Ref(e) => Self::Ref(e),
+            Self::Own(e) => Self::Own(Arc::clone(e)),
+        }
+    }
+}
+
+impl<E> std::ops::Deref for By<'_, E> {
+    type Target = E;
+    fn deref(&self) -> &E {
+        match self {
+            Self::Ref(e) => e,
+            Self::Own(e) => e,
+        }
+    }
+}
+
+impl<E: Executor> By<'_, E> {
+    /// The wrapped executor as a scope holds it.
+    pub(crate) fn shared(&self) -> By<'static, Current> {
+        By::Own(Arc::new(Current(Slot::Shared(self.__share().0))))
+    }
+}
+
 /// One dedicated connection. Statements issued concurrently are serialised.
-pub struct Connection {
+pub struct Connection(Arc<HeldConn>);
+
+impl std::ops::Deref for Connection {
+    type Target = HeldConn;
+    fn deref(&self) -> &HeldConn {
+        &self.0
+    }
+}
+
+/// What a [`Connection`] holds; a [`Run::on`] scope shares it.
+#[doc(hidden)]
+pub struct HeldConn {
     id: crate::query_logs::ConnectionId,
     conn: Mutex<driver::Conn>,
     clock: Arc<dyn Clock>,
@@ -3404,7 +3506,7 @@ impl Connection {
     ///
     /// [`QueryContext::connection`]: crate::query_logs::QueryContext::connection
     #[must_use]
-    pub const fn id(&self) -> crate::query_logs::ConnectionId {
+    pub fn id(&self) -> crate::query_logs::ConnectionId {
         self.id
     }
 
@@ -3877,6 +3979,9 @@ impl Connection {
 
 impl sealed::Sealed for Connection {}
 impl Executor for Connection {
+    fn __share(&self) -> erased::Slotted {
+        erased::Slotted::of(Self(Arc::clone(&self.0)))
+    }
     fn dialect(&self) -> Dialect {
         self.dialect
     }
@@ -4204,6 +4309,19 @@ pub(crate) fn writes(sql: &str) -> bool {
 }
 
 #[cfg(test)]
+mod savepoint_view_tests {
+    /// A savepoint's view shares its rollback-only flag: set on the view, the block rolls back.
+    #[tokio::test]
+    async fn a_view_marks_its_savepoint_rollback_only() {
+        let db = super::Db::connect("sqlite::memory:").await.unwrap();
+        let tx = db.begin().await.unwrap();
+        let sp = tx.savepoint("sp_view").await.unwrap();
+        sp.view().set_rollback_only();
+        assert!(matches!(sp.commit().await, Err(super::Error::RolledBack)));
+    }
+}
+
+#[cfg(test)]
 mod classifier_tests {
     use super::writes;
 
@@ -4412,7 +4530,7 @@ impl TxCore {
         self.traced_execute(&mut tx, statement).await
     }
 
-    async fn begin_savepoint(&self, depth: u32) -> Result<Savepoint<'_>> {
+    async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'_>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         self.open_block(format!("loco_sp_{n}"), true, depth, true)
             .await
@@ -4420,7 +4538,11 @@ impl TxCore {
 
     /// A savepoint under a name the caller chose. The name is a plain identifier, so it
     /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
-    async fn begin_named(&self, name: &'static str, depth: u32) -> Result<Savepoint<'_>> {
+    async fn begin_named(
+        self: &Arc<Self>,
+        name: &'static str,
+        depth: u32,
+    ) -> Result<Savepoint<'_>> {
         let mut chars = name.chars();
         let plain = chars
             .next()
@@ -4487,7 +4609,7 @@ impl TxCore {
     /// sends it with its first statement, and none at all when its parent has written
     /// nothing (it restarts the parent if it rolls back).
     async fn open_block(
-        &self,
+        self: &Arc<Self>,
         name: String,
         explicit: bool,
         depth: u32,
@@ -4507,7 +4629,8 @@ impl TxCore {
             frame: self
                 .events
                 .open_savepoint(!self.fixture.load(Ordering::Relaxed)),
-            core: self,
+            core: Arc::clone(self),
+            _life: PhantomData,
             name,
             open: true,
             releasing: false,
@@ -4516,7 +4639,7 @@ impl TxCore {
             destroyed_mark: lock(&self.destroyed).len(),
             depth,
             joinable,
-            rollback_only: AtomicBool::new(false),
+            rollback_only: Arc::new(AtomicBool::new(false)),
             uuid: std::sync::OnceLock::new(),
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
@@ -4600,7 +4723,7 @@ impl TxCore {
     /// otherwise hold every level's state inline, and a debug build's stack (a 2 MB test
     /// thread) overflows at a nesting depth of five (D2101).
     pub(crate) async fn savepoint<F, T, Er>(
-        &self,
+        self: &Arc<Self>,
         f: F,
         depth: u32,
         joinable: bool,
@@ -4612,7 +4735,12 @@ impl TxCore {
         Box::pin(self.savepoint_inline(f, depth, joinable)).await
     }
 
-    async fn savepoint_inline<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    async fn savepoint_inline<F, T, Er>(
+        self: &Arc<Self>,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -4621,7 +4749,7 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        let out = Box::pin(f(&savepoint)).await;
+        let out = Box::pin(scoped(&savepoint, f(&savepoint))).await;
         end_savepoint(savepoint, out.is_ok()).await?;
         out
     }
@@ -5091,6 +5219,14 @@ pub enum TxRef<'a> {
 }
 
 impl TxRef<'_> {
+    /// Run `f` after the transaction (or the one around the savepoint) commits.
+    pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
+        match self {
+            Self::Tx(t) => t.after_commit(f),
+            Self::Savepoint(s) => s.after_commit(f),
+        }
+    }
+
     /// Rails `current_transaction.joinable?` of the transaction or savepoint this is.
     #[must_use]
     pub fn is_joinable(&self) -> bool {
@@ -5102,7 +5238,7 @@ impl TxRef<'_> {
     fn core(&self) -> &TxCore {
         match self {
             Self::Tx(t) => &t.core,
-            Self::Savepoint(s) => s.core,
+            Self::Savepoint(s) => &s.core,
         }
     }
 }
@@ -5156,6 +5292,9 @@ macro_rules! core_executor {
 }
 
 impl Executor for Transaction<'_> {
+    fn __share(&self) -> erased::Slotted {
+        erased::Slotted(self.shared())
+    }
     core_executor!();
     fn __no_touch(&self, table: &str) -> bool {
         self.core.pool.__no_touch(table)
@@ -5178,7 +5317,8 @@ impl Primary for Transaction<'_> {}
 
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
-    pub(crate) core: &'a TxCore,
+    pub(crate) core: Arc<TxCore>,
+    _life: PhantomData<&'a TxCore>,
     /// Rails `SavepointTransaction#uuid`: its own, made when first asked for.
     uuid: std::sync::OnceLock<String>,
     /// The id this savepoint's block has in the transaction events.
@@ -5197,10 +5337,31 @@ pub struct Savepoint<'a> {
     pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
-    rollback_only: AtomicBool,
+    /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
+    rollback_only: Arc<AtomicBool>,
 }
 
 impl Savepoint<'_> {
+    /// This savepoint for a [`Run::on`] scope: the same block, which the view neither
+    /// releases nor rolls back.
+    fn view(&self) -> Savepoint<'static> {
+        Savepoint {
+            core: Arc::clone(&self.core),
+            _life: PhantomData,
+            uuid: self.uuid.clone(),
+            frame: self.frame,
+            name: self.name.clone(),
+            open: false,
+            releasing: self.releasing,
+            mark: self.mark,
+            later_mark: self.later_mark,
+            destroyed_mark: self.destroyed_mark,
+            depth: self.depth,
+            joinable: self.joinable,
+            rollback_only: Arc::clone(&self.rollback_only),
+        }
+    }
+
     /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
     /// block savepoint is `active_record_<depth>`, 1 for the first inside the transaction; a
     /// savepoint opened with a name keeps that name. The `SAVEPOINT` the driver sends uses
@@ -5244,7 +5405,7 @@ impl Savepoint<'_> {
     /// The isolation level of the transaction this savepoint is in (a savepoint has none of
     /// its own).
     #[must_use]
-    pub const fn isolation(&self) -> Option<Isolation> {
+    pub fn isolation(&self) -> Option<Isolation> {
         self.core.plan.isolation
     }
 
@@ -5449,6 +5610,9 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    fn __share(&self) -> erased::Slotted {
+        erased::Slotted::of(self.view())
+    }
     core_executor!();
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))

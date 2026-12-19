@@ -47,7 +47,8 @@ async fn base__test_quoting_arrays() {
     let tx = cx.tx().await;
     // `topics(:first).replies`: the replies of topic 1.
     let replies: Vec<i64> = Topic::filter(Topic::parent_id.eq(1))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
@@ -57,13 +58,15 @@ async fn base__test_quoting_arrays() {
     // `Reply.all.merge!(where: ["id IN (?)", ids])`
     let found = reply()
         .filter(condition("id IN (?)").bind_list(replies.clone()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1256", &(found.len() as i64));
     let none = reply()
         .filter(condition("id IN (?)").bind_list(Vec::<i64>::new()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1259", &(none.len() as i64));
@@ -81,17 +84,29 @@ pub struct XpBook {
 async fn relation__field_ordered_values__test_in_order_of_with_associations() {
     let cx = Cx::new(&["authors", "books"]).await;
     let tx = cx.tx().await;
-    RqAuthor::query().all_rows().delete_all(&tx).await.unwrap();
-    XpBook::query().all_rows().delete_all(&tx).await.unwrap();
+    RqAuthor::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
+    XpBook::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
     for name in ["John", "Bob", "Anna"] {
         let author = RqAuthor::new()
             .set(RqAuthor::name, name)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         XpBook::new()
             .set(XpBook::author_id, Some(author.id))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -102,12 +117,13 @@ async fn relation__field_ordered_values__test_in_order_of_with_associations() {
         let books = XpBook::query()
             .joins(XpBook::author)
             .in_order_of(RqAuthor::name, order.clone())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let mut names = Vec::new();
         for book in &books {
-            let author = book.related(XpBook::author).first(&tx).await.unwrap();
+            let author = book.related(XpBook::author).first().on(&tx).await.unwrap();
             names.push(author.map(|a| a.name).unwrap_or_default());
         }
         check(key, &names);

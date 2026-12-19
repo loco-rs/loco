@@ -1184,8 +1184,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     if let Ok(wait) = (run_at - Utc::now()).to_std() {
                         tokio::time::sleep(wait).await;
                     }
-                    let worker = Self::build(&dx);
-                    if let Err(err) = dx.db_scope(|| worker.perform(args)).await {
+                    let run = || async { Self::build(&dx).perform(args).await };
+                    if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1242,8 +1242,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
             WorkerMode::BackgroundAsync => {
                 let dx = ctx.clone();
                 tokio::spawn(async move {
-                    let worker = Self::build(&dx);
-                    if let Err(err) = dx.db_scope(|| worker.perform(args)).await {
+                    let run = || async { Self::build(&dx).perform(args).await };
+                    if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1329,8 +1329,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .map(|(args, _priority)| {
                         let dx = ctx.clone();
                         tokio::spawn(async move {
-                            let worker = Self::build(&dx);
-                            if let Err(err) = dx.db_scope(|| worker.perform(args)).await {
+                            let run = || async { Self::build(&dx).perform(args).await };
+                            if let Err(err) = dx.db_scope(run).await {
                                 tracing::error!(
                                     err = err.to_string(),
                                     "worker failed to perform job"

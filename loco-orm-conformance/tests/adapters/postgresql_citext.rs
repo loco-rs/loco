@@ -156,18 +156,25 @@ async fn adapters__postgresql__citext__test_write() {
     let m = with_table().await;
     CitextRow::new()
         .set(CitextRow::cival, Some(Citext::new("Some CI Text")))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
-    let first = CitextRow::query().first(m.db()).await.unwrap().unwrap();
+    let first = CitextRow::query()
+        .first()
+        .on(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L60", &first.cival.as_ref().map(Citext::as_str));
     let updated = first
         .change()
         .set(CitextRow::cival, Some(Citext::new("Some NEW CI Text")))
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap();
-    let again = CitextRow::find(updated.id, m.db()).await.unwrap();
+    let again = CitextRow::find(updated.id).on(m.db()).await.unwrap();
     check("L65", &again.cival.as_ref().map(Citext::as_str));
     m.restore().await;
 }
@@ -179,11 +186,13 @@ async fn adapters__postgresql__citext__test_select_case_insensitive() {
     }
     let m = with_table().await;
     loco_orm::raw::execute("insert into citexts (cival) values('Cased Text')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let x = CitextRow::filter(CitextRow::cival.eq(Citext::new("cased text")))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();

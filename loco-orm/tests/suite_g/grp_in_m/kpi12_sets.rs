@@ -67,7 +67,7 @@ const PG_DDL: [&str; 3] = [
 
 async fn setup(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     for (grp, name, score) in [
         (1, "a", 10),
@@ -80,30 +80,35 @@ async fn setup(db: &Db, ddl: &[&str]) {
             .set(Item::grp, grp)
             .set(Item::name, name)
             .set(Item::score, score)
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
     }
     let root = Node::new()
         .set(Node::name, "root")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let kid = Node::new()
         .set(Node::parent_id, root.id)
         .set(Node::name, "kid")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     Node::new()
         .set(Node::parent_id, kid.id)
         .set(Node::name, "grandkid")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     Node::new()
         .set(Node::name, "other")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 }
@@ -117,32 +122,42 @@ fn strs(v: &[&str]) -> Vec<String> {
 async fn bulk(ex: &impl Transact) -> Result<()> {
     ex.transaction(async |tx| -> Result<()> {
         // bulk.insert_all / bulk.upsert / bulk.upsert_all.
-        Part::filter(Part::code.like("p%")).delete_all(tx).await?;
+        Part::filter(Part::code.like("p%"))
+            .delete_all()
+            .on(tx)
+            .await?;
         let n = Part::insert_all([
             Part::new().set(Part::code, "p1").set(Part::hits, 1),
             Part::new().set(Part::code, "p2").set(Part::hits, 2),
         ])
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
         assert_eq!(n, 2);
         Part::upsert(Part::new().set(Part::code, "p1").set(Part::hits, 5))
             .on_conflict(Part::code)
             .set(Part::hits, Part::hits + excluded(Part::hits))
-            .run(tx)
+            .run()
+            .on(tx)
             .await?;
-        assert_eq!(Part::filter(Part::code.eq("p1")).sole(tx).await?.hits, 6);
+        assert_eq!(
+            Part::filter(Part::code.eq("p1")).sole().on(tx).await?.hits,
+            6
+        );
         Part::upsert_all([
             Part::new().set(Part::code, "p2").set(Part::hits, 20),
             Part::new().set(Part::code, "p3").set(Part::hits, 30),
         ])
         .on_conflict(Part::code)
         .update_all_columns()
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
         let parts: Vec<(String, i32)> = Part::query()
             .order(Part::code)
             .select((Part::code, Part::hits))
-            .all(tx)
+            .all()
+            .on(tx)
             .await?;
         assert_eq!(
             parts,
@@ -162,7 +177,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .filter(Counts::n.ge(2))
         .order(Counts::grp)
         .select(Counts::grp)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(busy, [1, 2]);
     let in_busy: Vec<String> = Item::query()
@@ -171,7 +187,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .filter(Counts::n.ge(2))
         .order(Item::id)
         .select(Item::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(in_busy, strs(&["a", "b", "c", "d"]));
 
@@ -188,7 +205,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .filter(Node::id.in_query(Tree::query().select(Tree::id)))
         .order(Node::id)
         .select(Node::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(names, strs(&["root", "kid", "grandkid"]));
 
@@ -199,22 +217,25 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .union(grp1())
         .order(Item::name)
         .select(Item::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(either, strs(&["a", "b", "e"]));
-    assert_eq!(low().union(grp1()).count(ex).await?, 3);
+    assert_eq!(low().union(grp1()).count().on(ex).await?, 3);
     let all: Vec<i64> = Item::query()
         .filter(Item::grp.eq(1))
         .select(Item::grp)
         .union_all(Item::query().filter(Item::grp.le(2)).select(Item::grp))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(all.len(), 6);
     let deduped: Vec<i64> = Item::query()
         .filter(Item::grp.eq(1))
         .select(Item::grp)
         .union(Item::query().filter(Item::grp.le(2)).select(Item::grp))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(deduped.len(), 2);
 
@@ -230,7 +251,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
                     .order(Item::score.desc()),
             ),
         ))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         win,
@@ -251,7 +273,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .order((Item::score + 1).desc())
         .order(Item::id)
         .select((Item::name, Item::score + 1, upper(Item::name)))
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         exprs,
@@ -267,17 +290,19 @@ async fn battery(ex: &impl Transact) -> Result<()> {
     let by_len: Vec<String> = Item::query()
         .order((case().when(Item::grp.eq(3), 0).otherwise(1), Item::id))
         .select(Item::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(by_len, strs(&["e", "a", "b", "c", "d"]));
 
     // select.none: matches nothing, sends no rows.
-    assert!(Item::query().none().all(ex).await?.is_empty());
-    assert_eq!(Item::query().none().count(ex).await?, 0);
+    assert!(Item::query().none().all().on(ex).await?.is_empty());
+    assert_eq!(Item::query().none().count().on(ex).await?, 0);
     assert!(Item::filter(Item::grp.eq(1))
         .none()
         .select(Item::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?
         .is_empty());
 
@@ -285,14 +310,16 @@ async fn battery(ex: &impl Transact) -> Result<()> {
     let listed: Vec<String> = Item::query()
         .in_order_of(Item::name, ["d", "a", "c"])
         .select(Item::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(listed, strs(&["d", "a", "c"]));
     let unfiltered: Vec<String> = Item::query()
         .in_order_of_unfiltered(Item::name, ["e", "a"])
         .order(Item::id)
         .select(Item::name)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(unfiltered, strs(&["e", "a", "b", "c", "d"]));
 
@@ -306,7 +333,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
             .keyset(&by_score)
             .after(cursor)
             .limit(2)
-            .page(ex, |i| (i.score, i.id))
+            .page(|i| (i.score, i.id))
+            .on(ex)
             .await?;
         pages += 1;
         walked.extend(page.items.into_iter().map(|i| i.name));
@@ -341,7 +369,7 @@ async fn each_db(
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
         ] {
-            raw::execute(&sql).run(&admin).await.unwrap();
+            raw::execute(&sql).run().on(&admin).await.unwrap();
         }
         let o = opts(
             ConnectOptions::new(&pg_url)

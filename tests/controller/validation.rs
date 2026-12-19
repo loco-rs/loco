@@ -132,7 +132,8 @@ async fn database() -> loco_rs::orm::Db {
         "INSERT INTO posts (id, title, slug, category_id) VALUES (2, 'Other', 'other', 1)",
     ] {
         loco_rs::orm::raw::execute(sql)
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .expect("seed");
     }
@@ -319,7 +320,8 @@ async fn unique_except_ignores_self() {
 async fn a_rule_that_cannot_be_checked_is_a_500() {
     let mut ctx = context(ValidationResponse::UnprocessableEntity).await;
     loco_rs::orm::raw::execute("DROP TABLE posts")
-        .run(&ctx.db)
+        .run()
+        .on(&ctx.db)
         .await
         .expect("drop");
     ctx.config.logger.enable = false;

@@ -48,24 +48,28 @@ async fn sqlite_refuses() -> Result<()> {
         "CREATE TABLE d1030_things (id INTEGER PRIMARY KEY AUTOINCREMENT, tags TEXT, payload TEXT, \
          label TEXT, a_bit TEXT, a_bit_varying TEXT)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     for result in [
         Thing::new()
             .set(Thing::tags, Hstore::new())
-            .create(&db)
+            .create()
+            .on(&db)
             .await,
         Thing::new()
             .set(Thing::payload, HstoreArray::of([Hstore::new()]))
-            .create(&db)
+            .create()
+            .on(&db)
             .await,
         Thing::new()
             .set(Thing::label, Citext::new("a"))
-            .create(&db)
+            .create()
+            .on(&db)
             .await,
         Thing::new()
             .set(Thing::a_bit, BitString::parse("01").unwrap())
-            .create(&db)
+            .create()
+            .on(&db)
             .await,
     ] {
         let err = result.unwrap_err();
@@ -100,11 +104,13 @@ async fn pg() -> Result<Option<(Db, scratch::SerialGuard)>> {
     };
     let db = Db::connect(&url).await?;
     if raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
         || raw::execute("CREATE EXTENSION IF NOT EXISTS citext")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .is_err()
     {
@@ -112,10 +118,12 @@ async fn pg() -> Result<Option<(Db, scratch::SerialGuard)>> {
         return Ok(None);
     }
     raw::execute("DROP TABLE IF EXISTS d1030_things")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(
@@ -130,12 +138,14 @@ async fn pg() -> Result<Option<(Db, scratch::SerialGuard)>> {
 /// Drops the table so `DROP EXTENSION citext` elsewhere is not blocked.
 async fn finish(db: &Db) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS d1030_things")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     // The shared database ends up as found: the schema-dump tests expect no extensions.
     for ext in ["hstore", "citext"] {
         raw::execute(&format!("DROP EXTENSION IF EXISTS {ext}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -166,17 +176,18 @@ async fn hstore_cycles_arrays_and_defaults() -> Result<()> {
     // The migration enabled the extensions, and the column defaults to an empty store.
     let enabled = db.schema().extensions().await?;
     assert!(enabled.iter().any(|e| e == "hstore") && enabled.iter().any(|e| e == "citext"));
-    let defaulted = Thing::new().create(&db).await?;
+    let defaulted = Thing::new().create().on(&db).await?;
     assert_eq!(
-        Thing::find(defaulted.id, &db).await?.tags,
+        Thing::find(defaulted.id).on(&db).await?.tags,
         Some(Hstore::new())
     );
     for store in cycles() {
         let row = Thing::new()
             .set(Thing::tags, store.clone())
-            .create(&db)
+            .create()
+            .on(&db)
             .await?;
-        assert_eq!(Thing::find(row.id, &db).await?.tags, Some(store));
+        assert_eq!(Thing::find(row.id).on(&db).await?.tags, Some(store));
     }
     // hstore[]: every cycle, a NULL element, and an empty array.
     let all = HstoreArray::of(cycles());
@@ -184,14 +195,16 @@ async fn hstore_cycles_arrays_and_defaults() -> Result<()> {
     for array in [all, with_null, HstoreArray::default()] {
         let row = Thing::new()
             .set(Thing::payload, array.clone())
-            .create(&db)
+            .create()
+            .on(&db)
             .await?;
-        assert_eq!(Thing::find(row.id, &db).await?.payload, Some(array));
+        assert_eq!(Thing::find(row.id).on(&db).await?.payload, Some(array));
     }
     // Dirty tracking: assigning an equal store changes nothing, a different one does.
     let row = Thing::new()
         .set(Thing::tags, Hstore::new().with("a", "b"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     let same = row
         .clone()
@@ -211,11 +224,12 @@ async fn citext_compares_case_insensitively() -> Result<()> {
     };
     let row = Thing::new()
         .set(Thing::label, Citext::new("Cased Text"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     // Written case survives the round trip.
     assert_eq!(
-        Thing::find(row.id, &db).await?.label,
+        Thing::find(row.id).on(&db).await?.label,
         Some(Citext::new("Cased Text"))
     );
     // `where` matches whatever the case, without `lower()` in the SQL.
@@ -224,7 +238,7 @@ async fn citext_compares_case_insensitively() -> Result<()> {
         .to_sql(Dialect::Postgres)?
         .to_lowercase()
         .contains("lower("));
-    assert_eq!(query.count(&db).await?, 1);
+    assert_eq!(query.count().on(&db).await?, 1);
     assert!(Citext::new("A").eq_ignore_case(&Citext::new("a")));
     finish(&db).await?;
     Ok(())
@@ -236,16 +250,17 @@ async fn bit_strings_round_trip_and_enforce_length() -> Result<()> {
         return Ok(());
     };
     // The column default is read back; an unsized column starts NULL.
-    let blank = Thing::new().create(&db).await?;
-    let blank = Thing::find(blank.id, &db).await?;
+    let blank = Thing::new().create().on(&db).await?;
+    let blank = Thing::find(blank.id).on(&db).await?;
     assert_eq!(blank.a_bit, BitString::parse("00000011"));
     assert_eq!(blank.a_bit_varying, None);
     let row = Thing::new()
         .set(Thing::a_bit, BitString::parse("00001010").unwrap())
         .set(Thing::a_bit_varying, BitString::parse("0101").unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let found = Thing::find(row.id, &db).await?;
+    let found = Thing::find(row.id).on(&db).await?;
     assert_eq!(
         found.a_bit.as_ref().map(ToString::to_string).as_deref(),
         Some("00001010")
@@ -255,20 +270,23 @@ async fn bit_strings_round_trip_and_enforce_length() -> Result<()> {
         .change()
         .set(Thing::a_bit, BitString::parse("11111111").unwrap())
         .set(Thing::a_bit_varying, BitString::parse("1111").unwrap())
-        .update(&db)
+        .update()
+        .on(&db)
         .await?;
-    let reloaded = Thing::find(updated.id, &db).await?;
+    let reloaded = Thing::find(updated.id).on(&db).await?;
     assert_eq!(reloaded.a_bit, BitString::parse("11111111"));
     assert_eq!(reloaded.a_bit_varying, BitString::parse("1111"));
     // Wrong lengths are the database's error, not a silent truncation.
     for result in [
         Thing::new()
             .set(Thing::a_bit, BitString::parse("101").unwrap())
-            .create(&db)
+            .create()
+            .on(&db)
             .await,
         Thing::new()
             .set(Thing::a_bit_varying, BitString::parse("10101").unwrap())
-            .create(&db)
+            .create()
+            .on(&db)
             .await,
     ] {
         assert!(result.is_err());

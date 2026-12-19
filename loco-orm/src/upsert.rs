@@ -5,9 +5,9 @@
 //! # use loco_orm::prelude::*; use loco_orm::excluded; #[model] struct Book { id: Id<Book>, author_id: i64, name: String } #[model] struct Counter { id: Id<Counter>, name: String, hits: i64 }
 //! # fn main() {} async fn run(rows: Vec<Book>, row: Counter, tx: Transaction<'_>, db: Db) -> Result<()> {
 //! // update every column the rows set, except the conflict target and the key
-//! Book::upsert_all(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run(&tx).await?;
+//! Book::upsert_all(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run().on(&tx).await?;
 //! // or name the columns, or compute them from the stored and the proposed value
-//! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run(&db).await?;
+//! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run().on(&db).await?;
 //! # Ok(()) }
 //! ```
 //!
@@ -140,7 +140,7 @@ impl Ready for Ignoring {}
 
 /// Rows to upsert, from `Post::upsert(row)` / `Post::upsert_all(rows)`. Name the unique
 /// columns with [`on_conflict`](Self::on_conflict).
-#[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
+#[must_use = "an upsert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct Upsert<M, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
@@ -219,7 +219,7 @@ impl<M: Writable, R> Upsert<M, R> {
 }
 
 /// An upsert with its conflict target; `S` says what a conflict does.
-#[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
+#[must_use = "an upsert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct UpsertOn<M, S, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
@@ -585,6 +585,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// Send the rows and return how many were inserted or updated. No rows, no
     /// statement. On a pool, several statements (the bind limit) run in a transaction of
@@ -624,6 +625,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     /// Send the row and return how many rows were inserted or updated (0 or 1).
     ///

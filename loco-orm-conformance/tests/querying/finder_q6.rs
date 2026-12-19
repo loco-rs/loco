@@ -67,13 +67,15 @@ async fn finder__test_exists_uses_existing_scope() {
     // `includes(:posts).where(posts: { id: .. })` references the table: one LEFT JOIN statement.
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+    let david = Author::find(Id::new(fixtures::authors::DAVID))
+        .on(&tx)
         .await
         .unwrap();
     let post = david
         .related(Author::posts)
         .order(Post::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -81,7 +83,7 @@ async fn finder__test_exists_uses_existing_scope() {
         .eager_load(Author::posts)
         .filter(Author::name.eq("David"))
         .filter(Post::id.eq(post.id));
-    check("L224", &authors.contains(david.id, &tx).await);
+    check("L224", &authors.contains(david.id).on(&tx).await);
 }
 
 #[tokio::test]
@@ -95,13 +97,15 @@ async fn finder__test_any_with_scope_on_hash_includes() {
     ])
     .await;
     let tx = cx.tx().await;
-    let david = j1::Author::find(Id::new(fixtures::authors::DAVID), &tx)
+    let david = j1::Author::find(Id::new(fixtures::authors::DAVID))
+        .on(&tx)
         .await
         .unwrap();
     let post = david
         .related(j1::Author::posts)
         .order(j1::Post::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -109,24 +113,26 @@ async fn finder__test_any_with_scope_on_hash_includes() {
         .joins(j1::Categorization::author)
         .joins(j1::Author::posts)
         .filter(j1::Post::id.eq(post.id));
-    check("L230", &categories.exists(&tx).await);
+    check("L230", &categories.exists().on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_exists_with_string() {
     let cx = Cx::new(&["subscribers"]).await;
     let tx = cx.tx().await;
-    let has = |nick: &str| Subscriber::query().contains(nick.to_owned(), &tx);
+    let has = |nick: &str| Subscriber::query().contains(nick.to_owned()).on(&tx);
     check("L247", &has("foo").await);
     check("L248", &has("   ").await);
     Subscriber::new()
         .set(Subscriber::nick, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Subscriber::new()
         .set(Subscriber::nick, "   ")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L253", &has("foo").await);
@@ -139,14 +145,15 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
     // database: the probe is sent even though the relation was loaded.
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+    let david = Author::find(Id::new(fixtures::authors::DAVID))
+        .on(&tx)
         .await
         .unwrap();
-    let posts = david.related(Author::posts).all(&tx).await.unwrap();
+    let posts = david.related(Author::posts).all().on(&tx).await.unwrap();
     for post in posts {
-        post.destroy(&tx).await.unwrap();
+        post.destroy().on(&tx).await.unwrap();
     }
-    let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
+    let (found, sql) = capture(david.related(Author::posts).exists().on(&tx)).await;
     check("L313", &probe_in(&sql));
     // `assert_not_predicate posts, :exists?` is the block's second inner assertion.
     check("L313/1:refute", &found.unwrap());
@@ -156,18 +163,20 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
 async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+    let david = Author::find(Id::new(fixtures::authors::DAVID))
+        .on(&tx)
         .await
         .unwrap();
-    let posts = david.related(Author::posts).all(&tx).await.unwrap();
+    let posts = david.related(Author::posts).all().on(&tx).await.unwrap();
     for post in posts {
         post.change()
             .set(Post::author_id, None)
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
     }
-    let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
+    let (found, sql) = capture(david.related(Author::posts).exists().on(&tx)).await;
     // `assert_not_predicate author.posts, :exists?` sits inside `assert_queries_count(1)`: one probe.
     check("L327", &sql.statements.len());
     check("L327/1:refute", &found.unwrap());
@@ -184,8 +193,8 @@ async fn finder__test_exists_with_distinct_and_offset_and_eagerload_and_order() 
             .offset(offset)
             .order(loco_orm_conformance::ar::assoc::r1::Comment::post_id.asc())
     };
-    check("L357", &comments(10).exists(&tx).await);
-    check("L358", &comments(11).exists(&tx).await);
+    check("L357", &comments(10).exists().on(&tx).await);
+    check("L358", &comments(11).exists().on(&tx).await);
 }
 
 // `Topic.joins(:replies).where(replies_topics: { approved: true }).order("replies_topics.created_at DESC")`:
@@ -208,7 +217,8 @@ async fn finder__test_exists_with_joins() {
         .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
         .filter(RepliesTopics::col(Reply::approved).eq(true))
         .order(RepliesTopics::col(Reply::created_at).desc())
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await;
     check("L396", &found);
 }
@@ -222,7 +232,8 @@ async fn finder__test_exists_with_left_joins() {
         .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
         .filter(RepliesTopics::col(Reply::approved).eq(true))
         .order(RepliesTopics::col(Reply::created_at).desc())
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await;
     check("L400", &found);
 }
@@ -236,7 +247,8 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
         ReplyTopic::query()
             .includes(ReplyTopic::replies)
             .limit(0)
-            .exists(&tx),
+            .exists()
+            .on(&tx),
     )
     .await;
     check("L408", &sql.statements.len());
@@ -247,7 +259,8 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
             .includes(ReplyTopic::replies)
             .limit(1)
             .filter(ReplyTopic::id.is_null())
-            .exists(&tx),
+            .exists()
+            .on(&tx),
     )
     .await;
     check("L409", &sql.statements.len());
@@ -268,16 +281,17 @@ async fn finder__test_exists_with_distinct_association_includes_and_limit() {
     let tx = cx.tx().await;
     let author = j1::Author::query()
         .order(j1::Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let posts = || author.related(j1::Author::unique_categorized_posts);
     // `limit(0)` is answered without a statement; `includes` adds no join to `exists?`.
-    let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
+    let (found, sql) = capture(posts().limit(0).exists().on(&tx)).await;
     check("L415", &sql.statements.len());
     check("L415/0:assert_equal", &found.unwrap());
-    let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
+    let (found, sql) = capture(posts().limit(1).exists().on(&tx)).await;
     check("L416", &sql.statements.len());
     check("L416/0:assert_equal", &found.unwrap());
 }
@@ -296,7 +310,8 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
     let tx = cx.tx().await;
     let author = j1::Author::query()
         .order(j1::Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -312,10 +327,10 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
             )
             .order(j1::Comment::tags_count.desc())
     };
-    let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
+    let (found, sql) = capture(posts().limit(0).exists().on(&tx)).await;
     check("L422", &sql.statements.len());
     check("L422/0:assert_equal", &found.unwrap());
-    let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
+    let (found, sql) = capture(posts().limit(1).exists().on(&tx)).await;
     check("L423", &sql.statements.len());
     check("L423/0:assert_equal", &found.unwrap());
 }
@@ -325,7 +340,8 @@ async fn finder__test_exists_should_reference_correct_aliases_while_joining_tabl
 ) {
     let cx = Cx::new(&["developers", "comments", "ratings", "posts"]).await;
     let tx = cx.tx().await;
-    let david = DevR::find(Id::new(fixtures::developers::DAVID), &tx)
+    let david = DevR::find(Id::new(fixtures::developers::DAVID))
+        .on(&tx)
         .await
         .unwrap();
     // `includes(comment: :post).where(posts: { id: 1 })` joins `comments` a second time, as
@@ -335,7 +351,7 @@ async fn finder__test_exists_should_reference_correct_aliases_while_joining_tabl
         .left_join_alias::<CommentsRatings, _, _>(DevRating::comment)
         .left_join_on::<DevPost, _, _>(DevPost::id.eq(CommentsRatings::col(DevComment::post_id)))
         .filter(DevPost::id.eq(Id::<DevPost>::new(1)));
-    let (found, sql) = capture(ratings.limit(1).exists(&tx)).await;
+    let (found, sql) = capture(ratings.limit(1).exists().on(&tx)).await;
     check("L428", &sql.statements.len());
     check("L428/1:refute", &found.unwrap());
 }
@@ -350,7 +366,8 @@ async fn finder__test_include_on_unloaded_relation_with_offset() {
         Customer::query()
             .offset(1)
             .order(Customer::name.asc())
-            .contains(Id::<Customer>::new(fixtures::customers::MARY), &tx),
+            .contains(Id::<Customer>::new(fixtures::customers::MARY))
+            .on(&tx),
     )
     .await;
     check(
@@ -369,7 +386,8 @@ async fn finder__test_member_on_unloaded_relation_with_offset() {
         Customer::query()
             .offset(1)
             .order(Customer::name.asc())
-            .contains(Id::<Customer>::new(fixtures::customers::MARY), &tx),
+            .contains(Id::<Customer>::new(fixtures::customers::MARY))
+            .on(&tx),
     )
     .await;
     check(
@@ -383,8 +401,11 @@ async fn finder__test_member_on_unloaded_relation_with_offset() {
 /// synchronous call that cannot send a statement (D178).
 async fn david_load(tx: &Transaction<'_>, other: i64) -> Sql {
     let (rows, sql) = capture(async {
-        let loaded = Customer::filter(Customer::name.eq("David")).all(tx).await?;
-        let fixture = Customer::find(Id::<Customer>::new(other), tx).await?;
+        let loaded = Customer::filter(Customer::name.eq("David"))
+            .all()
+            .on(tx)
+            .await?;
+        let fixture = Customer::find(Id::<Customer>::new(other)).on(tx).await?;
         Ok::<_, loco_orm::Error>((loaded, fixture))
     })
     .await;
@@ -430,9 +451,10 @@ async fn composite_probe(key: &str) {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
     let (found, sql) = capture(async {
-        let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await?;
+        let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK).on(&tx).await?;
         CpkBook::filter(CpkBook::title.eq("The first book"))
-            .contains(book.key(), &tx)
+            .contains(book.key())
+            .on(&tx)
             .await
     })
     .await;
@@ -449,9 +471,10 @@ async fn composite_loaded(key: &str) {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         let books = CpkBook::filter(CpkBook::title.eq("The first book"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await?;
-        let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await?;
+        let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK).on(&tx).await?;
         Ok::<_, loco_orm::Error>((books, book))
     })
     .await;
@@ -489,7 +512,8 @@ async fn finder__test_find_with_order_limit_and_offset_matches_unordered_path() 
     let tx = cx.tx().await;
     let ids = Developer::query()
         .order(Developer::id.asc())
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await
         .unwrap();
     check("L675", &ids.len());
@@ -499,14 +523,16 @@ async fn finder__test_find_with_order_limit_and_offset_matches_unordered_path() 
             .order(Developer::id.asc())
             .limit(limit)
             .offset(offset)
-            .find_many(ids.clone(), &tx)
+            .find_many(ids.clone())
+            .on(&tx)
             .await
             .map(|rows| rows.iter().map(|d| *d.id.get()).collect::<Vec<_>>());
         check("L685", &ordered);
         let unordered = Developer::query()
             .limit(limit)
             .offset(offset)
-            .find_many(ids.clone(), &tx)
+            .find_many(ids.clone())
+            .on(&tx)
             .await
             .map(|rows| {
                 let mut ids = rows.iter().map(|d| *d.id.get()).collect::<Vec<_>>();
@@ -525,61 +551,87 @@ async fn finder__test_exists_with_large_number() {
     let tx = cx.tx().await;
     let id = |n: i64| Id::<Topic>::new(n);
     let any = |c: Cond<Topic>| Topic::filter(c);
-    check("L373", &any(Topic::id.in_list([id(1)])).exists(&tx).await);
+    check(
+        "L373",
+        &any(Topic::id.in_list([id(1)])).exists().on(&tx).await,
+    );
     check(
         "L374",
         &any(Topic::id.between(id(1), id(i64::MAX)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L375",
         &any(Topic::id.between(id(i64::MIN), id(i64::MAX)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L378",
         &any(Topic::id.between(id(i64::MAX), id(1)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L379",
         &any(Topic::id.eq(id(1)) | Topic::id.eq(id(i64::MAX)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
-    check("L380", &any(Topic::id.ne(id(i64::MAX))).exists(&tx).await);
-    check("L384", &any(Topic::id.gt(id(i64::MIN))).exists(&tx).await);
-    check("L385", &any(Topic::id.ge(id(i64::MIN))).exists(&tx).await);
-    check("L386", &any(Topic::id.lt(id(i64::MAX))).exists(&tx).await);
-    check("L387", &any(Topic::id.le(id(i64::MAX))).exists(&tx).await);
+    check(
+        "L380",
+        &any(Topic::id.ne(id(i64::MAX))).exists().on(&tx).await,
+    );
+    check(
+        "L384",
+        &any(Topic::id.gt(id(i64::MIN))).exists().on(&tx).await,
+    );
+    check(
+        "L385",
+        &any(Topic::id.ge(id(i64::MIN))).exists().on(&tx).await,
+    );
+    check(
+        "L386",
+        &any(Topic::id.lt(id(i64::MAX))).exists().on(&tx).await,
+    );
+    check(
+        "L387",
+        &any(Topic::id.le(id(i64::MAX))).exists().on(&tx).await,
+    );
     check(
         "L389",
         &any(Topic::id.gt(id(i64::MAX)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .map(|found| !found),
     );
     check(
         "L390",
         &any(Topic::id.ge(id(i64::MAX)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .map(|found| !found),
     );
     check(
         "L391",
         &any(Topic::id.lt(id(i64::MIN)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .map(|found| !found),
     );
     check(
         "L392",
         &any(Topic::id.le(id(i64::MIN)))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .map(|found| !found),
     );
@@ -592,11 +644,11 @@ async fn finder__test_find_with_entire_select_statement() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let sql = "SELECT * FROM topics WHERE author_name = 'Mary'";
-    let topics = raw::query::<ReplyTopic>(sql).all(&tx).await.unwrap();
+    let topics = raw::query::<ReplyTopic>(sql).all().on(&tx).await.unwrap();
     check("L756", &topics.len());
     check("L757", &topics.first().map(|t| t.title.clone()));
     // `async_find_by_sql` is the same call, awaited (L759 occurrence 0 is the Promise flag).
-    let again = raw::query::<ReplyTopic>(sql).all(&tx).await;
+    let again = raw::query::<ReplyTopic>(sql).all().on(&tx).await;
     check("L759#1", &again);
 }
 
@@ -609,7 +661,8 @@ async fn finder__test_find_with_prepared_select_statement() {
         first_bind()
     ))
     .bind("Mary".to_owned())
-    .all(&tx)
+    .all()
+    .on(&tx)
     .await
     .unwrap();
     check("L765", &topics.len());
@@ -621,7 +674,8 @@ async fn finder__test_count_by_sql() {
     let cx = Cx::new(&["entrants"]).await;
     let tx = cx.tx().await;
     let none = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > 3")
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .map(|(n,)| n);
     check("L1659", &none);
@@ -631,7 +685,8 @@ async fn finder__test_count_by_sql() {
             first_bind()
         ))
         .bind(n)
-        .one(&tx)
+        .one()
+        .on(&tx)
     };
     check("L1660", &above(2).await.map(|(n,)| n));
     check("L1661", &above(1).await.map(|(n,)| n));
@@ -649,7 +704,8 @@ fn firm(id: i64) -> Id<Company> {
 async fn finder__test_find_by_association_subquery() {
     let cx = Cx::new(&["companies", "accounts"]).await;
     let tx = cx.tx().await;
-    let first_firm = Company::find(firm(fixtures::companies::FIRST_FIRM), &tx)
+    let first_firm = Company::find(firm(fixtures::companies::FIRST_FIRM))
+        .on(&tx)
         .await
         .unwrap();
     let in_firm = || Company::filter(Company::id.eq(first_firm.id)).select(Company::id);
@@ -657,12 +713,14 @@ async fn finder__test_find_by_association_subquery() {
     let own = first_firm
         .related(Company::account)
         .order(Account::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let by_assoc = Account::query()
-        .find_by(Account::firm_id.in_query(in_firm()), &tx)
+        .find_by(Account::firm_id.in_query(in_firm()))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -670,7 +728,8 @@ async fn finder__test_find_by_association_subquery() {
     check("L776#0", &AsRails(&own));
     // `Account.find_by(firm_id: Firm.where(id: firm))`: the same subquery over the key column.
     let by_key = Account::query()
-        .find_by(Account::firm_id.in_query(in_firm()), &tx)
+        .find_by(Account::firm_id.in_query(in_firm()))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -682,13 +741,15 @@ async fn finder__test_find_by_association_subquery() {
 async fn finder__test_find_by_and_where_consistency_with_active_record_instance() {
     let cx = Cx::new(&["companies", "accounts"]).await;
     let tx = cx.tx().await;
-    let first_firm = Company::find(firm(fixtures::companies::FIRST_FIRM), &tx)
+    let first_firm = Company::find(firm(fixtures::companies::FIRST_FIRM))
+        .on(&tx)
         .await
         .unwrap();
     let by_key = Account::filter(Account::firm_id.eq(first_firm.id));
-    let taken = by_key.take(&tx).await.unwrap().unwrap();
+    let taken = by_key.take().on(&tx).await.unwrap().unwrap();
     let found = Account::query()
-        .find_by(Account::firm_id.eq(first_firm.id), &tx)
+        .find_by(Account::firm_id.eq(first_firm.id))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -701,11 +762,13 @@ async fn finder__test_find_by_with_alias() {
     // `alias_attribute :available_credit, :credit_limit`: the alias is the same column.
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
-    let last = Account::find(Id::new(fixtures::accounts::LAST_ACCOUNT), &tx)
+    let last = Account::find(Id::new(fixtures::accounts::LAST_ACCOUNT))
+        .on(&tx)
         .await
         .unwrap();
     let found = Account::query()
-        .find_by(Account::credit_limit.eq(last.credit_limit.unwrap()), &tx)
+        .find_by(Account::credit_limit.eq(last.credit_limit.unwrap()))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -718,9 +781,9 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let relation = || Topic::filter(Topic::author_name.eq("Carl"));
-    check_err("L835", &relation().sole(&tx).await);
+    check_err("L835", &relation().sole().on(&tx).await);
     // `error.record` is the relation itself (L839 is its class); its count is the two matches.
-    check("L840", &relation().count(&tx).await);
+    check("L840", &relation().count().on(&tx).await);
 }
 
 #[tokio::test]
@@ -731,9 +794,12 @@ async fn finder__test_sole_on_loaded_relation() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         let loaded = Topic::filter(Topic::title.eq("The First Topic"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await?;
-        let first = Topic::find(Id::<Topic>::new(fixtures::topics::FIRST), &tx).await?;
+        let first = Topic::find(Id::<Topic>::new(fixtures::topics::FIRST))
+            .on(&tx)
+            .await?;
         Ok::<_, loco_orm::Error>((loaded, first))
     })
     .await;
@@ -746,31 +812,35 @@ async fn finder__test_fourth_have_primary_key_order_by_default() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     // `expected.touch`: PostgreSQL changes the default order if no order clause is used.
-    Topic::find(Id::new(fixtures::topics::FOURTH), &tx)
+    Topic::find(Id::new(fixtures::topics::FOURTH))
+        .on(&tx)
         .await
         .unwrap()
-        .touch(&tx)
+        .touch()
+        .on(&tx)
         .await
         .unwrap();
-    check("L947", &ReplyTopic::query().nth(3, &tx).await);
-    check("L948", &ReplyTopic::query().limit(5).nth(3, &tx).await);
+    check("L947", &ReplyTopic::query().nth(3).on(&tx).await);
+    check("L948", &ReplyTopic::query().limit(5).nth(3).on(&tx).await);
     // `order(nil)` is no order at all, the same call as the first line.
-    check("L949", &ReplyTopic::query().nth(3, &tx).await);
+    check("L949", &ReplyTopic::query().nth(3).on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_fifth_have_primary_key_order_by_default() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    Topic::find(Id::new(fixtures::topics::FIFTH), &tx)
+    Topic::find(Id::new(fixtures::topics::FIFTH))
+        .on(&tx)
         .await
         .unwrap()
-        .touch(&tx)
+        .touch()
+        .on(&tx)
         .await
         .unwrap();
-    check("L971", &ReplyTopic::query().nth(4, &tx).await);
-    check("L972", &ReplyTopic::query().limit(5).nth(4, &tx).await);
-    check("L973", &ReplyTopic::query().nth(4, &tx).await);
+    check("L971", &ReplyTopic::query().nth(4).on(&tx).await);
+    check("L972", &ReplyTopic::query().limit(5).nth(4).on(&tx).await);
+    check("L973", &ReplyTopic::query().nth(4).on(&tx).await);
 }
 
 #[tokio::test]
@@ -778,7 +848,7 @@ async fn finder__test_last_on_loaded_relation_should_not_use_sql() {
     // `Topic.limit(10).load`; `relation.last` and `last(2)` then read the loaded rows (D178).
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Topic::query().limit(10).all(&tx)).await;
+    let (rows, sql) = capture(Topic::query().limit(10).all().on(&tx)).await;
     rows.unwrap();
     check_sql("L1098", &sql);
 }
@@ -801,7 +871,7 @@ fn edge_order(r: &loco_orm::Result<Option<OrderedEdge>>, sql: &Sql, tail: &str) 
 async fn finder__test_first_with_at_least_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(OrderedEdge::query().first(&tx)).await;
+    let (r, sql) = capture(OrderedEdge::query().first().on(&tx)).await;
     check(
         "L1135",
         &edge_order(&r, &sql, "ORDER BY edges.source_id ASC LIMIT"),
@@ -812,7 +882,7 @@ async fn finder__test_first_with_at_least_primary_key() {
 async fn finder__test_last_with_at_least_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(OrderedEdge::query().last(&tx)).await;
+    let (r, sql) = capture(OrderedEdge::query().last().on(&tx)).await;
     check(
         "L1190",
         &edge_order(&r, &sql, "ORDER BY edges.source_id DESC LIMIT"),
@@ -835,36 +905,36 @@ fn sti_comments_of(post: &t3::Post) -> Query<t3::Comment> {
 async fn finder__test_last_on_relation_with_limit_and_offset() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
-    let post = t3::Post::find(sti_comments(), &tx).await.unwrap();
+    let post = t3::Post::find(sti_comments()).on(&tx).await.unwrap();
     let comments = || sti_comments_of(&post);
-    check("L1224", &comments().limit(2).last(&tx).await);
-    check("L1225", &comments().limit(2).last_n(2, &tx).await);
-    check("L1226", &comments().limit(2).last_n(3, &tx).await);
-    check("L1228", &comments().offset(2).last(&tx).await);
-    check("L1229", &comments().offset(2).last_n(2, &tx).await);
-    check("L1230", &comments().offset(2).last_n(3, &tx).await);
+    check("L1224", &comments().limit(2).last().on(&tx).await);
+    check("L1225", &comments().limit(2).last_n(2).on(&tx).await);
+    check("L1226", &comments().limit(2).last_n(3).on(&tx).await);
+    check("L1228", &comments().offset(2).last().on(&tx).await);
+    check("L1229", &comments().offset(2).last_n(2).on(&tx).await);
+    check("L1230", &comments().offset(2).last_n(3).on(&tx).await);
     let skipped = || sti_comments_of(&post).offset(1);
-    check("L1233", &skipped().limit(2).last(&tx).await);
-    check("L1234", &skipped().limit(2).last_n(2, &tx).await);
-    check("L1235", &skipped().limit(2).last_n(3, &tx).await);
+    check("L1233", &skipped().limit(2).last().on(&tx).await);
+    check("L1234", &skipped().limit(2).last_n(2).on(&tx).await);
+    check("L1235", &skipped().limit(2).last_n(3).on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_first_on_relation_with_limit_and_offset() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
-    let post = t3::Post::find(sti_comments(), &tx).await.unwrap();
+    let post = t3::Post::find(sti_comments()).on(&tx).await.unwrap();
     let comments = || sti_comments_of(&post);
-    check("L1242", &comments().limit(2).first(&tx).await);
-    check("L1243", &comments().limit(2).first_n(2, &tx).await);
-    check("L1244", &comments().limit(2).first_n(3, &tx).await);
-    check("L1246", &comments().offset(2).first(&tx).await);
-    check("L1247", &comments().offset(2).first_n(2, &tx).await);
-    check("L1248", &comments().offset(2).first_n(3, &tx).await);
+    check("L1242", &comments().limit(2).first().on(&tx).await);
+    check("L1243", &comments().limit(2).first_n(2).on(&tx).await);
+    check("L1244", &comments().limit(2).first_n(3).on(&tx).await);
+    check("L1246", &comments().offset(2).first().on(&tx).await);
+    check("L1247", &comments().offset(2).first_n(2).on(&tx).await);
+    check("L1248", &comments().offset(2).first_n(3).on(&tx).await);
     let skipped = || sti_comments_of(&post).offset(1);
-    check("L1251", &skipped().limit(2).first(&tx).await);
-    check("L1252", &skipped().limit(2).first_n(2, &tx).await);
-    check("L1253", &skipped().limit(2).first_n(3, &tx).await);
+    check("L1251", &skipped().limit(2).first().on(&tx).await);
+    check("L1252", &skipped().limit(2).first_n(2).on(&tx).await);
+    check("L1253", &skipped().limit(2).first_n(3).on(&tx).await);
 }
 
 #[tokio::test]
@@ -877,7 +947,8 @@ async fn finder__test_first_have_determined_order_by_default() {
         fixtures::companies::ANOTHER_CLIENT,
     ] {
         names.push(
-            Client::find(Id::new(label), &tx)
+            Client::find(Id::new(label))
+                .on(&tx)
                 .await
                 .unwrap()
                 .name
@@ -888,10 +959,10 @@ async fn finder__test_first_have_determined_order_by_default() {
     let whole = |rows: loco_orm::Result<Vec<Client>>| {
         rows.map(|rows| rows.iter().map(|c| AsClass(c).ser()).collect::<Vec<_>>())
     };
-    check("L1260", &whole(clients().first_n(2, &tx).await));
-    check("L1261", &whole(clients().limit(5).first_n(2, &tx).await));
+    check("L1260", &whole(clients().first_n(2).on(&tx).await));
+    check("L1261", &whole(clients().limit(5).first_n(2).on(&tx).await));
     // `order(nil)` is no order at all, the same call as the first line.
-    check("L1262", &whole(clients().first_n(2, &tx).await));
+    check("L1262", &whole(clients().first_n(2).on(&tx).await));
 }
 
 // ---- hash conditions ----
@@ -905,8 +976,8 @@ async fn finder__test_find_with_hash_conditions_on_joined_table() {
             .joins(Company::account)
             .filter(Account::credit_limit.eq(50))
     };
-    check("L1407", &firms().count(&tx).await);
-    let first = firms().order(Company::id).first(&tx).await.unwrap();
+    check("L1407", &firms().count().on(&tx).await);
+    let first = firms().order(Company::id).first().on(&tx).await.unwrap();
     check("L1408", &first.as_ref().map(AsClass));
 }
 
@@ -920,8 +991,8 @@ async fn finder__test_find_with_hash_conditions_on_joined_table_and_with_range()
             .joins(Company::account)
             .filter(Account::credit_limit.between(55, 60))
     };
-    check("L1413", &firms().count(&tx).await);
-    let first = firms().order(Company::id).first(&tx).await.unwrap();
+    check("L1413", &firms().count().on(&tx).await);
+    let first = firms().order(Company::id).first().on(&tx).await.unwrap();
     check("L1414", &first.as_ref().map(AsClass));
 }
 
@@ -931,7 +1002,8 @@ async fn finder__test_condition_hash_interpolation() {
     let tx = cx.tx().await;
     let signals = Company::filter(Company::name.eq("37signals"))
         .order(Company::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_kind_of Firm`: the record's class is the one its `type` names.
@@ -943,13 +1015,15 @@ async fn finder__test_condition_hash_interpolation() {
     );
     let none = Company::filter(Company::name.eq("37signals!"))
         .order(Company::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1484", &none.as_ref().map(AsClass));
     let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
         .order(Topic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -968,12 +1042,14 @@ async fn finder__test_hash_condition_find_with_escaped_characters() {
     let name = "Ain't noth'n like' #stuff";
     Company::new()
         .set(Company::name, name)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = Company::filter(Company::name.eq(name))
         .order(Company::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1496", &found.as_ref().map(AsClass));
@@ -996,13 +1072,15 @@ async fn finder__test_condition_local_time_interpolation_with_default_timezone_u
     let tx = cx.tx().await;
     let topic = ReplyTopic::query()
         .order(ReplyTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = ReplyTopic::filter(ReplyTopic::written_on.eq(local_written_on(&topic)))
         .order(ReplyTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1614", &found);
 }
@@ -1013,13 +1091,15 @@ async fn finder__test_hash_condition_local_time_interpolation_with_default_timez
     let tx = cx.tx().await;
     let topic = ReplyTopic::query()
         .order(ReplyTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = ReplyTopic::query()
         .order(ReplyTopic::id)
-        .find_by(ReplyTopic::written_on.eq(local_written_on(&topic)), &tx)
+        .find_by(ReplyTopic::written_on.eq(local_written_on(&topic)))
+        .on(&tx)
         .await;
     check("L1623", &found);
 }
@@ -1035,11 +1115,13 @@ async fn finder__test_exists_with_polymorphic_relation() {
     let post = TPost::new()
         .set(TPost::title, "Post")
         .set(TPost::body, "default")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     post.assoc(TPost::taggings)
-        .create(Tagging::new().set(Tagging::comment, "tagging comment"), &tx)
+        .create(Tagging::new().set(Tagging::comment, "tagging comment"))
+        .on(&tx)
         .await
         .unwrap();
     let relation = || {
@@ -1051,26 +1133,32 @@ async fn finder__test_exists_with_polymorphic_relation() {
         "L237",
         &relation()
             .filter(TPost::title.in_list(["Post"]))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L238",
         &relation()
             .filter(TPost::title.like("Post%"))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
-    check("L239", &relation().exists(&tx).await);
+    check("L239", &relation().exists().on(&tx).await);
     check(
         "L240",
-        &relation().filter(TPost::id.eq(post.id)).exists(&tx).await,
+        &relation()
+            .filter(TPost::id.eq(post.id))
+            .exists()
+            .on(&tx)
+            .await,
     );
     // `exists?(post.id.to_s)`: the text is cast to the key. (`exists?(false)`, L243, is the
     // `finder__test_exists_returns_false_with_false_arg` probe: a bool is no condition.)
     let id = Id::<TPost>::new(cast::integer(&post.id.get().to_string()).unwrap());
     check(
         "L241",
-        &relation().filter(TPost::id.eq(id)).exists(&tx).await,
+        &relation().filter(TPost::id.eq(id)).exists().on(&tx).await,
     );
 }

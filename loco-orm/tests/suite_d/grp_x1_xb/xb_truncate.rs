@@ -32,71 +32,84 @@ async fn run(url: &str) {
     };
     for t in ["xb_movies", "xb_subscribers"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     raw::execute(&format!(
         "CREATE TABLE xb_movies (movieid {pk}, name text not null)"
     ))
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     for n in ["a", "b", "c"] {
         raw::execute(&format!("INSERT INTO xb_movies (name) VALUES ('{n}')"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
 
     // Movie.delete_all; reset_pk_sequence!; Movie.create -> id 1
     raw::execute("DELETE FROM xb_movies")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     reset(&db, "xb_movies").await;
     raw::execute("INSERT INTO xb_movies (name) VALUES ('fight club')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (id,) = raw::query::<(i64,)>("SELECT movieid FROM xb_movies")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(id, 1, "an emptied table restarts at 1");
 
     // With rows left, the next key is MAX + 1, not 1 (the sequence is moved, not rewound).
     raw::execute("INSERT INTO xb_movies (movieid, name) VALUES (40, 'forty')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     reset(&db, "xb_movies").await;
     raw::execute("INSERT INTO xb_movies (name) VALUES ('next')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (max,) = raw::query::<(i64,)>("SELECT MAX(movieid) FROM xb_movies")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(max, 41);
 
     // Subscriber: a text key has no sequence; reset is a no-op and the key is writable.
     raw::execute("CREATE TABLE xb_subscribers (nick text primary key, name text)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM xb_subscribers")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     reset(&db, "xb_subscribers").await;
     raw::execute("INSERT INTO xb_subscribers (nick, name) VALUES ('bob drake', 'robert drake')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (n,) = raw::query::<(i64,)>("SELECT count(*) FROM xb_subscribers")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 1);

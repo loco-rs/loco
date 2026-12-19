@@ -23,7 +23,7 @@ async fn sanitize__test_sanitize_sql_like_example_use_case() {
     // the one typed `like` with a literal pattern, and the term is a bind, not part of the text.
     for key in ["L114", "L118"] {
         let q = Post::filter(Post::title.like(LikePattern::literal("20% _reduction_!", '!')));
-        let (rows, sql) = capture(q.all(&tx)).await;
+        let (rows, sql) = capture(q.all().on(&tx)).await;
         rows.expect("query");
         check_match(key, sql.only(), r"LIKE (\?|\$1)");
     }
@@ -283,7 +283,8 @@ async fn sanitize__test_sanitize_sql_array_handles_relations() {
     let d = cx.db().dialect();
     let david = Author::new()
         .set(Author::name, "David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `david.posts.select(:id)`, a relation given as a value: its SQL goes in as written.

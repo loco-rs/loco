@@ -65,7 +65,8 @@ pub struct Secret {
 async fn encrypt_and_decrypt_rewrite_the_row() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE api_secret (id INTEGER PRIMARY KEY, email TEXT, note TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     rewrite_round_trip(&db).await;
@@ -79,16 +80,19 @@ async fn encrypt_and_decrypt_rewrite_the_row_postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS api_secret")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE api_secret (id BIGSERIAL PRIMARY KEY, email TEXT, note TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     rewrite_round_trip(&db).await;
     raw::execute("DROP TABLE api_secret")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -98,7 +102,8 @@ async fn rewrite_round_trip(db: &Db) {
     let rec = Secret::new()
         .set(Secret::email, Some(Encrypted::new("a@b.io")))
         .set(Secret::note, None)
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let ct = rec.ciphertext_for("email").unwrap();
@@ -107,20 +112,28 @@ async fn rewrite_round_trip(db: &Db) {
     assert_eq!(rec.ciphertext_for("id"), None);
 
     let id = *rec.id.get();
-    let plain_of =
-        |db: Db| async move { Plain::find(Id::new(id), &db).await.unwrap().email.unwrap() };
-    let clear = rec.decrypt(&db).await.unwrap();
+    let plain_of = |db: Db| async move {
+        Plain::find(Id::new(id))
+            .on(&db)
+            .await
+            .unwrap()
+            .email
+            .unwrap()
+    };
+    let clear = rec.decrypt().on(&db).await.unwrap();
     assert_eq!(clear.email.as_ref().unwrap().0, "a@b.io");
     assert_eq!(plain_of(db.clone()).await, "a@b.io");
-    let sealed = clear.encrypt(&db).await.unwrap();
+    let sealed = clear.encrypt().on(&db).await.unwrap();
     assert_eq!(sealed.email.as_ref().unwrap().0, "a@b.io");
     assert!(Encrypted::<Det>::encrypted(&plain_of(db.clone()).await));
     // Twice over is the same as once (Rails: encrypt/decrypt can be invoked multiple times).
     let again = sealed
-        .decrypt(&db)
+        .decrypt()
+        .on(&db)
         .await
         .unwrap()
-        .decrypt(&db)
+        .decrypt()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(plain_of(db.clone()).await, "a@b.io");
@@ -144,47 +157,80 @@ pub struct RawBook {
 
 async fn nil_empty_default(db: &Db) {
     // nil and empty values round-trip (`test_ignores_nil_values`, `test_ignores_empty_values`).
-    let nil = Book::new().set(Book::name, None).create(db).await.unwrap();
-    assert!(Book::find(Id::new(*nil.id.get()), db)
+    let nil = Book::new()
+        .set(Book::name, None)
+        .create()
+        .on(db)
+        .await
+        .unwrap();
+    assert!(Book::find(Id::new(*nil.id.get()))
+        .on(db)
         .await
         .unwrap()
         .name
         .is_none());
     let empty = Book::new()
         .set(Book::name, Some(Encrypted::new("")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let back = Book::find(Id::new(*empty.id.get()), db).await.unwrap();
+    let back = Book::find(Id::new(*empty.id.get())).on(db).await.unwrap();
     assert_eq!(back.name.unwrap().0, "");
     // Pre-encryption nil and empty rows are read with `support_unencrypted_data`.
     raw::execute("INSERT INTO api_book (id, name) VALUES (100, NULL), (101, '')")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
-    assert!(Book::find(Id::new(100), db).await.unwrap().name.is_none());
+    assert!(Book::find(Id::new(100))
+        .on(db)
+        .await
+        .unwrap()
+        .name
+        .is_none());
     assert_eq!(
-        Book::find(Id::new(101), db).await.unwrap().name.unwrap().0,
+        Book::find(Id::new(101))
+            .on(db)
+            .await
+            .unwrap()
+            .name
+            .unwrap()
+            .0,
         ""
     );
     // A column default the database supplies reads back (`..columns_with_default_values`).
     raw::execute("INSERT INTO api_book (id, format) VALUES (102, 'ebook')")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(
-        Book::find(Id::new(102), db).await.unwrap().name.unwrap().0,
+        Book::find(Id::new(102))
+            .on(db)
+            .await
+            .unwrap()
+            .name
+            .unwrap()
+            .0,
         "<untitled>"
     );
     // A created row with the column left to the default stores it unencrypted until `encrypt`.
-    let defaulted = Book::find(Id::new(102), db)
+    let defaulted = Book::find(Id::new(102))
+        .on(db)
         .await
         .unwrap()
-        .encrypt(db)
+        .encrypt()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(defaulted.name.as_ref().unwrap().0, "<untitled>");
-    let stored = RawBook::find(Id::new(102), db).await.unwrap().name.unwrap();
+    let stored = RawBook::find(Id::new(102))
+        .on(db)
+        .await
+        .unwrap()
+        .name
+        .unwrap();
     assert!(Encrypted::<Det>::encrypted(&stored));
 }
 
@@ -194,7 +240,7 @@ async fn nil_empty_and_default_values() {
     raw::execute(
         "CREATE TABLE api_book (id INTEGER PRIMARY KEY, name TEXT DEFAULT '<untitled>', format TEXT)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     nil_empty_default(&db).await;
@@ -207,17 +253,22 @@ async fn nil_empty_and_default_values_postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS api_book")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE api_book (id BIGSERIAL PRIMARY KEY, name TEXT DEFAULT '<untitled>', format TEXT)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     nil_empty_default(&db).await;
-    raw::execute("DROP TABLE api_book").run(&db).await.unwrap();
+    raw::execute("DROP TABLE api_book")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }
 
 // ---- `test_track_previous_changes_properly_for_encrypted_attributes` ---------------------------
@@ -232,7 +283,8 @@ pub struct Titled {
 async fn previous_changes(db: &Db) {
     let book = Titled::new()
         .set(Titled::name, Some(Encrypted::new("Dune")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     // A write to another column leaves the encrypted one unchanged.
@@ -240,7 +292,8 @@ async fn previous_changes(db: &Db) {
         .clone()
         .change()
         .set(Titled::format, Some("pb".to_owned()))
-        .update_saved(db)
+        .update_saved()
+        .on(db)
         .await
         .unwrap();
     assert!(!other.saved_change_to_attribute(Titled::name));
@@ -249,7 +302,8 @@ async fn previous_changes(db: &Db) {
         .into_record()
         .change()
         .set(Titled::name, Some(Encrypted::new("Dune")))
-        .update_saved(db)
+        .update_saved()
+        .on(db)
         .await
         .unwrap();
     assert!(!same.has_saved_changes());
@@ -261,7 +315,8 @@ async fn previous_changes(db: &Db) {
     // A different plaintext is, with the plaintext on both sides.
     let renamed = changing
         .set(Titled::name, Some(Encrypted::new("A new title!")))
-        .update_saved(db)
+        .update_saved()
+        .on(db)
         .await
         .unwrap();
     assert!(renamed.saved_change_to_attribute(Titled::name));
@@ -274,7 +329,8 @@ async fn previous_changes(db: &Db) {
 async fn previous_changes_of_encrypted_attributes() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE api_titled (id INTEGER PRIMARY KEY, name TEXT, format TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     previous_changes(&db).await;
@@ -288,16 +344,19 @@ async fn previous_changes_of_encrypted_attributes_postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS api_titled")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE api_titled (id BIGSERIAL PRIMARY KEY, name TEXT, format TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     previous_changes(&db).await;
     raw::execute("DROP TABLE api_titled")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -323,9 +382,10 @@ pub struct RawDefaulted {
 
 async fn app_side_default(db: &Db) {
     // `EncryptedBook.create!` stores the default encrypted, not as plain text.
-    let book = Defaulted::new().create(db).await.unwrap();
+    let book = Defaulted::new().create().on(db).await.unwrap();
     assert_eq!(book.name.as_ref().unwrap().0, "<untitled>");
-    let stored = RawDefaulted::find(Id::new(*book.id.get()), db)
+    let stored = RawDefaulted::find(Id::new(*book.id.get()))
+        .on(db)
         .await
         .unwrap()
         .name
@@ -334,7 +394,8 @@ async fn app_side_default(db: &Db) {
     // A value given wins over the default.
     let given = Defaulted::new()
         .set(Defaulted::name, Some(Encrypted::new("Dune")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(given.name.unwrap().0, "Dune");
@@ -344,7 +405,8 @@ async fn app_side_default(db: &Db) {
 async fn encrypted_default_is_stored_encrypted() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE api_defaulted (id INTEGER PRIMARY KEY, name TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     app_side_default(&db).await;
@@ -358,16 +420,19 @@ async fn encrypted_default_is_stored_encrypted_postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS api_defaulted")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE api_defaulted (id BIGSERIAL PRIMARY KEY, name TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     app_side_default(&db).await;
     raw::execute("DROP TABLE api_defaulted")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

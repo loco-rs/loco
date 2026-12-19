@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn include(db: &Db) -> Result<bool> {
-    Topic::filter(Topic::title.eq("David")).filter(Topic::id.eq("I'm not an AR object")).exists(db).await
+    Topic::filter(Topic::title.eq("David")).filter(Topic::id.eq("I'm not an AR object")).exists().on(db).await
 }
 
 fn main() {}

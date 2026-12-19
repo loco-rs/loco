@@ -11,7 +11,8 @@ async fn reversed(tx: &Transaction<'_>, text: &str) -> loco_orm::Result<Vec<HmTo
     HmTopic::query()
         .order(raw_expr::<String>(text))
         .reverse_order()
-        .all(tx)
+        .all()
+        .on(tx)
         .await
 }
 
@@ -41,7 +42,8 @@ async fn relations__test_reverse_arel_assoc_order_with_multiargument_function() 
     let rows = HmTopic::query()
         .order(raw_expr::<String>("REPLACE(title, '', '')").asc())
         .reverse_order()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_holds("L347", rows.is_ok());
 }

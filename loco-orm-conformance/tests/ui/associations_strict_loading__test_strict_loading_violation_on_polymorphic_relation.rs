@@ -23,7 +23,7 @@ pub struct Treasure {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let treasure = Treasure::query().includes(Treasure::chest).first(db).await?.unwrap();
+    let treasure = Treasure::query().includes(Treasure::chest).first().on(db).await?.unwrap();
     let _ = treasure.looter();
     Ok(())
 }

@@ -105,31 +105,38 @@ macro_rules! thing {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     // A valid row, and Rails' error types for each option.
     thing!("a", Some(30), 4, 3, 2, Some(2.0), "ok")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let bad_ages = [
         (17, "greater_than", "Age must be greater than 17"),
         (120, "less_than", "Age must be less than 120"),
     ];
     for (age, code, message) in bad_ages {
-        let e = errors_of(thing!("b", Some(age), 4, 3, 2, None, "ok").create(db).await)
-            .await
-            .unwrap();
+        let e = errors_of(
+            thing!("b", Some(age), 4, 3, 2, None, "ok")
+                .create()
+                .on(db)
+                .await,
+        )
+        .await
+        .unwrap();
         assert_eq!(kinds(&e), [("age".to_owned(), code.to_owned())]);
         assert_eq!(e.full_messages(), [message]);
     }
     assert!(
-        errors_of(thing!("b", None, 4, 3, 2, None, "ok").create(db).await)
+        errors_of(thing!("b", None, 4, 3, 2, None, "ok").create().on(db).await)
             .await
             .is_none()
     );
     let e = errors_of(
         thing!("c", Some(30), 0, 0, 3, Some(1.5), "ok")
-            .create(db)
+            .create()
+            .on(db)
             .await,
     )
     .await
@@ -157,9 +164,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "Ratio must be an integer"
         ]
     );
-    let e = errors_of(thing!("c", Some(30), 5, 2, 2, None, "ok").create(db).await)
-        .await
-        .unwrap();
+    let e = errors_of(
+        thing!("c", Some(30), 5, 2, 2, None, "ok")
+            .create()
+            .on(db)
+            .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         kinds(&e),
         [
@@ -170,7 +182,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Declaration order: the `taken` of `code` comes before the later rules, not after every other rule.
     let e = errors_of(
         thing!("a", Some(10), 4, 3, 2, None, "toolong")
-            .create(db)
+            .create()
+            .on(db)
             .await,
     )
     .await
@@ -186,12 +199,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // A required belongs_to with the implicit foreign key `owner_id`: a NULL or missing parent is `must exist`
     // and Rails' error type is `blank` (belongs_to.rb: `validates_presence_of .., message: :required`).
-    let owner = Owner::new().set(Owner::name, "o").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "o").create().on(db).await?;
     for key in [None, Some(Id::<Owner>::new(999))] {
         match Pet::new()
             .set(Pet::owner_id, key)
             .set(Pet::name, "p")
-            .create(db)
+            .create()
+            .on(db)
             .await
         {
             Err(Error::Validation(e)) => {
@@ -204,10 +218,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Pet::new()
         .set(Pet::owner_id, Some(owner.id))
         .set(Pet::name, "p")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // `validates :players, presence: true`: a new team on its own is `blank`; with a player attached it is saved.
-    match Team::new().set(Team::name, "empty").create(db).await {
+    match Team::new().set(Team::name, "empty").create().on(db).await {
         Err(Error::Validation(e)) => {
             assert_eq!(kinds(&e), [("players".to_owned(), "blank".to_owned())]);
             assert_eq!(e.full_messages(), ["Players can't be blank"]);
@@ -219,11 +234,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .is_err());
     let team = Graph::create(Team::new().set(Team::name, "full"))
         .has_many(Team::players, Player::new().set(Player::name, "zed"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Player::filter(Player::team_id.eq(team.id))
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         1
     );

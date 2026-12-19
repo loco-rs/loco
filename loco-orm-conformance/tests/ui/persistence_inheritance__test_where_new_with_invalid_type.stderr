@@ -4,5 +4,5 @@ error[E0599]: no variant, associated function, or constant named `NoSuchKind` fo
  8 | pub enum WhichCompany {
    | --------------------- variant, associated function, or constant `NoSuchKind` not found for this enum
 ...
-28 |     Company::new().set(Company::type_, WhichCompany::NoSuchKind).create(db).await
+28 |     Company::new().set(Company::type_, WhichCompany::NoSuchKind).create().on(db).await
    |                                                      ^^^^^^^^^^ variant, associated function, or constant not found in `WhichCompany`

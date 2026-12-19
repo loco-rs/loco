@@ -561,7 +561,7 @@ fn type_symbol(column: &DbColumn) -> String {
 ///
 /// # Errors
 /// A failed catalog query.
-pub async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
+pub(crate) async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
     let schema = db.schema();
     let exists = match schema.data_source_exists(M::TABLE).await {
         Ok(exists) => exists,

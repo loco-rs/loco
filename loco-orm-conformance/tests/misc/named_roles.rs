@@ -56,13 +56,15 @@ async fn connection_adapters__connection_handlers_multi_db__test_multiple_connec
         loco_orm::raw::execute(
             "CREATE TABLE multi_connection_test_models (connection_role VARCHAR (255))",
         )
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
         loco_orm::raw::execute(&format!(
             "INSERT INTO multi_connection_test_models VALUES ('{role}')"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -73,7 +75,8 @@ async fn connection_adapters__connection_handlers_multi_db__test_multiple_connec
             loco_orm::raw::query::<(String,)>(
                 "SELECT connection_role from multi_connection_test_models",
             )
-            .one(&routed)
+            .one()
+            .on(&routed)
             .await
             .unwrap()
             .0
@@ -300,7 +303,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         let routed = routed.clone();
         async move {
             loco_orm::raw::query::<(String,)>("SELECT file FROM pragma_database_list")
-                .one(&routed)
+                .one()
+                .on(&routed)
                 .await
                 .unwrap()
                 .0

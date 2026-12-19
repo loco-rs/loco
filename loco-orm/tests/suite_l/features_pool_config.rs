@@ -16,7 +16,8 @@ async fn every_check(url: &str) -> Result<()> {
         .acquire_timeout(Duration::from_millis(300));
     let db = Db::connect_with(options).await?;
     raw::execute("CREATE TABLE IF NOT EXISTS fpc_t (n INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
 
     let first = db.acquire().await?;
@@ -46,7 +47,7 @@ async fn every_check(url: &str) -> Result<()> {
     let third = db.acquire().await?;
     assert!(db.pool_status().size <= 2);
     drop((second, third));
-    raw::execute("DROP TABLE fpc_t").run(&db).await?;
+    raw::execute("DROP TABLE fpc_t").run().on(&db).await?;
     db.close().await;
     Ok(())
 }

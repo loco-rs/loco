@@ -18,7 +18,7 @@ pub struct Account {
 }
 
 async fn create(db: &Db) -> Result<Account> {
-    Account::create(NewAccount {}, db).await
+    Account::create(NewAccount {}).on(db).await
 }
 
 fn main() {}

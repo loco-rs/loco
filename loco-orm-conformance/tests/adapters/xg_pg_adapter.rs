@@ -12,13 +12,15 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     raw::execute("CREATE TYPE feeling AS ENUM ('good', 'bad')")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     // A select of the new type runs only the select: no type map reloading.
     let ((), sql) = loco_orm_conformance::sql::capture(async {
         raw::select_all("SELECT 'good'::feeling")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     })
@@ -27,7 +29,8 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
     // Dropping the type reloads the type map.
     let ((), sql) = loco_orm_conformance::sql::capture(async {
         raw::execute("DROP TYPE IF EXISTS feeling")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     })
@@ -52,7 +55,7 @@ async fn adapters__postgresql__postgresql_adapter__test_only_reload_type_map_onc
     let db = cx.db();
     let count = |sql: &'static str| async move {
         let ((), seen) = loco_orm_conformance::sql::capture(async {
-            raw::select_all(sql).run(db).await.unwrap();
+            raw::select_all(sql).run().on(db).await.unwrap();
         })
         .await;
         seen.statements.len()

@@ -4722,7 +4722,7 @@ impl Schema {
     /// ```
     /// # use loco_orm::{migrate::prelude::*, prelude::*}; #[model] struct Post { id: Id<Post>, title: String } fn main() {} fn run(s: &mut Schema) {
     /// s.run(|db| Box::pin(async move {
-    ///     for post in Post::all(db).await? { post.change().set(Post::title, post.title.trim()).update(db).await?; }
+    ///     for post in Post::all().on(db).await? { post.change().set(Post::title, post.title.trim()).update().on(db).await?; }
     ///     Ok(())
     /// }));
     /// # }

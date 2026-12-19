@@ -20,13 +20,15 @@ async fn associations__has_many_associations__test_attributes_are_being_set_when
     let tx = cx.tx().await;
     let welcome = Post::query()
         .filter(Post::id.eq(Id::new(WELCOME)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     let new_comment = welcome
         .related(Post::comments)
         .filter(Comment::body.eq("Some content"))
-        .create(Comment::new(), &tx)
+        .create(Comment::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L2576", &new_comment.body);
@@ -39,14 +41,16 @@ async fn associations__has_many_associations__test_attributes_are_being_set_when
     let tx = cx.tx().await;
     let welcome = Post::query()
         .filter(Post::id.eq(Id::new(WELCOME)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     let new_comment = welcome
         .related(Post::comments)
         .filter(Comment::body.eq("Some content"))
         .filter(Comment::type_.eq("SpecialComment"))
-        .create(Comment::new(), &tx)
+        .create(Comment::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L2581", &new_comment.body);
@@ -60,7 +64,8 @@ async fn associations__has_many_associations__test_creation_respects_hash_condit
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     // `has_many :clients_like_ms_with_hash_conditions, -> { where name: "Microsoft" }`.
@@ -68,10 +73,10 @@ async fn associations__has_many_associations__test_creation_respects_hash_condit
         firm.related(WFirm::clients_of_firm)
             .filter(WClient::name.eq("Microsoft"))
     };
-    let ms_client = like_ms().create(WClient::new(), &tx).await;
+    let ms_client = like_ms().create(WClient::new()).on(&tx).await;
     check("L1748", &ms_client.is_ok());
     check("L1749", &ms_client.unwrap().name);
-    let another = like_ms().create(WClient::new(), &tx).await;
+    let another = like_ms().create(WClient::new()).on(&tx).await;
     check("L1753", &another.is_ok());
     check("L1754", &another.unwrap().name);
 }
@@ -82,14 +87,16 @@ async fn associations__has_one_associations__test_build_respects_hash_condition(
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     // `has_one :account_limit_500_with_hash_conditions, -> { where credit_limit: 500 }`.
     let account = firm
         .related(WFirm::account)
         .filter(WAccount::credit_limit.eq(500))
-        .create(WAccount::new(), &tx)
+        .create(WAccount::new())
+        .on(&tx)
         .await;
     check("L571", &account.is_ok());
     check("L572", &account.unwrap().credit_limit);
@@ -101,13 +108,15 @@ async fn associations__has_one_associations__test_create_respects_hash_condition
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     let account = firm
         .related(WFirm::account)
         .filter(WAccount::credit_limit.eq(500))
-        .create(WAccount::new(), &tx)
+        .create(WAccount::new())
+        .on(&tx)
         .await;
     check("L577", &account.is_ok());
     check("L578", &account.unwrap().credit_limit);
@@ -120,12 +129,14 @@ async fn associations__has_one_associations__test_attributes_are_being_set_when_
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     let account = firm
         .related(WFirm::account)
-        .create(WAccount::new().set(WAccount::firm_name, "Account"), &tx)
+        .create(WAccount::new().set(WAccount::firm_name, "Account"))
+        .on(&tx)
         .await
         .unwrap();
     check("L583", &account.firm_name);

@@ -95,7 +95,7 @@ fn rows_json(rows: &[FixtureRow]) -> Value {
 async fn clean_one<M: Inline>(tx: &Transaction<'_>, name: &str, _: &mut Vec<(bool, bool)>) {
     let fx = fixtures_set::<M>(name);
     let loaded = match &fx {
-        Ok(fx) => fx.load(tx).await.map(|_| ()),
+        Ok(fx) => fx.load().on(tx).await.map(|_| ()),
         Err(e) => Err(loco_orm::Error::Configuration(e.to_string())),
     };
     check_holds("L66", loaded.is_ok());
@@ -118,7 +118,7 @@ async fn multiple_one<M: Inline>(tx: &Transaction<'_>, name: &str, out: &mut Vec
         out.push((false, false));
         return;
     };
-    let loaded = fx.load(tx).await.is_ok();
+    let loaded = fx.load().on(tx).await.is_ok();
     out.push((loaded, fx.table_name::<M>() == Some(M::TABLE)));
 }
 
@@ -187,7 +187,8 @@ async fn fixtures__test_auto_value_on_primary_key() {
     let result = loco_orm::raw::query::<(String, i64)>(
         "SELECT name, wheels_count FROM aircraft ORDER BY id",
     )
-    .all(&tx)
+    .all()
+    .on(&tx)
     .await
     .unwrap();
     let result: Vec<Value> = result
@@ -205,7 +206,7 @@ async fn fixtures__test_bulk_insert() {
     }
     let tx = cx.tx().await;
     let fx = set::<loco_orm_conformance::models::Bulb>("bulbs").unwrap();
-    let (loaded, sql) = capture(fx.load(&tx)).await;
+    let (loaded, sql) = capture(fx.load().on(&tx)).await;
     loaded.unwrap();
     let inserts = sql
         .statements
@@ -220,13 +221,20 @@ async fn fixtures__test_inserts() {
     use loco_orm_conformance::ar::assoc::xp::Topic;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    set::<Topic>("topics").unwrap().load(&tx).await.unwrap();
-    let first = Topic::find_by(Topic::author_name.eq("David"), &tx)
+    set::<Topic>("topics")
+        .unwrap()
+        .load()
+        .on(&tx)
+        .await
+        .unwrap();
+    let first = Topic::find_by(Topic::author_name.eq("David"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L410", &first.title);
-    let second = Topic::find_by(Topic::author_name.eq("Mary"), &tx)
+    let second = Topic::find_by(Topic::author_name.eq("Mary"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -239,8 +247,8 @@ async fn fixtures__test_yml_file_in_subdirectory() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = set::<Category>("categories").unwrap();
-    fx.load(&tx).await.unwrap();
-    let category: Category = fx.get("sub_special_1", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let category: Category = fx.get("sub_special_1").on(&tx).await.unwrap();
     check("L583", &category.name);
     // `categories(:sub_special_1).class`: the STI class the `type` column names.
     let class = category.type_.as_deref().unwrap_or("Category");
@@ -253,8 +261,8 @@ async fn fixtures__test_subsubdir_file_with_arbitrary_name() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = set::<Category>("categories").unwrap();
-    fx.load(&tx).await.unwrap();
-    let category: Category = fx.get("sub_special_3", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let category: Category = fx.get("sub_special_3").on(&tx).await.unwrap();
     check("L588", &category.name);
     let class = category.type_.as_deref().unwrap_or("Category");
     check("L589", &json!({ "__class": class }));
@@ -266,8 +274,8 @@ async fn fixtures__test_serialized_fixtures() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = set::<TrafficLight>("traffic_lights").unwrap();
-    fx.load(&tx).await.unwrap();
-    let uk: TrafficLight = fx.get("uk", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let uk: TrafficLight = fx.get("uk").on(&tx).await.unwrap();
     check("L601", &uk.state.map(|s| s.0));
 }
 
@@ -369,18 +377,20 @@ async fn fixtures__test_inserts_with_pre_and_suffix() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let topics = set::<OtherTopic>("other_topics").unwrap();
-    topics.load(m.db()).await.unwrap();
+    topics.load().on(m.db()).await.unwrap();
     check_held(
         "L452",
         &["refute_nil"],
         !topics.labels::<OtherTopic>().is_empty(),
     );
-    let first = OtherTopic::find_by(OtherTopic::author_name.eq("David"), m.db())
+    let first = OtherTopic::find_by(OtherTopic::author_name.eq("David"))
+        .on(m.db())
         .await
         .unwrap();
     check_held("L455", &["refute_nil"], first.is_some());
     check("L456", &first.and_then(|t| t.title));
-    let second = OtherTopic::find_by(OtherTopic::author_name.eq("Mary"), m.db())
+    let second = OtherTopic::find_by(OtherTopic::author_name.eq("Mary"))
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -411,7 +421,8 @@ async fn fixtures__test_raises_fk_violations() {
         .table_file::<FkPointingToNonExistentObject>(&path)
         .unwrap()
         .refer(FkPointingToNonExistentObject::fk_object_to_point_to)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await;
     std::fs::remove_dir_all(&dir).ok();
     check_err("L909", &loaded);
@@ -445,10 +456,10 @@ async fn fixtures__test_namespaced_models() {
         .table_file::<AdminUser>(file("admin/users.yml"))
         .unwrap()
         .refer(AdminUser::account);
-    fx.load(&tx).await.unwrap();
-    let signals37: AdminAccount = fx.get("signals37", &tx).await.unwrap();
-    let david: AdminUser = fx.get("david", &tx).await.unwrap();
-    let (users, sql) = capture(signals37.related(AdminAccount::users).all(&tx)).await;
+    fx.load().on(&tx).await.unwrap();
+    let signals37: AdminAccount = fx.get("signals37").on(&tx).await.unwrap();
+    let david: AdminUser = fx.get("david").on(&tx).await.unwrap();
+    let (users, sql) = capture(signals37.related(AdminAccount::users).all().on(&tx)).await;
     let users = users.unwrap();
     check_relation_sql("L1494#0", &sql);
     check_held(
@@ -484,10 +495,10 @@ async fn fixtures__test_fixtures_are_properly_loaded() {
     // `reset_cache; create_fixtures("dogs", "other_dogs")`: each set into its own database.
     let dogs = sets.get("arunit").unwrap();
     let other_dogs = sets.get("arunit2").unwrap();
-    dogs.load(&tx).await.unwrap();
-    other_dogs.load_atomic(cx.db2()).await.unwrap();
-    let sophie: Dog = dogs.get("sophie", &tx).await.unwrap();
-    let lassie: OtherDog = other_dogs.get("lassie", cx.db2()).await.unwrap();
+    dogs.load().on(&tx).await.unwrap();
+    other_dogs.load_atomic().on(cx.db2()).await.unwrap();
+    let sophie: Dog = dogs.get("sophie").on(&tx).await.unwrap();
+    let lassie: OtherDog = other_dogs.get("lassie").on(cx.db2()).await.unwrap();
     let _ = (sophie, lassie);
     check("L1622", &json!({ "__class": <Dog as Model>::NAME }));
     check("L1623", &json!({ "__class": <OtherDog as Model>::NAME }));
@@ -508,7 +519,7 @@ async fn fixtures__test_supports_inline_habtm_2() {
         .table_file::<Post>(file("cpk_posts.yml"))
         .unwrap()
         .habtm(Post::tags);
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     let post = |label: &'static str| {
         let tx = &tx;
         let fx = &fx;
@@ -521,7 +532,8 @@ async fn fixtures__test_supports_inline_habtm_2() {
             Post::query()
                 .filter(Post::title.eq(text("title")))
                 .filter(Post::author.eq(text("author")))
-                .take(tx)
+                .take()
+                .on(tx)
                 .await
                 .unwrap()
                 .unwrap()
@@ -530,10 +542,10 @@ async fn fixtures__test_supports_inline_habtm_2() {
     let tag = |label: &'static str| {
         let tx = &tx;
         let fx = &fx;
-        async move { fx.get::<Tag, _>(label, tx).await.unwrap() }
+        async move { fx.get::<Tag>(label).on(tx).await.unwrap() }
     };
     let welcome = post("welcome").await;
-    let (tags, sql) = capture(welcome.related(Post::tags).all(&tx)).await;
+    let (tags, sql) = capture(welcome.related(Post::tags).all().on(&tx)).await;
     let tags = tags.unwrap();
     let has = |t: &Tag| tags.iter().any(|x| x.id == t.id);
     check_relation_sql("L1783#0", &sql);
@@ -553,7 +565,7 @@ async fn fixtures__test_supports_inline_habtm_2() {
         !has(&tag("cpk_tag_loyal_customer").await),
     );
     let thinking = post("thinking").await;
-    let tags = thinking.related(Post::tags).all(&tx).await.unwrap();
+    let tags = thinking.related(Post::tags).all().on(&tx).await.unwrap();
     // `assert_equal [cpk_tags(:cpk_tag_digital_product)], cpk_posts(:thinking).tags`: the
     // relation, compared by its loaded records.
     check(

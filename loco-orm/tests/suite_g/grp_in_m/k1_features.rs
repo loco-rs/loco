@@ -144,10 +144,10 @@ fn owner_only_relations_refuse_join_and_exists() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
     for (shop, name) in [
         (north.id, "North Tea"),
         (north.id, "Coffee"),
@@ -157,7 +157,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -165,34 +166,35 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// Rails `firm.limited_clients` and `->(author) { where(.. author.name ..) }`.
 async fn guide_scopes(db: &Db) -> Result<()> {
-    let north = Shop::query().order(Shop::id).first(db).await?.unwrap();
-    let top = north.related(Shop::top_item).all(db).await?;
+    let north = Shop::query().order(Shop::id).first().on(db).await?.unwrap();
+    let top = north.related(Shop::top_item).all().on(db).await?;
     assert_eq!(
         top.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
         ["Biscuit"]
     );
-    assert_eq!(north.related(Shop::top_item).count(db).await?, 1);
-    let second = north.related(Shop::second_item).all(db).await?;
+    assert_eq!(north.related(Shop::top_item).count().on(db).await?, 1);
+    let second = north.related(Shop::second_item).all().on(db).await?;
     assert_eq!(
         second.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
         ["Coffee"]
     );
     // The limit is the relation's; the call site may replace it, as `limit(nil)`.
-    assert_eq!(north.related(Shop::items).count(db).await?, 3);
-    let own = north.related(Shop::own_items).all(db).await?;
+    assert_eq!(north.related(Shop::items).count().on(db).await?, 3);
+    let own = north.related(Shop::own_items).all().on(db).await?;
     assert_eq!(
         own.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
         ["North Tea"]
     );
     // A scope that joins (Rails `-> { joins(:shop).where(..) }`) is read the same way.
-    assert_eq!(north.related(Shop::north_items).count(db).await?, 3);
+    assert_eq!(north.related(Shop::north_items).count().on(db).await?, 3);
     let south = Shop::query()
         .filter(Shop::name.eq("South"))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
-    assert_eq!(south.related(Shop::own_items).count(db).await?, 1);
-    assert_eq!(south.related(Shop::north_items).count(db).await?, 0);
+    assert_eq!(south.related(Shop::own_items).count().on(db).await?, 1);
+    assert_eq!(south.related(Shop::north_items).count().on(db).await?, 0);
     Ok(())
 }
 
@@ -213,7 +215,7 @@ async fn postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_scopes(&db).await?;
     for statement in ["DROP TABLE k1_items", "DROP TABLE k1_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

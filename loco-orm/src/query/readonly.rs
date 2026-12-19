@@ -119,6 +119,7 @@ pub struct ReadonlyQuery<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     /// Rails `readonly(false)`: the rows are plain again.
     #[must_use]
@@ -148,7 +149,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     {
         Ok(self
             .query
-            .all(db)
+            .__in_all(db)
             .await?
             .into_iter()
             .map(Readonly::new)
@@ -161,7 +162,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        Ok(self.query.first(db).await?.map(Readonly::new))
+        Ok(self.query.__in_first(db).await?.map(Readonly::new))
     }
 
     /// The last row, readonly.
@@ -170,7 +171,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        Ok(self.query.last(db).await?.map(Readonly::new))
+        Ok(self.query.__in_last(db).await?.map(Readonly::new))
     }
 
     /// Exactly one row, readonly.
@@ -178,10 +179,11 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        self.query.sole(db).await.map(Readonly::new)
+        self.query.__in_sole(db).await.map(Readonly::new)
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> ReadonlyQuery<M, S, L> {
     /// The row with this key, readonly, or `Error::NotFound`.
     pub async fn find<E: Executor>(
@@ -192,6 +194,6 @@ impl<M: Keyed, S, L> ReadonlyQuery<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        self.query.find(key, db).await.map(Readonly::new)
+        self.query.__in_find(key, db).await.map(Readonly::new)
     }
 }

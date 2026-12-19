@@ -115,7 +115,8 @@ async fn context_checks(key: [&str; 5]) {
     raw::execute(&format!(
         "INSERT INTO schema_migrations (version, name, applied_at) VALUES (3, 'x', {now})"
     ))
-    .run(m.db())
+    .run()
+    .on(m.db())
     .await
     .unwrap_or_else(|e| panic!("create_version: {e}"));
     check(key[4], &needs_migration(&migrator).await);
@@ -611,7 +612,8 @@ async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
         .unwrap_or_else(|e| panic!("acquire: {e}"));
     let lock_id = lock_id(&m).await;
     raw::execute(&format!("SELECT pg_advisory_lock({lock_id})"))
-        .run(&holder)
+        .run()
+        .on(&holder)
         .await
         .unwrap_or_else(|e| panic!("lock: {e}"));
     let migrations =
@@ -653,7 +655,8 @@ async fn migration__test_with_advisory_lock_closes_connection() {
             "SELECT query FROM pg_stat_activity WHERE datname = current_database() \
              AND state = 'idle' AND query LIKE '%pg_advisory%'",
         )
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("pg_stat_activity: {e}"))
     };
@@ -1219,13 +1222,15 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
     check("L878", &m.catalog().table_exists("p_things_s").await);
     let thing = Thing::new()
         .set(Thing::content, "hello world")
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Thing.create: {e}"));
     check("L881", &thing);
     let first = Thing::query()
         .order(Thing::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Thing.first: {e}"));
     check("L882", &first.and_then(|t| t.content));
@@ -1235,7 +1240,8 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
         .unwrap_or_else(|e| panic!("RenameThings.up: {e}"));
     let renamed = AwesomeThing::query()
         .order(AwesomeThing::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Thing.first: {e}"));
     check("L887", &renamed.and_then(|t| t.content));
@@ -1268,13 +1274,15 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
     let reminder = Reminder::new()
         .set(Reminder::content, "hello world")
         .set(Reminder::remind_at, at)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Reminder.create: {e}"));
     check("L902", &reminder);
     let first = Reminder::query()
         .order(Reminder::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Reminder.first: {e}"));
     check("L903", &first.and_then(|r| r.content));
@@ -1284,7 +1292,8 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
         .unwrap_or_else(|e| panic!("WeNeedReminders.down: {e}"));
     let r = Reminder::query()
         .order(Reminder::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await;
     check_err("L906", &r);
 }
@@ -1631,7 +1640,8 @@ async fn migration__test_default_functions_on_columns() {
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
     let uuid: (String,) = raw::query("SELECT name FROM delete_me ORDER BY id")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check_match("L1498", &uuid.0, r"\A(.+)-(.+)-(.+)-(.+)\z");
@@ -2227,7 +2237,8 @@ async fn people_with_david() -> Mig {
 /// The three assertions both table-from-query tests make of `table_from_query_testings`.
 async fn check_table_from_query(m: &mut Mig, keys: [&str; 3]) {
     let values: Vec<(i64,)> = raw::query("SELECT * FROM table_from_query_testings ORDER BY 1")
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     let values: Vec<i64> = values.into_iter().map(|v| v.0).collect();
@@ -2275,7 +2286,8 @@ async fn migration__test_filtering_migrations() {
     let present = people_has(&mut m, "last_name").await;
     check("L551", &present);
     let first = raw::query::<(i64,)>("SELECT id FROM reminders")
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await;
     check_err("L552", &first);
 
@@ -2286,7 +2298,8 @@ async fn migration__test_filtering_migrations() {
     let absent = !people_has(&mut m, "last_name").await;
     check("L556", &absent);
     let first = raw::query::<(i64,)>("SELECT id FROM reminders")
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await;
     check_err("L557", &first);
 }
@@ -2632,7 +2645,8 @@ async fn migration__test_add_table_with_decimals() {
         )
         .set(BigNumber::my_house_population, Some(decimal("3")))
         .set(BigNumber::value_of_e, Some(e))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
     // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
@@ -2641,7 +2655,8 @@ async fn migration__test_add_table_with_decimals() {
 
     let b = BigNumber::query()
         .order(BigNumber::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("BigNumber.first: {e}"))
         .unwrap_or_else(|| panic!("BigNumber.first: none"));
@@ -2682,7 +2697,8 @@ async fn migration__test_add_table_with_decimals() {
         .unwrap_or_else(|e| panic!("GiveMeBigNumbers.down: {e}"));
     let gone = BigNumber::query()
         .order(BigNumber::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await;
     check_err("L540", &gone);
 
@@ -2801,13 +2817,15 @@ async fn migration__test_migrator_generates_valid_lock_id() {
     let id = lock_id(&m).await;
     // `get_advisory_lock(id)` and `release_advisory_lock(id)` on a connection of the app.
     let got = raw::query::<(bool,)>(&format!("SELECT pg_try_advisory_lock({id})"))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("lock: {e}"))
         .is_some_and(|r| r.0);
     check("L1038", &got);
     let released = raw::query::<(bool,)>(&format!("SELECT pg_advisory_unlock({id})"))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("unlock: {e}"))
         .is_some_and(|r| r.0);
@@ -2823,7 +2841,8 @@ async fn migration__test_generate_migrator_advisory_lock_id() {
     let id = lock_id(&m).await;
     // `Zlib.crc32(current_database) * MIGRATOR_SALT`, a signed integer of at most 63 bits.
     let database = raw::query::<(String,)>("SELECT current_database()::text")
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("current_database: {e}"))
         .map(|r| r.0)

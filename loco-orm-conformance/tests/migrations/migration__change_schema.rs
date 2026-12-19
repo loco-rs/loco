@@ -383,7 +383,8 @@ async fn migration__change_schema__test_change_column_quotes_column_names() {
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
     let n = raw::query::<(i64,)>("SELECT COUNT(*) FROM testings")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("count: {e}"));
     check("L347", &n.0);
@@ -549,7 +550,8 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
     check("L392", &money.clone().and_then(|c| c.default));
     check("L393", &money.map(|c| c.null));
     let first = raw::query::<(i64,)>("SELECT money FROM testings")
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check("L394", &first.map(|r| r.0));

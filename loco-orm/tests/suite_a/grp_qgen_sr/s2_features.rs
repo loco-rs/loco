@@ -26,7 +26,7 @@ pub struct S2Book {
 
 async fn setup(db: &Db, ddl: &[&str]) -> Result<()> {
     for stmt in ddl {
-        raw::execute(stmt).run(db).await?;
+        raw::execute(stmt).run().on(db).await?;
     }
     Ok(())
 }

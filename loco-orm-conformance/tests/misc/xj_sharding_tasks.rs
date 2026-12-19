@@ -24,13 +24,15 @@ async fn seeded(tag: &str, value: &str) -> Db {
     .await
     .unwrap();
     raw::execute("CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(&format!(
         "INSERT INTO `shard_connection_test_models` VALUES ('{value}')"
     ))
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -40,7 +42,8 @@ async fn seeded(tag: &str, value: &str) -> Db {
 async fn value(reg: &Registry, base: Base, scope: &Scope) -> String {
     let routed = reg.route(base, scope).unwrap();
     raw::query::<(String,)>("SELECT shard_key from shard_connection_test_models")
-        .one(routed.db())
+        .one()
+        .on(routed.db())
         .await
         .unwrap()
         .0

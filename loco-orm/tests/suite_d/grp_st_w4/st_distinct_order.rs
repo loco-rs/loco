@@ -30,7 +30,8 @@ async fn distinct_with_order_outside_select_list() {
 async fn run(url: &str) {
     let db = Db::connect(url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS st_dist_posts")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let pk = if url.starts_with("sqlite") {
@@ -41,14 +42,16 @@ async fn run(url: &str) {
     raw::execute(&format!(
         "CREATE TABLE st_dist_posts (id {pk}, title text not null, updater_id bigint)"
     ))
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     for (t, u) in [("a", 1), ("b", 3), ("c", 2), ("a", 1)] {
         DPost::new()
             .set(DPost::title, t)
             .set(DPost::updater_id, Some(u))
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -56,7 +59,8 @@ async fn run(url: &str) {
         .distinct()
         .order(DPost::updater_id.desc())
         .select(DPost::title)
-        .all(&db)
+        .all()
+        .on(&db)
         .await;
     if url.starts_with("sqlite") {
         assert_eq!(titles.unwrap(), ["b", "c", "a"]);

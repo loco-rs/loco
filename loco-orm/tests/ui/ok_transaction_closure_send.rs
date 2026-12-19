@@ -10,9 +10,9 @@ fn assert_send<T: Send>(value: T) -> T {
 #[allow(dead_code)]
 async fn case(db: &Db) -> Result<User> {
     assert_send(db.transaction(async |tx| {
-        let user = User::new().set(User::email, "a@x.test").set(User::name, "a").create(tx).await?;
+        let user = User::new().set(User::email, "a@x.test").set(User::name, "a").create().on(tx).await?;
         tx.transaction(async |sp| {
-            Post::new().set(Post::user_id, user.id).set(Post::title, "t").create(sp).await?;
+            Post::new().set(Post::user_id, user.id).set(Post::title, "t").create().on(sp).await?;
             Ok(())
         })
         .await?;

@@ -40,7 +40,8 @@ const WRAP: usize = 2;
 
 async fn replies_count(id: Id<BTopic>, tx: &impl Primary) -> i64 {
     i64::from(
-        BTopic::find(id, tx)
+        BTopic::find(id)
+            .on(tx)
             .await
             .unwrap()
             .replies_count
@@ -52,10 +53,10 @@ async fn replies_count(id: Id<BTopic>, tx: &impl Primary) -> i64 {
 async fn associations__belongs_to_associations__test_belongs_to() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let client = Client::find(3, &tx).await.unwrap();
+    let client = Client::find(3).on(&tx).await.unwrap();
     // `assert_queries_match(/LIMIT/)` around `client.firm` (twice): Rails records `nil` when
     // every statement matches.
-    let (_firm, sql) = capture(client.related(Client::firm).first(&tx)).await;
+    let (_firm, sql) = capture(client.related(Client::firm).first().on(&tx)).await;
     let unlimited = sql.statements.iter().any(|s| !s.contains("LIMIT"));
     check("L51", &unlimited.then_some(true));
     // The two `assert_equal`s inside the block are not recorded on their own lines: the
@@ -68,7 +69,8 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
     let tx = cx.tx().await;
     let topic = BTopic::new()
         .set(BTopic::title, "topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L775", &replies_count(topic.id, &tx).await);
@@ -81,13 +83,15 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
             .set(BReply::type_, "Reply"),
     )
     .belongs_to(BReply::topic_with_primary_key, Graph::of(&topic))
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     check("L780", &replies_count(topic.id, &tx).await);
     check("L781", &after_touch_called(*topic.id.get()));
     reply
-        .destroy_with(BReply::topic_with_primary_key, &topic, &tx)
+        .destroy_with(BReply::topic_with_primary_key, &topic)
+        .on(&tx)
         .await
         .unwrap();
     check("L785", &replies_count(topic.id, &tx).await);
@@ -97,7 +101,8 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
 /// `Topic.count`-style difference of a counter column read back from the table.
 async fn children_count(id: Id<ETreeComment>, tx: &impl Primary) -> i64 {
     i64::from(
-        ETreeComment::find(id, tx)
+        ETreeComment::find(id)
+            .on(tx)
             .await
             .unwrap()
             .children_count
@@ -111,17 +116,19 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
     let tx = cx.tx().await;
     let author = UndestroyableAuthor::new()
         .set(UndestroyableAuthor::name, "Test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = DestroyableBook::new()
         .set(DestroyableBook::author_id, author.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let before = three(&tx).await;
     // `assert_not book.destroy`: the halted author takes the book's delete back.
-    let halted = book.destroy(&tx).await.unwrap_err();
+    let halted = book.destroy().on(&tx).await.unwrap_err();
     let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
         panic!("expected the halting dependent, got {halted}");
     };
@@ -137,21 +144,24 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
     let tx = cx.tx().await;
     let author = UndestroyableAuthor::new()
         .set(UndestroyableAuthor::name, "Test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = DestroyableBook::new()
         .set(DestroyableBook::author_id, author.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let essay = EssayDestroy::new()
         .set(EssayDestroy::book_id, book.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let before = three(&tx).await;
-    let halted = essay.destroy(&tx).await.unwrap_err();
+    let halted = essay.destroy().on(&tx).await.unwrap_err();
     let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
         panic!("expected the halting dependent, got {halted}");
     };
@@ -166,24 +176,27 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
 async fn associations__belongs_to_associations__test_destroy_linked_models() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let address = EAddress::new().create(&tx).await.unwrap();
+    let address = EAddress::new().create().on(&tx).await.unwrap();
     let author = EAuthor::new()
         .set(EAuthor::name, "Author")
         .set(EAuthor::author_address_id, address.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (address_id, author_id) = (address.id, author.id);
-    author.destroy(&tx).await.unwrap();
+    author.destroy().on(&tx).await.unwrap();
     let address_left = EAddress::query()
         .filter(EAddress::id.eq(address_id))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L1930", &address_left);
     let author_left = EAuthor::query()
         .filter(EAuthor::id.eq(author_id))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L1931", &author_left);
@@ -193,10 +206,11 @@ async fn associations__belongs_to_associations__test_destroy_linked_models() {
 async fn associations__belongs_to_associations__test_field_name_same_as_foreign_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let computer = BComputer::find(Id::new(1), &tx).await.unwrap();
+    let computer = BComputer::find(Id::new(1)).on(&tx).await.unwrap();
     let developer = computer
         .related(BComputer::developer)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L983", &developer);
@@ -209,15 +223,17 @@ async fn associations__belongs_to_associations__test_belongs_to_with_id_assignin
     let comment = ETreeComment::new()
         .set(ETreeComment::post_id, 1)
         .set(ETreeComment::body, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let parent = ETreeComment::find(Id::new(1), &tx).await.unwrap();
+    let parent = ETreeComment::find(Id::new(1)).on(&tx).await.unwrap();
     check("L1579", &children_count(parent.id, &tx).await);
     comment
         .change()
         .set(ETreeComment::parent_id, parent.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1583", &children_count(parent.id, &tx).await);
@@ -230,18 +246,21 @@ async fn associations__belongs_to_associations__test_setting_foreign_key_after_n
     // A read is never cached, so the nil target read of `Client.new` leaves nothing behind.
     let client = Client::new()
         .set(Client::name, "c")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let client = client
         .change()
         .set(Client::firm_id, Id::new(1))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let firm = client
         .related(Client::firm_with_basic_id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L958", &firm.as_ref().map(AsRails));
@@ -251,8 +270,8 @@ async fn associations__belongs_to_associations__test_setting_foreign_key_after_n
 async fn associations__belongs_to_associations__test_dont_find_target_when_foreign_key_is_null() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let tagging = BTagging::find(Id::new(2), &tx).await.unwrap();
-    let (_, sql) = capture(tagging.related(BTagging::super_tag).first(&tx)).await;
+    let tagging = BTagging::find(Id::new(2)).on(&tx).await.unwrap();
+    let (_, sql) = capture(tagging.related(BTagging::super_tag).first().on(&tx)).await;
     check("L972", &sql.statements.len());
 }
 
@@ -264,15 +283,24 @@ async fn associations__belongs_to_associations__test_dont_find_target_when_savin
     let client = Client::new()
         .set(Client::name, "Test client")
         .set(Client::firm_id, Id::new(1))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let firm = Company::new()
         .set(Company::name, "Test firm")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(client.change().set(Client::firm_id, firm.id).update(&tx)).await;
+    let (_, sql) = capture(
+        client
+            .change()
+            .set(Client::firm_id, firm.id)
+            .update()
+            .on(&tx),
+    )
+    .await;
     check("L978", &(sql.statements.len() + WRAP));
 }
 
@@ -282,21 +310,24 @@ async fn associations__belongs_to_associations__test_natural_assignment_with_pri
     let tx = cx.tx().await;
     let apple = Company::new()
         .set(Company::name, "Apple")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let citibank = PkClient::new()
         .set(PkClient::name, "Primary key client")
         .set(PkClient::type_, "Client")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let citibank = citibank
         .assoc(PkClient::firm_with_primary_key)
-        .set(&apple, &tx)
+        .set(&apple)
+        .on(&tx)
         .await
         .unwrap();
-    let citibank = PkClient::find(citibank.id, &tx).await.unwrap();
+    let citibank = PkClient::find(citibank.id).on(&tx).await.unwrap();
     check("L318", &citibank.firm_name);
 }
 
@@ -304,21 +335,28 @@ async fn associations__belongs_to_associations__test_natural_assignment_with_pri
 async fn associations__belongs_to_associations__test_assignment_before_child_saved() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::find(1, &tx).await.unwrap();
+    let firm = Company::find(1).on(&tx).await.unwrap();
     // `final_cut.firm = firm` before `save`: the key goes into the insert.
     let final_cut = Client::new()
         .set(Client::name, "Final Cut")
         .set(Client::client_of, firm.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = final_cut.related(Client::firm).first(&tx).await.unwrap();
+    let found = final_cut
+        .related(Client::firm)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L930", &found.as_ref().map(AsRails));
     // `association(:firm).reload` is a plain read of the stored key (L932).
-    let reloaded = Client::find(final_cut.id, &tx).await.unwrap();
+    let reloaded = Client::find(final_cut.id).on(&tx).await.unwrap();
     let found = Company::query()
         .filter(Company::id.eq(reloaded.client_of.unwrap()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L932", &found.as_ref().map(AsRails));
@@ -329,24 +367,27 @@ async fn associations__belongs_to_associations__test_assignment_before_child_sav
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::find(1, &tx).await.unwrap();
+    let firm = Company::find(1).on(&tx).await.unwrap();
     let final_cut = PkClient::new()
         .set(PkClient::name, "Final Cut")
         .set(PkClient::type_, "Client")
         .set(PkClient::firm_name, firm.name.clone().unwrap())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = final_cut
         .related(PkClient::firm_with_primary_key)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L943", &found.as_ref().map(AsRails));
-    let final_cut = PkClient::find(final_cut.id, &tx).await.unwrap();
+    let final_cut = PkClient::find(final_cut.id).on(&tx).await.unwrap();
     let found = final_cut
         .related(PkClient::firm_with_primary_key)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L945", &found.as_ref().map(AsRails));
@@ -356,16 +397,18 @@ async fn associations__belongs_to_associations__test_assignment_before_child_sav
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let toy = Toy::new().create(&tx).await.unwrap();
+    let toy = Toy::new().create().on(&tx).await.unwrap();
     let sponsor = ToySponsor::new()
         .set(ToySponsor::sponsorable, toy.toy_id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let loaded = ToySponsor::query()
         .filter(ToySponsor::id.eq(sponsor.id))
         .includes(ToySponsor::sponsorable)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -378,22 +421,25 @@ async fn associations__belongs_to_associations__test_destroying_child_with_unloa
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = BBook::new().create(&tx).await.unwrap();
+    let book = BBook::new().create().on(&tx).await.unwrap();
     let citation = BCitation::new()
         .set(BCitation::book1_id, book.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let before = BCitation::query().count(&tx).await.unwrap() as i64;
-    BCitation::find(citation.id, &tx)
+    let before = BCitation::query().count().on(&tx).await.unwrap() as i64;
+    BCitation::find(citation.id)
+        .on(&tx)
         .await
         .unwrap()
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1339",
-        &(BCitation::query().count(&tx).await.unwrap() as i64 - before),
+        &(BCitation::query().count().on(&tx).await.unwrap() as i64 - before),
     );
 }
 
@@ -402,20 +448,22 @@ async fn associations__belongs_to_associations__test_multiple_counter_cache_with
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let parent = BComment::find(Id::new(1), &tx).await.unwrap();
+    let parent = BComment::find(Id::new(1)).on(&tx).await.unwrap();
     let before = children_of(parent.id, &tx).await;
     // `after_create { update(body: "bar") }`: the update that follows the create must not count again.
     let created = BComment::new()
         .set(BComment::body, "foo")
         .set(BComment::post_id, Id::new(1))
         .set(BComment::parent_id, parent.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     created
         .change()
         .set(BComment::body, "bar")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1674", &(children_of(parent.id, &tx).await - before));
@@ -423,7 +471,8 @@ async fn associations__belongs_to_associations__test_multiple_counter_cache_with
 
 async fn children_of(id: Id<BComment>, tx: &impl Primary) -> i64 {
     i64::from(
-        BComment::find(id, tx)
+        BComment::find(id)
+            .on(tx)
             .await
             .unwrap()
             .children_count
@@ -433,9 +482,9 @@ async fn children_of(id: Id<BComment>, tx: &impl Primary) -> i64 {
 
 async fn three(tx: &impl Primary) -> (i64, i64, i64) {
     (
-        UndestroyableAuthor::query().count(tx).await.unwrap() as i64,
-        DestroyableBook::query().count(tx).await.unwrap() as i64,
-        EssayDestroy::query().count(tx).await.unwrap() as i64,
+        UndestroyableAuthor::query().count().on(tx).await.unwrap() as i64,
+        DestroyableBook::query().count().on(tx).await.unwrap() as i64,
+        EssayDestroy::query().count().on(tx).await.unwrap() as i64,
     )
 }
 
@@ -450,28 +499,32 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let tx = cx.tx().await;
     // `LineItem` has no `updated_at` of its own; the clock stands at `now` and the invoice's
     // stamp is a second behind it (`travel(1.second)`).
-    let item = LineItem::new().create(&tx).await.unwrap();
-    let invoice = Invoice::new().create(&tx).await.unwrap();
+    let item = LineItem::new().create().on(&tx).await.unwrap();
+    let invoice = Invoice::new().create().on(&tx).await.unwrap();
     let item = item
         .change()
         .set(LineItem::invoice_id, invoice.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let before = now().naive_utc() - chrono::Duration::seconds(1);
     Invoice::filter(Invoice::id.eq(invoice.id))
         .change()
         .set(Invoice::updated_at, before)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let initial = Invoice::find(invoice.id, &tx)
+    let initial = Invoice::find(invoice.id)
+        .on(&tx)
         .await
         .unwrap()
         .updated_at
         .unwrap();
-    item.touch(&tx).await.unwrap();
-    let after = Invoice::find(invoice.id, &tx)
+    item.touch().on(&tx).await.unwrap();
+    let after = Invoice::find(invoice.id)
+        .on(&tx)
         .await
         .unwrap()
         .updated_at
@@ -500,14 +553,16 @@ fn watch(cx: &Cx) -> Uses {
 async fn bulb_setup(tx: &Transaction<'_>) -> (Car, DBulb) {
     let car = Car::query()
         .order(Car::id)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap();
     let bulb = DBulb::new()
         .set(DBulb::car_id, car.id)
         .set(DBulb::name, "for belongs_to deprecated test suite")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     (car, bulb)
@@ -516,7 +571,8 @@ async fn bulb_setup(tx: &Transaction<'_>) -> (Car, DBulb) {
 async fn car_destroyed(car: &Car, tx: &Transaction<'_>) -> bool {
     Car::query()
         .filter(Car::id.eq(car.id))
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .is_none()
@@ -528,7 +584,7 @@ async fn associations__belongs_to_associations__test_parent_destroy_not_deprecat
     let tx = cx.tx().await;
     let (car, bulb) = bulb_setup(&tx).await;
     let uses = watch(&cx);
-    bulb.destroy(&tx).await.unwrap();
+    bulb.destroy().on(&tx).await.unwrap();
     let seen = std::mem::take(&mut *uses.lock().unwrap());
     check(
         "L2087",
@@ -545,7 +601,7 @@ async fn associations__belongs_to_associations__test_parent_destroy_deprecated()
     let tx = cx.tx().await;
     let (car, bulb) = bulb_setup(&tx).await;
     let uses = watch(&cx);
-    bulb.destroy(&tx).await.unwrap();
+    bulb.destroy().on(&tx).await.unwrap();
     let seen = std::mem::take(&mut *uses.lock().unwrap());
     check(
         "L2094",
@@ -566,16 +622,18 @@ async fn associations__belongs_to_associations__test_polymorphic_setting_foreign
     let tx = cx.tx().await;
     // `sponsor.sponsorable` of a sponsor with no target caches nothing; setting the id and the
     // type afterwards (`Member` is `members(:groucho)`) names the target.
-    let groucho = Member::find(Id::new(1), &tx).await.unwrap();
+    let groucho = Member::find(Id::new(1)).on(&tx).await.unwrap();
     let sponsor = MemberSponsor::new()
         .set(MemberSponsor::sponsorable, groucho.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let loaded = MemberSponsor::query()
         .filter(MemberSponsor::id.eq(sponsor.id))
         .includes(MemberSponsor::sponsorable)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -591,10 +649,11 @@ async fn associations__belongs_to_associations__test_optional_relation() {
     // with no key (`firm_id` is an `Option`).
     let account = Account::new()
         .set(Account::credit_limit, 10)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Account::find(account.id, &tx).await.unwrap();
+    let stored = Account::find(account.id).on(&tx).await.unwrap();
     check("L158", &stored.firm_id.is_none());
 }
 
@@ -606,7 +665,8 @@ async fn associations__belongs_to_associations__test_new_record_with_foreign_key
     let firm = Client::new()
         .set(Client::firm_id, Id::new(1))
         .related(Client::firm_with_basic_id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L950", &firm.as_ref().map(AsRails));
@@ -619,13 +679,15 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
     let tx = cx.tx().await;
     // A saved member names its kind. The `.new` half (L1120, a member that is not stored) has no
     // key to name (GAPS `association-writers-memory`).
-    let member = Member::new().create(&tx).await.unwrap();
+    let member = Member::new().create().on(&tx).await.unwrap();
     let sponsor = MemberSponsor::new()
         .set(MemberSponsor::sponsorable, member.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Sponsor::find(Id::new(*sponsor.id.get()), &tx)
+    let stored = Sponsor::find(Id::new(*sponsor.id.get()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1114", &stored.sponsorable_type);
@@ -640,15 +702,18 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
     let tx = cx.tx().await;
     let author = Author::new()
         .set(Author::name, "David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let essay = AhEssay::new()
         .set(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx)
+    let stored = AhEssayRaw::find(Id::new(*essay.id.get()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1128", &stored.writer_type);
@@ -662,13 +727,15 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_upda
     let tx = cx.tx().await;
     // The saved member's id is the stored id. The `.new` half (L1146, `sponsorable_id` nil for an
     // unsaved member) has no counterpart (GAPS `association-writers-memory`).
-    let member = Member::new().create(&tx).await.unwrap();
+    let member = Member::new().create().on(&tx).await.unwrap();
     let sponsor = MemberSponsor::new()
         .set(MemberSponsor::sponsorable, member.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Sponsor::find(Id::new(*sponsor.id.get()), &tx)
+    let stored = Sponsor::find(Id::new(*sponsor.id.get()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1143", &stored.sponsorable_id);
@@ -683,15 +750,17 @@ async fn associations__belongs_to_associations__test_assignment_updates_foreign_
     // (GAPS `association-writers-memory`).
     let firm = Company::new()
         .set(Company::name, "Saved")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let client = Client::new()
         .set(Client::client_of, firm.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Client::find(client.id, &tx).await.unwrap();
+    let stored = Client::find(client.id).on(&tx).await.unwrap();
     check("L1155", &stored.client_of.map(|id| *id.get()));
 }
 
@@ -704,15 +773,18 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
     let tx = cx.tx().await;
     let author = Author::new()
         .set(Author::name, "David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let essay = AhEssay::new()
         .set(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = AhEssayRaw::find(Id::new(*essay.id.get()), &tx)
+    let stored = AhEssayRaw::find(Id::new(*essay.id.get()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1167", &stored.writer_id);

@@ -60,14 +60,24 @@ impl AsyncDestroyer for Queue {
 
 async fn setup(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
 }
 
 async fn yard_with_pegs(db: &Db, name: &str, n: usize) -> Yard {
-    let y = Yard::new().set(Yard::name, name).create(db).await.unwrap();
+    let y = Yard::new()
+        .set(Yard::name, name)
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     for _ in 0..n {
-        Peg::new().set(Peg::yard_id, y.id).create(db).await.unwrap();
+        Peg::new()
+            .set(Peg::yard_id, y.id)
+            .create()
+            .on(db)
+            .await
+            .unwrap();
     }
     y
 }
@@ -78,8 +88,8 @@ async fn run(url: &str, ddl: &[&str]) {
 
     // No destroyer registered: the job runs in process right after the commit.
     let y = yard_with_pegs(&plain, "inline", 2).await;
-    y.destroy(&plain).await.unwrap();
-    assert_eq!(Peg::query().count(&plain).await.unwrap(), 0);
+    y.destroy().on(&plain).await.unwrap();
+    assert_eq!(Peg::query().count().on(&plain).await.unwrap(), 0);
 
     // A registered queue takes the job; the children stay until a worker runs it.
     let queue = Arc::new(Queue::default());
@@ -87,13 +97,14 @@ async fn run(url: &str, ddl: &[&str]) {
         .await
         .unwrap();
     let y = yard_with_pegs(&db, "queued", 3).await;
-    y.destroy(&db).await.unwrap();
+    y.destroy().on(&db).await.unwrap();
     assert!(!Yard::filter(Yard::name.eq("queued"))
-        .exists(&db)
+        .exists()
+        .on(&db)
         .await
         .unwrap());
     assert_eq!(
-        Peg::query().count(&db).await.unwrap(),
+        Peg::query().count().on(&db).await.unwrap(),
         3,
         "children wait for the worker"
     );
@@ -106,19 +117,19 @@ async fn run(url: &str, ddl: &[&str]) {
     for job in jobs {
         assert_eq!(job.run(&db).await.unwrap(), 3);
     }
-    assert_eq!(Peg::query().count(&db).await.unwrap(), 0);
+    assert_eq!(Peg::query().count().on(&db).await.unwrap(), 0);
 
     // A rolled back owner enqueues nothing and keeps its children.
     let y = yard_with_pegs(&db, "rolled", 2).await;
     let out: Result<()> = db
         .transaction(async |tx| {
-            y.clone().destroy(tx).await?;
+            y.clone().destroy().on(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;
     assert!(out.is_err());
     assert!(queue.0.lock().unwrap().is_empty());
-    assert_eq!(Peg::query().count(&db).await.unwrap(), 2);
+    assert_eq!(Peg::query().count().on(&db).await.unwrap(), 2);
 
     // `ensuring_owner_was`: an owner that is gone lets the job destroy the children; one that is back
     // (here, recreated under its key) is asked first, and a false answer keeps them.
@@ -126,34 +137,38 @@ async fn run(url: &str, ddl: &[&str]) {
         let (id, name) = if answer {
             let owner = Allow::new()
                 .set(Allow::name, "allow")
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             for _ in 0..2 {
                 Peg::new()
                     .set(Peg::yard_id, Id::new(*owner.id.get()))
-                    .create(&db)
+                    .create()
+                    .on(&db)
                     .await
                     .unwrap();
             }
             let id = *owner.id.get();
-            owner.destroy(&db).await.unwrap();
+            owner.destroy().on(&db).await.unwrap();
             (id, "allow")
         } else {
             let owner = Keep::new()
                 .set(Keep::name, "keep")
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             for _ in 0..2 {
                 Peg::new()
                     .set(Peg::yard_id, Id::new(*owner.id.get()))
-                    .create(&db)
+                    .create()
+                    .on(&db)
                     .await
                     .unwrap();
             }
             let id = *owner.id.get();
-            owner.destroy(&db).await.unwrap();
+            owner.destroy().on(&db).await.unwrap();
             (id, "keep")
         };
         let jobs = std::mem::take(&mut *queue.0.lock().unwrap());
@@ -162,20 +177,22 @@ async fn run(url: &str, ddl: &[&str]) {
         raw::execute(&format!(
             "INSERT INTO xc_da_yards (id, name) VALUES ({id}, '{name}')"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         for job in jobs {
             assert_eq!(job.run(&db).await.unwrap(), expected, "{name}");
         }
         raw::execute(&format!("DELETE FROM xc_da_pegs WHERE yard_id = {id}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     // One committed transaction, one job per destroyed owner, queued after the commit.
     db.transaction(async |tx| {
-        y.destroy(tx).await?;
+        y.destroy().on(tx).await?;
         assert!(
             queue.0.lock().unwrap().is_empty(),
             "nothing is queued before the commit"
@@ -187,7 +204,7 @@ async fn run(url: &str, ddl: &[&str]) {
     assert_eq!(queue.0.lock().unwrap().len(), 1);
     // An owner with no children enqueues nothing.
     let lonely = yard_with_pegs(&db, "lonely", 0).await;
-    lonely.destroy(&db).await.unwrap();
+    lonely.destroy().on(&db).await.unwrap();
     assert_eq!(queue.0.lock().unwrap().len(), 1);
 }
 
@@ -225,7 +242,8 @@ async fn postgres_destroy_async() {
     .await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE xc_da_pegs, xc_da_yards")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

@@ -10,16 +10,18 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
     use loco_orm_conformance::schema::s::ShardedBlog;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let blog = ShardedBlog::new().create(&tx).await.unwrap();
+    let blog = ShardedBlog::new().create().on(&tx).await.unwrap();
     let blog_id = i32::try_from(*blog.id.get()).unwrap();
     let blog_post = CkBlogPost::new()
         .set(CkBlogPost::blog_id, blog_id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let comment = CkComment::new()
         .set(CkComment::blog_id, Some(blog_id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `comment.blog_post` (nothing yet), then `comment.blog_post_id = blog_post.id`: the
@@ -27,12 +29,14 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
     let comment = comment
         .change()
         .set(CkComment::blog_post_id, Some(blog_post.id))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let found = comment
         .related(CkComment::blog_post)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L434", &found);
@@ -48,19 +52,22 @@ async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_
     // The recorder's `developers` sequence stood at 12 when the test ran.
     seed_next_id(&tx, "developers", 12).await;
     let ar = CbProject::query()
-        .find(Id::new(projects::ACTIVE_RECORD), &tx)
+        .find(Id::new(projects::ACTIVE_RECORD))
+        .on(&tx)
         .await
         .unwrap();
     check("L147", &take_log());
     // `ar.developers_with_callbacks << alice`: the callbacks fire, `after_add` on the saved row.
     let alice = CbDeveloper::new().set(CbDeveloper::name, "alice");
     ar.assoc(CbProject::developers_with_callbacks)
-        .create(alice, &tx)
+        .create(alice)
+        .on(&tx)
         .await
         .unwrap();
     check("L150", &take_log().last().cloned());
     ar.assoc(CbProject::developers_with_callbacks)
-        .create(CbDeveloper::new().set(CbDeveloper::name, "bob"), &tx)
+        .create(CbDeveloper::new().set(CbDeveloper::name, "bob"))
+        .on(&tx)
         .await
         .unwrap();
     check("L153", &take_log().last().cloned());
@@ -90,12 +97,14 @@ async fn associations__eager__test_preconfigured_includes_with_habtm() {
     // `authors(:david).posts_with_categories`, `-> { includes(:categories) }`: the posts come
     // with their categories, and the reads inside `assert_no_queries` are on the loaded rows.
     let david = InAuthor::query()
-        .find(Id::new(authors::DAVID), &tx)
+        .find(Id::new(authors::DAVID))
+        .on(&tx)
         .await
         .unwrap();
     let posts = david
         .related(InAuthor::posts_with_categories)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
@@ -111,12 +120,14 @@ async fn associations__eager__test_preconfigured_includes_with_has_many_and_habt
     let tx = cx.tx().await;
     // `posts_with_comments_and_categories`, `-> { includes(:comments, :categories) }`.
     let david = InAuthor::query()
-        .find(Id::new(authors::DAVID), &tx)
+        .find(Id::new(authors::DAVID))
+        .on(&tx)
         .await
         .unwrap();
     let posts = david
         .related(InAuthor::posts_with_comments_and_categories)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
@@ -134,7 +145,8 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
     let tx = cx.tx().await;
     let authors = InAuthor::query()
         .includes(InAuthor::posts_with_extension_and_instance)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1557/0:assert", &!authors.is_empty());
@@ -163,7 +175,7 @@ async fn associations__extension__test_extension_with_scopes() {
     ])
     .await;
     let tx = cx.tx().await;
-    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    let welcome = ExtPost::find(post_fx::WELCOME).on(&tx).await.unwrap();
     let offset_newest = welcome
         .assoc(ExtPost::comments)
         .query()
@@ -191,16 +203,18 @@ async fn associations__has_one_associations__test_restrict_with_error() {
     let tx = cx.tx().await;
     let firm = Firm::new()
         .set(Firm::name, "restrict")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let account = firm
         .assoc(Firm::account)
-        .create(EAccount::new().set(EAccount::credit_limit, 10), &tx)
+        .create(EAccount::new().set(EAccount::credit_limit, 10))
+        .on(&tx)
         .await
         .unwrap();
     check("L282", &Some(AsRails(&account)));
-    let destroyed = firm.clone().destroy(&tx).await;
+    let destroyed = firm.clone().destroy().on(&tx).await;
     let errors = destroyed
         .as_ref()
         .err()
@@ -212,13 +226,14 @@ async fn associations__has_one_associations__test_restrict_with_error() {
         "L288",
         &Firm::query()
             .filter(Firm::name.eq("restrict"))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L289",
-        &firm.related(Firm::account).exists(&tx).await.unwrap(),
+        &firm.related(Firm::account).exists().on(&tx).await.unwrap(),
     );
 }
 
@@ -231,17 +246,19 @@ async fn associations__join_model__test_set_polymorphic_has_many() {
     use loco_orm_conformance::ar::assoc::t3::SpecialPost;
     let cx = Cx::new(SET_POLY_FIXTURES).await;
     let tx = cx.tx().await;
-    let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+    let thinking = SpecialPost::find(Id::new(2)).on(&tx).await.unwrap();
     // `tags(:misc).taggings.create`: a row of the tag with no taggable yet.
     let tagging = AhOptTagging::new()
         .set(AhOptTagging::tag_id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `posts(:thinking).taggings << tagging`.
     let tagging = thinking
         .assoc(SpecialPost::opt_taggings)
-        .push(&tagging, &tx)
+        .push(&tagging)
+        .on(&tx)
         .await
         .unwrap();
     check("L133", &tagging.ser()["attributes"]["taggable_type"]);
@@ -253,17 +270,19 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
     use loco_orm_conformance::ar::assoc::t3::SpecialPost;
     let cx = Cx::new(SET_POLY_FIXTURES).await;
     let tx = cx.tx().await;
-    let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+    let thinking = SpecialPost::find(Id::new(2)).on(&tx).await.unwrap();
     let tagging = AhOptTagging::new()
         .set(AhOptTagging::tag_id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `posts(:thinking).tagging = tagging`: `set_counted` also answers the held owner, whose
     // `tags_count` the new tagging's counter callback moved in memory (D577).
     let (tagging, held) = thinking
         .assoc(SpecialPost::opt_tagging)
-        .set_counted(&tagging, &tx)
+        .set_counted(&tagging)
+        .on(&tx)
         .await
         .unwrap();
     check("L140", &tagging.ser()["attributes"]["taggable_type"]);
@@ -288,16 +307,16 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     .await;
     let tx = cx.tx().await;
     async fn tags_size(tx: &Transaction<'_>) -> i64 {
-        let post = Post::find(2, tx).await.unwrap();
-        post.related(Post::tags).count(tx).await.unwrap() as i64
+        let post = Post::find(2).on(tx).await.unwrap();
+        post.related(Post::tags).count().on(tx).await.unwrap() as i64
     }
     // `detect { |t| t.class != Tag }`: a typed read answers only `Tag` and `Tagging` rows, so the
     // check is that no row of either collection is an unsaved or foreign one (a zero id).
     async fn wrong(tx: &Transaction<'_>) -> (Option<Id<Tag>>, Option<Id<PostTagging>>) {
-        let post = Post::find(2, tx).await.unwrap();
-        let tags = post.related(Post::tags).all(tx).await.unwrap();
+        let post = Post::find(2).on(tx).await.unwrap();
+        let tags = post.related(Post::tags).all().on(tx).await.unwrap();
         let taggings =
-            crate::common::models_of(post.related(Post::taggings).all(tx).await.unwrap());
+            crate::common::models_of(post.related(Post::taggings).all().on(tx).await.unwrap());
         (
             tags.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
             taggings.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
@@ -306,13 +325,14 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     let count = tags_size(&tx).await;
     let push = Tag::new()
         .set(Tag::name, "pushme")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let post = Post::find(2, &tx).await.unwrap();
-    post.assoc(Post::tags).push(&push, &tx).await.unwrap();
+    let post = Post::find(2).on(&tx).await.unwrap();
+    post.assoc(Post::tags).push(&push).on(&tx).await.unwrap();
     // `post.tags << push` answers the collection: its relation's statement is the value.
-    let (_, sql) = capture(post.related(Post::tags).all(&tx)).await;
+    let (_, sql) = capture(post.related(Post::tags).all().on(&tx)).await;
     check_relation_sql("L504", &sql);
     let (w_tag, w_tagging) = wrong(&tx).await;
     check("L505", &w_tag);
@@ -325,7 +345,8 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
 
     let foo = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "foo"), &tx)
+        .create(Tag::new().set(Tag::name, "foo"))
+        .on(&tx)
         .await
         .unwrap();
     // `assert_kind_of Tag, foo`: the class of what `create!` answered.
@@ -344,13 +365,19 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     check("L518", &tags_size(&tx).await);
 
     for name in ["abc", "def"] {
-        let t = Tag::new().set(Tag::name, name).create(&tx).await.unwrap();
-        post.assoc(Post::tags).push(&t, &tx).await.unwrap();
+        let t = Tag::new()
+            .set(Tag::name, name)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        post.assoc(Post::tags).push(&t).on(&tx).await.unwrap();
     }
     let all = post
         .related(Post::tags)
         .order(Tag::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L520", &crate::common::relation("Tag", &Ok(all)));
@@ -362,10 +389,10 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
 
     // `vertex_1.sinks << vertex_5` (Rails raises if the wrong reflection name sets the Edge's
     // `belongs_to`): the value is the sinks relation's statement.
-    let v1 = Vertex::find(1, &tx).await.unwrap();
-    let v5 = Vertex::find(5, &tx).await.unwrap();
-    v1.assoc(Vertex::sinks).push(&v5, &tx).await.unwrap();
-    let (_, sql) = capture(v1.related(Vertex::sinks).all(&tx)).await;
+    let v1 = Vertex::find(1).on(&tx).await.unwrap();
+    let v5 = Vertex::find(5).on(&tx).await.unwrap();
+    v1.assoc(Vertex::sinks).push(&v5).on(&tx).await.unwrap();
+    let (_, sql) = capture(v1.related(Vertex::sinks).all().on(&tx)).await;
     check_relation_sql("L529", &sql);
 }
 
@@ -374,14 +401,15 @@ async fn associations__join_model__test_adding_to_has_many_through_should_return
     use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
     let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
     let tx = cx.tx().await;
-    let post = Post::find(2, &tx).await.unwrap();
-    let general = Tag::find(1, &tx).await.unwrap();
-    post.assoc(Post::tags).push(&general, &tx).await.unwrap();
+    let post = Post::find(2).on(&tx).await.unwrap();
+    let general = Tag::find(1).on(&tx).await.unwrap();
+    post.assoc(Post::tags).push(&general).on(&tx).await.unwrap();
     // `tags == tags.push(general)`: the collection answers itself, now holding General twice.
     let all = post
         .related(Post::tags)
         .order(Tag::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L555", &crate::common::relation("Tag", &Ok(all)));
@@ -392,24 +420,28 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
     use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
     let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
     let tx = cx.tx().await;
-    let post = Post::find(2, &tx).await.unwrap();
-    let before = post.related(Post::tags).count(&tx).await.unwrap();
+    let post = Post::find(2).on(&tx).await.unwrap();
+    let before = post.related(Post::tags).count().on(&tx).await.unwrap();
     // `post.tags.delete(1)`: the id is resolved to the tag of the collection, then removed.
     let tag = post
         .related(Post::tags)
         .filter(Tag::id.eq(Id::<Tag>::new(1)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let removed = post.assoc(Post::tags).delete(&tag, &tx).await.unwrap();
+    let removed = post.assoc(Post::tags).delete(&tag).on(&tx).await.unwrap();
     if removed != 1 {
         panic!("`tags.delete(1)` removed {removed} rows");
     }
-    let after = post.related(Post::tags).count(&tx).await.unwrap();
+    let after = post.related(Post::tags).count().on(&tx).await.unwrap();
     // `assert_difference "post.tags.count", -1`.
     check("L612", &(after as i64 - before as i64));
-    check("L616", &post.related(Post::tags).count(&tx).await.unwrap());
+    check(
+        "L616",
+        &post.related(Post::tags).count().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]

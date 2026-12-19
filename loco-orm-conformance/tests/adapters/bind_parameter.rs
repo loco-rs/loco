@@ -28,7 +28,8 @@ async fn assert_quoted_as(dialect: Dialect, quoted: String, text: &str, matches:
         "SELECT count(*) FROM posts WHERE (title = {placeholder})"
     ))
     .bind(text.to_owned())
-    .one(&tx)
+    .one()
+    .on(&tx)
     .await
     .unwrap();
     if matches == 0 {

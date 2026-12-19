@@ -34,7 +34,11 @@ async fn cycle(url: &str) {
     assert_eq!(stat.busy(), 0);
 
     // A statement opens one connection and hands it back.
-    raw::query::<(i64,)>("SELECT 1").one(&db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
     settled(&db).await;
     let stat = db.pool_status();
     assert!(stat.size >= 1);
@@ -45,7 +49,11 @@ async fn cycle(url: &str) {
     let closed = db.flush_idle(0).await;
     assert!(closed >= 1);
     assert_eq!(db.pool_status().idle, 0);
-    raw::query::<(i64,)>("SELECT 1").one(&db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
     assert!(db.pool_status().size >= 1);
 }
 
@@ -96,7 +104,8 @@ async fn postgres_max_age_retires_a_connection() {
         .unwrap();
     let pid = || async {
         raw::query::<(i32,)>("SELECT pg_backend_pid()")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0
@@ -190,7 +199,8 @@ async fn postgres_keepalive_timer_replaces_a_killed_connection() {
     let admin = Db::connect(&url).await.unwrap();
     let pid = || async {
         raw::query::<(i32,)>("SELECT pg_backend_pid()")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0
@@ -198,7 +208,8 @@ async fn postgres_keepalive_timer_replaces_a_killed_connection() {
     let first = pid().await;
     settled(&db).await;
     raw::query::<(bool,)>(&format!("SELECT pg_terminate_backend({first})"))
-        .one(&admin)
+        .one()
+        .on(&admin)
         .await
         .unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(600)).await;
@@ -217,11 +228,19 @@ async fn sqlite_keepalive_timer_leaves_live_connections() {
     )
     .await
     .unwrap();
-    raw::query::<(i64,)>("SELECT 1").one(&db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
     settled(&db).await;
     let size = db.pool_status().size;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert_eq!(db.pool_status().size, size, "live connections stay");
-    raw::query::<(i64,)>("SELECT 1").one(&db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
     std::fs::remove_file(dir).ok();
 }

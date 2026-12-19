@@ -80,7 +80,8 @@ async fn range_rows() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1613_spans")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let plan = Migrator::new(&db, Migrations::new().add(1, "d1613", Create))
         .plan(Direction::Up, Dialect::Postgres)?
@@ -98,7 +99,8 @@ async fn range_rows() -> Result<()> {
          r8 int8range, num numrange, dr daterange, ts tsrange, tz tstzrange, \
          tzs tstzrange[], tss tsrange[], inf tstzrange, infd daterange)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
 
     // Every range type round-trips; discrete ranges normalise to [lower, upper).
@@ -116,7 +118,8 @@ async fn range_rows() -> Result<()> {
         .set(Span::dr, PgRange::from(d(2024, 1, 1)..=d(2024, 1, 31)))
         .set(Span::ts, PgRange::from(ndt(1, 0)..ndt(2, 0)))
         .set(Span::tz, PgRange::from(at(1, 0)..at(2, 0)))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(row.r4, Some(PgRange::from(2..6)));
     assert_eq!(row.r8, Some(PgRange::from(10..21)));
@@ -138,9 +141,10 @@ async fn range_rows() -> Result<()> {
         .set(Span::dr, PgRange::from(..d(2024, 1, 1)))
         .set(Span::ts, PgRange::from(..))
         .set(Span::tz, PgRange::empty())
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let row = Span::find(row.id, &db).await?;
+    let row = Span::find(row.id).on(&db).await?;
     assert_eq!(row.r4, Some(PgRange::from(5..)));
     assert_eq!(row.dr, Some(PgRange::from(..d(2024, 1, 1))));
     assert_eq!(row.ts, Some(PgRange::from(..)));
@@ -158,9 +162,10 @@ async fn range_rows() -> Result<()> {
         .set(Span::name, "usec")
         .set(Span::tz, PgRange::from(local..at(2, 123_456)))
         .set(Span::ts, PgRange::from(ndt(1, 987_654)..ndt(2, 1)))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let row = Span::find(row.id, &db).await?;
+    let row = Span::find(row.id).on(&db).await?;
     assert_eq!(row.tz, Some(PgRange::from(at(1, 0)..at(2, 123_456))));
     assert_eq!(row.ts, Some(PgRange::from(ndt(1, 987_654)..ndt(2, 1))));
 
@@ -174,29 +179,36 @@ async fn range_rows() -> Result<()> {
         .set(Span::name, "arrays")
         .set(Span::tzs, tzs.clone())
         .set(Span::tss, tss.clone())
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let row = Span::find(row.id, &db).await?;
+    let row = Span::find(row.id).on(&db).await?;
     assert_eq!(row.tzs, Some(tzs.clone()));
     assert_eq!(row.tss, Some(tss));
 
     // Equality and IN over ranges (Rails where(range: r) and where(range: [r1, r2])).
     let hit = Span::query()
         .filter(Span::tz.eq(PgRange::from(at(1, 0)..at(2, 0))))
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(hit.len(), 1);
     assert_eq!(hit[0].name, "values");
     let hit = Span::query()
         .filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]))
         .order(Span::id.asc())
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(
         hit.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
         ["values", "open"]
     );
-    let hit = Span::query().filter(Span::tzs.eq(tzs)).all(&db).await?;
+    let hit = Span::query()
+        .filter(Span::tzs.eq(tzs))
+        .all()
+        .on(&db)
+        .await?;
     assert_eq!(hit.len(), 1);
 
     // update_all with a range value.
@@ -204,11 +216,13 @@ async fn range_rows() -> Result<()> {
         .filter(Span::name.eq("values"))
         .change()
         .set(Span::r4, PgRange::from(100..200))
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await?;
     let row = Span::query()
         .filter(Span::name.eq("values"))
-        .first(&db)
+        .first()
+        .on(&db)
         .await?
         .unwrap();
     assert_eq!(row.r4, Some(PgRange::from(100..200)));
@@ -218,9 +232,14 @@ async fn range_rows() -> Result<()> {
     raw::execute(
         "INSERT INTO d1613_spans (name, ts) VALUES ('inf', '[-infinity,infinity]'::tsrange)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
-    let read = Span::query().filter(Span::name.eq("inf")).first(&db).await;
+    let read = Span::query()
+        .filter(Span::name.eq("inf"))
+        .first()
+        .on(&db)
+        .await;
     assert!(read.is_err(), "{read:?}");
     let all = PgRange::new(
         Bound::Included(Infinitable::NegInfinity),
@@ -240,9 +259,10 @@ async fn range_rows() -> Result<()> {
                 Bound::Excluded(Infinitable::Infinity),
             ),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let row = Span::find(row.id, &db).await?;
+    let row = Span::find(row.id).on(&db).await?;
     assert_eq!(row.inf, Some(half.clone()));
     assert_eq!(
         row.infd.as_ref().and_then(|r| r.upper()),
@@ -251,10 +271,15 @@ async fn range_rows() -> Result<()> {
     let row = Span::new()
         .set(Span::name, "neg")
         .set(Span::inf, all.clone())
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    assert_eq!(Span::find(row.id, &db).await?.inf, Some(all));
-    let hit = Span::query().filter(Span::inf.eq(half)).all(&db).await?;
+    assert_eq!(Span::find(row.id).on(&db).await?.inf, Some(all));
+    let hit = Span::query()
+        .filter(Span::inf.eq(half))
+        .all()
+        .on(&db)
+        .await?;
     assert_eq!(hit.len(), 1);
     Ok(())
 }

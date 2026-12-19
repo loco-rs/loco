@@ -54,7 +54,8 @@ async fn setup() -> Db {
     raw::execute(
         "CREATE TABLE d972_people (id INTEGER PRIMARY KEY, name TEXT, original_name TEXT)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -65,7 +66,8 @@ async fn insert(db: &Db, plain: &str) {
     Person::new()
         .set(Person::name, Some(name))
         .set(Person::original_name, Some(original_name))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 }
@@ -76,7 +78,8 @@ async fn queries_ignore_case_and_reading_keeps_it() {
     insert(&db, "Alice Smith").await;
     for q in ["alice smith", "ALICE SMITH", "Alice Smith"] {
         let found = Person::filter(Person::name.eq(Name::query(q)))
-            .all(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1, "{q}");
@@ -87,7 +90,8 @@ async fn queries_ignore_case_and_reading_keeps_it() {
         );
     }
     assert!(Person::filter(Person::name.eq(Name::query("bob")))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap()
         .is_empty());
@@ -97,7 +101,7 @@ async fn queries_ignore_case_and_reading_keeps_it() {
 async fn both_columns_are_encrypted_on_disk() {
     let db = setup().await;
     insert(&db, "Alice").await;
-    let row = OnDisk::all(&db).await.unwrap().remove(0);
+    let row = OnDisk::all().on(&db).await.unwrap().remove(0);
     let (n, o) = (row.name.unwrap(), row.original_name.unwrap());
     assert!(!n.contains("lice") && !o.contains("lice"));
     assert!(Encrypted::<Folded>::encrypted(&n));
@@ -110,16 +114,18 @@ async fn both_columns_are_encrypted_on_disk() {
 async fn update_rewrites_both_columns() {
     let db = setup().await;
     insert(&db, "Alice").await;
-    let p = Person::all(&db).await.unwrap().remove(0);
+    let p = Person::all().on(&db).await.unwrap().remove(0);
     let (name, original_name) = Name::pair("BOB Jones");
     p.change()
         .set(Person::name, Some(name))
         .set(Person::original_name, Some(original_name))
-        .update(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let p = Person::filter(Person::name.eq(Name::query("bob jones")))
-        .first(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -135,10 +141,11 @@ async fn row_without_original_returns_the_stored_value() {
     // The folded column holds downcased text, and Rails' clean-text candidate downcases too
     // (D985), so unencrypted legacy data is found only in its folded form.
     raw::execute("INSERT INTO d972_people (id, name) VALUES (1, 'plain value')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let p = Person::all(&db).await.unwrap().remove(0);
+    let p = Person::all().on(&db).await.unwrap().remove(0);
     assert!(p.original_name.is_none());
     assert_eq!(
         Name::read(p.name.as_ref(), p.original_name.as_ref()).as_deref(),
@@ -146,7 +153,8 @@ async fn row_without_original_returns_the_stored_value() {
     );
     // queries also reach unencrypted data when the encryptor supports it
     let hits = Person::filter(Person::name.in_list(Name::queries("Plain VALUE")))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(hits.len(), 1);
