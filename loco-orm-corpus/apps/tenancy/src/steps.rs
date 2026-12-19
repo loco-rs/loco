@@ -255,7 +255,8 @@ async fn tenant_db(url: &str, schema: &str) -> Db {
 
 async fn show_path(db: &impl Executor) -> String {
     raw::query::<(String,)>("show search_path")
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -272,23 +273,27 @@ async fn t07(db: &Db, url: &str) -> Value {
         let before = Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all().on(&tdb)
+            .all()
+            .on(&tdb)
             .await
             .unwrap();
         let current = raw::query::<(String,)>("select current_schema()")
-            .one().on(&tdb)
+            .one()
+            .on(&tdb)
             .await
             .unwrap()
             .0;
         Doc::new()
             .set(Doc::title, format!("doc-{schema}"))
-            .create().on(&tdb)
+            .create()
+            .on(&tdb)
             .await
             .unwrap();
         let after = Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all().on(&tdb)
+            .all()
+            .on(&tdb)
             .await
             .unwrap();
         out.insert(schema.to_owned(), json!({"path": show_path(&tdb).await, "schema": current, "before": before, "after": after}));
@@ -299,7 +304,8 @@ async fn t07(db: &Db, url: &str) -> Value {
         json!(Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all().on(&acme)
+            .all()
+            .on(&acme)
             .await
             .unwrap()),
     );
@@ -396,13 +402,15 @@ async fn t09(db: &Db, _: &str) -> Value {
     let mut handles = Vec::new();
     for t in [1_i64, 2] {
         let db = db.clone();
-        handles.push(tokio::spawn(CURRENT.scope(
-            Cell::new(Some(t)),
-            async move {
-                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                (t, tenant(), Member::query().count().await.unwrap())
-            },
-        )));
+        handles.push(tokio::spawn(async move {
+            db.scope_with(move || {
+                CURRENT.scope(Cell::new(Some(t)), async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    (t, tenant(), Member::query().count().await.unwrap())
+                })
+            })
+            .await
+        }));
     }
     let mut results = Vec::new();
     for h in handles {

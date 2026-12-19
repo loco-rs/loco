@@ -84,7 +84,8 @@ async fn insert(
         .set(Appointment::cancelled_at, None)
         .set(Appointment::cancel_reason, None)
         .set(Appointment::created_at, now())
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     Ok(*a.id.get())
 }
@@ -114,7 +115,8 @@ async fn f1(url: &str, db: &Db) -> Value {
                 let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(tx).await?;
                 let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
                     .bind(pid)
-                    .one().on(&admin)
+                    .one()
+                    .on(&admin)
                     .await?;
                 assert!(gone);
                 insert(tx, patient, 10).await?;
@@ -184,7 +186,8 @@ async fn f2(db: &Db) -> Value {
     let tx = db.begin().await.expect("begin");
     if !pg {
         raw::execute("PRAGMA defer_foreign_keys = ON")
-            .run().on(&tx)
+            .run()
+            .on(&tx)
             .await
             .expect("pragma");
     }
@@ -192,7 +195,8 @@ async fn f2(db: &Db) -> Value {
         .await
         .expect("insert is deferred");
     let inside = Appointment::filter(Appointment::id.eq(Id::new(id)))
-        .count().on(&tx)
+        .count()
+        .on(&tx)
         .await
         .expect("count");
     let err = tx.commit().await.expect_err("commit must fail");
@@ -238,10 +242,14 @@ async fn f3(url: &str) -> Value {
         .map(|i| {
             let db = db.clone();
             tokio::spawn(async move {
-                db.transaction::<_, _, loco_orm::Error>(async |tx| {
-                    insert(tx, patient, 12 + i).await
-                })
-                .await
+                db.clone()
+                    .scope_with(move || async move {
+                        db.transaction::<_, _, loco_orm::Error>(async |tx| {
+                            insert(tx, patient, 12 + i).await
+                        })
+                        .await
+                    })
+                    .await
             })
         })
         .collect();

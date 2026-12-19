@@ -424,10 +424,7 @@ async fn m06(db: &Db) -> Value {
 }
 
 async fn inbox(db: &Db, handle: &str) -> Value {
-    let user = User::filter(User::handle.eq(handle))
-        .sole()
-        .await
-        .unwrap();
+    let user = User::filter(User::handle.eq(handle)).sole().await.unwrap();
     let ids: Vec<Uuid> = Mention::filter(Mention::user_id.eq(user.id))
         .all()
         .await
@@ -1121,7 +1118,8 @@ async fn promote_earliest<E: loco_orm::exec::Primary>(tx: &E, conv: Uuid) {
     if let Some(m) = Membership::filter(Membership::conversation_id.eq(conv))
         .order(Membership::joined_at.asc())
         .order(Membership::user_id.asc())
-        .first().on(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
     {
@@ -1129,7 +1127,8 @@ async fn promote_earliest<E: loco_orm::exec::Primary>(tx: &E, conv: Uuid) {
             .filter(Membership::user_id.eq(m.user_id))
             .change()
             .set(Membership::role, "owner")
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await
             .unwrap();
     }
@@ -1629,10 +1628,7 @@ async fn m41(db: &Db) -> Value {
         let db = db.clone();
         async move {
             barrier.wait().await;
-            let last = Conversation::find(conv)
-                .await
-                .unwrap()
-                .last_message_seq;
+            let last = Conversation::find(conv).await.unwrap().last_message_seq;
             let n = (1000 + 5 * (t as i64 + 1)).min(last);
             Membership::filter(Membership::conversation_id.eq(conv))
                 .filter(Membership::user_id.eq(alice))
@@ -1692,33 +1688,37 @@ async fn m43(db: &Db) -> Value {
     let task = {
         let (db, reached) = (db.clone(), reached.clone());
         tokio::spawn(async move {
-            let rows: Vec<_> = (2001..=3000i64)
-                .map(|i| {
-                    Message::new()
-                        .set(Message::id, uuid(&u(0x20_0000 + u64::try_from(i).unwrap())))
-                        .set(Message::conversation_id, conv)
-                        .set(Message::seq, i)
-                        .set(
-                            Message::sender_id,
-                            if i % 2 == 1 {
-                                uuid(&a(102))
-                            } else {
-                                uuid(&a(101))
-                            },
-                        )
-                        .set(Message::body, format!("imported {i}"))
-                        .set(Message::reply_count, 0)
-                        .set(Message::created_at, import_time(i))
+            db.clone()
+                .scope_with(move || async move {
+                    let rows: Vec<_> = (2001..=3000i64)
+                        .map(|i| {
+                            Message::new()
+                                .set(Message::id, uuid(&u(0x20_0000 + u64::try_from(i).unwrap())))
+                                .set(Message::conversation_id, conv)
+                                .set(Message::seq, i)
+                                .set(
+                                    Message::sender_id,
+                                    if i % 2 == 1 {
+                                        uuid(&a(102))
+                                    } else {
+                                        uuid(&a(101))
+                                    },
+                                )
+                                .set(Message::body, format!("imported {i}"))
+                                .set(Message::reply_count, 0)
+                                .set(Message::created_at, import_time(i))
+                        })
+                        .collect();
+                    let _: loco_orm::Result<()> = db
+                        .transaction(async |tx| -> loco_orm::Result<()> {
+                            Message::insert_all(rows).run().await?;
+                            reached.notify_one();
+                            std::future::pending::<()>().await;
+                            Ok(())
+                        })
+                        .await;
                 })
-                .collect();
-            let _: loco_orm::Result<()> = db
-                .transaction(async |tx| -> loco_orm::Result<()> {
-                    Message::insert_all(rows).run().await?;
-                    reached.notify_one();
-                    std::future::pending::<()>().await;
-                    Ok(())
-                })
-                .await;
+                .await
         })
     };
     reached.notified().await;

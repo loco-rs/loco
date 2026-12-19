@@ -90,8 +90,12 @@ where
         .map(|k| {
             let (b, j, d) = (barrier.clone(), job.clone(), db.clone());
             tokio::spawn(async move {
-                b.wait().await;
-                j(k, d).await
+                d.clone()
+                    .scope_with(move || async move {
+                        b.wait().await;
+                        j(k, d).await
+                    })
+                    .await
             })
         })
         .collect();
