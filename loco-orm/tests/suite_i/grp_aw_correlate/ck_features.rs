@@ -221,15 +221,13 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
             format!(
                 r#"SELECT "ck_post_tags"."blog_id", "ck_post_tags"."id", "ck_post_tags"."post_id", "ck_post_tags"."tag_id" FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {ph3}"#
             ),
+            // Rails' `delete_records`: the leaving tags' join rows in one `DELETE` by key.
             format!(
-                r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
-                ph(1),
-                ph(2)
-            ),
-            format!(
-                r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
-                ph(1),
-                ph(2)
+                r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {ph3} AND (("ck_post_tags"."blog_id" = {} AND "ck_post_tags"."tag_id" = {}) OR ("ck_post_tags"."blog_id" = {} AND "ck_post_tags"."tag_id" = {}))"#,
+                ph(3),
+                ph(4),
+                ph(5),
+                ph(6)
             ),
             format!(
                 r#"INSERT INTO "ck_post_tags" ("blog_id", "post_id", "tag_id") VALUES ({}, {}, {}) RETURNING "blog_id", "id", "post_id", "tag_id""#,

@@ -63,6 +63,8 @@ const FIXTURES: &[&str] = &[
     "author_favorites",
 ];
 
+/// Rails counts the `SAVEPOINT` / `RELEASE` pair around a write in a transaction (D170).
+const WRAP: usize = 2;
 #[tokio::test]
 async fn associations__has_many_through_associations__test_ordered_has_many_through() {
     // `has_many :posts, -> { order("posts.id DESC") }, through: :readers`, preloaded.
@@ -1104,13 +1106,26 @@ async fn associations__has_many_through_associations__test_associate_with_create
 async fn associations__has_many_through_associations__test_replace_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = CPost::find(1).on(&tx).await.unwrap();
-    let david = HmtPerson::find(2).on(&tx).await.unwrap();
-    post.assoc(CPost::people)
-        .replace(&[david])
-        .on(&tx)
-        .await
-        .unwrap();
+    // `assert_queries_count(4)`: the post, David, Michael, and the post's people (loaded).
+    let ((post, david, held), sql) = capture(async {
+        let post = CPost::find(1).on(&tx).await.unwrap();
+        let david = HmtPerson::find(2).on(&tx).await.unwrap();
+        HmtPerson::find(1).on(&tx).await.unwrap();
+        let held = post.related(CPost::people).all().on(&tx).await.unwrap();
+        (post, david, held)
+    })
+    .await;
+    check("L670", &sql.statements.len());
+    // `posts(:welcome).people = [people(:david)]` over the loaded collection: Michael's join row
+    // goes by key and David's is inserted, in a savepoint (`WRAP`, D170).
+    let (replaced, sql) = capture(
+        post.assoc(CPost::people)
+            .replace_over(&held, &[david])
+            .on(&tx),
+    )
+    .await;
+    replaced.unwrap();
+    check("L674", &(sql.statements.len() + WRAP));
     let people = post.related(CPost::people).all().on(&tx).await;
     check("L683", &relation("Person", &people));
     check("L684", &relation("Person", &people));

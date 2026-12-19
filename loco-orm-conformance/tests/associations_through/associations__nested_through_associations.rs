@@ -157,17 +157,31 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::query()
-        .includes(Author::tags)
-        .order(Author::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let mut tags = author.tags().to_vec();
+    // `assert_queries_count(5) { Author.includes(:tags).first }`: the posts, the taggings, the
+    // tags, and each tag's `tagging` (Tagging's `belongs_to :tag, -> { includes(:tagging) }`).
+    let (author, sql) = capture(
+        Author::query()
+            .includes(Author::scoped_tags)
+            .order(Author::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L65", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let mut tags = author.scoped_tags().to_vec();
     tags.sort_by_key(|t| t.id);
     check("L68/0:assert_equal", &relation("Tag", &loaded(&tags)));
+    // L76/L77 clear that scope; `assert_queries_count(4) { Author.includes(:tags).first }`.
+    let (_, sql) = capture(
+        Author::query()
+            .includes(Author::tags)
+            .order(Author::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L80", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -530,19 +544,32 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::query()
-        .includes(Author::tagging_tags)
-        .order(Author::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let mut tags = author.tagging_tags().to_vec();
+    // `assert_queries_count(5) { Author.includes(:tagging_tags).first }`: the posts, the
+    // taggings, the tags, and each tag's `tagging` (the `tag` association's scope).
+    let (author, sql) = capture(
+        Author::query()
+            .includes(Author::scoped_tagging_tags)
+            .order(Author::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L317", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let mut tags = author.scoped_tagging_tags().to_vec();
     tags.sort_by_key(|t| t.id);
     check("L320/0:assert_equal", &relation("Tag", &loaded(&tags)));
-    // L328/L329 are `Tagging.reflect_on_association(:tag).scope`: reflection metadata, no
-    // counterpart.
+    // L328/L329 read `Tagging.reflect_on_association(:tag).scope` and clear it (the unscoped
+    // `tag` relation); `assert_queries_count(4) { Author.includes(:tagging_tags).first }`.
+    let (_, sql) = capture(
+        Author::query()
+            .includes(Author::tagging_tags)
+            .order(Author::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L332", &sql.statements.len());
 }
 
 #[tokio::test]

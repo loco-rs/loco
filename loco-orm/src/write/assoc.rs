@@ -1942,7 +1942,7 @@ fn refuse_scope_joins<'a, E: Executor>(
 
 /// The join rows between `owner` and (when given) `target`.
 /// The join rows of `owner` (and of `target`, when given) as a query over the join model.
-fn join_query<R>(to_join: &Hop, to_target: &Hop, owner: &R::Key, target: Option<Bind>) -> SelectAst
+fn join_query<R>(to_join: &Hop, to_target: &Hop, owner: &R::Key, targets: &[Bind]) -> SelectAst
 where
     R: ThroughJoin,
 {
@@ -1954,8 +1954,14 @@ where
                 .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
         );
     }
-    if let Some(target) = target {
-        ast.and_filter(to_target.source_eq(to_join.to_table, target));
+    // Rails' `where(person_id: ..)`: `=` for one target, `IN` for several.
+    match targets {
+        [] => {}
+        [one] => ast.and_filter(to_target.source_eq(to_join.to_table, one.clone())),
+        many => ast.and_filter(crate::load::in_keys(
+            to_target.source_node(to_join.to_table),
+            many.iter().cloned(),
+        )),
     }
     // A polymorphic source reaches the join rows of its own type only.
     if let Some((table, column, stored)) = to_target.extra
@@ -1978,7 +1984,7 @@ async fn join_rows<R, E>(
     to_join: &Hop,
     to_target: &Hop,
     owner: &R::Key,
-    target: Option<Bind>,
+    targets: &[Bind],
     db: &E,
 ) -> Result<Vec<<R as ThroughJoin>::Join>>
 where
@@ -1986,7 +1992,15 @@ where
     E: Executor,
 {
     refuse_scope_joins([to_join, to_target], db)?;
-    fetch_models::<R::Join, E>(join_query::<R>(to_join, to_target, owner, target), db).await
+    fetch_models::<R::Join, E>(join_query::<R>(to_join, to_target, owner, targets), db).await
+}
+
+/// `delete_all` of join rows nothing watches: one statement, no read (Rails `delete_records`).
+fn unwatched<R: ThroughJoin>(how: Option<Dependent>) -> bool {
+    matches!(how, None | Some(Dependent::DeleteAll))
+        && !<R::Join as Model>::COUNTS
+        && R::BEFORE_REMOVE.is_empty()
+        && R::AFTER_REMOVE.is_empty()
 }
 
 /// Rails' `delete_all` of the join rows (`collection.delete` / `clear` of a `through` with no
@@ -1995,7 +2009,7 @@ async fn delete_join_rows<R, E>(
     to_join: &Hop,
     to_target: &Hop,
     owner: &R::Key,
-    target: Option<Bind>,
+    targets: &[Bind],
     db: &E,
 ) -> Result<u64>
 where
@@ -2003,7 +2017,7 @@ where
     E: Executor,
 {
     refuse_scope_joins([to_join, to_target], db)?;
-    let ast = join_query::<R>(to_join, to_target, owner, target);
+    let ast = join_query::<R>(to_join, to_target, owner, targets);
     let statement = crate::render::delete(
         &DeleteAst {
             table: <R::Join as Model>::TABLE,
@@ -2353,17 +2367,6 @@ where
         E: Executor,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        /// `delete_all` of join rows nothing watches: one statement, no read (Rails `delete_records`).
-        fn unwatched<R: ThroughJoin>(how: Option<Dependent>) -> bool
-        where
-            R::Source: Keyed + Writable,
-            R::Target: Keyed + Writable,
-        {
-            matches!(how, None | Some(Dependent::DeleteAll))
-                && !<R::Join as Model>::COUNTS
-                && R::BEFORE_REMOVE.is_empty()
-                && R::AFTER_REMOVE.is_empty()
-        }
         #[allow(
             clippy::too_many_arguments,
             reason = "a local helper threading one write's fixed facts; a params struct would only rename them"
@@ -2386,13 +2389,17 @@ where
         {
             if unwatched::<R>(how) {
                 let n = Box::pin(delete_join_rows::<R, E>(
-                    &hops.0, &hops.1, owner, target, db,
+                    &hops.0,
+                    &hops.1,
+                    owner,
+                    target.as_slice(),
+                    db,
                 ))
                 .await?;
                 Box::pin(move_counter::<R, E>(counted, n as usize, how, db)).await?;
                 return Ok(n);
             }
-            let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, target, db).await?;
+            let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, target.as_slice(), db).await?;
             // `clear` is Rails' `delete_all`: it fires no remove callbacks.
             let leaving = if named {
                 leaving_targets::<R, E>(&hops.1, &rows, db).await?
@@ -2426,7 +2433,24 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
-        self.replace_in(targets, db).await
+        self.replace_in(None, targets, db).await
+    }
+
+    /// [`replace`](Self::replace) for an owner that already holds the collection (`post.people`
+    /// loaded): `held` is that target. No read of the join rows is sent: the targets of `held`
+    /// that leave (Rails' `difference`, occurrence by occurrence) are unlinked as
+    /// [`delete`](Self::delete) does, by key, and the missing ones are inserted (Rails `replace`
+    /// over a loaded target, D252).
+    pub async fn replace_over<E>(
+        &self,
+        held: &[R::Target],
+        targets: &[R::Target],
+        db: &E,
+    ) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
+    {
+        self.replace_in(Some(held), targets, db).await
     }
 
     /// [`set_ids`](Self::set_ids) on the executor a graph already holds (its transaction).
@@ -2437,10 +2461,15 @@ where
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::__in_find_many(ids, db).await?;
-        self.replace_in(&rows, db).await
+        self.replace_in(None, &rows, db).await
     }
 
-    async fn replace_in<E: Executor>(&self, targets: &[R::Target], db: &E) -> Result<u64> {
+    async fn replace_in<E: Executor>(
+        &self,
+        held: Option<&[R::Target]>,
+        targets: &[R::Target],
+        db: &E,
+    ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         /// A target listed twice is linked twice (Rails' `post.people = [a, a]`): the join rows
@@ -2523,11 +2552,30 @@ where
             }
             Ok(added)
         }
+        /// Rails' `difference(a, b)`: the indices of `a` left once each occurrence in `b`
+        /// cancels one equal entry of `a`.
+        fn difference(a: &[Bind], b: &[Bind]) -> Vec<usize> {
+            let mut spare: Vec<&Bind> = b.iter().collect();
+            (0..a.len())
+                .filter(|&i| match spare.iter().position(|x| **x == a[i]) {
+                    Some(at) => {
+                        spare.swap_remove(at);
+                        false
+                    }
+                    None => true,
+                })
+                .collect()
+        }
+        #[allow(
+            clippy::too_many_arguments,
+            reason = "a local helper threading one write's fixed facts; a params struct would only rename them"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
             owner: &R::Key,
             counted: &<R::Source as Keyed>::Key,
+            held: Option<&[R::Target]>,
             targets: &[R::Target],
             db: &E,
         ) -> Result<u64>
@@ -2537,25 +2585,79 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
+            let how = <R as ThroughJoin>::DEPENDENT;
             let wanted: Vec<Bind> = targets
                 .iter()
                 .map(|t| join_target_bind::<R>(&hops.1, t))
                 .collect::<Result<_>>()?;
-            let (have, leaving) = split_links::<R>(current, &wanted, &hops.1);
-            let gone = leaving_targets::<R, E>(&hops.1, &leaving, db).await?;
+            // The join rows to remove (`None`: removed by key, nothing reads them), the targets
+            // that leave, the keys they are linked by, and the links that stay.
+            let (rows, gone, keys, have) = match held {
+                Some(held) => {
+                    let had: Vec<Bind> = held
+                        .iter()
+                        .map(|t| join_target_bind::<R>(&hops.1, t))
+                        .collect::<Result<_>>()?;
+                    let leaving = difference(&had, &wanted);
+                    let mut keys: Vec<Bind> = Vec::new();
+                    for &i in &leaving {
+                        if !keys.contains(&had[i]) {
+                            keys.push(had[i].clone());
+                        }
+                    }
+                    let rows = if keys.is_empty() || unwatched::<R>(how) {
+                        None
+                    } else {
+                        Some(join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db).await?)
+                    };
+                    let gone = leaving.iter().map(|&i| held[i].clone()).collect();
+                    // The links that stay: the held occurrences that do not leave.
+                    let mut have: Vec<(Bind, usize)> = Vec::new();
+                    for (_, b) in had.iter().enumerate().filter(|(i, _)| !leaving.contains(i)) {
+                        match have.iter_mut().find(|(x, _)| x == b) {
+                            Some((_, n)) => *n += 1,
+                            None => have.push((b.clone(), 1)),
+                        }
+                    }
+                    (rows, gone, keys, have)
+                }
+                None => {
+                    let current = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
+                    let (have, leaving) = split_links::<R>(current, &wanted, &hops.1);
+                    let gone = leaving_targets::<R, E>(&hops.1, &leaving, db).await?;
+                    // Rails' `delete_records`: the leaving links go in one `DELETE` by key.
+                    let keys = leaving
+                        .iter()
+                        .map(|row| join_row_target::<R::Join>(row, &hops.1))
+                        .collect::<Option<Vec<Bind>>>()
+                        .filter(|_| unwatched::<R>(how))
+                        .map(|all| {
+                            all.into_iter().fold(Vec::new(), |mut keys, k| {
+                                if !keys.contains(&k) {
+                                    keys.push(k);
+                                }
+                                keys
+                            })
+                        });
+                    match keys {
+                        Some(keys) => (None, gone, keys, have),
+                        None => (Some(leaving), gone, Vec::new(), have),
+                    }
+                }
+            };
             for target in &gone {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            remove_join_rows::<R::Join, E>(
-                &leaving,
-                &hops.0,
-                &hops.1,
-                <R as ThroughJoin>::DEPENDENT,
-                db,
-            )
-            .await?;
-            move_counter::<R, E>(counted, leaving.len(), <R as ThroughJoin>::DEPENDENT, db).await?;
+            match rows {
+                Some(rows) => {
+                    remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, how, db).await?;
+                    move_counter::<R, E>(counted, rows.len(), how, db).await?;
+                }
+                None if !keys.is_empty() => {
+                    Box::pin(delete_join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db)).await?;
+                }
+                None => {}
+            }
             for target in &gone {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
@@ -2564,7 +2666,7 @@ where
         let hops = (to_join, to_target);
         let key = self.key();
         let counted = Keyed::key(self.owner);
-        in_tx_nested!(db, run::<R, _>; self.owner, &hops, &key, &counted, targets)
+        in_tx_nested!(db, run::<R, _>; self.owner, &hops, &key, &counted, held, targets)
     }
 
     /// `author.essay_category_ids = [..]` over a source `belongs_to(.., primary_key = column)`: the
@@ -2683,7 +2785,7 @@ where
             R: ThroughJoin,
             E: Executor,
         {
-            let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
+            let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
             match rows.first() {
                 Some(row) => {
                     // A column both links name (`blog_id`) keeps the owner's value (D1314).
@@ -2733,7 +2835,7 @@ where
             R: ThroughJoin,
             E: Executor,
         {
-            let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
+            let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
             remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, Some(Dependent::Delete), db)
                 .await?;
             Ok(!rows.is_empty())
@@ -3933,11 +4035,9 @@ where
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
     let bind = join_target_bind::<R>(&to_target, target)?;
-    Ok(
-        !join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db)
-            .await?
-            .is_empty(),
-    )
+    Ok(!join_rows::<R, E>(&to_join, &to_target, owner, &[bind], db)
+        .await?
+        .is_empty())
 }
 
 /// Insert the join row of `owner` and `target`; `extra` are the join record's own columns.
@@ -3970,7 +4070,7 @@ where
 {
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
     let bind = join_target_bind::<R>(&to_target, target)?;
-    let rows = join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?;
+    let rows = join_rows::<R, E>(&to_join, &to_target, owner, &[bind], db).await?;
     remove_join_rows::<R::Join, E>(
         &rows,
         &to_join,
