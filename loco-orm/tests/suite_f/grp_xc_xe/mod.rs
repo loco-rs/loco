@@ -2,6 +2,7 @@
 
 use crate::scratch;
 
+mod kill_e17b;
 mod xc_allow_retry;
 mod xc_autosave_validate_false;
 mod xc_callback_order;
