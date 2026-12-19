@@ -57,32 +57,32 @@ fn take() -> Vec<String> {
     std::mem::take(&mut *SQL.lock().unwrap())
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({
-        "people": Person::query().count(db).await.unwrap(),
-        "posts": Post::query().count(db).await.unwrap(),
-        "photos": Photo::query().count(db).await.unwrap(),
-        "comments": Comment::query().count(db).await.unwrap(),
-        "notes": Note::query().count(db).await.unwrap(),
-        "tags": Tag::query().count(db).await.unwrap(),
-        "tags_owned": Tag::filter(Tag::person_id.is_not_null()).count(db).await.unwrap(),
-        "locks": Lock::query().count(db).await.unwrap(),
-        "guards": Guard::query().count(db).await.unwrap(),
-        "profiles": Profile::query().count(db).await.unwrap(),
-        "avatars": Avatar::query().count(db).await.unwrap(),
-        "badges": Badge::query().count(db).await.unwrap(),
-        "badges_owned": Badge::filter(Badge::person_id.is_not_null()).count(db).await.unwrap(),
-        "seals": Seal::query().count(db).await.unwrap(),
-        "stamps": Stamp::query().count(db).await.unwrap(),
-        "groups": Group::query().count(db).await.unwrap(),
-        "memberships": Membership::query().count(db).await.unwrap(),
+        "people": Person::query().count().await.unwrap(),
+        "posts": Post::query().count().await.unwrap(),
+        "photos": Photo::query().count().await.unwrap(),
+        "comments": Comment::query().count().await.unwrap(),
+        "notes": Note::query().count().await.unwrap(),
+        "tags": Tag::query().count().await.unwrap(),
+        "tags_owned": Tag::filter(Tag::person_id.is_not_null()).count().await.unwrap(),
+        "locks": Lock::query().count().await.unwrap(),
+        "guards": Guard::query().count().await.unwrap(),
+        "profiles": Profile::query().count().await.unwrap(),
+        "avatars": Avatar::query().count().await.unwrap(),
+        "badges": Badge::query().count().await.unwrap(),
+        "badges_owned": Badge::filter(Badge::person_id.is_not_null()).count().await.unwrap(),
+        "seals": Seal::query().count().await.unwrap(),
+        "stamps": Stamp::query().count().await.unwrap(),
+        "groups": Group::query().count().await.unwrap(),
+        "memberships": Membership::query().count().await.unwrap(),
     })
 }
 
-async fn person(db: &Db, name: &str) -> Person {
+async fn person(_db: &Db, name: &str) -> Person {
     Person::new()
         .set(Person::name, name)
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
@@ -102,48 +102,48 @@ async fn z01(db: &Db) -> Value {
         let post = Post::new()
             .set(Post::name, n)
             .set(Post::person_id, p.id)
-            .create(db)
+            .create()
             .await
             .unwrap();
         Comment::new()
             .set(Comment::name, format!("c-{n}"))
             .set(Comment::commentable, CommentCommentable::Post(post.id))
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     Note::new()
         .set(Note::name, "n")
         .set(Note::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Tag::new()
         .set(Tag::name, "t")
         .set(Tag::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Profile::new()
         .set(Profile::name, "pr")
         .set(Profile::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Avatar::new()
         .set(Avatar::name, "av")
         .set(Avatar::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Badge::new()
         .set(Badge::name, "bd")
         .set(Badge::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"ok": r.is_ok(), "sql": take(), "counts": counts(db).await})
 }
 
@@ -153,11 +153,11 @@ async fn z02(db: &Db) -> Value {
     Lock::new()
         .set(Lock::name, "l")
         .set(Lock::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -167,11 +167,11 @@ async fn z03(db: &Db) -> Value {
     Guard::new()
         .set(Guard::name, "g")
         .set(Guard::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -181,11 +181,11 @@ async fn z04(db: &Db) -> Value {
     Seal::new()
         .set(Seal::name, "s")
         .set(Seal::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -195,11 +195,11 @@ async fn z05(db: &Db) -> Value {
     Stamp::new()
         .set(Stamp::name, "st")
         .set(Stamp::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -207,27 +207,23 @@ async fn z05(db: &Db) -> Value {
 async fn z06(db: &Db) -> Value {
     let p = person(db, "fay").await;
     for n in ["g1", "g2"] {
-        let g = Group::new().set(Group::name, n).create(db).await.unwrap();
+        let g = Group::new().set(Group::name, n).create().await.unwrap();
         Membership::new()
             .set(Membership::person_id, p.id)
             .set(Membership::group_id, g.id)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"ok": r.is_ok(), "sql": take(), "counts": counts(db).await})
 }
 
 /// Z07 a polymorphic `has_many`: `:destroy` for a post, `:delete_all` for a photo; only its own comments go.
-async fn z07(db: &Db) -> Value {
-    let post = Post::new().set(Post::name, "pp").create(db).await.unwrap();
-    let photo = Photo::new()
-        .set(Photo::name, "ph")
-        .create(db)
-        .await
-        .unwrap();
+async fn z07(_db: &Db) -> Value {
+    let post = Post::new().set(Post::name, "pp").create().await.unwrap();
+    let photo = Photo::new().set(Photo::name, "ph").create().await.unwrap();
     for (n, who) in [
         ("a", CommentCommentable::Post(post.id)),
         ("b", CommentCommentable::Post(post.id)),
@@ -237,27 +233,23 @@ async fn z07(db: &Db) -> Value {
         Comment::new()
             .set(Comment::name, n)
             .set(Comment::commentable, who)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
-    let other = Post::new()
-        .set(Post::name, "keep")
-        .create(db)
-        .await
-        .unwrap();
+    let other = Post::new().set(Post::name, "keep").create().await.unwrap();
     Comment::new()
         .set(Comment::name, "k")
         .set(Comment::commentable, CommentCommentable::Post(other.id))
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    post.destroy(db).await.unwrap();
+    post.destroy().await.unwrap();
     let after_post = take();
-    photo.destroy(db).await.unwrap();
+    photo.destroy().await.unwrap();
     let after_photo = take();
-    let left = Comment::query().order(Comment::id).all(db).await.unwrap();
+    let left = Comment::query().order(Comment::id).all().await.unwrap();
     json!({"post": after_post, "photo": after_photo,
            "left": left.iter().map(|c| c.name.clone()).collect::<Vec<_>>()})
 }
@@ -268,22 +260,22 @@ async fn z08(db: &Db) -> Value {
     Post::new()
         .set(Post::name, "px")
         .set(Post::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Note::new()
         .set(Note::name, "nx")
         .set(Note::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Guard::new()
         .set(Guard::name, "gx")
         .set(Guard::person_id, p.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take();
-    let r = p.destroy(db).await;
+    let r = p.destroy().await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }

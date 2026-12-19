@@ -39,6 +39,7 @@ pub fn generate(
     //   models. the models only arrive after migration and entities sync.
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
     ensure_dtos_module(rrgen, appinfo)?;
+    ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let mut api_vars = build_api_context(name, &api_columns, with_tz, auth, appinfo);
@@ -66,6 +67,26 @@ pub fn generate(
     Ok(gen_result)
 }
 
+/// A JSON literal the generated request test can send for this column, if one
+/// is obvious. `Null` for kinds that need more than a literal (keys to other
+/// rows, dates, numbers with a scale, binary).
+fn sample_json(col: &Column) -> Value {
+    let lit = match &col.kind {
+        ColumnKind::Scalar(ScalarType::String | ScalarType::Text) => "\"sample\"",
+        ColumnKind::Scalar(
+            ScalarType::SmallInt
+            | ScalarType::Int
+            | ScalarType::BigInt
+            | ScalarType::SmallUnsigned
+            | ScalarType::Unsigned
+            | ScalarType::BigUnsigned,
+        ) => "1",
+        ColumnKind::Scalar(ScalarType::Bool) => "true",
+        _ => return Value::Null,
+    };
+    Value::String(lit.to_string())
+}
+
 /// The DTO files are injected into `src/dtos/mod.rs` and reached as
 /// `crate::dtos`. An app that does not have the module yet (the lightweight
 /// starter, or one written before DTOs) gets it here, so the scaffold never
@@ -82,6 +103,17 @@ fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     {
         let sep = if src.ends_with('\n') { "" } else { "\n" };
         std::fs::write(&lib, format!("{src}{sep}pub mod dtos;\n"))?;
+    }
+    Ok(())
+}
+
+/// The request test is injected into `tests/requests/mod.rs`; an app written
+/// before request tests existed gets the (empty) file here.
+fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+    if !rrgen.exists("tests/requests/mod.rs") {
+        let dir = appinfo.working_dir.join("tests/requests");
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join("mod.rs"), "")?;
     }
     Ok(())
 }
@@ -241,6 +273,7 @@ fn build_field(
             "label": label,
             "nullable": col.nullable,
             "owner": false,
+            "sample": format!("\"{}\"", values[0]),
             "is_enum": true,
             "enum_type": enum_type,
             "options_const": options_const,
@@ -305,6 +338,7 @@ fn build_field(
         "label": label,
         "nullable": col.nullable,
         "owner": owner,
+        "sample": sample_json(col),
         "is_enum": false,
         "enum_type": Value::Null,
         "options_const": Value::Null,
@@ -445,8 +479,14 @@ fn build_api_context(
         format!("          <li><Link to=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
 
     let has_owner = fields.iter().any(|f| f["owner"] == true);
+    // The generated request test creates a row only when every field the client
+    // sends has a value it can invent; a key to another table has none.
+    let crud_test = fields
+        .iter()
+        .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
         "has_owner": has_owner,
+        "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,
         "camel_singular": camel_singular,

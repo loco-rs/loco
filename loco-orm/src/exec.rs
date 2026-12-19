@@ -3741,17 +3741,11 @@ impl Connection {
     }
 
     /// Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized).
-    ///
-    /// # Errors
-    /// The `COMMIT` failed.
     pub async fn commit_transaction(&self) -> Result<()> {
         self.end_transaction("COMMIT").await
     }
 
     /// Rails `rollback_transaction`.
-    ///
-    /// # Errors
-    /// The `ROLLBACK` failed.
     pub async fn rollback_transaction(&self) -> Result<()> {
         self.end_transaction("ROLLBACK").await
     }

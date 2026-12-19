@@ -74,14 +74,14 @@ impl<'a> Generator<'a> {
                 #p::valid_record_in(self, mask)
             }
         } else {
-            quote! { let _ = context; #krate::Record::valid(self) }
+            quote! { let _ = context; #krate::Record::valid_without_queries(self) }
         };
         self.has_key().then(|| {
             quote! {
                 impl #p::Valid for #model {
                     type Model = #model;
                     fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                        #krate::Record::valid(self)
+                        #krate::Record::valid_without_queries(self)
                     }
                     fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         #record_check_in
