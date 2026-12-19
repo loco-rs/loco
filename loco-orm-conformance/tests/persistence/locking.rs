@@ -374,22 +374,29 @@ async fn locking__test_lock_without_default_queries_count() {
         .unwrap();
     check("L406", &t1.title);
     check("L407", &t1.lock_version.unwrap_or(0));
-    let t1 = t1
-        .change()
-        .set(LockedWithoutDefault::title, "title2")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (updated, update_sql) = capture(async {
+        t1.change()
+            .set(LockedWithoutDefault::title, "title2")
+            .update()
+            .on(&tx)
+            .await
+    })
+    .await;
+    let t1 = updated.unwrap();
+    check("L409", &update_sql.statements.len());
     let t1 = LockedWithoutDefault::find(t1.id).on(&tx).await.unwrap();
     check("L412", &t1.title);
     check("L413", &t1.lock_version.unwrap_or(0));
-    let t2 = LockedWithoutDefault::new()
-        .set(LockedWithoutDefault::title, "title1")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (created, create_sql) = capture(async {
+        LockedWithoutDefault::new()
+            .set(LockedWithoutDefault::title, "title1")
+            .create()
+            .on(&tx)
+            .await
+    })
+    .await;
+    let t2 = created.unwrap();
+    check("L417", &create_sql.statements.len());
     let t2 = LockedWithoutDefault::find(t2.id).on(&tx).await.unwrap();
     check("L420", &t2.title);
     check("L421", &t2.lock_version.unwrap_or(0));
@@ -408,22 +415,29 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
         .unwrap();
     check("L463", &t1.title);
     check("L464", &t1.custom_lock_version.unwrap_or(0));
-    let t1 = t1
-        .change()
-        .set(LockedWithCustomColumn::title, "title2")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (updated, update_sql) = capture(async {
+        t1.change()
+            .set(LockedWithCustomColumn::title, "title2")
+            .update()
+            .on(&tx)
+            .await
+    })
+    .await;
+    let t1 = updated.unwrap();
+    check("L466", &update_sql.statements.len());
     let t1 = LockedWithCustomColumn::find(t1.id).on(&tx).await.unwrap();
     check("L469", &t1.title);
     check("L470", &t1.custom_lock_version.unwrap_or(0));
-    let t2 = LockedWithCustomColumn::new()
-        .set(LockedWithCustomColumn::title, "title1")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (created, create_sql) = capture(async {
+        LockedWithCustomColumn::new()
+            .set(LockedWithCustomColumn::title, "title1")
+            .create()
+            .on(&tx)
+            .await
+    })
+    .await;
+    let t2 = created.unwrap();
+    check("L474", &create_sql.statements.len());
     let t2 = LockedWithCustomColumn::find(t2.id).on(&tx).await.unwrap();
     check("L477", &t2.title);
     check("L478", &t2.custom_lock_version.unwrap_or(0));
