@@ -106,7 +106,7 @@ impl Change for Migration {
 }
 ```
 
-Assigning the parent is setting the key: `essay.change().set(Essay::author_id, other.id).update(db)`.
+Assigning the parent is setting the key: `essay.change().set(Essay::author_id, other.id).update().on(db)`.
 Rails `build_author` / `create_author` are `Author::new()…create(db)` followed by
 that.
 
@@ -159,13 +159,13 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 
 | Rails collection method | Loco |
 |---|---|
-| `author.books` | `author.related(Author::books).all(db)` |
+| `author.books` | `author.related(Author::books).all().on(db)` |
 | `author.books << book`, `books.create`, `books.build` | `Book::new().set(Book::author_id, author.id)…create(db)` |
-| `books.delete(book)`, `books.destroy(book)` | `book.destroy(db)` or `book.change().set(Book::author_id, ..)` |
-| `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all(db)` |
-| `books.empty?`, `books.exists?`, `books.size` | `.exists(db)`, `.count(db)` |
-| `books.find(id)`, `books.where(..)` | `.find(id, db)`, `.filter(..)` |
-| `book_ids`, `book_ids = [..]` | `.ids(db)`; `author.assoc(Author::books).set_ids(ids, db)` for the assignment (querying.md §49) |
+| `books.delete(book)`, `books.destroy(book)` | `book.destroy().on(db)` or `book.change().set(Book::author_id, ..)` |
+| `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all().on(db)` |
+| `books.empty?`, `books.exists?`, `books.size` | `.exists().on(db)`, `.count().on(db)` |
+| `books.find(id)`, `books.where(..)` | `.find(id).on(db)`, `.filter(..)` |
+| `book_ids`, `book_ids = [..]` | `.ids(db)`; `author.assoc(Author::books).set_ids(ids).on(db)` for the assignment (querying.md §49) |
 | `books.reload` | run the query again |
 
 ### 2.4 `has_many … through`
@@ -305,13 +305,13 @@ kind: `HasManyOf` for a `has_many`, `HasOneOf` for a `has_one` over one link, `B
 over one plain link. The rows in memory are `as_slice()` (empty when not loaded). Beyond `push`,
 `create` and `clear`, each has the batch forms Rails gives its collection proxy:
 
-- `HasManyOf::delete_many(&children, db)` takes the given children out and answers how many rows
+- `HasManyOf::delete_many(&children).on(db)` takes the given children out and answers how many rows
   it removed (for `dependent: :delete_all` it is one `DELETE`, not a statement per child);
   `replace_with(children, db)` makes the collection exactly these, removing the leavers and adding
   the new ones in one transaction.
 - `HabtmOf::push_all(&targets, db)` is `developer.projects.concat(a, b)`: one join row each, one
   statement; `delete_all_of(&targets, db)` unlinks every one of them.
-- `HasOneOf::set_counted(&target, db)` replaces the target of a `has_one` that has a counter cache,
+- `HasOneOf::set_counted(&target).on(db)` replaces the target of a `has_one` that has a counter cache,
   moving the counters of the old and the new owner.
 
 Counters on the rows themselves (`update_counters`, `increment_counter`, `decrement_counter`,
@@ -320,7 +320,7 @@ Counters on the rows themselves (`update_counters`, `increment_counter`, `decrem
 `counter_cache = col`, or a tuple of them.
 
 Rails' `update_counters`, `increment_counter` and `decrement_counter` are one builder here:
-`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
+`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update().on(db)`, and
 `.reset(relation)` is `reset_counters`.
 
 ```rust
@@ -651,7 +651,7 @@ Built as a declaration of its own (querying.md §128, `tests/dj_features.rs`):
 `#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
 `#[polymorphic(Message, Comment)] pub entryable` field is the polymorphic reference of §4.1.
 It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
-`entry.message(db)` and `Entry::build_entryable(..)`; `.includes(Entry::entryable)` loads the
+`entry.message().on(db)` and `Entry::build_entryable(..)`; `.includes(Entry::entryable)` loads the
 concrete rows.
 
 ## 7. Tips and warnings
@@ -774,7 +774,7 @@ statement until the save:
 - **Holding records for the save.** A [`Graph`] keeps what is attached. `.has_many(..)`,
   `.belongs_to(..)` and `.set_ids(..)` add, `.detach(..)` takes a record back, and
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
-  `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
+  `book_ids` of a record that is not stored); `.save().on(db)` writes everything in one transaction.
 
 ```rust
 # fn main() {}
@@ -789,7 +789,7 @@ statement until the save:
 let graph = Graph::create(Company::new().set(Company::name, "Some Company"))
     .set_ids(Company::contracts, [a.id, b.id]);
 assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
-let company = graph.save(db).await?; // links both contracts to the new company
+let company = graph.save().on(db).await?; // links both contracts to the new company
 # let _ = company;
 # Ok(()) }
 ```
@@ -1000,8 +1000,8 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 | `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `includes` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.joins(R)`, `.left_joins(R)`, `.join_as::<Alias, _, _>(condition)` | join |
-| `Model::query().with(R).preload_onto(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
-| `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |
+| `Model::query().with(R).preload_onto(rows).on(db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
+| `record.assoc(R).push(&target).on(db)`, `.delete(&target).on(db)`, `.replace(&targets).on(db)`, `.set_ids(ids).on(db)` | write a habtm or a `through` over a pure join model |
 | `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
 
 ### 8.3 `restrict_with_error` and `restrict_with_exception` (XC, D1859)

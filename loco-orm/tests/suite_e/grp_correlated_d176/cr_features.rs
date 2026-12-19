@@ -560,7 +560,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .await?;
     Graph::of(&nested_owner)
         .nested(Purchase::nitems, NItemParams::new().name("n1"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     let written = nested_owner.related(Purchase::nitems).all().on(db).await?;
     assert_eq!(written.len(), 1);

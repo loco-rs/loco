@@ -1204,7 +1204,7 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
             }
         }
         super::sti_default::<M>(&mut given);
-        self.graph.reshaped(given).save(db).await
+        self.graph.reshaped(given).__in_save(db).await
     }
 
     /// The first row matching `condition`, else the row `new` creates with the nested entries;

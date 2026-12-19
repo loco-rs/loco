@@ -127,7 +127,8 @@ async fn guide_example(db: &Db) -> Result<Captain> {
                 .set(Bird::name, "Polly")
                 .set(Bird::color, "green"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
 }
 
@@ -156,7 +157,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
     let ship = Graph::create(Ship::new().set(Ship::name, "Revenge"))
         .belongs_to(Ship::captain, Captain::new().set(Captain::name, "Teach"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         plain(seen.take()),
@@ -192,7 +194,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(errors.on_assoc_at(Captain::birds, 1, Bird::name).count(), 1);
     assert_eq!(errors.on_assoc_at(Captain::birds, 0, Bird::name).count(), 0);
-    assert!(matches!(invalid.save(db).await, Err(Error::Validation(_))));
+    assert!(matches!(
+        invalid.save().on(db).await,
+        Err(Error::Validation(_))
+    ));
     assert!(seen.take().is_empty());
     assert_eq!(names(db).await?, before);
 
@@ -219,7 +224,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let smee = Graph::create(Captain::new().set(Captain::name, ""))
         .has_one(Captain::ship, Ship::new().set(Ship::name, ""))
         .skip_validation()
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(smee.name.as_deref(), Some(""));
     assert_eq!(Ship::query().count().on(db).await?, before.1 + 1);
@@ -231,7 +237,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Captain::plain_ship,
             Graph::update(ship.clone().change().set(Ship::name, "Ignored")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Ship::find(ship.id).on(db).await?.name.as_deref(),
@@ -242,7 +249,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Captain::ship,
             Graph::update(ship.clone().change().set(Ship::name, "Black Pearl")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Ship::find(ship.id).on(db).await?.name.as_deref(),
@@ -250,13 +258,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     Graph::of(&hook)
         .has_one(Captain::plain_ship, Destroy(ship.clone()))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert!(Ship::find(ship.id).on(db).await.is_ok());
     seen.take();
     Graph::of(&hook)
         .has_one(Captain::ship, Destroy(ship.clone()))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         plain(seen.take()),
@@ -271,7 +281,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let before = names(db).await?;
     Graph::create(Captain::new().set(Captain::name, "Flint"))
         .has_one(Captain::manual_ship, Ship::new().set(Ship::name, "Walrus"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(names(db).await?, (before.0 + 1, before.1, before.2));
 
@@ -280,7 +291,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let refused = Graph::create(Captain::new().set(Captain::name, "Bones"))
         .has_one(Captain::ship, Ship::new().set(Ship::name, "Hispaniola"))
         .has_many(Captain::birds, Bird::new().set(Bird::name, "Mute"))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(matches!(refused, Err(Error::NotNullViolation(_))));
     assert_eq!(names(db).await?, before);
@@ -294,7 +306,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .set(Bird::name, "Kiwi")
                 .set(Bird::color, "brown"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Captain::find(hook.id).on(db).await?.name.as_deref(),

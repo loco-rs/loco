@@ -110,7 +110,8 @@ fn plain(statements: Vec<String>) -> Vec<String> {
 async fn guide_example(db: &Db) -> Result<Crew> {
     Graph::create(Crew::new().set(Crew::name, "Hook"))
         .habtm(Crew::tags, Tag::new().set(Tag::name, "salty"))
-        .save(db)
+        .save()
+        .on(db)
         .await
 }
 
@@ -153,7 +154,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Crew::tags,
             Graph::update(salty.clone().change().set(Tag::name, "briny")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Tag::find(salty.id).on(db).await?.name.as_deref(),
@@ -169,7 +171,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Crew::plain_tags,
             Graph::update(salty.clone().change().set(Tag::name, "sandy")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Tag::find(salty.id).on(db).await?.name.as_deref(),
@@ -179,14 +182,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Saving again does not link twice.
     Graph::of(&other)
         .habtm(Crew::plain_tags, Graph::of(&salty))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(linked(&other, db).await?.len(), 1);
 
     // A `Destroy` unlinks and keeps the row.
     Graph::of(&other)
         .habtm(Crew::tags, Destroy(salty.clone()))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(linked(&other, db).await?.len(), 0);
     assert!(Tag::find(salty.id).on(db).await.is_ok());
@@ -195,7 +200,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let crews = Crew::query().count().on(db).await?;
     let bad = Graph::create(Crew::new().set(Crew::name, "Ghost")).habtm(Crew::tags, Tag::new());
     assert!(bad.validate().is_err());
-    assert!(bad.save(db).await.is_err());
+    assert!(bad.save().on(db).await.is_err());
     assert_eq!(Crew::query().count().on(db).await?, crews);
 
     // A stored record attached to a new owner is linked and saved, with `has_many` too.
@@ -210,7 +215,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Graph::update(sailor.clone().change().set(Sailor::name, "Mullins II")),
         )
         .has_many(Crew::sailors, Sailor::new().set(Sailor::name, "Cecco"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(fresh.related(Crew::sailors).count().on(db).await?, 2);
     assert_eq!(
@@ -224,7 +230,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Crew::sailors,
             Graph::update(sailor.clone().change().set(Sailor::name, "Renamed")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Sailor::find(sailor.id).on(db).await?.name.as_deref(),
@@ -235,12 +242,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let sailors = Sailor::query().count().on(db).await?;
     Graph::of(&owner)
         .has_many(Crew::unchecked_sailors, Sailor::new())
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(Sailor::query().count().on(db).await?, sailors);
     assert!(Graph::of(&owner)
         .has_many(Crew::sailors, Sailor::new())
-        .save(db)
+        .save()
+        .on(db)
         .await
         .is_err());
 
@@ -248,7 +257,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let crews = Crew::query().count().on(db).await?;
     let sailor = Graph::create(Sailor::new().set(Sailor::name, "Nibs"))
         .belongs_to(Sailor::crew, Crew::new().set(Crew::name, "Lost"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(Crew::query().count().on(db).await?, crews + 1);
     assert!(sailor.crew_id.is_some());

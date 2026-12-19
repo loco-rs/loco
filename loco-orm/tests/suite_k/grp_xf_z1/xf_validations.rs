@@ -234,7 +234,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .is_err());
     let team = Graph::create(Team::new().set(Team::name, "full"))
         .has_many(Team::players, Player::new().set(Player::name, "zed"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         Player::filter(Player::team_id.eq(team.id))

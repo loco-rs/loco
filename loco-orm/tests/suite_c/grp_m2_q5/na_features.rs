@@ -157,12 +157,14 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         let items = || vec![ItemParams::new().label("a"), ItemParams::new().label("b")];
         let owner = Graph::create(Owner::new().set(Owner::name, "o"))
             .nested(Owner::items, items())
-            .save(tx)
+            .save()
+            .on(tx)
             .await?;
         assert_eq!(owner.related(Owner::items).count().on(tx).await?, 2);
         let blank = Graph::create(Owner::new().set(Owner::name, "p"))
             .nested(Owner::plain_items, items())
-            .save(tx)
+            .save()
+            .on(tx)
             .await
             .unwrap_err();
         let Error::Validation(errors) = blank else {

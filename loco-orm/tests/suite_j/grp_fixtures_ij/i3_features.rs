@@ -322,7 +322,8 @@ async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
             Deal::shipping,
             Owner::new().set(Owner::name, "Shared"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(Owner::query().count().on(db).await? - owners, 1);
     assert!(deal.billing_id.is_some());
@@ -330,7 +331,8 @@ async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
     log.lock().unwrap().clear();
     let note = Graph::create(Note::new())
         .belongs_to_morph(Note::subject, Owner::new().set(Owner::name, "Subject"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(Owner::query().count().on(db).await? - owners, 2);
     let sql = insert_sql_of(log, "i3_notes");

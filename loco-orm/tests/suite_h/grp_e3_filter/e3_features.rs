@@ -213,7 +213,8 @@ fn stamp(text: &str) -> NaiveDateTime {
 async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()> {
     let saved = loco_orm::Graph::create(Club::new().set(Club::name, "oaks"))
         .has_one(Club::member, Member::new())
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     let member = Member::query()
         .order(Member::id)

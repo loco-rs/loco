@@ -345,7 +345,8 @@ async fn a_parent_attached_in_the_same_graph_exists_by_the_time_the_child_is_che
         // The child's key is not set when the graph is built; the parent is written first.
         let ship = Graph::create(Ship::new().set(Ship::name, "Revenge"))
             .belongs_to(Ship::parent, Parent::new().set(Parent::name, "Teach"))
-            .save(&db)
+            .save()
+            .on(&db)
             .await
             .unwrap();
         assert!(ship.parent_id.is_some());
@@ -536,7 +537,8 @@ async fn a_polymorphic_target_attached_in_the_same_graph_exists_when_the_tag_is_
     for db in databases("hr_morph_graph").await {
         let tag = Graph::create(Tag::new().set(Tag::label, "g"))
             .belongs_to_morph(Tag::subject, Cat::new())
-            .save(&db)
+            .save()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(Cat::query().count().on(&db).await.unwrap(), 1);

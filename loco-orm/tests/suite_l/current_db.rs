@@ -172,3 +172,67 @@ async fn concurrent_scopes_on_two_pg_schemas_do_not_cross() {
     };
     scopes_do_not_cross(a, b).await;
 }
+
+/// `.on(&db)` inside a transaction block open on that same `db` joins the block and rolls back
+/// with it; a replica of it, or another `Db`, runs outside the block.
+async fn on_joins_only_its_own_db(a: Db, b: Db) {
+    for db in [&a, &b] {
+        raw::execute("CREATE TABLE cur_on (n INTEGER)")
+            .run()
+            .on(db)
+            .await
+            .unwrap();
+    }
+    let count = async |db: &Db| -> i64 {
+        let (n,): (i64,) = raw::query("SELECT count(*) FROM cur_on")
+            .one()
+            .on(db)
+            .await
+            .unwrap();
+        n
+    };
+    let out: Result<(), Error> = a
+        .transaction(async |tx| {
+            raw::execute("INSERT INTO cur_on VALUES (1)")
+                .run()
+                .on(&a)
+                .await?;
+            let (inside,): (i64,) = raw::query("SELECT count(*) FROM cur_on")
+                .one()
+                .on(tx)
+                .await?;
+            assert_eq!(inside, 1);
+            let (outside,): (i64,) = raw::query("SELECT count(*) FROM cur_on")
+                .one()
+                .on(&a.replica())
+                .await?;
+            assert_eq!(outside, 0);
+            raw::execute("INSERT INTO cur_on VALUES (2)")
+                .run()
+                .on(&b)
+                .await?;
+            Err(Error::RolledBack)
+        })
+        .await;
+    assert!(matches!(out, Err(Error::RolledBack)), "{out:?}");
+    assert_eq!(count(&a).await, 0);
+    assert_eq!(count(&b).await, 1);
+}
+
+#[tokio::test]
+async fn on_joins_only_its_own_sqlite_db() {
+    let pid = std::process::id();
+    let [pa, pb] = ["a", "b"].map(|n| scratch::path(format!("loco-orm-cur-on-{n}-{pid}.db")));
+    let url = |p: &scratch::Scratch| format!("sqlite://{}", p.display());
+    let a = Db::connect(&url(&pa)).await.unwrap();
+    let b = Db::connect(&url(&pb)).await.unwrap();
+    on_joins_only_its_own_db(a, b).await;
+}
+
+#[tokio::test]
+async fn on_joins_only_its_own_pg_db() {
+    let (Some(a), Some(b)) = (common::pg("cur_on_a").await, common::pg("cur_on_b").await) else {
+        return;
+    };
+    on_joins_only_its_own_db(a, b).await;
+}

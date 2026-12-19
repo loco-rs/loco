@@ -54,7 +54,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     .unwrap();
     let captain = Graph::create(Captain::new().set(Captain::name, "Deep"))
         .nested(Captain::birds, form)
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(part_names(db).await, ["wing", "beak", "tail"]);
@@ -83,7 +84,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     .unwrap();
     Graph::of(&captain)
         .nested(Captain::birds, form)
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(part_names(db).await, ["wing II", "tail", "claw"]);
@@ -96,7 +98,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     ]);
     let out = Graph::of(&captain)
         .nested(Captain::birds, vec![bad])
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let Err(Error::Validation(errors)) = out else {
         panic!("{out:?}");

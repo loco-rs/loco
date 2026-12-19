@@ -138,7 +138,7 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // The save links the named contracts to the new company, and only those.
-    let company = graph.save(db).await?;
+    let company = graph.save().on(db).await?;
     let linked = company
         .related(UoCompany::contracts)
         .order(UoContract::id)

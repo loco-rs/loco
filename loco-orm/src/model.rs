@@ -2731,14 +2731,23 @@ pub trait Record: Keyed {
     /// transaction options.
     fn with_lock<F, T, Er>(
         &self,
-        db: &crate::exec::Db,
         f: F,
-    ) -> impl Future<Output = std::result::Result<T, Er>>
+    ) -> crate::exec::Run<impl Future<Output = std::result::Result<T, Er>>, crate::exec::PrimaryOnly>
     where
         F: AsyncFnOnce(&crate::exec::Transaction<'_>, Self) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
-        db.with_lock(self, crate::exec::TxOptions::default(), f)
+        crate::exec::Run::__new(async move {
+            let cur = crate::exec::Current::get()?;
+            let db = cur.__as_db().ok_or_else(|| {
+                Error::Configuration(
+                    "`with_lock` runs on a database; inside a transaction call `tx.with_lock(..)`"
+                        .into(),
+                )
+            })?;
+            db.with_lock(self, crate::exec::TxOptions::default(), f)
+                .await
+        })
     }
 
     /// Rails `destroy!`: delete this row with its callbacks (`before_destroy`, `around_destroy`,

@@ -135,7 +135,7 @@ let authors = Author::query()
 # Ok(()) }
 ```
 
-Rows you already hold can be loaded after the fact. `Query::preload_onto(rows, db)` is Rails'
+Rows you already hold can be loaded after the fact. `Query::preload_onto(rows).on(db)` is Rails'
 `ActiveRecord::Associations::Preloader`: it loads what the query names onto rows already in hand
 (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
 
@@ -462,7 +462,7 @@ author.assoc(Author::books).clear().on(db).await?;
 - `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `clear`,
   `delete_all(how, db)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` and `set_ids` answer how
   many children were added; read the collection with `related` afterwards. To destroy a child
-  with its callbacks write `child.destroy(db)` (unlike the old proxy `destroy`, it does not check that
+  with its callbacks write `child.destroy().on(db)` (unlike the old proxy `destroy`, it does not check that
   the child is this owner's, and it runs outside the proxy's transaction). `delete` follows `dependent`
   (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
   `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
@@ -482,7 +482,7 @@ author.assoc(Author::books).clear().on(db).await?;
 `record.assoc(Rel)` keeps the reads that need the owner's key (`load`, `contains`, `ids`,
 `collection`) and the writes `first_or_create`, `find_or_create_by`, `delete_all`. Every other
 read of a collection (`count`, `exists`, `first`, `last`, `find_each`, ..) is a query:
-`post.related(Post::comments).count(&db)`. Everything takes the connection last and runs one
+`post.related(Post::comments).count().on(&db)`. Everything takes the connection last and runs one
 statement; **nothing is loaded, cached or counted behind your back**. When you want the rows in
 memory, say so: `load(&db)` answers a `Collection<R>` value.
 
@@ -695,7 +695,7 @@ projects.clear().on(db).await?;                            // join rows go, the 
 # Ok(()) }
 ```
 
-A through link's scope is written on the join row (`club.assoc(Club::favorites).push(&m, db)`
+A through link's scope is written on the join row (`club.assoc(Club::favorites).push(&m).on(db)`
 inserts `favorite = true` when `favorites` goes through `-> { where(favorite: true) }`), and
 `create_with` / `push_with` take the join row's other attributes explicitly:
 
@@ -809,10 +809,10 @@ linked through the join table once. A collection validates by default.
 // crew.tags.build(name: "salty"); crew.save
 Graph::create(Crew::new().set(Crew::name, "Hook"))
     .habtm(Crew::tags, Tag::new().set(Tag::name, "salty"))
-    .save(db)
+    .save().on(db)
     .await?;
 // tags autosave: the stored tag's change is written, and it is linked once
-Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().set(Tag::name, "briny"))).save(db).await?;
+Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().set(Tag::name, "briny"))).save().on(db).await?;
 # Ok(()) }
 ```
 
@@ -972,7 +972,7 @@ and `destroy_all` on the has_many accessor. Each child is deleted through its ow
 callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
 set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
 value (Rails' `frozen?` has no counterpart: the record has no write path left). The records handed in are destroyed as they are, with no read and no owner check (Rails `delete_records(.., :destroy)` is `records.each(&:destroy!)`), and `destroy_all` reads and destroys inside one transaction.
-`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
+`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1103,7 +1103,7 @@ db.transaction(async |tx| {
 
 ## 87. Preloading rows you already hold (A6, D185)
 
-`Query::preload_onto(rows, db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
+`Query::preload_onto(rows).on(db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
 relations named with `includes(..)` are loaded for rows already in hand. The query's own conditions
 are not run (only its loads are), one statement per relation reads the targets, and the rows come
 back wrapped with them, in the order given. A filter on the include is the preload's scope.
@@ -1217,8 +1217,8 @@ with the field's kind and key written:
 #     pub employable: ChefEmployable,
 # }
 # async fn run(db: &Db) -> Result<()> {
-Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new()).save(db).await?;
-Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new()).save(db).await?;
+Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new()).save().on(db).await?;
+Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new()).save().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1335,7 +1335,7 @@ A `counter_cache` count (up or down) also moves the parent's lock version, and a
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
 :current_membership, -> { where(type: 1) }` reaches one of a member's several membership
 rows. The writers of §49 (`set`, `create`, `clear`) go through the link the same way a read
-does: `member.assoc(Member::club).set(&club, &db)` retargets the `kind = 1` row (or inserts one
+does: `member.assoc(Member::club).set(&club).on(&db)` retargets the `kind = 1` row (or inserts one
 that carries `kind = 1`), and `clear` removes that row only; a row of another kind is never
 read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
 `delete`, `replace`) over a scoped first link.
@@ -1551,9 +1551,9 @@ through over an ordered first link would otherwise sort by a column that is not 
 
 ## 107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)
 
-`Query::preload_onto(rows, db)` runs a query's `.includes(..)` relations over rows already read, one
+`Query::preload_onto(rows).on(db)` runs a query's `.includes(..)` relations over rows already read, one
 statement per relation per level, so Rails' `Preloader.new(records:, associations:).call` over
-one model is `Model::query().includes(a).includes(b).preload_onto(rows, &db)`. A nested include is
+one model is `Model::query().includes(a).includes(b).preload_onto(rows).on(&db)`. A nested include is
 `.includes(Author::published_author.includes(PublishedAuthor::books))`, and each relation reads its
 target's own type: two models over one table stay two types.
 
@@ -1731,7 +1731,7 @@ target among the owner's own linked ones (another owner's target is `Error::Nest
 # async fn run(db: &Db) -> Result<()> {
 # let crew: Crew = any();
 # let form: Form = any();
-Graph::of(&crew).nested(Crew::members, form.members).save(db).await?;
+Graph::of(&crew).nested(Crew::members, form.members).save().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1755,7 +1755,7 @@ inside the graph's transaction, so a missing key undoes the row update as well.
 # let post: Post = any();
 Graph::update(author.change().set(Author::name, "Dave"))
     .set_ids(Author::posts, [post.id])   // a has_many, a through or a habtm
-    .save(db)
+    .save().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -1912,7 +1912,7 @@ post.assoc(Post::tags).clear().on(db).await?;
 ```
 
 `dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too (§350).
-Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
+Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64).on(db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
@@ -2011,7 +2011,7 @@ let rows = Post::query()
 # Ok(()) }
 ```
 
-**A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
+**A loaded relation reads its rows.** `let loaded = query.load().on(&db).await?;` then
 `loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
 const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
@@ -2195,7 +2195,7 @@ let graph = Graph::create(Shop::new().set(Shop::name, "North"))
     .has_many(Shop::items, Item::new().set(Item::name, "Mug"));
 let names: Vec<Option<String>> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
 # let _ = names;
-let shop = graph.save(db).await?;
+let shop = graph.save().on(db).await?;
 # let _ = shop;
 # Ok(()) }
 ```
@@ -2425,7 +2425,7 @@ let (crew, created) = Crew::query()
 
 Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
 relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
-relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
+relations, `.create(new).on(db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
 saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
 a hit saves nothing and returns `(row, false)`.
 
@@ -2843,7 +2843,7 @@ assert_eq!(handle.state(), TransactionState::RolledBack);
 
 ## 168. An extra value beside each record, with `eager_load` (AR, D567)
 
-`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
+`Query::all_with(projection).on(db)` leads the select list with the projection, reads the records and their
 `eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
 joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
 
@@ -3117,7 +3117,7 @@ section 358.
 `db.on_strict_loading_violation(|e| ..)` receives each one (`e.owner()`, `e.association()`: Rails'
 `strict_loading_violation.active_record` with `owner` and `reflection`). `Raise` is the default and is what the
 examples above show. The setting belongs to the pool handle. A model declared `strict_loading_by_default` is
-strict as a plain record too (`Tag::find(id, db)?.is_strict_loading()`). Corpus app `nplusone` (D1907).
+strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). Corpus app `nplusone` (D1907).
 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `includes(Author::books)` preload
@@ -3216,7 +3216,7 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
 
 **`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
-parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts, db)` answers a
+parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts).on(db)` answers a
 `Vec<i64>` **aligned to the slice** (`counts[i]` belongs to `posts[i]`; a repeated parent repeats its
 count, a parent with no related row is `0`). The relation form is the same call, and a `through`, scoped or
 composite-key relation counts what `related` reads.
@@ -3251,7 +3251,7 @@ let same_key = Post::comments.count_for_keyed(&posts, db).await?;        // the 
 # Ok(()) }
 ```
 
-Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
+Pass the plain model rows (`Post::query().all().on(db)`); rows that carry other loads are read with
 `into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
 `count_for_keyed` (D1347) is the map to look a parent up by. A composite-key parent is keyed by
 `CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is

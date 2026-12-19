@@ -114,7 +114,7 @@ async fn guide_targets_page(db: &Db) -> Result<()> {
         .targets(Shop::items)
         .iter()
         .all(|t| t.new_record() && !t.marked_for_destruction()));
-    let shop = graph.save(db).await?;
+    let shop = graph.save().on(db).await?;
     assert_eq!(shop.related(Shop::items).count().on(db).await?, 2);
     Ok(())
 }
@@ -209,10 +209,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let clash = Shop::new().set(Shop::name, "Dup").create().on(db).await?;
     let retry = Graph::create(Shop::new().set(Shop::name, "Dup"))
         .has_many(Shop::items, Item::new().set(Item::name, "Fork"));
-    assert!(retry.save_ref(db).await.is_err());
+    assert!(retry.save_ref().on(db).await.is_err());
     assert_eq!(retry.targets(Shop::items).len(), 1);
     clash.destroy().on(db).await?;
-    let saved = retry.save_ref(db).await?;
+    let saved = retry.save_ref().on(db).await?;
     assert_eq!(saved.related(Shop::items).count().on(db).await?, 1);
     Ok(())
 }

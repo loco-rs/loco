@@ -325,20 +325,22 @@ async fn locks(db: &Db, log: &Log) -> Result<()> {
 
     // `with_lock`: re-read in a transaction, commit on `Ok`.
     let votes = post
-        .with_lock(db, async |tx, row: Post| -> Result<i32> {
+        .with_lock(async |tx, row: Post| -> Result<i32> {
             let next = row.votes + 100;
             row.change().set(Post::votes, next).update().on(tx).await?;
             Ok(next)
         })
+        .on(db)
         .await?;
     assert_eq!(votes, 102);
     assert_eq!(Post::find(post.id).on(db).await?.votes, 102);
     // `Err` rolls back.
     let failed: Result<()> = post
-        .with_lock(db, async |tx, row: Post| -> Result<()> {
+        .with_lock(async |tx, row: Post| -> Result<()> {
             row.change().set(Post::votes, 0).update().on(tx).await?;
             Err(loco_orm::Error::Configuration("stop".into()))
         })
+        .on(db)
         .await;
     assert!(failed.is_err());
     assert_eq!(Post::find(post.id).on(db).await?.votes, 102);

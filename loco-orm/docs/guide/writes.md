@@ -94,8 +94,8 @@ a `NewRow` — and gives an `InsertMany`:
 
 | Method | Result |
 |---|---|
-| `.run(tx)` | `u64`, the rows inserted |
-| `.returning(tx)` | `Vec<Item>`, the stored rows in input order |
+| `.run().on(tx)` | `u64`, the rows inserted |
+| `.returning().on(tx)` | `Vec<Item>`, the stored rows in input order |
 | `.on_conflict_ignore()` | rows that would break a unique constraint are skipped (`ON CONFLICT DO NOTHING`) instead of failing the statement; they are not counted and not returned |
 
 Columns a row does not set are left to the database default, and `created_at` and
@@ -178,12 +178,12 @@ without it. A record queued with `Destroy` is not validated. `.skip_validation()
 let hook = Graph::create(Captain::new().set(Captain::name, "Hook"))
     .has_one(Captain::ship, Ship::new().set(Ship::name, "Jolly Roger"))
     .has_many(Captain::birds, Bird::new().set(Bird::name, "Polly").set(Bird::color, "green"))
-    .save(db)
+    .save().on(db)
     .await?;
 Graph::of(&hook)
     .has_one(Captain::ship, Graph::update(ship.change().set(Ship::name, "Black Pearl")))
     .has_many(Captain::birds, Destroy(polly))
-    .save(db)
+    .save().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -306,7 +306,7 @@ struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller
 let form: Form = serde_json::from_str(body).expect("params");
 Graph::of(&captain)                                     // or Graph::update(captain.change()..)
     .nested(Captain::birds, form.birds)
-    .save(db)                                          // one transaction
+    .save().on(db)                                          // one transaction
     .await?;
 BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
 BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
@@ -378,7 +378,7 @@ pub struct Pirate {
 
 `Pirate::query_constraints_list()` is `None` (a model has one
 key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
-explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first(db).await.required()`.
+explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first().on(db).await.required()`.
 Tested in `loco-orm/tests/d2_features.rs`.
 
 ## 71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`
@@ -817,8 +817,8 @@ reads them from a record.
   marked rows is to say so with `with_deleted()` or `only_deleted()`. A model with
   `default_scope = mine` and `#[soft_delete]` reads `owner = 'me' AND deleted_at IS NULL`;
   `unscoped().with_deleted()` reads everything.
-- A reload is by key: `record.reload(db)` finds the row whatever its marker.
-- The unfiltered-write guard still holds: `Post::query().delete_all(db)` is
+- A reload is by key: `record.reload().on(db)` finds the row whatever its marker.
+- The unfiltered-write guard still holds: `Post::query().delete_all().on(db)` is
   `Error::UnfilteredWrite` even though the soft term is on the query; `.all_rows()` says it is meant.
 
 **Writes.** `delete` is one `UPDATE` setting `deleted_at` and `updated_at` to the connection's
@@ -844,8 +844,8 @@ restoring them is a decision for the caller.
 **Two things a soft delete does not do.** A `has_and_belongs_to_many` join row stays (a soft delete is
 an `UPDATE`, as it would be in Rails, so `restore` hands the record its labels back; `force_destroy` removes
 them), and the bulk `Query::delete_all` is one `UPDATE` that moves no `counter_cache`, as Rails'
-`delete_all` does not: after it, `Project::counters([id]).reset(Project::issues).update(db)` recounts, or
-delete the rows one by one when the counter must follow (`record.destroy(db)` moves it).
+`delete_all` does not: after it, `Project::counters([id]).reset(Project::issues).update().on(db)` recounts, or
+delete the rows one by one when the counter must follow (`record.destroy().on(db)` moves it).
 
 **Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
 builds with `where_`: a deleted post's title can be used again, a live one's cannot.
@@ -939,7 +939,7 @@ is sealed. `tests/xj_trial.rs`, corpus app `normalizes` (D1890).
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
-compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token, db)`
+compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token).on(db)`
 replaces it.
 
 ```rust
@@ -1195,7 +1195,7 @@ graph.includes(Firm::clients_of_firm, &client); // checked in memory, no stateme
 ```
 
 Finding through a loaded owner keeps the back-reference: `human.related(Human::interests)
-.with_owner(Interest::human, &human).find(id, &db)` returns a child whose `human()` is the owner with no
+.with_owner(Interest::human, &human).find(id).on(&db)` returns a child whose `human()` is the owner with no
 read. A `through` whose source key is the join model's own `id` (`foreign_key = id, primary_key =
 category_id`) reads like any other `through`.
 
