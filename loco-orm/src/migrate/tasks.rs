@@ -1351,9 +1351,6 @@ fn normalize(path: &Path) -> PathBuf {
 /// empties the cache, so the next read sees the empty table.
 impl Cached<'_, Db> {
     /// [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn truncate(&self, table: impl AsRef<str>) -> Result<()> {
         let done = DatabaseTasks::truncate(self.inner(), table.as_ref()).await;
         self.clear();
@@ -1361,9 +1358,6 @@ impl Cached<'_, Db> {
     }
 
     /// [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn truncate_tables(&self, tables: &[impl AsRef<str>]) -> Result<()> {
         let names: Vec<&str> = tables.iter().map(AsRef::as_ref).collect();
         let done = DatabaseTasks::truncate_tables(self.inner(), &names).await;

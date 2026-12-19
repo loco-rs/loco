@@ -1005,9 +1005,6 @@ impl<M: Model> Query<M, M, ()> {
     /// most eleven rows (fewer under a smaller `limit`), annotated `/* loading for inspect */`,
     /// and writes the eleventh as `...`. Records already loaded are written by
     /// [`inspect::relation`](crate::inspect::relation) without a query.
-    ///
-    /// # Errors
-    /// A failed read.
     pub async fn inspect<E: Executor>(self, db: &E) -> Result<String> {
         let rows = self.for_inspect("loading for inspect").__in_all(db).await?;
         Ok(crate::inspect::relation_text(
@@ -1017,9 +1014,6 @@ impl<M: Model> Query<M, M, ()> {
 
     /// Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows,
     /// annotated `/* loading for pp */`, the eleventh written as `"..."`.
-    ///
-    /// # Errors
-    /// A failed read.
     pub async fn pretty_print<E: Executor>(self, db: &E) -> Result<String> {
         let rows = self.for_inspect("loading for pp").__in_all(db).await?;
         Ok(crate::inspect::relation_pretty(
@@ -4335,9 +4329,6 @@ impl<M: Model> OrNew<M> {
 
     /// Rails `valid?`: a found row passes without being checked (it was written, and its rules are
     /// not run again); an unsaved one is checked against the model's `#[validate]` rules.
-    ///
-    /// # Errors
-    /// The rules that failed.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
         match self {
             Self::Found(_) => Ok(()),
@@ -4606,9 +4597,6 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// not `update!`): every row is tried and answered with its own outcome, next to the record Rails
     /// would return: the row as stored when the write went through, the row with the new values
     /// assigned but not saved when it did not.
-    ///
-    /// # Errors
-    /// The failure of the read.
     pub async fn try_update<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
     where
         M: crate::model::Record,
@@ -4870,10 +4858,6 @@ impl crate::exec::Db {
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
     /// (it numbers from `MAX(rowid)`).
-    ///
-    /// # Errors
-    ///
-    /// When the statement fails.
     pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
     where
         M::Key: crate::expr::KeyType,

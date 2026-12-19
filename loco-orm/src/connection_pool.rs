@@ -335,9 +335,6 @@ impl PoolHandle {
     /// Rails `pool.pin_connection!(lock_thread)`: from now on every checkout and lease is this one connection, which
     /// has a transaction open (a savepoint when pinned already). `lock_thread` gives it a real lock until the last
     /// unpin.
-    ///
-    /// # Errors
-    /// The connection error.
     pub async fn pin_connection(&self, lock_thread: bool) -> Result<()> {
         self.ops().pin_connection(lock_thread).await
     }
@@ -787,17 +784,11 @@ impl LeasedConnection {
     }
 
     /// Rails `connection.commit_transaction` of the pinned connection's outermost transaction.
-    ///
-    /// # Errors
-    /// The database's error.
     pub async fn commit_transaction(&self) -> Result<()> {
         self.pool.ops().end_pinned_transaction(self.id, true).await
     }
 
     /// Rails `connection.rollback_transaction` of the pinned connection's outermost transaction.
-    ///
-    /// # Errors
-    /// The database's error.
     pub async fn rollback_transaction(&self) -> Result<()> {
         self.pool.ops().end_pinned_transaction(self.id, false).await
     }
@@ -809,9 +800,6 @@ impl LeasedConnection {
     }
 
     /// Rails `connect!`.
-    ///
-    /// # Errors
-    /// The connection error.
     pub async fn connect(&self) -> Result<()> {
         self.pool.ops().connect_leased(self.id).await
     }

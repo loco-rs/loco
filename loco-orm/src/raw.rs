@@ -1006,9 +1006,6 @@ impl RawInsert {
 
     /// [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of) chose, whatever
     /// its type, else the new row's id as an integer.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run_value<E: Primary>(self, db: &E) -> Result<Option<Cast>> {
         let chosen = self.id_bind.clone();
         let id = self.__in_run(db).await?;
@@ -1024,9 +1021,6 @@ impl RawInsert {
     }
 
     /// Run it and answer the new id.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<Option<i64>> {
         // `read_back` reads the connection's own counter: on a pool the insert and the read
         // must share one connection, so they run in a transaction (Rails' `insert` is
@@ -1292,9 +1286,6 @@ impl RawInsertValues {
     }
 
     /// Run it and answer the number of rows inserted.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         let (sql, binds) = self.statement(db.dialect());
         db.__execute(Statement::new(sql, binds)).await
@@ -1416,9 +1407,6 @@ impl RawUpdate {
     }
 
     /// Run it and answer the number of rows changed.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         db.__execute(Statement::new(self.to_sql(), Vec::new()))
             .await

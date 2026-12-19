@@ -605,9 +605,6 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
 
     /// Send the rows and return the rows the database stored, in input order. A row a
     /// conflict skipped (`ignore`, or a `filter` that rejected it) is absent.
-    ///
-    /// # Errors
-    /// Any database error.
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
     where
         E: Executor + Suits<MultiStatement>,
@@ -628,9 +625,6 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
 #[crate::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     /// Send the row and return how many rows were inserted or updated (0 or 1).
-    ///
-    /// # Errors
-    /// Any database error.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -651,9 +645,6 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
 
     /// Send the row and return it as stored, or `None` when a conflict skipped it
     /// (`ignore`, or a `filter` that rejected it).
-    ///
-    /// # Errors
-    /// Any database error.
     pub async fn returning<E>(self, db: &E) -> Result<Option<M>>
     where
         E: Executor + Suits<M::Write>,

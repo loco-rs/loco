@@ -2651,9 +2651,6 @@ impl<M: Writable> InsertMany<M> {
     ///
     /// On a pool, a run of more than one statement (rows beyond the bind limit) opens a
     /// transaction of its own and is all or nothing; inside a transaction it joins it.
-    ///
-    /// # Errors
-    /// Any database error.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<MultiStatement>,
@@ -3029,9 +3026,6 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 
     /// Whether the write passes the model's `#[validate]` rules, without writing
     /// (Rails `valid?`).
-    ///
-    /// # Errors
-    /// The rules that failed.
     pub fn validate(&self) -> Result<(), crate::error::ValidationErrors> {
         let Target::Record(record) = &self.target else {
             return Ok(());

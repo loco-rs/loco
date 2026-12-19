@@ -1225,9 +1225,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// then the records built and not saved, which a load never drops. An owner that is not saved
     /// reads nothing, and a `belongs_to` with a parent attached is already loaded: neither sends a
     /// statement.
-    ///
-    /// # Errors
-    /// The failure of the read.
     pub async fn load_target<R, E>(
         &self,
         relation: R,

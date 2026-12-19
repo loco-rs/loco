@@ -137,9 +137,6 @@ impl<M: Model> Built<M> {
 
     /// Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
     /// new record); rules that need a query (`unique`) are not run.
-    ///
-    /// # Errors
-    /// The rules that failed.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
         super::validate_new::<M>(&self.values)
     }

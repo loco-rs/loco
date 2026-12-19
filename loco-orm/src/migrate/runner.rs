@@ -505,9 +505,6 @@ impl AdvisoryLock {
     }
 
     /// Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn release(&self) -> Result<bool> {
         self.0.unlock().await
     }

@@ -238,9 +238,6 @@ impl<M: Keyed, S> Query<M, S, ()> {
     /// Rails `authenticate_by`: the record the conditions find whose every password matches.
     /// A NULL or empty password answers `None` without a query. A record that is not found
     /// still costs one digest, so the time does not tell whether it exists.
-    ///
-    /// # Errors
-    /// The read failed.
     pub async fn authenticate_by<C, I, E>(
         self,
         conditions: C,

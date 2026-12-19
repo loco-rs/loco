@@ -83,9 +83,6 @@ impl InternalMetadata {
 
     /// `CREATE TABLE IF NOT EXISTS`: `key`, `value`, `created_at`, `updated_at`. Nothing when
     /// the metadata is disabled.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn create_table<E: Primary>(&self, db: &E) -> Result<()> {
         if !self.enabled {
             return Ok(());
@@ -106,9 +103,6 @@ impl InternalMetadata {
     }
 
     /// `DROP TABLE IF EXISTS`.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn drop_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!("DROP TABLE IF EXISTS {}", quote(&self.table)))
             .__in_run(db)
@@ -117,9 +111,6 @@ impl InternalMetadata {
     }
 
     /// Whether the table is there. `false` when the metadata is disabled.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
         if !self.enabled {
             return Ok(false);
@@ -130,9 +121,6 @@ impl InternalMetadata {
 
     /// The value stored under `key` (Rails `metadata[:key]`). `None` when there is none, the
     /// table is missing, or the metadata is disabled.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn get<E: Executor>(&self, db: &E, key: &str) -> Result<Option<String>> {
         if !self.table_exists(db).await? {
             return Ok(None);
@@ -150,9 +138,6 @@ impl InternalMetadata {
 
     /// Store `value` under `key` (Rails `metadata[:key] = value`): added, changed, or left
     /// alone when it is already that value (`updated_at` stays). Nothing when disabled.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn set<E: Primary>(&self, db: &E, key: &str, value: &str) -> Result<()> {
         if !self.enabled {
             return Ok(());
@@ -192,9 +177,6 @@ impl InternalMetadata {
     }
 
     /// When `key` was last written (`updated_at`).
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn updated_at<E: Executor>(
         &self,
         db: &E,
@@ -215,9 +197,6 @@ impl InternalMetadata {
     }
 
     /// `delete_all_entries`: every key.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn delete_all_entries<E: Primary>(&self, db: &E) -> Result<()> {
         if !self.table_exists(db).await? {
             return Ok(());

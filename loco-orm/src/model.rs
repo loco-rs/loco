@@ -2493,9 +2493,6 @@ pub trait Record: Keyed {
     /// Whether the stored record passes every `#[validate]` rule and model-level validator
     /// (Rails `valid?` on a loaded record: all columns, not only the changed ones). Rules that
     /// query (`unique`) are not run.
-    ///
-    /// # Errors
-    /// The rules that failed.
     fn valid(&self) -> std::result::Result<(), crate::error::ValidationErrors>
     where
         Self: Writable,
@@ -2506,9 +2503,6 @@ pub trait Record: Keyed {
     /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
     /// `validates_size_of` over the loaded or built children): the record's own failures, then the
     /// children's filed under their relation.
-    ///
-    /// # Errors
-    /// Everything that failed.
     fn valid_with(
         &self,
         children: impl crate::validate::ChildCheck,
@@ -2527,9 +2521,6 @@ pub trait Record: Keyed {
 
     /// [`valid_in`](Self::valid_in) and the owner's children checked in the same context (Rails
     /// `valid?(:name)` with `validates_associated .., on: :name`, D249).
-    ///
-    /// # Errors
-    /// Everything that failed.
     fn valid_in_with(
         &self,
         context: impl crate::validate::ValidationContext,
@@ -2555,9 +2546,6 @@ pub trait Record: Keyed {
 
     /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
     /// `on` and the rules of that context.
-    ///
-    /// # Errors
-    /// The rules that failed.
     fn valid_in(
         &self,
         context: impl crate::validate::ValidationContext,
