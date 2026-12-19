@@ -50,6 +50,21 @@ pub struct ColumnInfo {
 
 pub use crate::types::EncryptedColumn;
 
+/// Where the column `name` is in `columns`: one source for every model, not a closure per model.
+#[inline]
+pub(crate) fn column_index(columns: &[ColumnInfo], name: &str) -> Option<usize> {
+    columns.iter().position(|c| c.name == name)
+}
+
+/// The column `name` of `columns` (see [`column_index`]).
+#[inline]
+pub(crate) fn column_info(
+    columns: &'static [ColumnInfo],
+    name: &str,
+) -> Option<&'static ColumnInfo> {
+    columns.iter().find(|c| c.name == name)
+}
+
 /// A struct that maps to one table.
 #[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -796,10 +811,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn becomes<T: Model>(&self) -> Result<T> {
         let binds = self.__binds();
         T::__from_named(&|name| {
-            Self::COLUMNS
-                .iter()
-                .position(|c| c.name == name)
-                .and_then(|at| binds.get(at).cloned())
+            crate::model::column_index(Self::COLUMNS, name).and_then(|at| binds.get(at).cloned())
         })
     }
 
@@ -814,10 +826,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             {
                 return Some(value.clone());
             }
-            Self::COLUMNS
-                .iter()
-                .position(|c| c.name == name)
-                .and_then(|at| binds.get(at).cloned())
+            crate::model::column_index(Self::COLUMNS, name).and_then(|at| binds.get(at).cloned())
         })
     }
 
@@ -1536,9 +1545,7 @@ impl<'a, M: Model> Draft<'a, M> {
             DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 None => false,
                 Some((_, Node::Bind(bind))) => {
-                    let stored = M::COLUMNS
-                        .iter()
-                        .position(|c| c.name == name)
+                    let stored = crate::model::column_index(M::COLUMNS, name)
                         .and_then(|at| self.record.and_then(|r| r.__bind_at(at)));
                     !stored
                         .as_ref()
@@ -1554,7 +1561,7 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
-        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+        let Some(at) = crate::model::column_index(M::COLUMNS, name) else {
             // A `#[transient]` attribute has no column and no stored value: only what the write
             // sets (D2102).
             return self.bind_of(name).cloned();
@@ -3216,7 +3223,7 @@ pub trait SoftDelete: Record {
 #[doc(hidden)]
 #[must_use]
 pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
-    let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+    let at = crate::model::column_index(M::COLUMNS, name)?;
     row.__bind_at(at)
 }
 

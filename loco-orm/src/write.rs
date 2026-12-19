@@ -112,9 +112,7 @@ pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
 /// column gets the instant, a `NaiveDateTime` column its UTC wall clock, a `Date` column
 /// (Rails' `updated_on` on a date column) its UTC date.
 pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
-    M::COLUMNS
-        .iter()
-        .find(|c| c.name == column)
+    crate::model::column_info(M::COLUMNS, column)
         .map_or_else(|| now.to_bind(), |c| stamp_of(c.logical, now))
 }
 
@@ -178,9 +176,7 @@ fn updated_in_memory<M: Model>(
     binds
         .iter()
         .all(|(name, bind)| {
-            M::COLUMNS
-                .iter()
-                .position(|c| c.name == *name)
+            crate::model::column_index(M::COLUMNS, name)
                 .and_then(|at| row.__bind_at(at))
                 .is_some_and(|held| same_value::<M>(name, &held, bind))
         })
@@ -218,7 +214,7 @@ fn canonicalised_by_the_server(bind: &Bind) -> bool {
 /// The value of the `#[lock_version]` column in a record, as a bind.
 fn lock_value<M: Model>(record: &M) -> Option<(&'static str, Bind)> {
     let column = M::LOCK_VERSION?;
-    let at = M::COLUMNS.iter().position(|c| c.name == column)?;
+    let at = crate::model::column_index(M::COLUMNS, column)?;
     record.__bind_at(at).map(|bind| (column, bind))
 }
 
@@ -560,7 +556,7 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
             },
             Node::IsNull(inner) => match *inner {
                 Node::Column { table, column } if table == M::TABLE => {
-                    match M::COLUMNS.iter().find(|c| c.name == column) {
+                    match crate::model::column_info(M::COLUMNS, column) {
                         Some(info) => (column, Bind::Null(info.logical)),
                         None => continue,
                     }
@@ -569,7 +565,7 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
             },
             _ => continue,
         };
-        let Some(info) = M::COLUMNS.iter().find(|c| c.name == column) else {
+        let Some(info) = crate::model::column_info(M::COLUMNS, column) else {
             continue;
         };
         out.retain(|(name, _)| *name != info.name);
@@ -600,7 +596,7 @@ pub(crate) fn in_lists<M: Model>(filter: Node) -> Vec<(&'static str, Vec<Bind>)>
                 if table != M::TABLE {
                     continue;
                 }
-                let Some(info) = M::COLUMNS.iter().find(|c| c.name == column) else {
+                let Some(info) = crate::model::column_info(M::COLUMNS, column) else {
                     continue;
                 };
                 let binds: Vec<Bind> = list
@@ -1032,7 +1028,7 @@ pub async fn unique_taken<M: Model, E: Executor>(
     // supported, as clear text. Rails' `ExtendedDeterministicUniquenessValidator` runs the check once for
     // the value and once per previous type, filing a `taken` for each query that finds a row, so the
     // forms are queried one by one and the matches counted (D1863).
-    let forms = match (&value, M::COLUMNS.iter().find(|c| c.name == spec.column)) {
+    let forms = match (&value, crate::model::column_info(M::COLUMNS, spec.column)) {
         (Bind::Text(stored), Some(info)) if !spec.case_insensitive => info
             .encryption
             .filter(|e| e.deterministic)
@@ -1734,7 +1730,7 @@ where
             stamps = extra;
         }
     }
-    let info = P::COLUMNS.iter().find(|c| c.name == column);
+    let info = crate::model::column_info(P::COLUMNS, column);
     let wide = info.is_some_and(|c| c.logical == LogicalType::BigInt);
     let amount = if wide {
         Bind::I64(delta.abs())
@@ -2444,7 +2440,7 @@ pub(crate) fn stored_row_hinted<M: Model>(
             .filter(|(name, _)| *name != TAKEN)
             .collect();
         for managed in stamps.iter().chain(updated).copied() {
-            if !M::COLUMNS.iter().any(|c| c.name == managed)
+            if crate::model::column_index(M::COLUMNS, managed).is_none()
                 && !front.iter().any(|(name, _)| *name == managed)
             {
                 front.push((managed, stamp_bind::<M>(managed, now)));
@@ -2527,7 +2523,7 @@ pub trait ChangeRow<M: Model> {
 pub(crate) fn pinned<M: Model>(given: &[(&'static str, Bind)]) -> Option<Node> {
     given
         .iter()
-        .filter(|(name, _)| M::COLUMNS.iter().any(|c| c.name == *name))
+        .filter(|(name, _)| crate::model::column_index(M::COLUMNS, name).is_some())
         .map(|(column, bind)| {
             let col = Node::Column {
                 table: M::TABLE,
@@ -3192,10 +3188,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(record);
         }
         sets.sort_by_key(|(name, _)| {
-            M::COLUMNS
-                .iter()
-                .position(|c| c.name == *name)
-                .unwrap_or(usize::MAX)
+            crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
         let ast = UpdateAst {
             table: M::TABLE,
@@ -3635,7 +3628,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .into_iter()
             .filter(|(name, node)| match node {
                 Node::Bind(bind) => {
-                    let at = M::COLUMNS.iter().position(|c| c.name == *name);
+                    let at = crate::model::column_index(M::COLUMNS, name);
                     match at.and_then(held) {
                         Some(existing) => {
                             !same_value::<M>(name, &existing, bind)
@@ -3668,10 +3661,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     let stamp = stamp_bind::<M>(updated_at, db.now());
                     // Rails assigns `updated_at` like any attribute: the same reading as the stored
                     // one (a frozen clock) is not a change, so it is not in the `SET`.
-                    let held = M::COLUMNS
-                        .iter()
-                        .position(|c| c.name == updated_at)
-                        .and_then(held);
+                    let held = crate::model::column_index(M::COLUMNS, updated_at).and_then(held);
                     if held.is_some_and(|held| same_value::<M>(updated_at, &held, &stamp)) {
                         continue;
                     }
@@ -3682,10 +3672,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         // Rails writes the changed columns in the table's attribute order, not in the order they were assigned
         // (`_update_record` over `attribute_names_for_partial_updates`).
         sets.sort_by_key(|(name, _)| {
-            M::COLUMNS
-                .iter()
-                .position(|c| c.name == *name)
-                .unwrap_or(usize::MAX)
+            crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
         // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
         let mut bump = None;
@@ -3825,7 +3812,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             if changes.iter().any(|c| c.column().name() == *name) {
                 continue;
             }
-            if let Some(at) = M::COLUMNS.iter().position(|c| c.name == *name) {
+            if let Some(at) = crate::model::column_index(M::COLUMNS, name) {
                 changes.push(dirty::AttributeChange::new(
                     name,
                     was.clone(),
@@ -3842,10 +3829,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 /// the deserialized values, so `name_previously_changed?` stays false for an unchanged name).
 pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     if let (Some(open), Bind::Text(x), Bind::Text(y)) = (
-        M::COLUMNS
-            .iter()
-            .find(|c| c.name == name)
-            .and_then(|c| c.encryption),
+        crate::model::column_info(M::COLUMNS, name).and_then(|c| c.encryption),
         a,
         b,
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
@@ -3853,10 +3837,7 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
         return x == y;
     }
     // An `Attr<T>` column: the type decides what a change is (`changed?`).
-    if let Some(changed) = M::COLUMNS
-        .iter()
-        .find(|c| c.name == name)
-        .and_then(|c| c.changed)
+    if let Some(changed) = crate::model::column_info(M::COLUMNS, name).and_then(|c| c.changed)
         && !matches!(a, Bind::Null(_))
         && !matches!(b, Bind::Null(_))
     {
@@ -4804,7 +4785,7 @@ fn already_marked<M: Model>(record: &M) -> bool {
     let Some(marker) = M::SOFT_DELETE else {
         return false;
     };
-    let Some(at) = M::COLUMNS.iter().position(|c| c.name == marker) else {
+    let Some(at) = crate::model::column_index(M::COLUMNS, marker) else {
         return false;
     };
     record
@@ -4911,10 +4892,8 @@ where
             M::NAME
         )));
     };
-    let logical = M::COLUMNS
-        .iter()
-        .find(|c| c.name == marker)
-        .map_or(LogicalType::Timestamp, |c| c.logical);
+    let logical =
+        crate::model::column_info(M::COLUMNS, marker).map_or(LogicalType::Timestamp, |c| c.logical);
     let mut changes = Changes::<M, OneRow>::for_record(record);
     changes.skip_validation = true;
     changes.sets.push((marker, Node::Bind(Bind::Null(logical))));

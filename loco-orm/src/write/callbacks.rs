@@ -61,7 +61,7 @@ impl<'a, M: Model> SavedChanges<'a, M> {
     }
 
     fn at(column: &str) -> Option<usize> {
-        M::COLUMNS.iter().position(|c| c.name == column)
+        crate::model::column_index(M::COLUMNS, column)
     }
 
     fn was(&self, at: usize) -> Option<crate::types::Bind> {
