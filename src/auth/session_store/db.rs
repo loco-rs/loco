@@ -1,12 +1,23 @@
 //! The `database` store: `loco_sessions` and `loco_remember_tokens`, created
 //! idempotently on first use (the way the Postgres and `SQLite` queues create
 //! theirs), on Postgres and `SQLite`.
+//!
+//! Every statement runs on a connection of the store's own (a fresh pooled
+//! connection, or a transaction `Db::begin` opens on one), never in the app's
+//! transaction block: a sign-in or sign-out is not undone when the request's
+//! block rolls back. Where a second connection cannot work inside such a
+//! block (a one-connection pool, or a write to `SQLite`) the call fails at
+//! once; see `crate::db::own`.
 
 use async_trait::async_trait;
-use loco_orm::{raw, Db, Dialect, Executor, Primary};
+use loco_orm::{raw, Connection, Db, Dialect, Executor, Primary, Transaction};
 
 use super::{Backend, Op, Record, Remember};
+use crate::db::own::{self, Access};
 use crate::Result;
+
+/// How the store names itself in errors.
+const WHO: &str = "the database session store";
 
 /// Rows deleted per purge.
 const PURGE_BATCH: u32 = 500;
@@ -68,6 +79,7 @@ impl Database {
         // One transaction, and on Postgres one at a time: two processes
         // booting together would otherwise race on `CREATE TABLE IF NOT
         // EXISTS` (it is not atomic there) and one would fail.
+        own::check(&db, WHO, Access::Write)?;
         let txn = db.begin().await?;
         if txn.dialect() == Dialect::Postgres {
             exec(
@@ -93,6 +105,17 @@ impl Database {
         }
         txn.commit().await?;
         Ok(Self { db })
+    }
+
+    /// A connection of the store's own for one call.
+    async fn conn(&self, access: Access) -> Result<Connection> {
+        Ok(own::connection(&self.db, WHO, access).await?)
+    }
+
+    /// A transaction on a connection of the store's own.
+    async fn begin(&self) -> Result<Transaction<'_>> {
+        own::check(&self.db, WHO, Access::Write)?;
+        Ok(self.db.begin().await?)
     }
 
     async fn run<E: Primary>(&self, conn: &E, op: &Op) -> Result<()> {
@@ -172,7 +195,7 @@ impl Backend for Database {
         .portable()
         .bind(sid)
         .first()
-        .on(&self.db)
+        .on(&self.conn(Access::Read).await?)
         .await?;
         let Some((user, data, expires_at)) = row else {
             return Ok(None);
@@ -186,7 +209,7 @@ impl Backend for Database {
 
     async fn insert(&self, sid: &str, record: &Record) -> Result<()> {
         self.run(
-            &self.db,
+            &self.conn(Access::Write).await?,
             &Op::Insert {
                 id: sid.to_string(),
                 record: record.clone(),
@@ -199,7 +222,7 @@ impl Backend for Database {
         // One statement: the row exists only if the series still did when it
         // ran, so a revoke cannot slip in between a check and the insert.
         Ok(exec(
-            &self.db,
+            &self.conn(Access::Write).await?,
             "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) SELECT ?, ?, ?, ? \
              WHERE EXISTS (SELECT 1 FROM loco_remember_tokens WHERE series = ?)",
             vec![
@@ -216,7 +239,7 @@ impl Backend for Database {
 
     async fn update(&self, sid: &str, record: &Record) -> Result<bool> {
         Ok(exec(
-            &self.db,
+            &self.conn(Access::Write).await?,
             "UPDATE loco_sessions SET user_key = ?, data = ?, expires_at = ? WHERE id_hash = ?",
             vec![
                 record.user.clone().into(),
@@ -231,7 +254,7 @@ impl Backend for Database {
 
     async fn delete(&self, sid: &str) -> Result<()> {
         self.run(
-            &self.db,
+            &self.conn(Access::Write).await?,
             &Op::Delete {
                 id: sid.to_string(),
             },
@@ -240,7 +263,7 @@ impl Backend for Database {
     }
 
     async fn revoke_user(&self, user: &str) -> Result<u64> {
-        let txn = self.db.begin().await?;
+        let txn = self.begin().await?;
         let sessions = exec(
             &txn,
             "DELETE FROM loco_sessions WHERE user_key = ?",
@@ -265,7 +288,7 @@ impl Backend for Database {
         .portable()
         .bind(series)
         .first()
-        .on(&self.db)
+        .on(&self.conn(Access::Read).await?)
         .await?;
         let Some((user, generation, rotated_at, expires_at)) = row else {
             return Ok(None);
@@ -280,7 +303,7 @@ impl Backend for Database {
 
     async fn remember_insert(&self, series: &str, remember: &Remember) -> Result<()> {
         self.run(
-            &self.db,
+            &self.conn(Access::Write).await?,
             &Op::RememberInsert {
                 series: series.to_string(),
                 remember: remember.clone(),
@@ -296,7 +319,7 @@ impl Backend for Database {
         r: &Remember,
     ) -> Result<bool> {
         Ok(exec(
-            &self.db,
+            &self.conn(Access::Write).await?,
             "UPDATE loco_remember_tokens SET generation = ?, rotated_at = ?, expires_at = ? \
              WHERE series = ? AND generation = ?",
             vec![
@@ -313,7 +336,7 @@ impl Backend for Database {
 
     async fn remember_delete(&self, series: &str) -> Result<()> {
         self.run(
-            &self.db,
+            &self.conn(Access::Write).await?,
             &Op::RememberDelete {
                 series: series.to_string(),
             },
@@ -322,13 +345,14 @@ impl Backend for Database {
     }
 
     async fn purge_expired(&self, now: i64) -> Result<u64> {
+        let conn = self.conn(Access::Write).await?;
         let mut deleted = 0;
         for (table, key) in [
             ("loco_sessions", "id_hash"),
             ("loco_remember_tokens", "series"),
         ] {
             deleted += exec(
-                &self.db,
+                &conn,
                 &format!(
                     "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
                      expires_at < ? LIMIT {PURGE_BATCH})"
@@ -343,7 +367,7 @@ impl Backend for Database {
     /// All or nothing: a sign-out never leaves the remember series alive
     /// while the session is gone, or the other way round.
     async fn apply(&self, ops: &[Op]) -> Result<()> {
-        let txn = self.db.begin().await?;
+        let txn = self.begin().await?;
         for op in ops {
             self.run(&txn, op).await?;
         }

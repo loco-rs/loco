@@ -8,18 +8,26 @@
 //! first use (`CREATE TABLE IF NOT EXISTS`, like the SQL job queues do). A row
 //! past its `expires_at` counts as missing, and every `sweep_every` writes the
 //! driver deletes a batch of expired rows.
+//!
+//! Every operation runs on a connection of its own, in autocommit: a cache
+//! write never commits or rolls back with the app's transaction block, and a
+//! failed cache statement never aborts it. Inside a block on the same database
+//! that takes a second connection; where one cannot work (a one-connection
+//! pool, or a write to `SQLite`, whose write lock the block holds) the call
+//! fails at once and says so.
 use std::{
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::Duration,
 };
 
 use async_trait::async_trait;
-use loco_orm::{raw, Db, Dialect};
+use loco_orm::{raw, Connection, Db, Dialect};
 
 use super::CacheDriver;
 use crate::cache::{CacheError, CacheResult};
 use crate::clock::Clock;
 use crate::config::DatabaseCacheConfig;
+use crate::db::own::{self, Access};
 
 /// Name of the table holding the cache entries.
 pub const TABLE: &str = "loco_cache";
@@ -109,23 +117,40 @@ impl Database {
         self.db.dialect() == Dialect::Postgres
     }
 
+    /// A connection of the cache's own for one operation, with the table
+    /// in place. Until the table is known to exist, every operation counts
+    /// as a write: it may have to create it.
+    async fn connection(&self, access: Access) -> CacheResult<Connection> {
+        let access = if self.ready.load(Ordering::Acquire) {
+            access
+        } else {
+            Access::Write
+        };
+        let conn = own::connection(&self.db, "the database cache", access).await?;
+        self.ensure_table(&conn).await?;
+        Ok(conn)
+    }
+
     /// Runs SQL written with `?` placeholders (numbered for Postgres).
-    async fn exec(&self, sql: &str, args: Vec<Arg>) -> CacheResult<u64> {
-        self.ensure_table().await?;
+    async fn exec(&self, conn: &Connection, sql: &str, args: Vec<Arg>) -> CacheResult<u64> {
         let stmt = args
             .into_iter()
             .fold(raw::execute(sql).portable(), |stmt, arg| arg.exec(stmt));
-        Ok(stmt.run().on(&self.db).await?)
+        Ok(stmt.run().on(conn).await?)
     }
 
     /// Fetches the `value` column of the first row, if any.
-    async fn fetch_value(&self, sql: &str, args: Vec<Arg>) -> loco_orm::Result<Option<Vec<u8>>> {
+    async fn fetch_value(
+        conn: &Connection,
+        sql: &str,
+        args: Vec<Arg>,
+    ) -> loco_orm::Result<Option<Vec<u8>>> {
         let stmt = args
             .into_iter()
             .fold(raw::query::<(Vec<u8>,)>(sql).portable(), |stmt, arg| {
                 arg.query(stmt)
             });
-        Ok(stmt.first().on(&self.db).await?.map(|(value,)| value))
+        Ok(stmt.first().on(conn).await?.map(|(value,)| value))
     }
 
     /// Creates the table if it is not there. Runs once per driver and again
@@ -135,7 +160,11 @@ impl Database {
     /// It happens on first use rather than at boot so that a
     /// `dangerously_recreate` reset, which drops every table after the
     /// context is built, cannot leave the cache without its table.
-    async fn ensure_table(&self) -> CacheResult<()> {
+    ///
+    /// `conn` is the cache's own connection in autocommit, never the app's
+    /// transaction, so once both statements return the table is committed
+    /// and `ready` cannot outlive it.
+    async fn ensure_table(&self, conn: &Connection) -> CacheResult<()> {
         if self.ready.load(Ordering::Acquire) {
             return Ok(());
         }
@@ -145,20 +174,22 @@ impl Database {
              value {blob} NOT NULL, expires_at BIGINT, created_at BIGINT NOT NULL)"
         ))
         .run()
-        .on(&self.db)
+        .on(conn)
         .await?;
         raw::execute(&format!(
             "CREATE INDEX IF NOT EXISTS idx_{TABLE}_expires_at ON {TABLE} (expires_at)"
         ))
         .run()
-        .on(&self.db)
+        .on(conn)
         .await?;
         self.ready.store(true, Ordering::Release);
         Ok(())
     }
 
     async fn put(&self, key: &str, value: &str, expires_at: Option<i64>) -> CacheResult<()> {
+        let conn = self.connection(Access::Write).await?;
         self.exec(
+            &conn,
             &format!(
                 "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) VALUES (?, ?, ?, ?) \
                  ON CONFLICT (\"key\") DO UPDATE SET value = excluded.value, \
@@ -172,20 +203,20 @@ impl Database {
             ],
         )
         .await?;
-        self.sweep_if_due().await;
+        self.sweep_if_due(&conn).await;
         Ok(())
     }
     /// Sweeps when this write makes it due. The write that triggered it has
     /// already been committed, so a failed sweep is logged, never returned:
     /// reporting an error for a write that took effect would invite a retry
     /// (a double increment, a lock that is already held).
-    async fn sweep_if_due(&self) {
+    async fn sweep_if_due(&self, conn: &Connection) {
         if self.sweep_every == 0 {
             return;
         }
         let writes = self.writes.fetch_add(1, Ordering::Relaxed) + 1;
         if writes.is_multiple_of(self.sweep_every)
-            && let Err(err) = self.sweep().await
+            && let Err(err) = self.sweep_on(conn).await
         {
             tracing::warn!(error = %err, "cache sweep of expired rows failed");
         }
@@ -197,8 +228,14 @@ impl Database {
     ///
     /// Returns a [`CacheError`] when the database fails.
     pub async fn sweep(&self) -> CacheResult<u64> {
+        let conn = self.connection(Access::Write).await?;
+        self.sweep_on(&conn).await
+    }
+
+    async fn sweep_on(&self, conn: &Connection) -> CacheResult<u64> {
         let limit = i64::try_from(self.sweep_batch).unwrap_or(i64::MAX);
         self.exec(
+            conn,
             &format!(
                 "DELETE FROM {TABLE} WHERE \"key\" IN (SELECT \"key\" FROM {TABLE} \
                  WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?)"
@@ -212,8 +249,10 @@ impl Database {
 #[async_trait]
 impl CacheDriver for Database {
     async fn ping(&self) -> CacheResult<()> {
-        self.ensure_table().await?;
-        self.db.ping().await?;
+        // On the connection already held: `Db::ping` would take a second
+        // one, which a one-connection pool does not have.
+        let conn = self.connection(Access::Read).await?;
+        raw::query::<(i64,)>("SELECT 1").one().on(&conn).await?;
         Ok(())
     }
 
@@ -222,16 +261,16 @@ impl CacheDriver for Database {
     }
 
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        self.ensure_table().await?;
-        let value = self
-            .fetch_value(
-                &format!(
-                    "SELECT value FROM {TABLE} WHERE \"key\" = ? \
+        let conn = self.connection(Access::Read).await?;
+        let value = Self::fetch_value(
+            &conn,
+            &format!(
+                "SELECT value FROM {TABLE} WHERE \"key\" = ? \
                      AND (expires_at IS NULL OR expires_at > ?)"
-                ),
-                vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
-            )
-            .await?;
+            ),
+            vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
+        )
+        .await?;
         value
             .map(|value| {
                 String::from_utf8(value).map_err(|e| CacheError::Deserialization(e.to_string()))
@@ -255,7 +294,9 @@ impl CacheDriver for Database {
     }
 
     async fn remove(&self, key: &str) -> CacheResult<()> {
+        let conn = self.connection(Access::Write).await?;
         self.exec(
+            &conn,
             &format!("DELETE FROM {TABLE} WHERE \"key\" = ?"),
             vec![Arg::Text(key.to_string())],
         )
@@ -264,7 +305,9 @@ impl CacheDriver for Database {
     }
 
     async fn clear(&self) -> CacheResult<()> {
-        self.exec(&format!("DELETE FROM {TABLE}"), vec![]).await?;
+        let conn = self.connection(Access::Write).await?;
+        self.exec(&conn, &format!("DELETE FROM {TABLE}"), vec![])
+            .await?;
         Ok(())
     }
 
@@ -289,7 +332,7 @@ impl CacheDriver for Database {
         delta: i64,
         ttl_on_create: Option<Duration>,
     ) -> CacheResult<i64> {
-        self.ensure_table().await?;
+        let conn = self.connection(Access::Write).await?;
         let now = self.now_ms();
         let expires_at = ttl_on_create.map(|ttl| now.saturating_add(millis(ttl)));
         let expired = format!(
@@ -325,10 +368,10 @@ impl CacheDriver for Database {
                 ),
             )
         };
-        let row = self
-            .fetch_value(
-                &format!(
-                    "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+        let row = Self::fetch_value(
+            &conn,
+            &format!(
+                "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                  VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
                  value = CASE WHEN {expired} THEN excluded.value ELSE {sum} END, \
                  expires_at = CASE WHEN {expired} THEN excluded.expires_at \
@@ -336,33 +379,33 @@ impl CacheDriver for Database {
                  created_at = CASE WHEN {expired} THEN excluded.created_at \
                  ELSE {TABLE}.created_at END \
                  WHERE {expired} OR {is_integer} RETURNING value"
-                ),
-                values,
-            )
-            .await
-            .map_err(|err| {
-                // Postgres: `bigint out of range` (22003), a value past 19 digits
-                // (22P02), or a value that is not UTF-8 text (22021).
-                let message = err.to_string();
-                let code = match &err {
-                    loco_orm::Error::Database(e) => e.code.as_deref(),
-                    _ => None,
-                };
-                if matches!(err, loco_orm::Error::ValueOutOfRange { .. })
-                    || matches!(code, Some("22021" | "22003" | "22P02"))
-                    || message.contains("out of range")
-                    || message.contains("invalid input syntax")
-                {
-                    CacheError::NotAnInteger(key.to_string())
-                } else {
-                    CacheError::Database(err)
-                }
-            })?;
+            ),
+            values,
+        )
+        .await
+        .map_err(|err| {
+            // Postgres: `bigint out of range` (22003), a value past 19 digits
+            // (22P02), or a value that is not UTF-8 text (22021).
+            let message = err.to_string();
+            let code = match &err {
+                loco_orm::Error::Database(e) => e.code.as_deref(),
+                _ => None,
+            };
+            if matches!(err, loco_orm::Error::ValueOutOfRange { .. })
+                || matches!(code, Some("22021" | "22003" | "22P02"))
+                || message.contains("out of range")
+                || message.contains("invalid input syntax")
+            {
+                CacheError::NotAnInteger(key.to_string())
+            } else {
+                CacheError::Database(err)
+            }
+        })?;
         let value = row
             .and_then(|value| String::from_utf8(value).ok())
             .and_then(|text| text.parse::<i64>().ok())
             .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
-        self.sweep_if_due().await;
+        self.sweep_if_due(&conn).await;
         Ok(value)
     }
 
@@ -374,9 +417,11 @@ impl CacheDriver for Database {
     /// the single writer (`SQLite`) make this exclusive across every process
     /// that shares the database.
     async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let conn = self.connection(Access::Write).await?;
         let now = self.now_ms();
         let acquired = self
             .exec(
+                &conn,
                 &format!(
                     "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                      VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
@@ -394,16 +439,18 @@ impl CacheDriver for Database {
             )
             .await?
             == 1;
-        self.sweep_if_due().await;
+        self.sweep_if_due(&conn).await;
         Ok(acquired)
     }
 
     /// Compare-and-expire in one `UPDATE`: the row changes only while it
     /// still holds this token and has not expired.
     async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let conn = self.connection(Access::Write).await?;
         let now = self.now_ms();
         Ok(self
             .exec(
+                &conn,
                 &format!(
                     "UPDATE {TABLE} SET expires_at = ? \
                      WHERE \"key\" = ? AND value = ? AND expires_at > ?"
@@ -423,8 +470,10 @@ impl CacheDriver for Database {
     /// holds this token and has not expired, so a late release can never
     /// remove the lock of whoever took over.
     async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
+        let conn = self.connection(Access::Write).await?;
         Ok(self
             .exec(
+                &conn,
                 &format!("DELETE FROM {TABLE} WHERE \"key\" = ? AND value = ? AND expires_at > ?"),
                 vec![
                     Arg::Text(key.to_string()),
@@ -609,6 +658,184 @@ mod tests {
         let cache = Database::new(db.clone(), 100, 1000).with_clock(clock.clone());
         behaves_like_a_cache(&cache, &clock).await;
         sweeps_expired_rows(db).await;
+    }
+
+    /// A sqlite database file with a pool of `max` connections.
+    async fn sqlite_pool(name: &str, max: u32) -> (Db, tree_fs::Tree) {
+        let (mut config, tree) = get_sqlite_test_config(name);
+        config.max_connections = max;
+        (connect(&config).await, tree)
+    }
+
+    /// A Postgres database with a pool of `max` connections.
+    async fn postgres_pool(max: u32) -> (Db, crate::tests_cfg::postgres::TestPostgres) {
+        let (url, guard) = setup_postgres_database().await;
+        let mut config = crate::tests_cfg::config::get_database_config();
+        config.uri = url;
+        config.max_connections = max;
+        (connect(&config).await, guard)
+    }
+
+    /// The app's own table, written inside the blocks below.
+    async fn app_table(db: &Db) {
+        raw::execute("CREATE TABLE IF NOT EXISTS app_rows (id BIGINT NOT NULL)")
+            .run()
+            .on(db)
+            .await
+            .unwrap();
+    }
+
+    async fn app_rows(db: &Db) -> i64 {
+        raw::query::<(i64,)>("SELECT COUNT(*) FROM app_rows")
+            .one()
+            .on(db)
+            .await
+            .unwrap()
+            .0
+    }
+
+    /// The error a call fails fast with where a second connection cannot work.
+    fn refused(err: &CacheError) -> bool {
+        err.to_string()
+            .contains("cannot run inside a transaction block on the same database")
+    }
+
+    /// `block` runs inside a transaction that writes an app row and then
+    /// rolls back; returns what `block` returned and how long it took.
+    async fn in_rolled_back_block<T: Send>(
+        db: &Db,
+        block: impl AsyncFnOnce() -> T + Send,
+    ) -> (T, Duration) {
+        let mut out = None;
+        let result: Result<(), CacheError> = db
+            .transaction(async |_tx| {
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                let started = std::time::Instant::now();
+                let value = block().await;
+                out = Some((value, started.elapsed()));
+                Err(CacheError::Any("the app's block fails".into()))
+            })
+            .await;
+        assert!(result.is_err());
+        assert_eq!(app_rows(db).await, 0, "the app's block rolled back");
+        out.unwrap()
+    }
+
+    /// A pool that can hand out a second connection: cache writes inside the
+    /// app's block run on it and stay when the block rolls back, the table
+    /// the first of them created stays too, and later calls keep working.
+    async fn writes_in_a_rolled_back_block_persist(db: Db) {
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1, 10);
+        let (inserted, _) = in_rolled_back_block(&db, async || cache.insert("a", "1").await).await;
+        inserted.unwrap();
+        assert!(cache.ready.load(Ordering::Acquire));
+        assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("1"));
+        cache.insert("b", "2").await.unwrap();
+        assert_eq!(cache.get("b").await.unwrap().as_deref(), Some("2"));
+        // A restart (a fresh driver) finds the table the block did not take with it.
+        let fresh = Database::new(db.clone(), 1, 10);
+        assert_eq!(fresh.get("a").await.unwrap().as_deref(), Some("1"));
+
+        // Counters and locks are not undone by a failed request either.
+        let (n, _) =
+            in_rolled_back_block(&db, async || cache.increment("hits", 1, None).await).await;
+        assert_eq!(n.unwrap(), 1);
+        assert_eq!(cache.increment("hits", 1, None).await.unwrap(), 2);
+        let ttl = Duration::from_secs(60);
+        let (taken, _) =
+            in_rolled_back_block(&db, async || cache.try_lock("job", "t1", ttl).await).await;
+        assert!(taken.unwrap());
+        assert!(!cache.try_lock("job", "t2", ttl).await.unwrap());
+    }
+
+    /// Where a second connection cannot work, a cache call inside the app's
+    /// block fails at once (not after `acquire_timeout` or `busy_timeout`),
+    /// leaves the block alone, and the cache works once the block is over.
+    async fn refused_in_a_block_then_works(db: Db, access: Access) {
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1, 10);
+        if access == Access::Read {
+            cache.insert("a", "1").await.unwrap();
+        }
+        let (got, elapsed) = in_rolled_back_block(&db, async || match access {
+            Access::Read => cache.get("a").await.map(|_| ()),
+            Access::Write => cache.insert("a", "1").await,
+        })
+        .await;
+        let err = got.unwrap_err();
+        assert!(refused(&err), "{err}");
+        assert!(
+            elapsed < Duration::from_millis(250),
+            "failed fast: {elapsed:?}"
+        );
+        cache.insert("a", "2").await.unwrap();
+        assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("2"));
+    }
+
+    // The case that used to break the cache for good: the first insert ran
+    // inside the app's block and joined it, the block rolled the CREATE TABLE
+    // back, and every later call failed with "no such table".
+    #[tokio::test]
+    async fn sqlite_first_use_inside_a_rolled_back_block_keeps_the_cache_working() {
+        let (db, _tree) = sqlite_pool("first_use", 1).await;
+        refused_in_a_block_then_works(db, Access::Write).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_writes_inside_a_block_are_refused_on_any_pool() {
+        let (db, _tree) = sqlite_pool("writes", 5).await;
+        refused_in_a_block_then_works(db, Access::Write).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_reads_inside_a_block_need_a_second_connection() {
+        let (db, _tree) = sqlite_pool("reads_one", 1).await;
+        refused_in_a_block_then_works(db, Access::Read).await;
+
+        let (db, _tree) = sqlite_pool("reads_five", 5).await;
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1, 10);
+        cache.insert("a", "1").await.unwrap();
+        let (got, _) = in_rolled_back_block(&db, async || cache.get("a").await).await;
+        assert_eq!(got.unwrap().as_deref(), Some("1"));
+    }
+
+    #[tokio::test]
+    async fn postgres_writes_inside_a_rolled_back_block_persist() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_in_a_rolled_back_block_persist(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_one_connection_pool_refuses_inside_a_block() {
+        let (db, _guard) = postgres_pool(1).await;
+        refused_in_a_block_then_works(db.clone(), Access::Write).await;
+        refused_in_a_block_then_works(db, Access::Read).await;
+    }
+
+    // On Postgres a failed statement aborts the transaction it runs in. The
+    // cache's runs in none of the app's, so the app's block carries on.
+    #[tokio::test]
+    async fn postgres_failed_cache_statement_does_not_abort_the_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1, 10);
+        cache.insert("big", &i64::MAX.to_string()).await.unwrap();
+        let result: Result<(), CacheError> = db
+            .transaction(async |_tx| {
+                let err = cache.increment("big", 1, None).await.unwrap_err();
+                assert!(matches!(err, CacheError::NotAnInteger(_)), "{err}");
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                Ok(())
+            })
+            .await;
+        result.unwrap();
+        assert_eq!(app_rows(&db).await, 1);
     }
 
     mod sqlite_contract {
