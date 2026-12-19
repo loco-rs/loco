@@ -508,13 +508,13 @@ impl<'a> Generator<'a> {
                     #krate::Build::__start(#p::__new_from_values(record, Self::column_defaults()))
                 }
 
-                /// A new record: `.set(column, value)` each column, then `.create(db)`.
+                /// A new record: `.set(column, value)` each column, then `.create()`.
                 pub fn new() -> #krate::Build<#model> {
                     #init
                     #krate::Build::__start(Self::column_defaults())
                 }
 
-                /// A bulk insert of finished create shapes: `.run(tx)` sends them in
+                /// A bulk insert of finished create shapes: `.run()` sends them in
                 /// as few statements as possible and returns the number inserted.
                 pub fn insert_all<R>(rows: R) -> #p::InsertMany<#model>
                 where
@@ -526,7 +526,7 @@ impl<'a> Generator<'a> {
 
                 /// Insert one row, or on a unique-key conflict do something else:
                 /// `.on_conflict(cols)` then `.update_all()`, `.update(cols)`, `.set(..)`
-                /// or `.ignore()`, then `.run(db)` / `.returning(db)`.
+                /// or `.ignore()`, then `.run()` / `.returning()`.
                 pub fn upsert<N>(row: N) -> #p::Upsert<#model, #p::Single>
                 where
                     N: #p::NewRow<#model>,

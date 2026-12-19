@@ -1,4 +1,4 @@
-//! `Post::new().set(Post::title, "Hello").create(db)`: the create builder, one type for every
+//! `Post::new().set(Post::title, "Hello").create().on(&db)`: the create builder, one type for every
 //! model. The columns a new row must be given are checked when it is written.
 
 use std::marker::PhantomData;
@@ -16,7 +16,7 @@ use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeCha
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 
 /// A new record being built (Rails `Post.new` before `save`): `Post::new()` starts it with the
-/// model's defaults, `.set(column, value)` fills a column, `.create(db)` inserts it. A column the
+/// model's defaults, `.set(column, value)` fills a column, `.create().on(&db)` inserts it. A column the
 /// row must be given and was not is `Error::Validation` (`Blank`) when it is written.
 ///
 /// A nullable column set to `None` inserts NULL; one left unset is the database default.
