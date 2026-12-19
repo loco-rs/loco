@@ -102,7 +102,7 @@ This is the same fixture format used by `cargo loco db seed` — see the [`db se
 
 ## 4. Generated model tests already do this for you
 
-`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs`, marked `#[serial]`, that boots the app and runs `<Model>::count(&boot.app_context.db)` — a query over the table that fails if the migration never ran or the model and the schema disagree. Extend it with `seed::<App>()` and your own assertions as the model grows. See [Using generators](/docs/how-to/use-generators).
+`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs`, marked `#[serial]`, that boots the app and runs `<Model>::count().on(&boot.app_context.db)` — a query over the table that fails if the migration never ran or the model and the schema disagree. Extend it with `seed::<App>()` and your own assertions as the model grows. See [Using generators](/docs/how-to/use-generators).
 
 ## Verify it
 

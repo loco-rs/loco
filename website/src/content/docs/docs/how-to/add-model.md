@@ -136,7 +136,7 @@ let boot = boot_test::<App>().await?;
 let post = Post::new()
     .set(Post::user_id, Id::new(1))
     .set(Post::title, "hello")
-    .create(&boot.app_context.db)
+    .create().on(&boot.app_context.db)
     .await?;
 
 assert_eq!(post.title, "hello");

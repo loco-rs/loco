@@ -24,6 +24,35 @@ These are the major ones:
 - [SQLx](https://github.com/launchbadge/sqlx), [CHANGELOG](https://github.com/launchbadge/sqlx/blob/main/CHANGELOG.md)
 - [Axum](https://github.com/tokio-rs/axum), [CHANGELOG](https://github.com/tokio-rs/axum/blob/main/axum/CHANGELOG.md)
 
+## loco-orm queries and writes no longer take a database argument
+
+Awaiting a loco-orm statement now runs it on the database in scope. A request, a background job and a task always have one, so in a handler, a worker's `perform` or a task's `run` you drop the argument:
+
+```rust
+// before
+let post = Post::find(id, &ctx.db).await?;
+let posts = Post::query().order(Post::id.desc()).all(&ctx.db).await?;
+let post = Post::new().set(Post::title, "Hello").create(&ctx.db).await?;
+
+// after
+let post = Post::find(id).await?;
+let posts = Post::query().order(Post::id.desc()).all().await?;
+let post = Post::new().set(Post::title, "Hello").create().await?;
+```
+
+This applies to every terminal: `find`, `find_by`, `all`, `first`, `one`, `count`, `exists`, `pluck`, `paginate`, `create`, `update`, `destroy`, `delete_all`, `update_all`, `insert_all(..).run()`, association and relation reads and writes, and raw SQL's `run`/`all`/`first`.
+
+Where the code is not scoped, or you mean one specific database, move the argument to `.on(..)` before the `.await`: a function that takes `db: &Db`, a test body, a second database from `MultiDb`, a replica, a transaction handle.
+
+```rust
+// before
+let reports = Report::query().all(third_db).await?;
+// after
+let reports = Report::query().all().on(third_db).await?;
+```
+
+Your own model methods that take `db: &Db` keep their signature, and so do their callers. Inside them, change the loco-orm calls to `.on(db)`. See [How a query finds its database](/docs/explanation/finding-the-database) for where the database comes from, transactions, spawned tasks and the error you get when there is none.
+
 ## Migrating from SeaORM to loco-orm
 
 Loco no longer depends on SeaORM, `sea-orm-migration` or sea-query. Its only
