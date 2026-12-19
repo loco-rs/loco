@@ -1429,26 +1429,45 @@ impl<E: Primary> RawConnection<'_, E> {
     }
 }
 
-// The executor of the enclosing [`Db::scope`] or transaction block (D3822); `None` restores
-// "no scope" for a callback whose caller had none ([`in_caller`]).
-tokio::task_local! { static SCOPED: Option<Arc<dyn DynExec>>; }
+/// What a task runs in: the executor of the enclosing [`Db::scope`] or transaction block
+/// (D3822), and, inside a [`Run::on`] statement, the scope its caller had (for the caller's
+/// callbacks; `None` once a callback runs back in that scope). One task-local, so a statement
+/// adds one layer to its future.
+#[derive(Clone, Default)]
+#[doc(hidden)]
+pub struct TaskScope {
+    exec: Option<Arc<dyn DynExec>>,
+    caller: Option<Option<Arc<dyn DynExec>>>,
+}
 
-// Inside a [`Run::on`] statement: the scope its caller had, for the caller's callbacks. `None`
-// once a callback runs back in that scope.
-tokio::task_local! { static CALLER: Option<Option<Arc<dyn DynExec>>>; }
+tokio::task_local! { static SCOPED: TaskScope; }
+
+/// The scope now: the defaults outside every block.
+fn scope_now() -> TaskScope {
+    SCOPED.try_with(Clone::clone).unwrap_or_default()
+}
+
+/// `fut` with `exec` as the executor in scope, the caller kept.
+pub(crate) fn enter_scope<F: Future>(
+    exec: Option<Arc<dyn DynExec>>,
+    fut: F,
+) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+    let caller = SCOPED.try_with(|s| s.caller.clone()).ok().flatten();
+    SCOPED.scope(TaskScope { exec, caller }, fut)
+}
 
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
 pub(crate) fn scoped<E: Executor, F: Future>(
     on: &E,
     fut: F,
-) -> tokio::task::futures::TaskLocalFuture<Option<Arc<dyn DynExec>>, F> {
-    SCOPED.scope(Some(on.__share().0), fut)
+) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+    enter_scope(Some(on.__share().0), fut)
 }
 
 /// The scope in effect now, to hand to a [`Run::on`] statement's callbacks.
 pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
-    SCOPED.try_with(Clone::clone).ok().flatten()
+    SCOPED.try_with(|s| s.exec.clone()).ok().flatten()
 }
 
 /// `fut` run as `.on(&e)`'s statement: in `exec`'s scope, its callbacks ([`in_caller`]) in the
@@ -1456,19 +1475,23 @@ pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
 pub(crate) fn on_scope<F: Future>(
     exec: Arc<dyn DynExec>,
     fut: F,
-) -> tokio::task::futures::TaskLocalFuture<
-    Option<Option<Arc<dyn DynExec>>>,
-    tokio::task::futures::TaskLocalFuture<Option<Arc<dyn DynExec>>, F>,
-> {
-    CALLER.scope(Some(caller_scope()), SCOPED.scope(Some(exec), fut))
+) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+    let caller = scope_now().exec;
+    SCOPED.scope(
+        TaskScope {
+            exec: Some(exec),
+            caller: Some(caller),
+        },
+        fut,
+    )
 }
 
 /// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
 /// named for the statement (a write in the callback without `.on` goes where the caller's do).
 pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
-    match CALLER.try_with(Clone::clone) {
-        Ok(Some(scope)) => CALLER.scope(None, SCOPED.scope(scope, fut)).await,
-        _ => fut.await,
+    match scope_now().caller {
+        Some(exec) => SCOPED.scope(TaskScope { exec, caller: None }, fut).await,
+        None => fut.await,
     }
 }
 
@@ -1600,7 +1623,7 @@ where
         if prevent {
             let scope = guard::PreventWrites::over(tx).__share().0;
             let guarded = Current(Slot::Shared(Arc::clone(&scope)));
-            SCOPED.scope(Some(scope), f(&guarded)).await
+            enter_scope(Some(scope), f(&guarded)).await
         } else {
             f(&Current(Slot::Shared(tx.shared()))).await
         }
@@ -2285,7 +2308,7 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     #[inline(always)]
     pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        SCOPED.scope(Some(self.__share().0), fut)
+        enter_scope(Some(self.__share().0), fut)
     }
 
     /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
@@ -2295,7 +2318,7 @@ impl Db {
         &self,
         make: impl FnOnce() -> F,
     ) -> impl Future<Output = F::Output> {
-        SCOPED.scope(Some(self.__share().0), async move { make().await })
+        enter_scope(Some(self.__share().0), async move { make().await })
     }
 
     /// The executor of a transaction block open around this call on this database: a
@@ -2916,7 +2939,7 @@ impl Db {
             return join_open(&open, &TxOptions::new(), f).await;
         }
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        let out = Box::pin(SCOPED.scope(Some(tx.shared()), f(&tx))).await;
+        let out = Box::pin(enter_scope(Some(tx.shared()), f(&tx))).await;
         self.end_block(tx, out.is_ok(), true).await?;
         out
     }
@@ -2989,7 +3012,7 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                let out = Box::pin(SCOPED.scope(Some(tx.shared()), f(&tx))).await;
+                let out = Box::pin(enter_scope(Some(tx.shared()), f(&tx))).await;
                 self.end_block(tx, out.is_ok(), false).await?;
                 out
             }

@@ -267,10 +267,7 @@ pub struct On<F>(F, Slotted);
 
 impl<F: IntoFuture> IntoFuture for On<F> {
     type Output = F::Output;
-    type IntoFuture = TaskLocalFuture<
-        Option<Option<Arc<dyn DynExec>>>,
-        TaskLocalFuture<Option<Arc<dyn DynExec>>, F::IntoFuture>,
-    >;
+    type IntoFuture = TaskLocalFuture<super::TaskScope, F::IntoFuture>;
     fn into_future(self) -> Self::IntoFuture {
         super::on_scope((self.1).0, self.0.into_future())
     }

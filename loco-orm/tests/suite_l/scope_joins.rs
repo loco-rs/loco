@@ -189,12 +189,8 @@ pub struct SjHooked {
 }
 
 impl Callbacks for SjHooked {
-    fn after_write<E: Executor>(
-        &self,
-        op: Op,
-        _db: &E,
-    ) -> impl Future<Output = loco_orm::Result<()>> + Send {
-        async move { Err(Error::aborted::<Self>(op)) }
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> loco_orm::Result<()> {
+        Err(Error::aborted::<Self>(op))
     }
 }
 
