@@ -543,6 +543,16 @@ relation when any of the associated records' own `validate()` / `valid()` failed
 `validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
 generates is `#[primary_key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 
+`record.valid_without_queries()` is `valid()` without the rules that query (`unique`): no executor, no
+await, for code that cannot await. It returns the `ValidationErrors` directly:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# fn check(book: &Book) {
+let _outcome: Result<(), loco_orm::error::ValidationErrors> = book.valid_without_queries();
+# }
+```
+
 `tests/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
 `associated_validation`, `generated_uuid_key`).
 

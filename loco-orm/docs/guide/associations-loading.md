@@ -627,6 +627,30 @@ team.assoc(Team::tags).set_ids([a.id]).on(db).await?;
 # Ok(()) }
 ```
 
+On a `has_many … through`, `replace_over(&held, &targets).on(db)` is `replace` for an owner that already holds the
+collection: no read of the join rows is sent, the targets that leave are unlinked by key and the missing ones inserted.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# fn main() {}
+# #[model(table_name = "writers")]
+# #[has_many(marks: Mark, foreign_key = writer_id)]
+# #[has_many(topics: Topic, through = marks, source = topic)]
+# pub struct Writer { pub id: Id<Writer>, pub name: String }
+# #[model(table_name = "topics")]
+# pub struct Topic { pub id: Id<Topic>, pub name: String }
+# #[model(table_name = "marks")]
+# #[belongs_to(topic: Topic, foreign_key = topic_id)]
+# pub struct Mark { pub id: Id<Mark>, pub writer_id: Id<Writer>, pub topic_id: Id<Topic> }
+# async fn run(db: &Db) -> Result<()> {
+# let writer: Writer = any();
+# let topic: Topic = any();
+let held = writer.related(Writer::topics).all().on(db).await?;
+writer.assoc(Writer::topics).replace_over(&held, &[topic]).on(db).await?;
+# Ok(()) }
+```
+
 ## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
 
 A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a

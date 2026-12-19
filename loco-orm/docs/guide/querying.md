@@ -858,6 +858,27 @@ db.transaction_with(TxOptions::new().immediate(), async |tx| {
 # Ok(()) }
 ```
 
+### 12.3 Which executors take a statement: `AnyExec`, `PrimaryOnly`, `Locking`
+
+A statement that waits to be awaited is a `Run<F, K>`. The marker `K` says which executors may run it
+through `.on(&e)`: `AnyExec` for a read (a `Db`, a transaction or a `Replica`), `PrimaryOnly` for a write
+(a primary, or a transaction; a `Replica` is a compile error) and `Locking` for a row-locking read
+(`lock()` above). You rarely write the marker; name it to accept only one kind of statement in a helper:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+use loco_orm::exec::{AnyExec, PrimaryOnly, Run};
+# async fn run(db: &Db, id: Id<Book>) -> Result<()> {
+fn only_a_read<F>(statement: Run<F, AnyExec>) -> Run<F, AnyExec> { statement }
+fn only_a_write<F>(statement: Run<F, PrimaryOnly>) -> Run<F, PrimaryOnly> { statement }
+
+let read = only_a_read(Book::find(id));
+let book = read.on(db).await?;
+let write = only_a_write(book.change().set(Book::views, Book::views + 1).update());
+write.on(db).await?;
+# Ok(()) }
+```
+
 ## 13. Joining tables
 
 ### 13.1 Through a relation
