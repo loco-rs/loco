@@ -1,7 +1,6 @@
 //! SQLite through sqlx.
 
 use std::str::FromStr;
-use std::time::Duration;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::Row as _;
@@ -238,62 +237,21 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         })
     };
     // Every connection to `:memory:` is its own database: keep exactly one and never retire it.
-    let settings = if in_memory {
-        super::slots::Settings {
+    let mut settings = super::slots::Settings::for_config(config);
+    if in_memory {
+        settings = super::slots::Settings {
             max: Some(1),
             min: 1,
-            checkout_timeout: config.acquire_timeout,
             idle_timeout: None,
             max_age: None,
             keepalive: None,
             max_jitter: 0.0,
-            always_verify: config.test_before_acquire,
-            automatic_reconnect: true,
-        }
-    } else {
-        super::slots::Settings {
-            max: (!config.unlimited).then_some(config.max_connections as usize),
-            min: config.min_connections as usize,
-            checkout_timeout: config.acquire_timeout,
-            idle_timeout: config.idle_timeout,
-            max_age: config.max_lifetime,
-            keepalive: config.keepalive,
-            max_jitter: config.max_age_jitter,
-            always_verify: config.test_before_acquire,
-            automatic_reconnect: true,
-        }
-    };
-    let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
+            ..settings
+        };
+    }
+    // The first checkout opens the file now, so an unreadable one fails here.
     let started = std::time::Instant::now();
-    // The first connection opens now, so a bad URL or an unreadable file fails here.
-    // A pool of size zero has nothing to open.
-    if config.max_connections > 0 {
-        match pool
-            .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
-            .await
-        {
-            Ok(mut first) => {
-                if config.lazy && !in_memory {
-                    first.discard();
-                }
-            }
-            Err(e) => {
-                return Err(super::with_wait(
-                    e,
-                    config.acquire_timeout,
-                    started.elapsed(),
-                ));
-            }
-        }
-    }
-    if config.lazy {
-        pool.set_activated(false);
-    } else {
-        // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
-        pool.set_activated(true);
-        pool.prepopulate().await.ok();
-    }
-    pool.start_reaper(config);
+    let pool = super::slots::SlotPool::open(settings, connect, config, in_memory, started).await?;
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
