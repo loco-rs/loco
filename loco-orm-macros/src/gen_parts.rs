@@ -831,11 +831,9 @@ impl<'a> Generator<'a> {
         } else {
             quote!(#loader_bounds,)
         };
-        // A relation is a field named after it. A polymorphic reference's record enum is
-        // not written (its loader is not generic, so it has no bound to wait on).
-        let ser_head = if is_include {
+        let ser_include = |ty: Tokens| {
             quote! {
-                impl #loader_generics #p::SerHead<#model> for #head
+                impl #loader_generics #p::SerHead<#model> for #ty
                 where
                     #loader_where
                     #head: #p::Load<#model>,
@@ -849,6 +847,26 @@ impl<'a> Generator<'a> {
                     }
                 }
             }
+        };
+        let has_here = |ty: Tokens| {
+            quote! {
+                impl #generics #has<#p::Here> for (#ty, T)
+                where
+                    #head_bounds
+                {
+                    type Item = #item;
+                    fn __get(
+                        __values: &<Self as #p::LoadSet<#model>>::Values,
+                    ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                        &__values.0
+                    }
+                }
+            }
+        };
+        // A relation is a field named after it. A polymorphic reference's record enum is
+        // not written (its loader is not generic, so it has no bound to wait on).
+        let ser_head = if is_include {
+            ser_include(quote!(#head))
         } else {
             quote! {
                 impl #p::SerHead<#model> for #head {
@@ -862,37 +880,12 @@ impl<'a> Generator<'a> {
             }
         };
         // The same relation joined into a parent's `eager_load` (EP, D248) reads like an include.
-        let nested_impls = if is_include {
-            quote! {
-                impl #loader_generics #p::SerHead<#model> for #p::JoinedNested<#head>
-                where
-                    #loader_where
-                    #head: #p::Load<#model>,
-                    <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
-                {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        __value: &<Self as #p::Load<#model>>::Value,
-                        __map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        __map.serialize_entry(#relation_text, __value)
-                    }
-                }
-
-                impl #generics #has<#p::Here> for (#p::JoinedNested<#head>, T)
-                where
-                    #head_bounds
-                {
-                    type Item = #item;
-                    fn __get(
-                        __values: &<Self as #p::LoadSet<#model>>::Values,
-                    ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
-                        &__values.0
-                    }
-                }
-            }
-        } else {
-            quote!()
-        };
+        let nested_impls = is_include.then(|| {
+            let ser = ser_include(quote!(#p::JoinedNested<#head>));
+            let here = has_here(quote!(#p::JoinedNested<#head>));
+            quote!(#ser #here)
+        });
+        let head_here = has_here(quote!(#head));
         quote! {
             #ser_head
 
@@ -907,17 +900,7 @@ impl<'a> Generator<'a> {
                 ) -> &<#card as #p::Cardinality>::Wrap<Self::Item>;
             }
 
-            impl #generics #has<#p::Here> for (#head, T)
-            where
-                #head_bounds
-            {
-                type Item = #item;
-                fn __get(
-                    __values: &<Self as #p::LoadSet<#model>>::Values,
-                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
-                    &__values.0
-                }
-            }
+            #head_here
 
             #[diagnostic::do_not_recommend]
             impl<I, H, T> #has<#p::There<I>> for (H, T)

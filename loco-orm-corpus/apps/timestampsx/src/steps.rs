@@ -70,8 +70,12 @@ fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
     json!(a)
 }
 
-async fn by_title(_db: &Db, title: &str) -> Entry {
-    Entry::filter(Entry::title.eq(title)).sole().await.unwrap()
+async fn by_title(db: &Db, title: &str) -> Entry {
+    Entry::filter(Entry::title.eq(title))
+        .sole()
+        .on(db)
+        .await
+        .unwrap()
 }
 
 /// S01 create stamps the four managed columns.
