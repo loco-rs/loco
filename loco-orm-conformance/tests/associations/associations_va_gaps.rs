@@ -13,17 +13,19 @@ async fn associations__nested_error__test_index_in_association_order() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `guitar.tuning_pegs.create!(pitch: 1)` twice, then `peg2.pitch = nil`
-    let guitar = Guitar::new().create(&tx).await.unwrap();
+    let guitar = Guitar::new().create().on(&tx).await.unwrap();
     let peg1 = TuningPeg::new()
         .set(TuningPeg::guitar_id, guitar.id)
         .set(TuningPeg::pitch, 1.0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let peg2 = TuningPeg::new()
         .set(TuningPeg::guitar_id, guitar.id)
         .set(TuningPeg::pitch, 2.0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = Graph::update(guitar.clone().change())
@@ -48,22 +50,25 @@ async fn associations__nested_error__test_index_in_nested_attributes_order() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `guitar.update(tuning_pegs_attributes: [{ id: peg2.id, pitch: nil }])`
-    let guitar = ViGuitar::new().create(&tx).await.unwrap();
+    let guitar = ViGuitar::new().create().on(&tx).await.unwrap();
     ViPeg::new()
         .set(ViPeg::guitar_id, guitar.id)
         .set(ViPeg::pitch, 1.0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let peg2 = ViPeg::new()
         .set(ViPeg::guitar_id, guitar.id)
         .set(ViPeg::pitch, 2.0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let saved = Graph::of(&guitar)
         .nested(ViGuitar::tuning_pegs, vec![nil_peg().id(peg2.id)])
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     let errors = validation_of(saved.unwrap_err());
     let error = errors
@@ -83,13 +88,14 @@ async fn associations__nested_error__test_index_unaffected_by_reject_if() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `{ pitch: 1 }` is rejected (odd), `{ pitch: nil }` is not: the index counts the entries
-    let guitar = ViGuitar::new().create(&tx).await.unwrap();
+    let guitar = ViGuitar::new().create().on(&tx).await.unwrap();
     let saved = Graph::of(&guitar)
         .nested(
             ViGuitar::tuning_pegs,
             vec![ViPegParams::new().pitch(1.0), nil_peg()],
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     let errors = validation_of(saved.unwrap_err());
     let error = errors
@@ -141,7 +147,7 @@ async fn associations__nested_error__test_no_index_when_singular_association() {
     let tx = cx.tx().await;
     // `Owner.new(pet_attributes: { name: nil })` with `index_nested_attribute_errors = true`: a
     // singular association is never indexed. The owner is unsaved, so `error.base` has no key.
-    let owner = SingularOwner::new().create(&tx).await.unwrap();
+    let owner = SingularOwner::new().create().on(&tx).await.unwrap();
     let graph = Graph::create(SingularOwner::new())
         .has_one(
             SingularOwner::pet,
@@ -175,16 +181,18 @@ async fn associations__has_one_associations__test_restrict_with_error_with_local
     let messages = Messages::new().relation_name(Firm::account, "firm account");
     let firm = Firm::new()
         .set(Firm::name, "restrict")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let account = firm
         .assoc(Firm::account)
-        .create(EAccount::new().set(EAccount::credit_limit, 10), &tx)
+        .create(EAccount::new().set(EAccount::credit_limit, 10))
+        .on(&tx)
         .await
         .unwrap();
     check("L298", &Some(AsRails(&account)));
-    let destroyed = firm.clone().destroy(&tx).await;
+    let destroyed = firm.clone().destroy().on(&tx).await;
     let errors = messages.translate::<Firm>(
         destroyed
             .as_ref()
@@ -198,12 +206,13 @@ async fn associations__has_one_associations__test_restrict_with_error_with_local
         "L304",
         &Firm::query()
             .filter(Firm::name.eq("restrict"))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L305",
-        &firm.related(Firm::account).exists(&tx).await.unwrap(),
+        &firm.related(Firm::account).exists().on(&tx).await.unwrap(),
     );
 }

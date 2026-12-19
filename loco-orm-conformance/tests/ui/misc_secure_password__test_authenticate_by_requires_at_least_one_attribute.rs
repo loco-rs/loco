@@ -14,7 +14,7 @@ pub struct User {
 
 async fn find(db: &Db) -> Result<Option<User>> {
     User::query()
-        .authenticate_by(password(User::password_digest, "abc123"), db)
+        .authenticate_by(password(User::password_digest, "abc123")).on(db)
         .await
 }
 

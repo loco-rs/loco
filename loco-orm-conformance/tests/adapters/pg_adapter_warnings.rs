@@ -37,7 +37,8 @@ async fn adapters__postgresql__postgresql_adapter__test_allowlist_of_warnings_to
     let policy = WarningPolicy::new(WarningAction::Raise).ignore_message("PostgreSQL SQL warning");
     let rows = with_policy(db, policy, async {
         raw::execute(WARN)
-            .run(db)
+            .run()
+            .on(db)
             .await
             .map(|_| Vec::<String>::new())
     })
@@ -55,7 +56,8 @@ async fn adapters__postgresql__postgresql_adapter__test_allowlist_of_warning_cod
     let policy = WarningPolicy::new(WarningAction::Raise).ignore_code("01000");
     let rows = with_policy(db, policy, async {
         raw::execute(WARN)
-            .run(db)
+            .run()
+            .on(db)
             .await
             .map(|_| Vec::<String>::new())
     })
@@ -73,7 +75,8 @@ async fn adapters__postgresql__postgresql_adapter__test_does_not_raise_notice_le
     let policy = WarningPolicy::new(WarningAction::Raise).ignore_message("PostgreSQL SQL warning");
     let rows = with_policy(db, policy, async {
         raw::execute("DROP TABLE IF EXISTS non_existent_table")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .map(|_| Vec::<String>::new())
     })
@@ -96,7 +99,7 @@ async fn adapters__postgresql__postgresql_adapter__test_warnings_behavior_can_be
             (Some(w.message.clone()), Some(w.level.clone()));
     }));
     with_policy(db, WarningPolicy::new(action), async {
-        raw::execute(WARN).run(db).await.unwrap()
+        raw::execute(WARN).run().on(db).await.unwrap()
     })
     .await;
     let (message, level) = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
@@ -120,8 +123,8 @@ async fn adapters__postgresql__postgresql_adapter__test_clears_warnings_after_ha
             .push((w.message.clone(), w.sql.clone()));
     }));
     with_policy(db, WarningPolicy::new(action), async {
-        raw::execute(WARN).run(db).await.unwrap();
-        raw::execute("SELECT 1").run(db).await.unwrap();
+        raw::execute(WARN).run().on(db).await.unwrap();
+        raw::execute("SELECT 1").run().on(db).await.unwrap();
     })
     .await;
     let warnings: Vec<[String; 2]> = seen
@@ -149,8 +152,8 @@ async fn adapters__postgresql__postgresql_adapter__test_handles_warnings_after_n
             .push((w.message.clone(), w.sql.clone()));
     }));
     let failed = with_policy(db, WarningPolicy::new(action), async {
-        let failed = raw::execute(WARN_THEN_ERROR).run(db).await;
-        raw::execute("SELECT 1").run(db).await.unwrap();
+        let failed = raw::execute(WARN_THEN_ERROR).run().on(db).await;
+        raw::execute("SELECT 1").run().on(db).await.unwrap();
         failed
     })
     .await;
@@ -177,7 +180,7 @@ async fn adapters__postgresql__postgresql_adapter__test_raises_warnings_when_beh
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let r = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
-        raw::execute(WARN).run(db).await
+        raw::execute(WARN).run().on(db).await
     })
     .await;
     check_err("L733", &r);
@@ -192,8 +195,8 @@ async fn adapters__postgresql__postgresql_adapter__test_clears_warnings_after_no
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let (raised, after) = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
-        let raised = raw::execute(WARN).run(db).await;
-        let after = raw::execute("SELECT 1").run(db).await;
+        let raised = raw::execute(WARN).run().on(db).await;
+        let after = raw::execute("SELECT 1").run().on(db).await;
         (raised, after)
     })
     .await;
@@ -211,8 +214,8 @@ async fn adapters__postgresql__postgresql_adapter__test_warning_action_does_not_
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let (failed, after) = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
-        let failed = raw::execute(WARN_THEN_ERROR).run(db).await;
-        let after = raw::execute("SELECT 1").run(db).await;
+        let failed = raw::execute(WARN_THEN_ERROR).run().on(db).await;
+        let after = raw::execute("SELECT 1").run().on(db).await;
         (failed, after)
     })
     .await;
@@ -273,7 +276,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reports_when_behavior_re
     let events: Arc<Mutex<Vec<String>>> = Arc::default();
     let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
     with_policy(db, WarningPolicy::new(WarningAction::Report), async {
-        raw::execute(WARN).run(db).await.unwrap()
+        raw::execute(WARN).run().on(db).await.unwrap()
     })
     .await;
     drop(guard);
@@ -308,7 +311,8 @@ async fn adapters__postgresql__postgresql_adapter__test_only_warn_on_first_encou
     let guard = tracing::subscriber::set_default(Unknown(Arc::clone(&events)));
     for _ in 0..3 {
         raw::select_all("select 'pg_catalog.pg_class'::regclass")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -363,7 +367,7 @@ async fn adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behav
     let events: Arc<Mutex<Vec<String>>> = Arc::default();
     let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
     with_policy(db, WarningPolicy::new(WarningAction::Log), async {
-        raw::execute(WARN).run(db).await.unwrap()
+        raw::execute(WARN).run().on(db).await.unwrap()
     })
     .await;
     drop(guard);
@@ -391,7 +395,8 @@ async fn adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_be
     // `result.to_a` of a `DO` block: no rows (L715); the warning goes to libpq's stderr in Rails (L717, not ported).
     let rows = with_policy(db, WarningPolicy::new(WarningAction::Ignore), async {
         raw::execute("do $$ BEGIN RAISE WARNING 'foo'; END; $$")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .map(|_| Vec::<String>::new())
     })

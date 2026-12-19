@@ -11,7 +11,7 @@ pub struct Person {
 }
 
 async fn partial(db: &Db) -> Result<Option<String>> {
-    let ids: Vec<Id<Person>> = Person::query().select(Person::id).all(db).await?;
+    let ids: Vec<Id<Person>> = Person::query().select(Person::id).all().on(db).await?;
     Ok(ids[0].first_name.clone())
 }
 

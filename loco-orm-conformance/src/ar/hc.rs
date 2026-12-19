@@ -236,7 +236,8 @@ impl Callbacks for CountBulb {
         {
             let count = CountBulb::unscoped()
                 .filter(CountBulb::car_id.eq(car))
-                .count(db)
+                .count()
+                .on(db)
                 .await?;
             COUNT_AFTER_CREATE.store(count, Ordering::SeqCst);
         }

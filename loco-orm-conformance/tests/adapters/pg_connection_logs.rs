@@ -143,13 +143,15 @@ async fn adapters__postgresql__connection__test_statement_key_is_logged() {
     let tx = cx.tx().await;
     raw::select_all("SELECT $1::integer")
         .bind(1_i64)
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let named = raw::select_all(
         "SELECT name FROM pg_prepared_statements WHERE statement = 'SELECT $1::integer'",
     )
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let name = match named.rows().first().and_then(|r| r.first()) {
@@ -161,7 +163,8 @@ async fn adapters__postgresql__connection__test_statement_key_is_logged() {
         "EXPLAIN (FORMAT JSON) EXECUTE \"{}\"(1)",
         name.unwrap_or_default().replace('"', "\"\"")
     ))
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let json: serde_json::Value = match plan.rows().first().and_then(|r| r.first()) {

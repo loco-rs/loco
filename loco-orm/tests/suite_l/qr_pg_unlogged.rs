@@ -19,7 +19,7 @@ static SERIAL: scratch::Serial = scratch::Serial::new("qr_pg_unlogged_SERIAL");
 async fn persistence(db: &Db, table: &str) -> String {
     raw::query::<(String,)>("SELECT relpersistence::text FROM pg_class WHERE relname = $1 AND (pg_table_is_visible(oid) OR relpersistence = 't')")
         .bind(table.to_owned())
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0

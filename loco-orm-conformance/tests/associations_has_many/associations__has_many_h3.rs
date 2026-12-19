@@ -15,7 +15,8 @@ async fn create_array(cx: &Cx, l_size: &str, l_names: &str, l_colors: &str) {
     let tx = cx.tx().await;
     let speedometer = HSpeedometer::new()
         .set(HSpeedometer::speedometer_id, "a")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let data = [
@@ -25,18 +26,21 @@ async fn create_array(cx: &Cx, l_size: &str, l_names: &str, l_colors: &str) {
     speedometer
         .related(HSpeedometer::minivans)
         .filter(HMinivan::color.eq("blue"))
-        .create_all(data, &tx)
+        .create_all(data)
+        .on(&tx)
         .await
         .unwrap();
     let size = speedometer
         .related(HSpeedometer::minivans)
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check(l_size, &(size as i64));
     let found = speedometer
         .related(HSpeedometer::minivans)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut names: Vec<_> = found.iter().map(|m| m.name.clone().unwrap()).collect();

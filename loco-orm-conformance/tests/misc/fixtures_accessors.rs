@@ -39,7 +39,7 @@ fn account_record(account: &Account) -> serde_json::Value {
 
 /// `topics(:first)`.
 async fn first_topic(tx: &Transaction<'_>) -> Topic {
-    Topic::find(Id::new(1), tx).await.unwrap()
+    Topic::find(Id::new(1)).on(tx).await.unwrap()
 }
 
 #[tokio::test]
@@ -68,7 +68,11 @@ async fn fixtures__test_fixtures_from_root_yml_with_instantiation() {
     // `@unknown`: the `unknown` row of `accounts.yml`, `id: 2`.
     check(
         "L515",
-        &Account::find(Id::new(2), &tx).await.unwrap().credit_limit,
+        &Account::find(Id::new(2))
+            .on(&tx)
+            .await
+            .unwrap()
+            .credit_limit,
     );
 }
 
@@ -78,7 +82,7 @@ async fn fixtures__test_fixtures() {
     let tx = cx.tx().await;
     check(
         "L612",
-        &account_record(&Account::find(Id::new(1), &tx).await.unwrap()),
+        &account_record(&Account::find(Id::new(1)).on(&tx).await.unwrap()),
     );
 }
 
@@ -88,7 +92,7 @@ async fn fixtures__test_fixtures_2() {
     let tx = cx.tx().await;
     check(
         "L635",
-        &account_record(&Account::find(Id::new(1), &tx).await.unwrap()),
+        &account_record(&Account::find(Id::new(1)).on(&tx).await.unwrap()),
     );
 }
 
@@ -108,13 +112,18 @@ async fn fixtures__test_accessor_methods() {
     let cx = Cx::new(&["topics", "developers", "accounts"]).await;
     let tx = cx.tx().await;
     check("L776", &first_topic(&tx).await.title);
-    let jamis = Developer::find_by(Developer::name.eq("Jamis"), &tx)
+    let jamis = Developer::find_by(Developer::name.eq("Jamis"))
+        .on(&tx)
         .await
         .unwrap();
     check("L777", &jamis.map(|d| d.name));
     check(
         "L778",
-        &Account::find(Id::new(1), &tx).await.unwrap().credit_limit,
+        &Account::find(Id::new(1))
+            .on(&tx)
+            .await
+            .unwrap()
+            .credit_limit,
     );
 }
 
@@ -127,14 +136,16 @@ async fn fixtures__test_accessor_methods_with_multiple_args() {
         .unwrap();
     // `topics(:first, :second)`.
     let both = fx
-        .get_all::<Topic, _>(&["first", "second"], &tx)
+        .get_all::<Topic>(&["first", "second"])
+        .on(&tx)
         .await
         .unwrap();
     check("L782", &(both.len() as i64));
     // `topics([:first, :second])`: a label that is no label.
     check_err(
         "L783",
-        &fx.get::<Topic, _>("[:first, :second]", &tx)
+        &fx.get::<Topic>("[:first, :second]")
+            .on(&tx)
             .await
             .map(|_| ()),
     );
@@ -144,7 +155,8 @@ async fn fixtures__test_accessor_methods_with_multiple_args() {
 async fn fixtures__test_foo() {
     let cx = Cx::new(&["organizations"]).await;
     let tx = cx.tx().await;
-    let found = Organization::find_by(Organization::name.eq("No Such Agency"), &tx)
+    let found = Organization::find_by(Organization::name.eq("No Such Agency"))
+        .on(&tx)
         .await
         .unwrap();
     check("L1512", &found);
@@ -154,9 +166,9 @@ async fn fixtures__test_foo() {
 async fn fixtures__test_destroy() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let first = RTopic::find(Id::new(1), &tx).await.unwrap();
+    let first = RTopic::find(Id::new(1)).on(&tx).await.unwrap();
     check("L813", &Some(first.clone()));
-    first.destroy(&tx).await.unwrap();
+    first.destroy().on(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -164,7 +176,7 @@ async fn fixtures__test_destroy_just_kidding() {
     // The destroy of `test_destroy` ran in a transaction the test rolled back.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    check("L818", &RTopic::find(Id::new(1), &tx).await.ok());
+    check("L818", &RTopic::find(Id::new(1)).on(&tx).await.ok());
 }
 
 async fn leaky(name: &str, line: &str) {
@@ -179,14 +191,16 @@ async fn leaky(name: &str, line: &str) {
     Fixtures::new()
         .table::<Course>(&yaml)
         .unwrap()
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
-    let ruby = Course::find_by(Course::name.eq("Ruby Development"), &tx)
+    let ruby = Course::find_by(Course::name.eq("Ruby Development"))
+        .on(&tx)
         .await
         .unwrap();
     check(line, &ruby);
-    ruby.unwrap().destroy(&tx).await.unwrap();
+    ruby.unwrap().destroy().on(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -218,8 +232,8 @@ async fn fixtures__test_uses_fixture_class_defined_in_yaml() {
     let fx = Fixtures::new()
         .table_file::<Post>(file("other_posts.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let _post: Post = fx.get("second_welcome", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let _post: Post = fx.get("second_welcome").on(&tx).await.unwrap();
     check(
         "L977",
         &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
@@ -236,8 +250,8 @@ async fn fixtures__test_uses_set_fixture_class() {
             "_fixture:\n  model_class: BadPostModel\n\nbad_welcome:\n  author_id: 1\n  title: Welcome to the another weblog\n  body: It's really nice today\n",
         )
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let _post: Post = fx.get("bad_welcome", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let _post: Post = fx.get("bad_welcome").on(&tx).await.unwrap();
     check(
         "L997",
         &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
@@ -252,8 +266,8 @@ async fn fixtures__test_table_method() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = Fixtures::new().table::<FunnyJoke>(JOKES).unwrap();
-    fx.load(&tx).await.unwrap();
-    let _joke: FunnyJoke = fx.get("a_joke", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let _joke: FunnyJoke = fx.get("a_joke").on(&tx).await.unwrap();
     check("L1019", &json!({ "__class": "Joke" }));
 }
 
@@ -262,8 +276,8 @@ async fn fixtures__test_named_accessor_of_same_named_fixture() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = Fixtures::new().table::<FunnyJoke>(JOKES).unwrap();
-    fx.load(&tx).await.unwrap();
-    let _joke: FunnyJoke = fx.get("a_joke", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let _joke: FunnyJoke = fx.get("a_joke").on(&tx).await.unwrap();
     check("L1047", &json!({ "__class": "Joke" }));
 }
 
@@ -272,8 +286,8 @@ async fn fixtures__test_proper_escaped_fixture() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = Fixtures::new().table::<FunnyJoke>(JOKES).unwrap();
-    fx.load(&tx).await.unwrap();
-    let joke: FunnyJoke = fx.get("another_joke", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let joke: FunnyJoke = fx.get("another_joke").on(&tx).await.unwrap();
     check("L1216", &joke.name);
 }
 
@@ -282,7 +296,7 @@ async fn fixtures__test_named_accessor() {
     // `set_fixture_class items: Book`: the `items` rows as the model given for the table.
     let cx = Cx::new(&["items"]).await;
     let tx = cx.tx().await;
-    let _dvd = Item::find(Id::new(1), &tx).await.unwrap();
+    let _dvd = Item::find(Id::new(1)).on(&tx).await.unwrap();
     check("L1031", &json!({ "__class": "Book" }));
 }
 
@@ -290,7 +304,7 @@ async fn fixtures__test_named_accessor() {
 async fn fixtures__test_named_accessor_of_differently_named_fixture() {
     let cx = Cx::new(&["items"]).await;
     let tx = cx.tx().await;
-    let _dvd = Item::find(Id::new(1), &tx).await.unwrap();
+    let _dvd = Item::find(Id::new(1)).on(&tx).await.unwrap();
     check("L1043", &json!({ "__class": "Book" }));
 }
 
@@ -332,10 +346,10 @@ async fn fk_fixtures(line: &str) {
         .unwrap()
         .table::<FkTestHasFk>("first:\n  id: 1\n  fk_id: 1\n")
         .unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     // The rows go referencing table first, or the delete breaks the foreign key.
-    fx.clear(&tx).await.unwrap();
-    let statements = fx.load(&tx).await.unwrap();
+    fx.clear().on(&tx).await.unwrap();
+    let statements = fx.load().on(&tx).await.unwrap();
     check(line, &(statements > 0));
 }
 
@@ -402,11 +416,13 @@ async fn fixtures__test_cache() {
         .table::<Category>("general:\n  id: 1\n  name: General\n")
         .unwrap();
     // `fixtures :categories, :authors, :author_addresses`: loaded once, cached.
-    cache.load(&base, db).await.unwrap();
+    cache.load(&base).on(db).await.unwrap();
     check_held("L1308", &["assert"], cache.loaded(&base));
     check_held("L1309", &["assert"], cache.loaded(&base));
     // `create_fixtures("categories")` again sends nothing.
-    let (loaded, none) = check_queries_count(db, Some(0), false, cache.load(&base, db)).await;
+    let (loaded, none) = check_queries_count(Some(0), false, cache.load(&base).on(db))
+        .on(db)
+        .await;
     check_held(
         "L1311",
         &["assert_no_queries"],
@@ -416,10 +432,10 @@ async fn fixtures__test_cache() {
     let posts = Fixtures::new()
         .table::<Post>("welcome:\n  id: 1\n  author_id: 1\n  title: Welcome to the weblog\n  body: Such a lovely day\n")
         .unwrap();
-    let count = cache.load(&posts, db).await.unwrap();
+    let count = cache.load(&posts).on(db).await.unwrap();
     check("L1303", &count.is_some());
     check_held("L1317", &["assert"], cache.loaded(&posts));
-    let post: Post = posts.get("welcome", db).await.unwrap();
+    let post: Post = posts.get("welcome").on(db).await.unwrap();
     check("L1319", &post.title);
 }
 
@@ -435,8 +451,8 @@ async fn fixtures__test_named_accessor_for_randomly_named_fixture_and_class() {
     let fx = Fixtures::new()
         .table::<RandomlyNamedTable1>(RANDOM)
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let _row: RandomlyNamedTable1 = fx.get("first_instance", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let _row: RandomlyNamedTable1 = fx.get("first_instance").on(&tx).await.unwrap();
     check(
         "L1530",
         &json!({ "__class": "ClassNameThatDoesNotFollowCONVENTIONS" }),
@@ -452,13 +468,13 @@ async fn fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and
         .unwrap()
         .table::<RandomlyNamedTable3>(RANDOM)
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let _a: RandomlyNamedTable2 = fx.get("first_instance", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let _a: RandomlyNamedTable2 = fx.get("first_instance").on(&tx).await.unwrap();
     check(
         "L1535",
         &json!({ "__class": "Admin::ClassNameThatDoesNotFollowCONVENTIONS1" }),
     );
-    let _b: RandomlyNamedTable3 = fx.get("second_instance", &tx).await.unwrap();
+    let _b: RandomlyNamedTable3 = fx.get("second_instance").on(&tx).await.unwrap();
     check(
         "L1537",
         &json!({ "__class": "Admin::ClassNameThatDoesNotFollowCONVENTIONS2" }),
@@ -503,14 +519,15 @@ async fn fixtures__test_loads_the_associations_to_fixtures_with_set_model_class(
         )
         .unwrap()
         .refer(SetClassComment::post);
-    fx.load(&tx).await.unwrap();
-    let post: SetClassPost = fx.get("second_welcome", &tx).await.unwrap();
-    let comment: SetClassComment = fx.get("second_greetings", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let post: SetClassPost = fx.get("second_welcome").on(&tx).await.unwrap();
+    let comment: SetClassComment = fx.get("second_greetings").on(&tx).await.unwrap();
     // `post.comments`, `comment.post`: the rows as the whole `posts` / `comments` models read them.
     let id = post.id.get();
     let comments = Comment::query()
         .filter(Comment::post_id.eq(*id as i32))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let records: Vec<serde_json::Value> = comments
@@ -521,7 +538,8 @@ async fn fixtures__test_loads_the_associations_to_fixtures_with_set_model_class(
         "L983",
         &json!({ "__relation": "Comment", "records": records }),
     );
-    let linked = Post::find(Id::new(*comment.post_id.get()), &tx)
+    let linked = Post::find(Id::new(*comment.post_id.get()))
+        .on(&tx)
         .await
         .unwrap();
     check("L984", &linked);

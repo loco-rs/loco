@@ -13,7 +13,7 @@ pub struct Topic {
 struct Object;
 
 async fn find(db: &Db) -> Result<Vec<Topic>> {
-    Topic::query().filter(Topic::title.eq(Object)).all(db).await
+    Topic::query().filter(Topic::title.eq(Object)).all().on(db).await
 }
 
 fn main() {}

@@ -1,7 +1,7 @@
 error[E0277]: `.set` takes a settable column of `Person` and a value for it
   --> tests/ui/persistence_locking__test_update_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:16:25
    |
-16 |     person.change().set(Person::lock_version, None).update(db).await
+16 |     person.change().set(Person::lock_version, None).update().on(db).await
    |                     --- ^^^^^^^^^^^^^^^^^^^^ not a settable column of `Person`, or not a value of its type
    |                     |
    |                     required by a bound introduced by this call

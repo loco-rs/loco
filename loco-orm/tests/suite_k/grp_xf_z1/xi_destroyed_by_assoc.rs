@@ -61,9 +61,9 @@ impl Callbacks for Badge {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let owner = Owner::new().set(Owner::name, "O").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "O").create().on(db).await?;
     let kids = owner.assoc(Owner::kids);
     let make = async |names: &[&str]| -> Result<Vec<Kid>> {
         let mut out = Vec::new();
@@ -72,7 +72,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 Kid::new()
                     .set(Kid::owner_id, owner.id)
                     .set(Kid::name, *n)
-                    .create(db)
+                    .create()
+                    .on(db)
                     .await?,
             );
         }
@@ -81,29 +82,32 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The collection operations are not "by association".
     let made = make(&["a", "b", "c", "d"]).await?;
-    kids.destroy(&made[0], db).await?;
+    kids.destroy(&made[0]).on(db).await?;
     assert_eq!(take(), ["kid:a:false"]);
-    kids.destroy_many(&made[1..2], db).await?;
+    kids.destroy_many(&made[1..2]).on(db).await?;
     assert_eq!(take(), ["kid:b:false"]);
-    kids.replace_with(&[], [Kid::new().set(Kid::name, "e")], db)
+    kids.replace_with(&[], [Kid::new().set(Kid::name, "e")])
+        .on(db)
         .await?;
     assert_eq!(take(), ["kid:c:false", "kid:d:false"]);
-    kids.destroy_all(db).await?;
+    kids.destroy_all().on(db).await?;
     assert_eq!(take(), ["kid:e:false"]);
 
     // The owner's own destroy is.
     make(&["f", "g"]).await?;
     owner
         .assoc(Owner::badge)
-        .create(Badge::new().set(Badge::title, "tin"), db)
+        .create(Badge::new().set(Badge::title, "tin"))
+        .on(db)
         .await?;
     // A has_one replacement is by association too.
     owner
         .assoc(Owner::badge)
-        .set_new(Badge::new().set(Badge::title, "tungsten"), db)
+        .set_new(Badge::new().set(Badge::title, "tungsten"))
+        .on(db)
         .await?;
     assert_eq!(take(), ["badge:tin:true"]);
-    owner.destroy(db).await?;
+    owner.destroy().on(db).await?;
     assert_eq!(take(), ["kid:f:true", "kid:g:true", "badge:tungsten:true"]);
     Ok(())
 }
@@ -139,7 +143,8 @@ async fn both_dialects() -> Result<()> {
     .await?;
     for table in ["xi_dba_badges", "xi_dba_kids", "xi_dba_owners"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

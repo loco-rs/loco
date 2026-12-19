@@ -112,7 +112,8 @@ async fn app(configure: impl FnOnce(&mut SessionConfig)) -> App {
 
 async fn scalar(ctx: &AppContext, sql: &str) -> i64 {
     loco_rs::orm::raw::query::<(i64,)>(sql)
-        .one(&ctx.db)
+        .one()
+        .on(&ctx.db)
         .await
         .unwrap()
         .0
@@ -188,7 +189,8 @@ async fn expired_sessions_are_absent() {
     server.get("/login?user=alice").await;
     server.get("/me").await.assert_text("alice");
     loco_rs::orm::raw::execute("UPDATE loco_sessions SET expires_at = 1")
-        .run(&ctx.db)
+        .run()
+        .on(&ctx.db)
         .await
         .unwrap();
     server.get("/me").await.assert_status_unauthorized();
@@ -255,7 +257,8 @@ async fn a_replayed_remember_token_is_theft_and_revokes_the_series() {
 
     // Past the parallel-request grace window the thief replays the old one.
     loco_rs::orm::raw::execute("UPDATE loco_remember_tokens SET rotated_at = rotated_at - 600")
-        .run(&ctx.db)
+        .run()
+        .on(&ctx.db)
         .await
         .unwrap();
     server.clear_cookies();
@@ -458,7 +461,8 @@ async fn reading_a_session_late_in_its_life_slides_the_idle_timeout() {
         "UPDATE loco_sessions SET expires_at = {}",
         chrono::Utc::now().timestamp() + 100
     ))
-    .run(&ctx.db)
+    .run()
+    .on(&ctx.db)
     .await
     .unwrap();
 
@@ -487,7 +491,8 @@ async fn theft_signs_the_user_out_of_every_device() {
 
     // ... until the owner's rotation makes the copy stale and it is replayed.
     loco_rs::orm::raw::execute("UPDATE loco_remember_tokens SET rotated_at = rotated_at - 600")
-        .run(&ctx.db)
+        .run()
+        .on(&ctx.db)
         .await
         .unwrap();
     server.clear_cookies();

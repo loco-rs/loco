@@ -10,7 +10,8 @@ const INSERT: &str = "INSERT INTO accounts (firm_id,credit_limit) VALUES (42,500
 async fn inserted_id(cx: &Cx) -> Option<i64> {
     raw::insert(INSERT)
         .returning("id")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap()
 }

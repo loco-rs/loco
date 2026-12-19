@@ -47,7 +47,8 @@ pub struct PgUuid {
 
 async fn uuid_data_type(cx: &Cx) {
     raw::execute("CREATE TABLE uuid_data_type (id bigserial PRIMARY KEY, guid uuid)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -57,7 +58,8 @@ async fn pg_uuids(cx: &Cx) {
         "CREATE TABLE pg_uuids (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name varchar, \
          other_uuid uuid DEFAULT gen_random_uuid())",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
 }
@@ -100,12 +102,14 @@ async fn adapters__postgresql__uuid__test_treat_blank_uuid_as_nil() {
     uuid_data_type(&cx).await;
     UuidType::new()
         .set(UuidType::guid, guid(""))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let last = UuidType::query()
         .order(UuidType::id.desc())
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();
@@ -121,7 +125,8 @@ async fn adapters__postgresql__uuid__test_treat_invalid_uuid_as_nil() {
     uuid_data_type(&cx).await;
     let rec = UuidType::new()
         .set(UuidType::guid, guid("foobar"))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L110", &text_of(&rec.guid));
@@ -161,7 +166,8 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
     let text = "abcd-0123-4567-89ef-dead-beef-0101-1010";
     let model = UuidType::new()
         .set(UuidType::guid, guid(text))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let swapped: String = text
@@ -237,12 +243,14 @@ async fn adapters__postgresql__uuid__test_uuid_formats() {
     for valid in FORMATS {
         UuidType::new()
             .set(UuidType::guid, guid(valid))
-            .create(cx.db())
+            .create()
+            .on(cx.db())
             .await
             .unwrap();
         let last = UuidType::query()
             .order(UuidType::id.desc())
-            .first(cx.db())
+            .first()
+            .on(cx.db())
             .await
             .unwrap()
             .unwrap();
@@ -262,14 +270,16 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
             UuidType::guid,
             guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"),
         )
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L208", &record.guid.is_some());
     // The same value in another spelling is the duplicate a uniqueness check finds.
     let dup = guid("A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11").unwrap();
     let taken = UuidType::filter(UuidType::guid.eq(dup))
-        .exists(cx.db())
+        .exists()
+        .on(cx.db())
         .await
         .unwrap();
     check("L209", &taken);
@@ -300,7 +310,7 @@ async fn adapters__postgresql__uuid__test_id_has_a_default() {
     }
     let cx = Cx::isolated(&[]).await;
     pg_uuids(&cx).await;
-    let u = PgUuid::new().create(cx.db()).await.unwrap();
+    let u = PgUuid::new().create().on(cx.db()).await.unwrap();
     check_random_set("L260", Some(&u.id.to_string()));
 }
 
@@ -311,8 +321,8 @@ async fn adapters__postgresql__uuid__test_auto_create_uuid() {
     }
     let cx = Cx::isolated(&[]).await;
     pg_uuids(&cx).await;
-    let u = PgUuid::new().create(cx.db()).await.unwrap();
-    let u = PgUuid::find(u.id, cx.db()).await.unwrap();
+    let u = PgUuid::new().create().on(cx.db()).await.unwrap();
+    let u = PgUuid::find(u.id).on(cx.db()).await.unwrap();
     check_random_set("L266", u.other_uuid.map(|v| v.to_string()).as_deref());
 }
 
@@ -323,7 +333,8 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
     }
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE pg_uuids (id uuid PRIMARY KEY, name varchar)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let default: (Option<String>,) = raw::query(
@@ -331,7 +342,8 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
          LEFT OUTER JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
          WHERE a.attname = 'id' AND a.attrelid = 'pg_uuids'::regclass",
     )
-    .one(cx.db())
+    .one()
+    .on(cx.db())
     .await
     .unwrap();
     check("L340", &default.0);
@@ -379,7 +391,7 @@ async fn uuid_posts_and_comments(cx: &Cx, forums: bool) {
         ddl.push("CREATE TABLE pg_uuid_forums (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name varchar)");
     }
     for s in ddl {
-        raw::execute(s).run(cx.db()).await.unwrap();
+        raw::execute(s).run().on(cx.db()).await.unwrap();
     }
 }
 
@@ -390,16 +402,18 @@ async fn adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil() {
     }
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
-    UuidType::new().create(cx.db()).await.unwrap();
+    UuidType::new().create().on(cx.db()).await.unwrap();
     // "" and "foobar" cast to nil: Rails asks `guid = NULL`, which no row satisfies.
     for (line, input) in [("L120", ""), ("L121", "foobar")] {
         let matches = match guid(input) {
             Some(g) => UuidType::filter(UuidType::guid.eq(g))
-                .count(cx.db())
+                .count()
+                .on(cx.db())
                 .await
                 .unwrap(),
             None => raw::query::<(i64,)>("SELECT count(*) FROM uuid_data_type WHERE guid = NULL")
-                .one(cx.db())
+                .one()
+                .on(cx.db())
                 .await
                 .unwrap()
                 .0
@@ -417,16 +431,18 @@ async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
     }
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, false).await;
-    let post = UForumPost::new().create(cx.db()).await.unwrap();
+    let post = UForumPost::new().create().on(cx.db()).await.unwrap();
     let comment = UForumComment::new()
         .set(UForumComment::uuid_post_id, post.id)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let found = post
         .related(UForumPost::comments)
         .filter(UForumComment::id.eq(comment.id))
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await
         .unwrap();
     check_passes("L405", found.is_some());
@@ -439,10 +455,10 @@ async fn adapters__postgresql__uuid__test_find_with_uuid() {
     }
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, false).await;
-    UForumPost::new().create(cx.db()).await.unwrap();
+    UForumPost::new().create().on(cx.db()).await.unwrap();
     check_err(
         "L410",
-        &UForumPost::find(Uuid::from_u128(123_456), cx.db()).await,
+        &UForumPost::find(Uuid::from_u128(123_456)).on(cx.db()).await,
     );
 }
 
@@ -453,8 +469,9 @@ async fn adapters__postgresql__uuid__test_find_by_with_uuid() {
     }
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, false).await;
-    UForumPost::new().create(cx.db()).await.unwrap();
-    let found = UForumPost::find_by(UForumPost::id.eq(Uuid::from_u128(789)), cx.db())
+    UForumPost::new().create().on(cx.db()).await.unwrap();
+    let found = UForumPost::find_by(UForumPost::id.eq(Uuid::from_u128(789)))
+        .on(cx.db())
         .await
         .unwrap();
     check("L417", &found.map(|p| p.id.to_string()));
@@ -467,18 +484,20 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     }
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, true).await;
-    let forum = UForum::new().create(cx.db()).await.unwrap();
+    let forum = UForum::new().create().on(cx.db()).await.unwrap();
     let mut expected = Vec::new();
     for n in [2, 3] {
         let post = UForumPost::new()
             .set(UForumPost::uuid_forum_id, forum.id)
-            .create(cx.db())
+            .create()
+            .on(cx.db())
             .await
             .unwrap();
         for _ in 0..n {
             let c = UForumComment::new()
                 .set(UForumComment::uuid_post_id, post.id)
-                .create(cx.db())
+                .create()
+                .on(cx.db())
                 .await
                 .unwrap();
             expected.push(c.id);
@@ -488,7 +507,8 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     let got: Vec<Uuid> = forum
         .related(UForum::comments_without_joins)
         .order(UForumComment::id.asc())
-        .all(cx.db())
+        .all()
+        .on(cx.db())
         .await
         .unwrap()
         .into_iter()

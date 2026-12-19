@@ -16,7 +16,7 @@ const LONG_TITLE: &str =
 async fn attribute_methods__test_attribute_for_inspect_with_a_string() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut t = YamlTopic::find(1, &tx).await.unwrap();
+    let mut t = YamlTopic::find(1).on(&tx).await.unwrap();
     t.title = Some(LONG_TITLE.to_owned());
     check("L129", &t.attribute_inspect(YamlTopic::title));
     check("L130", &t.attribute_inspect(YamlTopic::heading));
@@ -26,7 +26,7 @@ async fn attribute_methods__test_attribute_for_inspect_with_a_string() {
 async fn attribute_methods__test_attribute_for_inspect_with_a_date() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = YamlTopic::find(1, &tx).await.unwrap();
+    let t = YamlTopic::find(1).on(&tx).await.unwrap();
     check("L136", &t.attribute_inspect(YamlTopic::written_on));
 }
 
@@ -34,7 +34,7 @@ async fn attribute_methods__test_attribute_for_inspect_with_a_date() {
 async fn attribute_methods__test_attribute_for_inspect_with_an_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut t = YamlTopic::find(1, &tx).await.unwrap();
+    let mut t = YamlTopic::find(1).on(&tx).await.unwrap();
     t.content = Coded(json!(["some_value"]));
     check_match(
         "L142",
@@ -47,7 +47,7 @@ async fn attribute_methods__test_attribute_for_inspect_with_an_array() {
 async fn attribute_methods__test_attribute_for_inspect_with_a_long_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut t = YamlTopic::find(1, &tx).await.unwrap();
+    let mut t = YamlTopic::find(1).on(&tx).await.unwrap();
     t.content = Coded(json!((1..=11).collect::<Vec<i32>>()));
     check("L149", &t.attribute_inspect(YamlTopic::content));
 }
@@ -56,7 +56,7 @@ async fn attribute_methods__test_attribute_for_inspect_with_a_long_array() {
 async fn attribute_methods__test_attribute_for_inspect_with_a_non_primary_key_id_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = StiTopic::find(Id::new(1), &tx).await.unwrap();
+    let first = StiTopic::find(Id::new(1)).on(&tx).await.unwrap();
     let mut t: TitlePrimaryKeyTopic = first.becomes().unwrap();
     t.title = LONG_TITLE.to_owned();
     check("L156", &t.attribute_inspect(TitlePrimaryKeyTopic::topic_id));

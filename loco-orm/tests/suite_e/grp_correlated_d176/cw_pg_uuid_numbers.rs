@@ -33,7 +33,7 @@ async fn pg() -> Option<Db> {
 
 async fn ddl(db: &Db, statements: &[&str]) {
     for s in statements {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
 }
 
@@ -71,10 +71,11 @@ async fn data_type_of_uuid_types() {
         assert!(!col.array);
         let row = UuidType::new()
             .set(UuidType::guid, Uuid::new_v4())
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        assert!(UuidType::find(row.id, &db).await.unwrap().guid.is_some());
+        assert!(UuidType::find(row.id).on(&db).await.unwrap().guid.is_some());
     }
 }
 
@@ -94,9 +95,9 @@ async fn invalid_uuid_dont_modify_before_type_cast() {
     let db = sqlite().await;
     ddl(&db, &[UT_SQLITE]).await;
     let draft = UuidType::new();
-    let row = draft.create(&db).await.unwrap();
+    let row = draft.create().on(&db).await.unwrap();
     assert_eq!(row.guid, None);
-    assert_eq!(UuidType::find(row.id, &db).await.unwrap().guid, None);
+    assert_eq!(UuidType::find(row.id).on(&db).await.unwrap().guid, None);
 }
 
 /// Rails `test_invalid_uuid_dont_match_to_nil`: with a row whose guid is NULL,
@@ -107,18 +108,20 @@ async fn invalid_uuid_dont_modify_before_type_cast() {
 async fn invalid_uuid_dont_match_to_nil() {
     let _turn = PG_LOCK.lock().await;
     async fn check(db: &Db) {
-        UuidType::new().create(db).await.unwrap();
+        UuidType::new().create().on(db).await.unwrap();
         assert!("".parse::<Uuid>().is_err() && "foobar".parse::<Uuid>().is_err());
         assert_eq!(
             UuidType::filter(UuidType::guid.eq(Uuid::nil()))
-                .count(db)
+                .count()
+                .on(db)
                 .await
                 .unwrap(),
             0
         );
         assert_eq!(
             UuidType::filter(UuidType::guid.is_null())
-                .count(db)
+                .count()
+                .on(db)
                 .await
                 .unwrap(),
             1
@@ -143,10 +146,11 @@ async fn uuid_change_format_does_not_mark_dirty() {
         let id = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
         let model = UuidType::new()
             .set(UuidType::guid, id.parse::<Uuid>().unwrap())
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
-        let model = UuidType::find(model.id, db).await.unwrap();
+        let model = UuidType::find(model.id).on(db).await.unwrap();
 
         let upper: Uuid = id.to_uppercase().parse().unwrap();
         let braced: Uuid = format!("{{{id}}}").parse().unwrap();
@@ -192,13 +196,15 @@ async fn uniqueness_validation_ignores_uuid() {
         let guid: Uuid = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11".parse().unwrap();
         let record = UuidUniq::new()
             .set(UuidUniq::guid, guid)
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
         assert_ne!(record.guid, Uuid::nil()); // a real uuid is under test
         let err = UuidUniq::new()
             .set(UuidUniq::guid, record.guid)
-            .validate_with(db)
+            .validate_with()
+            .on(db)
             .await
             .unwrap_err();
         let Error::Validation(errors) = &err else {
@@ -210,7 +216,8 @@ async fn uniqueness_validation_ignores_uuid() {
         );
         let other = UuidUniq::new()
             .set(UuidUniq::guid, Uuid::new_v4())
-            .validate_with(db)
+            .validate_with()
+            .on(db)
             .await;
         assert!(other.is_ok(), "{other:?}");
     }
@@ -272,14 +279,16 @@ async fn id_allows_default_override_via_nil() {
          LEFT OUTER JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
          WHERE a.attname = 'id' AND a.attrelid = 'cw_uuid_nodef'::regclass",
     )
-    .one(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(default, None);
     // No key and no default: the insert is refused.
     assert!(NoDefault::new()
         .set(NoDefault::name, "x")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     let id = Uuid::new_v4();
@@ -287,7 +296,8 @@ async fn id_allows_default_override_via_nil() {
         NoDefault::new()
             .set(NoDefault::id, id)
             .set(NoDefault::name, "x")
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap()
             .id,
@@ -335,7 +345,8 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
     async fn check(db: &Db) {
         let forum = Forum::new()
             .set(Forum::id, Uuid::new_v4())
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
         let mut expected = Vec::new();
@@ -343,14 +354,16 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
             let post = Post::new()
                 .set(Post::id, Uuid::new_v4())
                 .set(Post::forum_id, forum.id)
-                .create(db)
+                .create()
+                .on(db)
                 .await
                 .unwrap();
             for _ in 0..n {
                 let c = Comment::new()
                     .set(Comment::id, Uuid::new_v4())
                     .set(Comment::post_id, post.id)
-                    .create(db)
+                    .create()
+                    .on(db)
                     .await
                     .unwrap();
                 expected.push(c.id);
@@ -359,13 +372,15 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
         // A comment on another forum's post must not leak in.
         let stray = Post::new()
             .set(Post::id, Uuid::new_v4())
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
         Comment::new()
             .set(Comment::id, Uuid::new_v4())
             .set(Comment::post_id, stray.id)
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
 
@@ -373,7 +388,8 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
         let mut got: Vec<Uuid> = forum
             .related(Forum::comments_without_joins)
             .order(Comment::id.asc())
-            .all(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .into_iter()
@@ -384,7 +400,8 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
         // The joined form agrees.
         let mut joined: Vec<Uuid> = forum
             .related(Forum::comments)
-            .all(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .into_iter()
@@ -447,10 +464,11 @@ async fn reassigning_infinity() {
         let rec = Number::new()
             .set(Number::single, f32::INFINITY)
             .set(Number::double, f64::NEG_INFINITY)
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
-        let rec = Number::find(rec.id, db).await.unwrap();
+        let rec = Number::find(rec.id).on(db).await.unwrap();
         assert_eq!(rec.single, f32::INFINITY);
         assert_eq!(rec.double, f64::NEG_INFINITY);
         let same = rec
@@ -480,10 +498,11 @@ async fn reassigning_nan_not_marked_changed() {
         let rec = Number::new()
             .set(Number::single, f32::NAN)
             .set(Number::double, f64::NAN)
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
-        let rec = Number::find(rec.id, db).await.unwrap();
+        let rec = Number::find(rec.id).on(db).await.unwrap();
         assert!(rec.single.is_nan() && rec.double.is_nan());
         let same = rec
             .clone()

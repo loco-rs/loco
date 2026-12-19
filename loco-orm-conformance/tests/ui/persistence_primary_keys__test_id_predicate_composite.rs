@@ -11,7 +11,7 @@ pub struct Book {
 }
 
 async fn find(db: &Db) -> Result<Book> {
-    Book::find((42, None::<i64>), db).await
+    Book::find((42, None::<i64>)).on(db).await
 }
 
 fn main() {}

@@ -4,5 +4,5 @@ error[E0599]: no associated function or constant named `does_not_exist` found fo
  8 | pub struct Topic {
    | ---------------- associated function or constant `does_not_exist` not found for this struct
 ...
-14 |     topic.change().set(Topic::title, "A New Topic").set(Topic::does_not_exist, "test").update(db).await
+14 |     topic.change().set(Topic::title, "A New Topic").set(Topic::does_not_exist, "test").update().on(db).await
    |                                                                ^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

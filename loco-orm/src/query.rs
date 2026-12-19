@@ -31,13 +31,14 @@ pub use batches::{
 };
 pub use load_async::Loading;
 
+#[doc(hidden)]
+pub use crate::exec::Lockable;
 pub use alias::{correlate_alias, TableAlias};
 pub use compose::{
     aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite,
     Convert, ConvertNil, Correlated, InQuery, Locked, Part,
 };
-#[doc(hidden)]
-pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
+pub use compose::{Exact, Optional, Shaped, Subquery, ValuesOf};
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -250,6 +251,7 @@ impl<M: Model> RowStream<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model> Query<M, M, ()> {
     /// The matching records one at a time, read from a database cursor as they are asked for
     /// (Rails `find_each` without batching, D927). No `LIMIT`/key-order re-queries: one
@@ -926,6 +928,7 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
     ast.filter = lift_soft_node::<M>(ast.filter.take());
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
     /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
@@ -985,6 +988,7 @@ impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
     /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all` would do for
     /// a soft-delete model. Rows already soft-deleted stay unless the query says `with_deleted()`.
@@ -996,16 +1000,14 @@ impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model> Query<M, M, ()> {
     /// Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`. It reads at
     /// most eleven rows (fewer under a smaller `limit`), annotated `/* loading for inspect */`,
     /// and writes the eleventh as `...`. Records already loaded are written by
     /// [`inspect::relation`](crate::inspect::relation) without a query.
-    ///
-    /// # Errors
-    /// A failed read.
     pub async fn inspect<E: Executor>(self, db: &E) -> Result<String> {
-        let rows = self.for_inspect("loading for inspect").all(db).await?;
+        let rows = self.for_inspect("loading for inspect").__in_all(db).await?;
         Ok(crate::inspect::relation_text(
             rows.iter().map(Model::inspect).collect(),
         ))
@@ -1013,11 +1015,8 @@ impl<M: Model> Query<M, M, ()> {
 
     /// Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows,
     /// annotated `/* loading for pp */`, the eleventh written as `"..."`.
-    ///
-    /// # Errors
-    /// A failed read.
     pub async fn pretty_print<E: Executor>(self, db: &E) -> Result<String> {
-        let rows = self.for_inspect("loading for pp").all(db).await?;
+        let rows = self.for_inspect("loading for pp").__in_all(db).await?;
         Ok(crate::inspect::relation_pretty(
             rows.iter()
                 .map(|r| crate::inspect::Entry::Record(r.__pretty_at(1)))
@@ -1104,6 +1103,7 @@ pub fn scoped<M: Model, S>(
     requery(scope(query))
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// The same query without its load list: what is read comes back as plain records, without
     /// the owner a relation's inverse would have seeded.
@@ -1147,17 +1147,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         C: IntoCond<S, I>,
     {
         let (node, lifts) = condition.into_cond_parts();
-        for lift in lifts {
-            // Rails `where.associated` / `where.missing`: join the association, test the joined table (D1891).
-            let alias = (lift.push)(&mut self.ast, lift.missing);
-            let column = Node::column(alias, lift.column);
-            self.ast.and_filter(if lift.missing {
-                Node::IsNull(Box::new(column))
-            } else {
-                Node::IsNotNull(Box::new(column))
-            });
-        }
-        self.ast.and_filter(node);
+        and_cond(&mut self.ast, node, lifts);
         self
     }
 
@@ -1946,7 +1936,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
         E: Executor,
     {
-        self.select(projection).all(db).await
+        self.select(projection).__in_all(db).await
     }
 
     /// The values of the first matching row, or `None` (Rails `pick`, which is
@@ -1957,7 +1947,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         P: Projection<S, I>,
         E: Executor,
     {
-        self.select(projection).first(db).await
+        self.select(projection).__in_first(db).await
     }
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
@@ -2073,7 +2063,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         );
         let targets = Query::<R::Target>::new()
             .filter_node(filter)
-            .all(db)
+            .__in_all(db)
             .await?;
         let mut out = Vec::with_capacity(groups.len());
         for (key, n) in groups {
@@ -2105,7 +2095,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// // The three newest likes of each of three posts, newest first.
     /// Like::filter(Like::post_id.in_list(post_ids))
     ///     .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
-    ///     .all(db)
+    ///     .all().on(db)
     ///     .await?;
     /// # Ok(()) }
     /// ```
@@ -2177,7 +2167,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
     /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
-        self.explain_with(db, &crate::exec::ExplainOptions::new())
+        self.__in_explain_with(db, &crate::exec::ExplainOptions::new())
             .await
     }
 
@@ -2223,7 +2213,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let models = fetch_models::<M, E>(self.ast, db).await?;
         let values = if skip {
             self.loads
-                .load_together(&models, &crate::exec::Skipping(db))
+                .load_together(&models, &crate::exec::Skipping(crate::exec::By::Ref(db)))
                 .await?
         } else {
             self.loads.load_together(&models, db).await?
@@ -2382,7 +2372,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         default_order::<M>(&mut self.ast);
         self.ast.cap(1);
         self.loads.single();
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// The first row in the given order, after the query's own order terms. The form of
@@ -2434,7 +2424,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         default_order::<M>(&mut self.ast);
         self.ast.cap(n);
-        self.all(db).await
+        self.__in_all(db).await
     }
 
     /// The last `n` rows, in the order the query returns them (`last(n)`): read
@@ -2454,7 +2444,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         default_order::<M>(&mut self.ast);
         self.ast = reversed_window::<M>(self.ast, n, 0);
-        let mut rows = self.all(db).await?;
+        let mut rows = self.__in_all(db).await?;
         rows.reverse();
         Ok(rows)
     }
@@ -2474,7 +2464,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         self.ast.offset = Some(self.ast.offset.unwrap_or(0) + index);
         self.ast.limit = Some(1);
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// The row `index` places from the end (0 is `last`): Rails' `second_to_last` is
@@ -2486,7 +2476,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         default_order::<M>(&mut self.ast);
         self.ast = reversed_window::<M>(self.ast, 1, index);
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// The second row (Rails `second`): [`nth(1)`](Self::nth).
@@ -2495,7 +2485,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        self.nth(1, db).await
+        self.__in_nth(1, db).await
     }
 
     /// The third row (Rails `third`): [`nth(2)`](Self::nth).
@@ -2504,7 +2494,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        self.nth(2, db).await
+        self.__in_nth(2, db).await
     }
 
     /// The fourth row (Rails `fourth`): [`nth(3)`](Self::nth).
@@ -2513,7 +2503,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        self.nth(3, db).await
+        self.__in_nth(3, db).await
     }
 
     /// The fifth row (Rails `fifth`): [`nth(4)`](Self::nth).
@@ -2522,7 +2512,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        self.nth(4, db).await
+        self.__in_nth(4, db).await
     }
 
     /// The row before the last (Rails `second_to_last`): [`nth_last(1)`](Self::nth_last).
@@ -2531,7 +2521,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        self.nth_last(1, db).await
+        self.__in_nth_last(1, db).await
     }
 
     /// The row two before the last (Rails `third_to_last`): [`nth_last(2)`](Self::nth_last).
@@ -2540,7 +2530,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         M: Ordered,
     {
-        self.nth_last(2, db).await
+        self.__in_nth_last(2, db).await
     }
 
     /// Any `n` rows, with no ordering added (Rails `take(n)`): `LIMIT n`, where
@@ -2551,7 +2541,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         self.ast.limit = Some(n);
-        self.all(db).await
+        self.__in_all(db).await
     }
 
     /// Any one row matching a condition, with no ordering added (Rails `find_by` is
@@ -2563,7 +2553,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
         L: LoadSet<M>,
     {
-        self.filter(condition).take(db).await
+        self.filter(condition).__in_take(db).await
     }
 
     /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
@@ -2574,7 +2564,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let conditions = self.conditions_text(db);
         self.ast.cap(2);
-        let mut rows = self.all(db).await?;
+        let mut rows = self.__in_all(db).await?;
         match rows.len() {
             0 => Err(Error::not_found_where(M::NAME, conditions)),
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
@@ -2590,7 +2580,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
         L: LoadSet<M>,
     {
-        self.filter(condition).sole(db).await
+        self.filter(condition).__in_sole(db).await
     }
 
     /// The number of matching rows. A distinct query, or one that eager-loads a `has_many`
@@ -2645,7 +2635,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         default_order::<M>(&mut self.ast);
         self.ast.limit = Some(page_size);
         self.ast.offset = Some((page - 1).saturating_mul(page_size));
-        let items = self.all(db).await?;
+        let items = self.__in_all(db).await?;
         Ok(Page {
             items,
             page,
@@ -2758,12 +2748,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         if self.ast.is_empty_set() {
             return Ok(None);
         }
-        let row = self.select((agg,)).first(db).await?;
+        let row = self.select((agg,)).__in_first(db).await?;
         Ok(row.and_then(|(value,)| value))
     }
 }
 
 /// Bulk writes: only a model that can be written (not a `#[model(view)]`).
+#[loco_orm_macros::terminals]
 impl<M: Writable, S, L> Query<M, S, L> {
     /// A changeset for every matching row (`UPDATE … WHERE`).
     pub fn change(self) -> M::Changes<ManyRows> {
@@ -2792,11 +2783,12 @@ impl<M: Writable, S, L> Query<M, S, L> {
         C: IntoCond<S, I>,
         E: Executor + Suits<M::Write>,
     {
-        self.filter(condition).delete_all(db).await
+        self.filter(condition).__in_delete_all(db).await
     }
 }
 
 /// Record-by-record deletes: each row is loaded and goes through its own `destroy`.
+#[loco_orm_macros::terminals]
 impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
@@ -2812,12 +2804,12 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
             create_with: Vec::new(),
             _marker: PhantomData,
         }
-        .all(db)
+        .__in_all(db)
         .await?;
         let mut destroyed = Vec::with_capacity(rows.len());
         for row in rows {
             let kept = row.clone();
-            match row.destroy(db).await {
+            match row.__in_destroy(db).await {
                 Ok(()) => destroyed.push(kept),
                 // `throw :abort` in `before_destroy`: the row stays.
                 Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
@@ -2833,10 +2825,11 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
         C: IntoCond<S, I>,
         E: Executor + Suits<M::Write>,
     {
-        self.filter(condition).destroy_all(db).await
+        self.filter(condition).__in_destroy_all(db).await
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> Query<M, S, L> {
     /// Hand the matching rows to `each` in batches of `size`, in key order
     /// (Rails `find_in_batches`, which is `in_batches(load: true)`): every batch is its own
@@ -2866,7 +2859,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         };
         walk.in_batches()
             .load(!eager)
-            .each(db, async |batch| {
+            .__in_each(db, async |batch| {
                 if eager {
                     // A joined load reads the batch's rows again, through the batch's relation.
                     let mut relation = Query::<M, S, L> {
@@ -2877,9 +2870,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     };
                     // The batch is handed over in key order, as the walk reads it.
                     default_order::<M>(&mut relation.ast);
-                    return each(relation.all(db).await?).await;
+                    return each(relation.__in_all(db).await?).await;
                 }
-                let rows = batch.all(db).await?;
+                let rows = batch.__in_all(db).await?;
                 let values = loads.load_together(&rows, db).await?;
                 each(
                     rows.into_iter()
@@ -2904,7 +2897,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut n = 0;
-        self.find_in_batches(db, async |rows: Vec<L::Output>| {
+        self.__in_find_in_batches(db, async |rows: Vec<L::Output>| {
             for row in rows {
                 each(row).await?;
                 n += 1;
@@ -2965,7 +2958,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let conditions = self.conditions_text(db);
-        self.first(db)
+        self.__in_first(db)
             .await?
             .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
     }
@@ -2976,7 +2969,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let conditions = self.conditions_text(db);
-        self.last(db)
+        self.__in_last(db)
             .await?
             .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
     }
@@ -2987,7 +2980,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let conditions = self.conditions_text(db);
-        self.take(db)
+        self.__in_take(db)
             .await?
             .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
     }
@@ -3002,7 +2995,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
         self.loads.single();
-        self.all(db)
+        self.__in_all(db)
             .await?
             .into_iter()
             .next()
@@ -3043,7 +3036,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                 return Ok(Vec::new());
             }
             self.ast.and_filter(in_list(&keys));
-            let rows = self.all(db).await?;
+            let rows = self.__in_all(db).await?;
             if rows.len() != keys.len() {
                 return Err(not_found());
             }
@@ -3057,7 +3050,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         } else {
             let expected = expected_rows(keys.len() as u64, self.ast.offset, self.ast.limit);
             self.ast.and_filter(in_list(&keys));
-            let rows = self.all(db).await?;
+            let rows = self.__in_all(db).await?;
             if rows.len() as u64 == expected {
                 Ok(rows)
             } else {
@@ -3075,7 +3068,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     {
         let key: M::Key = key.into();
         if self.ast.limit.is_some() || self.ast.offset.is_some() {
-            return Ok(self.ids(db).await?.contains(&key));
+            return Ok(self.__in_ids(db).await?.contains(&key));
         }
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         exists_rows::<E>(self.ast, false, db).await
@@ -3318,7 +3311,7 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
         query.ast.and_filter(filter.clone());
     }
     query.ast.order.extend(order.iter().cloned());
-    query.all(db).await
+    query.__in_all(db).await
 }
 
 /// The distinct parents of the joined `rows` (by key; a keyless parent is its own), and for each
@@ -3698,6 +3691,7 @@ pub struct Grouped<S, M = S, K = ()> {
 
 /// `update_all` over groups (D175): `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
 /// HAVING ..)`, as Rails rewrites a grouped relation.
+#[loco_orm_macros::terminals]
 impl<S, M: Writable, K> Grouped<S, M, K> {
     /// A changeset for every row of every group that survives `HAVING`.
     pub fn change(self) -> M::Changes<ManyRows> {
@@ -3716,6 +3710,7 @@ impl<S, M: Writable, K> Grouped<S, M, K> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
     /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
     /// `delete_all` as a `DELETE`, for a soft-delete model.
@@ -3727,6 +3722,7 @@ impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<S, M, K> Grouped<S, M, K> {
     /// Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one ..
     /// GROUP BY .. HAVING .. LIMIT 1`, the select list and order dropped.
@@ -3793,7 +3789,7 @@ impl<S, M, K> Grouped<S, M, K> {
             decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(one(row, at)?)))),
             _marker: PhantomData,
         };
-        Ok(rows.all(db).await?.into_iter().collect())
+        Ok(rows.__in_all(db).await?.into_iter().collect())
     }
 
     /// The rows in each group (Rails `Order.group(:status).count`).
@@ -4068,6 +4064,7 @@ impl<S, T> Select<S, T> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<S, T> Select<S, T> {
     #[doc(hidden)]
     pub(crate) fn into_ast(self) -> SelectAst {
@@ -4080,16 +4077,7 @@ impl<S, T> Select<S, T> {
         C: IntoCond<S, I>,
     {
         let (node, lifts) = condition.into_cond_parts();
-        for lift in lifts {
-            let alias = (lift.push)(&mut self.ast, lift.missing);
-            let column = Node::column(alias, lift.column);
-            self.ast.and_filter(if lift.missing {
-                Node::IsNull(Box::new(column))
-            } else {
-                Node::IsNotNull(Box::new(column))
-            });
-        }
-        self.ast.and_filter(node);
+        and_cond(&mut self.ast, node, lifts);
         self
     }
 
@@ -4138,10 +4126,10 @@ impl<S, T> Select<S, T> {
         K: Into<<R::Target as crate::model::Keyed>::Key>,
         E: Executor,
     {
-        let rows = self.all(db).await?;
+        let rows = self.__in_all(db).await?;
         let keys: Vec<<R::Target as crate::model::Keyed>::Key> =
             rows.iter().filter_map(&key).map(Into::into).collect();
-        let found = <R::Target as crate::model::Keyed>::find_present(keys, db).await?;
+        let found = <R::Target as crate::model::Keyed>::__in_find_present(keys, db).await?;
         let by_key: HashMap<_, _> = found
             .into_iter()
             .map(|record| (crate::model::Keyed::key(&record), record))
@@ -4160,7 +4148,7 @@ impl<S, T> Select<S, T> {
     /// The database's plan for this select (Rails `relation.select(:id).explain`), as
     /// [`Query::explain`] answers it: the statement goes out first, then its `EXPLAIN`.
     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
-        self.explain_with(db, &crate::exec::ExplainOptions::new())
+        self.__in_explain_with(db, &crate::exec::ExplainOptions::new())
             .await
     }
 
@@ -4200,7 +4188,7 @@ impl<S, T> Select<S, T> {
     /// The first row.
     pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<T>> {
         self.ast.cap_rows(1);
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// The number of rows this select returns.
@@ -4224,7 +4212,7 @@ impl<S, T> Select<S, T> {
     /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
     /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
     pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
-        Ok(usize::try_from(self.count(db).await?).unwrap_or(0))
+        Ok(usize::try_from(self.__in_count(db).await?).unwrap_or(0))
     }
 
     /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.
@@ -4274,7 +4262,7 @@ impl<S, T> Select<S, T> {
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<T> {
         self.ast.cap_rows(2);
-        let mut rows = self.all(db).await?;
+        let mut rows = self.__in_all(db).await?;
         match rows.len() {
             0 => Err(Error::not_found("row")),
             1 => rows.pop().ok_or(Error::not_found("row")),
@@ -4323,9 +4311,6 @@ impl<M: Model> OrNew<M> {
 
     /// Rails `valid?`: a found row passes without being checked (it was written, and its rules are
     /// not run again); an unsaved one is checked against the model's `#[validate]` rules.
-    ///
-    /// # Errors
-    /// The rules that failed.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
         match self {
             Self::Found(_) => Ok(()),
@@ -4375,6 +4360,7 @@ impl<M: Model> ScopeForCreate<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable, S> Query<M, S, ()> {
     /// Values a row created through this query starts with (Rails `create_with`). Calls accumulate
     /// and a later value for a column replaces an earlier one; they take precedence over the
@@ -4389,8 +4375,8 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 
     /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
-    /// nested entries for the relation (D459). `create(new, db)` and
-    /// `find_or_create_by(cond, new, db)` write the row and its children in one transaction.
+    /// nested entries for the relation (D459). `create(new)` and
+    /// `find_or_create_by(cond, new)` write the row and its children in one transaction.
     pub fn create_with_nested<R, N>(
         self,
         relation: R,
@@ -4538,12 +4524,13 @@ impl<M: Writable, S> Query<M, S, ()> {
     {
         let mut made = Vec::new();
         for new in rows {
-            made.push(self.clone().create(new, db).await?);
+            made.push(self.clone().__in_create(new, db).await?);
         }
         Ok(made)
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable + Keyed, S, L> Query<M, S, L> {
     /// The first matching row, or the row `new` creates through this query; `true` when
     /// it was created (Rails `first_or_create`, `find_or_create_by`). The row is the record
@@ -4554,13 +4541,14 @@ impl<M: Writable + Keyed, S, L> Query<M, S, L> {
         N: PartialRow<M>,
     {
         let this = self.unloaded();
-        match this.clone().first(db).await? {
+        match this.clone().__in_first(db).await? {
             Some(found) => Ok((found, false)),
-            None => this.create(new, db).await.map(|made| (made, true)),
+            None => this.__in_create(new, db).await.map(|made| (made, true)),
         }
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Load the matching rows and update each one through its own `update`, callbacks
     /// included (Rails `relation.update(attrs)`); `change` receives each row's changeset and
@@ -4577,12 +4565,12 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
         M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
     {
-        let rows = self.all(db).await?;
+        let rows = self.__in_all(db).await?;
         let mut stored = Vec::with_capacity(rows.len());
         for row in rows {
             let changes: crate::write::Changes<M, crate::write::OneRow> =
                 change(row.change()).into();
-            stored.push(changes.update(db).await?);
+            stored.push(changes.__in_update(db).await?);
         }
         Ok(stored)
     }
@@ -4591,9 +4579,6 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// not `update!`): every row is tried and answered with its own outcome, next to the record Rails
     /// would return: the row as stored when the write went through, the row with the new values
     /// assigned but not saved when it did not.
-    ///
-    /// # Errors
-    /// The failure of the read.
     pub async fn try_update<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
     where
         M: crate::model::Record,
@@ -4601,13 +4586,13 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         F: FnMut(M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
         M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
     {
-        let rows = self.all(db).await?;
+        let rows = self.__in_all(db).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
             let changes: crate::write::Changes<M, crate::write::OneRow> =
                 change(row.change()).into();
             let attempted = changes.unsaved().unwrap_or(row);
-            let outcome = changes.update(db).await;
+            let outcome = changes.__in_update(db).await;
             out.push((attempted, outcome));
         }
         Ok(out)
@@ -4631,10 +4616,10 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     {
         let mut stored = Vec::new();
         for (i, key) in keys.into_iter().enumerate() {
-            let row = M::find(key, db).await?;
+            let row = M::__in_find(key, db).await?;
             let changes: crate::write::Changes<M, crate::write::OneRow> =
                 change(i, row.change()).into();
-            stored.push(changes.update(db).await?);
+            stored.push(changes.__in_update(db).await?);
         }
         Ok(stored)
     }
@@ -4650,7 +4635,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         E: Executor + Suits<M::Write>,
         N: PartialRow<M>,
     {
-        match self.clone().first(db).await? {
+        match self.clone().__in_first(db).await? {
             Some(found) => Ok(OrNew::Found(found)),
             None => Ok(OrNew::New(self.build(new()))),
         }
@@ -4690,7 +4675,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         // transaction commits between the read and the insert is read back, not an error (D199).
         let mut found = self.clone();
         found.ast.and_filter(node.clone());
-        if let Some(row) = found.take(db).await? {
+        if let Some(row) = found.__in_take(db).await? {
             return Ok((row, false));
         }
         self.create_or_find_node(node, new, db).await
@@ -4704,7 +4689,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         N: PartialRow<M>,
     {
         let built = self.build(new);
-        match self.first(db).await? {
+        match self.__in_first(db).await? {
             Some(found) => Ok(OrNew::Found(found)),
             None => Ok(OrNew::New(built)),
         }
@@ -4727,7 +4712,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         // implicit order, where `first_or_initialize` orders by the key.
         let filtered = self.filter(condition);
         let built = filtered.build(new);
-        match filtered.take(db).await? {
+        match filtered.__in_take(db).await? {
             Some(found) => Ok(OrNew::Found(found)),
             None => Ok(OrNew::New(built)),
         }
@@ -4775,7 +4760,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         // rolls back on drop or cancellation.
         let outcome = match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = scope.clone().create(new, &savepoint).await;
+                let outcome = scope.clone().__in_create(new, &savepoint).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -4784,14 +4769,14 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
                 }
                 outcome
             }
-            None => scope.clone().create(new, db).await,
+            None => scope.clone().__in_create(new, db).await,
         };
         match outcome {
             Ok(made) => Ok((made, true)),
             Err(error) if error.is_unique_violation() => {
                 // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
                 // a transaction is open).
-                match reread.take(db).await? {
+                match reread.__in_take(db).await? {
                     Some(found) => Ok((found, false)),
                     None => Err(Error::not_found(M::NAME)),
                 }
@@ -4831,7 +4816,7 @@ impl crate::exec::Db {
         let tx = self.begin_planned(&options, true).await?;
         let locked = match crate::query::Query::<M>::new()
             .lock()
-            .find(record.key(), &tx)
+            .__in_find(record.key(), &tx)
             .await
         {
             Ok(locked) => locked,
@@ -4855,10 +4840,6 @@ impl crate::exec::Db {
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
     /// (it numbers from `MAX(rowid)`).
-    ///
-    /// # Errors
-    ///
-    /// When the statement fails.
     pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
     where
         M::Key: crate::expr::KeyType,
@@ -4876,7 +4857,7 @@ impl crate::exec::Db {
         crate::raw::query::<(Option<i64>,)>(&sql)
             .bind(table.clone())
             .bind(M::KEY_COLUMN.to_string())
-            .first(self)
+            .__in_first(self)
             .await?;
         Ok(())
     }
@@ -4922,19 +4903,28 @@ fn bind_of_other(value: &crate::types::Value) -> Option<crate::types::Bind> {
 ///
 /// # Errors
 /// A collected bound `NULL` or array (its type is not kept), or the database's.
-pub async fn explain_collected<E: crate::exec::Executor>(
+pub fn explain_collected(
     registry: &crate::exec::ExplainRegistry,
-    db: &E,
-) -> Result<String> {
-    explain_collected_with(registry, db, &crate::exec::ExplainOptions::new()).await
+) -> crate::exec::Run<impl std::future::Future<Output = Result<String>> + Send + '_> {
+    crate::exec::Run::__new(async move {
+        let db = crate::exec::Current::get()?;
+        explain_in(registry, &db, &crate::exec::ExplainOptions::new()).await
+    })
 }
 
 /// [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
 /// collected statement is sent as `EXPLAIN (ANALYZE) <sql>`, one entry per query the read ran.
-///
-/// # Errors
-/// As [`explain_collected`].
-pub async fn explain_collected_with<E: crate::exec::Executor>(
+pub fn explain_collected_with<'a>(
+    registry: &'a crate::exec::ExplainRegistry,
+    options: &'a crate::exec::ExplainOptions,
+) -> crate::exec::Run<impl std::future::Future<Output = Result<String>> + Send + 'a> {
+    crate::exec::Run::__new(async move {
+        let db = crate::exec::Current::get()?;
+        explain_in(registry, &db, options).await
+    })
+}
+
+async fn explain_in<E: crate::exec::Executor>(
     registry: &crate::exec::ExplainRegistry,
     db: &E,
     options: &crate::exec::ExplainOptions,
@@ -5070,4 +5060,19 @@ fn dedup_order(order: &mut Vec<crate::ast::OrderAst>) {
         }
     }
     *order = kept;
+}
+
+/// `AND` a condition onto the filter; a lifted association (Rails `where.associated` /
+/// `where.missing`) is joined first and its joined table tested (D1891).
+fn and_cond(ast: &mut SelectAst, node: Node, lifts: Vec<crate::expr::Lift>) {
+    for lift in lifts {
+        let alias = (lift.push)(ast, lift.missing);
+        let column = Node::column(alias, lift.column);
+        ast.and_filter(if lift.missing {
+            Node::IsNull(Box::new(column))
+        } else {
+            Node::IsNotNull(Box::new(column))
+        });
+    }
+    ast.and_filter(node);
 }

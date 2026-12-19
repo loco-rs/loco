@@ -75,25 +75,30 @@ async fn schema_enum_behaviour() {
     // Added and renamed values are in; the old name is gone.
     for ok in ["sad", "happy"] {
         raw::execute(&format!("INSERT INTO d962.people (feel) VALUES ('{ok}')"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     assert!(raw::execute("INSERT INTO d962.people (feel) VALUES ('ok')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .is_err());
     // The column really is of the schema's type.
     raw::execute("INSERT INTO d962.people (feel) VALUES ('fine')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let bad = raw::execute("INSERT INTO d962.people (feel) VALUES ('angry')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await;
     assert!(bad.is_err());
     raw::execute("DROP SCHEMA IF EXISTS d962 CASCADE")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

@@ -44,7 +44,7 @@ async fn schema(db: &Db) -> Result<()> {
              topic text NOT NULL)"
         ),
     ] {
-        raw::execute(&ddl).run(db).await?;
+        raw::execute(&ddl).run().on(db).await?;
     }
     Ok(())
 }
@@ -68,14 +68,15 @@ where
 
 async fn check(db: &Db) -> Result<()> {
     schema(db).await?;
-    let human = Human::new().set(Human::name, "Ada").create(db).await?;
+    let human = Human::new().set(Human::name, "Ada").create().on(db).await?;
     let mut ids = Vec::new();
     for topic in ["a", "b"] {
         ids.push(
             Interest::new()
                 .set(Interest::human_id, human.id)
                 .set(Interest::topic, topic)
-                .create(db)
+                .create()
+                .on(db)
                 .await?
                 .id,
         );
@@ -84,7 +85,7 @@ async fn check(db: &Db) -> Result<()> {
     // test_find_on_child_instance_with_id_should_set_inverse_instances: one statement, and the
     // child answers `human` from memory.
     let (child, sent) = counted(db, async || {
-        human.related(Human::interests).find(ids[0], db).await
+        human.related(Human::interests).find(ids[0]).on(db).await
     })
     .await?;
     assert_eq!(sent.len(), 1, "{sent:?}");
@@ -95,7 +96,8 @@ async fn check(db: &Db) -> Result<()> {
     let (children, sent) = counted(db, async || {
         human
             .related(Human::interests)
-            .find_many(ids.clone(), db)
+            .find_many(ids.clone())
+            .on(db)
             .await
     })
     .await?;
@@ -107,7 +109,7 @@ async fn check(db: &Db) -> Result<()> {
 
     // test_find_on_child_instance_with_id_should_not_load_all_child_records: `find` reads the
     // one row; a plain related read has no slot to answer from.
-    let plain = human.related(Human::interests).find(ids[1], db).await?;
+    let plain = human.related(Human::interests).find(ids[1]).on(db).await?;
     assert_eq!(plain.topic, "b");
     Ok(())
 }

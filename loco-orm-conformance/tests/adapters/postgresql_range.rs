@@ -201,7 +201,8 @@ async fn setup() -> Mig {
              VALUES ({id}, '{d}', '{n}', '{ts}', '{tz}', '{i4}', '{i8}', '{f}')"
         );
         raw::execute(&sql)
-            .run(m.db())
+            .run()
+            .on(m.db())
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
@@ -209,7 +210,7 @@ async fn setup() -> Mig {
 }
 
 async fn row(m: &Mig, id: i64) -> PostgresqlRange {
-    PostgresqlRange::find(Id::new(id), m.db()).await.unwrap()
+    PostgresqlRange::find(Id::new(id)).on(m.db()).await.unwrap()
 }
 
 async fn five(m: &Mig) -> [PostgresqlRange; 5] {
@@ -385,10 +386,11 @@ macro_rules! new_row {
     ($m:expr, $col:ident, $value:expr) => {{
         let made = PostgresqlRange::new()
             .set(PostgresqlRange::$col, $value)
-            .create($m.db())
+            .create()
+            .on($m.db())
             .await
             .unwrap();
-        PostgresqlRange::find(made.id, $m.db()).await.unwrap()
+        PostgresqlRange::find(made.id).on($m.db()).await.unwrap()
     }};
 }
 
@@ -399,7 +401,8 @@ macro_rules! first_row {
             .await
             .change()
             .set(PostgresqlRange::$col, $value)
-            .update($m.db())
+            .update()
+            .on($m.db())
             .await
             .unwrap();
         row(&$m, 101).await
@@ -884,11 +887,13 @@ async fn adapters__postgresql__range__test_where_by_attribute_with_range() {
     let range = PgRange::new(Included(1), Included(100));
     let _record = PostgresqlRange::new()
         .set(PostgresqlRange::int4_range, range.clone())
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let found = PostgresqlRange::filter(PostgresqlRange::int4_range.eq(range))
-        .take(m.db())
+        .take()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -904,11 +909,13 @@ async fn adapters__postgresql__range__test_where_by_attribute_with_range_in_arra
     let range = PgRange::new(Included(1), Included(100));
     let _record = PostgresqlRange::new()
         .set(PostgresqlRange::int4_range, range.clone())
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let found = PostgresqlRange::filter(PostgresqlRange::int4_range.in_list([range]))
-        .take(m.db())
+        .take()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -921,18 +928,20 @@ async fn adapters__postgresql__range__test_update_all_with_ranges() {
         return;
     }
     let m = setup().await;
-    PostgresqlRange::new().create(m.db()).await.unwrap();
+    PostgresqlRange::new().create().on(m.db()).await.unwrap();
     PostgresqlRange::filter(PostgresqlRange::id.ne(Id::new(0)))
         .change()
         .set(
             PostgresqlRange::int8_range,
             PgRange::new(Included(1_i64), Included(100)),
         )
-        .update_all(m.db())
+        .update_all()
+        .on(m.db())
         .await
         .unwrap();
     let first = PostgresqlRange::query()
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -958,7 +967,8 @@ async fn adapters__postgresql__range__test_endless_range_values() {
             PostgresqlRange::float_range,
             PgRange::new(Included(CustomRange(0.5)), Unbounded),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let back = row(&m, made.id.into_inner()).await;
@@ -992,7 +1002,8 @@ async fn adapters__postgresql__range__test_infinity_values() {
             PostgresqlRange::float_range,
             PgRange::new(Unbounded, Unbounded),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let back = row(&m, made.id.into_inner()).await;
@@ -1009,7 +1020,8 @@ async fn string_range(m: &Mig, id: i64, value_sql: &str) -> Option<PgRange<Strin
     raw::execute(&format!(
         "INSERT INTO postgresql_ranges (id, string_range) VALUES ({id}, {value_sql})"
     ))
-    .run(m.db())
+    .run()
+    .on(m.db())
     .await
     .unwrap_or_else(|e| panic!("{value_sql}: {e}"));
     row(m, id).await.string_range.as_ref().map(map_string)

@@ -30,7 +30,8 @@ async fn ltree_round_trip_and_operators() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     if raw::execute("CREATE EXTENSION IF NOT EXISTS ltree")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
     {
@@ -38,38 +39,52 @@ async fn ltree_round_trip_and_operators() -> Result<()> {
         return Ok(());
     }
     raw::execute("DROP TABLE IF EXISTS st_ltrees")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE st_ltrees (id bigserial PRIMARY KEY, path ltree)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let path = |t: &str| Ltree::parse(t).unwrap();
     let t = Tree::new()
         .set(Tree::path, path("1.2.3.4"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    assert_eq!(Tree::find(t.id, &db).await?.path, Some(path("1.2.3.4")));
-    Tree::new().set(Tree::path, path("1.2")).create(&db).await?;
-    Tree::new().set(Tree::path, path("9")).create(&db).await?;
-    Tree::new().create(&db).await?;
+    assert_eq!(Tree::find(t.id).on(&db).await?.path, Some(path("1.2.3.4")));
+    Tree::new()
+        .set(Tree::path, path("1.2"))
+        .create()
+        .on(&db)
+        .await?;
+    Tree::new()
+        .set(Tree::path, path("9"))
+        .create()
+        .on(&db)
+        .await?;
+    Tree::new().create().on(&db).await?;
     assert_eq!(
         Tree::query()
             .filter(Tree::path.descendant_of(path("1.2")))
-            .count(&db)
+            .count()
+            .on(&db)
             .await?,
         2
     );
     assert_eq!(
         Tree::query()
             .filter(Tree::path.ancestor_of(path("1.2.3.4")))
-            .count(&db)
+            .count()
+            .on(&db)
             .await?,
         2
     );
     // The extension is shared database state; leave it as it was found.
-    raw::execute("DROP TABLE st_ltrees").run(&db).await?;
+    raw::execute("DROP TABLE st_ltrees").run().on(&db).await?;
     raw::execute("DROP EXTENSION IF EXISTS ltree")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

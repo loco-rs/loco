@@ -10,10 +10,11 @@ use super::models::*;
 macro_rules! finds {
     ($model:ident, $scheme:ty, $tx:expr, $name:expr) => {{
         let cands = || $model::name.in_list(Encrypted::<$scheme>::candidates($name));
-        let core = $model::filter(cands()).first($tx).await.unwrap();
+        let core = $model::filter(cands()).first().on($tx).await.unwrap();
         let relation = $model::filter($model::id.gt(Id::new(0)))
             .filter(cands())
-            .first($tx)
+            .first()
+            .on($tx)
             .await
             .unwrap();
         (core.map(|b| b.id), relation.map(|b| b.id))
@@ -23,7 +24,8 @@ macro_rules! finds {
 async fn unencrypted_book(tx: &Transaction<'_>, name: &str) {
     BookDisk::new()
         .set(BookDisk::name, Some(name.to_owned()))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -31,7 +33,8 @@ async fn unencrypted_book(tx: &Transaction<'_>, name: &str) {
 async fn encrypted_book(tx: &Transaction<'_>, name: &str) {
     EncBook::new()
         .set(EncBook::name, Some(Encrypted::new(name)))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -67,7 +70,8 @@ async fn encryption__extended_deterministic_queries__test_works_well_with_downca
     let tx = cx.tx().await;
     DowncaseBook::new()
         .set(DowncaseBook::name, Some(Encrypted::new("Dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (core, _) = finds!(DowncaseBook, DetDown, &tx, "DUNE");
@@ -93,8 +97,8 @@ async fn encryption__extended_deterministic_queries__test_find_or_create_by_work
             .find_or_create_by(
                 cond,
                 EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune"))),
-                &tx,
             )
+            .on(&tx)
             .await
             .unwrap();
         let (core, _) = finds!(EncBook, Det, &tx, "Dune");
@@ -111,8 +115,8 @@ async fn encryption__extended_deterministic_queries__test_does_not_mutate_argume
         .find_or_initialize_by(
             EncBook::name.in_list(cands.clone()),
             EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune"))),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     check("L45", &built.get(EncBook::name).map(|n| n.0.clone()));
@@ -124,11 +128,13 @@ async fn encryption__extended_deterministic_queries__test_where_first_or_create_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     EncBook::filter(EncBook::name.eq(Encrypted::new("Dune")))
-        .first_or_create(EncBook::new(), &tx)
+        .first_or_create(EncBook::new())
+        .on(&tx)
         .await
         .unwrap();
     let exists = EncBook::filter(EncBook::name.in_list(Encrypted::<Det>::candidates("Dune")))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L51", &exists);
@@ -140,7 +146,8 @@ async fn encryption__extended_deterministic_queries__test_exists_works() {
     let tx = cx.tx().await;
     encrypted_book(&tx, "Dune").await;
     let exists = EncBook::filter(EncBook::name.in_list(Encrypted::<Det>::candidates("Dune")))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L56", &exists);

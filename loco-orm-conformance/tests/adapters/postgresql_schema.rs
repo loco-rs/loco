@@ -452,7 +452,8 @@ async fn thing1(db: &Db) -> Result<()> {
         .set(Thing1::id, 1)
         .set(Thing1::name, Some("thing1".to_owned()))
         .set(Thing1::email, Some("thing1@localhost".to_owned()))
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -468,7 +469,8 @@ async fn adapters__postgresql__schema__test_where_with_qualified_schema_name() {
         .unwrap_or_else(|e| panic!("create: {e}"));
     let names: Vec<String> = Thing1::query()
         .filter(Thing1::name.eq("thing1"))
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("where: {e}"))
         .into_iter()
@@ -489,7 +491,8 @@ async fn adapters__postgresql__schema__test_pluck_with_qualified_schema_name() {
         .unwrap_or_else(|e| panic!("create: {e}"));
     let names: Vec<Option<String>> = Thing1::query()
         .select(Thing1::name)
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("pluck: {e}"));
     check("L334", &names.into_iter().flatten().collect::<Vec<_>>());
@@ -506,10 +509,10 @@ async fn adapters__postgresql__schema__test_classes_with_qualified_schema_name()
     macro_rules! counts {
         ($l:expr) => {{
             let c = (
-                Thing1::query().count(db).await.unwrap_or(-1),
-                Thing2::query().count(db).await.unwrap_or(-1),
-                Thing3::query().count(db).await.unwrap_or(-1),
-                Thing4::query().count(db).await.unwrap_or(-1),
+                Thing1::query().count().on(db).await.unwrap_or(-1),
+                Thing2::query().count().on(db).await.unwrap_or(-1),
+                Thing3::query().count().on(db).await.unwrap_or(-1),
+                Thing4::query().count().on(db).await.unwrap_or(-1),
             );
             check(&format!("L{}", $l), &c.0);
             check(&format!("L{}", $l + 1), &c.1);
@@ -524,7 +527,8 @@ async fn adapters__postgresql__schema__test_classes_with_qualified_schema_name()
         .set(Thing2::id, 1)
         .set(Thing2::name, Some("thing1".to_owned()))
         .set(Thing2::email, Some("thing1@localhost".to_owned()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     counts!(350);
@@ -532,7 +536,8 @@ async fn adapters__postgresql__schema__test_classes_with_qualified_schema_name()
         .set(Thing3::id, 1)
         .set(Thing3::name, Some("thing1".to_owned()))
         .set(Thing3::email, Some("thing1@localhost".to_owned()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     counts!(356);
@@ -540,7 +545,8 @@ async fn adapters__postgresql__schema__test_classes_with_qualified_schema_name()
         .set(Thing4::id, 1)
         .set(Thing4::name, Some("thing1".to_owned()))
         .set(Thing4::email, Some("thing1@localhost".to_owned()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     counts!(362);
@@ -559,13 +565,14 @@ async fn adapters__postgresql__schema__test_prepared_statements_with_multiple_sc
             .set(Thing5::id, 1)
             .set(Thing5::name, Some(format!("thing inside {schema}")))
             .set(Thing5::email, Some("thing1@localhost".to_owned()))
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
     }
     for schema in ["test_schema", "test_schema2"] {
         let db = with_path(&[schema]).await;
-        check("L522", &Thing5::query().count(&db).await.unwrap_or(-1));
+        check("L522", &Thing5::query().count().on(&db).await.unwrap_or(-1));
     }
     teardown(&m).await;
 }
@@ -581,7 +588,8 @@ async fn adapters__postgresql__schema__test_raise_wrapped_exception_on_bad_prepa
     // `exec_query "select * from developers where id = ?"`: `?` is not a PostgreSQL placeholder.
     let r = raw::select_all("select * from developers where id = ?")
         .bind(1_i64)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await;
     check_err("L237", &r);
     teardown(&m).await;
@@ -604,14 +612,17 @@ async fn adapters__postgresql__schema__test_schema_change_with_prepared_stmt() {
     let db = m.db();
     let first = raw::select_all("select * from developers where id = $1")
         .bind(1_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await;
     let alter = raw::execute("alter table developers add column zomg int")
-        .run(db)
+        .run()
+        .on(db)
         .await;
     let again = raw::select_all("select * from developers where id = $1")
         .bind(1_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await;
     check_holds("L245", first.is_ok() && alter.is_ok() && again.is_ok());
     // `pass`: the test reached its end after the alter.
@@ -959,10 +970,12 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
             DotArticle::title,
             Some("zOMG, welcome to my blorgh!".to_owned()),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create!: {e}"));
-    let welcome = DotArticle::last(m.db())
+    let welcome = DotArticle::last()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("last: {e}"))
         .and_then(|a| a.title);
@@ -1016,18 +1029,21 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
     }
     let db = m.db();
     let song = Song::new()
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("Song.create: {e}"));
     let album = song
         .assoc(Song::albums)
-        .create(Album::new().set(Album::deleted, false), db)
+        .create(Album::new().set(Album::deleted, false))
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("song.albums.create: {e}"));
     let found = Song::query()
         .joins(Song::albums)
         .filter(Album::id.eq(album.id))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("includes: {e}"));
     // `assert_equal song, ..`: the same record, shown as Rails shows it.
@@ -1038,7 +1054,8 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
     let ids: Vec<i32> = Song::query()
         .joins(Song::albums)
         .select(Album::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("pluck: {e}"));
     check("L193", &ids);
@@ -1062,7 +1079,8 @@ async fn unmatched_pk(m: &Mig) {
 
 async fn nextval(m: &Mig, sequence: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT nextval('{sequence}')"))
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("nextval: {e}"))
         .0
@@ -1661,7 +1679,7 @@ async fn domain_defaults() -> (Mig, Db) {
     raw::execute(
         "CREATE TABLE defaults (id bigserial PRIMARY KEY, text_col text DEFAULT 'some value', string_col character varying DEFAULT 'some value', decimal_col numeric DEFAULT 3.14159265358979323846)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap_or_else(|e| panic!("defaults: {e}"));
     db.reset_column_information("defaults");
@@ -1715,7 +1733,8 @@ async fn adapters__postgresql__schema__test_bpchar_defaults_in_new_schema_when_o
     }
     let (m, db) = domain_defaults().await;
     raw::execute("ALTER TABLE defaults ADD bpchar_col bpchar DEFAULT 'some value'")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db.reset_column_information("defaults");
@@ -1733,7 +1752,8 @@ async fn adapters__postgresql__schema__test_text_defaults_after_updating_column_
     raw::execute(
         "ALTER TABLE defaults ALTER COLUMN text_col SET DEFAULT 'some text'::schema_1.text",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let row = DomainDefault::new().unsaved(&db).await.unwrap();
@@ -1748,7 +1768,8 @@ async fn adapters__postgresql__schema__test_default_containing_quote_and_colons(
     }
     let (m, db) = domain_defaults().await;
     raw::execute("ALTER TABLE defaults ALTER COLUMN string_col SET DEFAULT 'foo''::bar'")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let row = DomainDefault::new().unsaved(&db).await.unwrap();

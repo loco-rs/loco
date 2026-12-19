@@ -35,7 +35,8 @@ async fn callbacks__test_before_create_throwing_abort() {
     let tx = cx.tx().await;
     let saved = HaltedDeveloper::new()
         .set(HaltedDeveloper::first_name, "cancel")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L398", &saved.is_ok());
     assert_save_callbacks_not_called();
@@ -47,18 +48,19 @@ async fn callbacks__test_before_save_throwing_abort() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
 
-    let david = CanceledDeveloper::find(Id::new(1), &tx).await.unwrap();
-    let saved = david.clone().change().update(&tx).await;
+    let david = CanceledDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
+    let saved = david.clone().change().update().on(&tx).await;
     check("L405", &saved.is_ok());
-    let saved = david.clone().change().update(&tx).await;
+    let saved = david.clone().change().update().on(&tx).await;
     check_err("L406", &saved);
     check("L407", &david);
 
-    let someone = HaltedDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let someone = HaltedDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     let saved = someone
         .change()
         .set(HaltedDeveloper::first_name, "cancel")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check("L418", &saved.is_ok());
     assert_save_callbacks_not_called();
@@ -69,11 +71,12 @@ async fn callbacks__test_before_update_throwing_abort() {
     HALTED_AFTER_CALLED.store(false, Ordering::SeqCst);
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let someone = HaltedDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let someone = HaltedDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     let saved = someone
         .change()
         .set(HaltedDeveloper::first_name, "cancel")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check("L426", &saved.is_ok());
     assert_save_callbacks_not_called();
@@ -85,24 +88,25 @@ async fn callbacks__test_before_destroy_throwing_abort() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
 
-    let david = CanceledDeveloper::find(Id::new(1), &tx).await.unwrap();
-    let destroyed = david.clone().destroy(&tx).await;
+    let david = CanceledDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
+    let destroyed = david.clone().destroy().on(&tx).await;
     check("L432", &destroyed.is_ok());
-    let destroyed = david.clone().destroy(&tx).await;
+    let destroyed = david.clone().destroy().on(&tx).await;
     check_err("L433", &destroyed);
     check("L434", &david);
     // `ImmutableDeveloper.find_by_id(1)`: the row is still there.
     let found = CanceledDeveloper::filter(CanceledDeveloper::id.eq(Id::new(1)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L435", &found);
 
     // `cancel_before_destroy = true` on the instance: the row carries the flag.
-    let mut someone = HaltedDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let mut someone = HaltedDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     someone.first_name = Some("cancel".to_owned());
-    let destroyed = someone.clone().destroy(&tx).await;
+    let destroyed = someone.clone().destroy().on(&tx).await;
     check("L439", &destroyed.is_ok());
-    let destroyed = someone.destroy(&tx).await;
+    let destroyed = someone.destroy().on(&tx).await;
     check_err("L440", &destroyed);
     check(
         "L441",
@@ -136,7 +140,7 @@ async fn callbacks__test_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     take_history();
-    let _david = CallbackDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let _david = CallbackDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     check("L164", &take_history());
 }
 
@@ -146,7 +150,7 @@ async fn callbacks__test_new_valid() {
     let tx = cx.tx().await;
     take_history();
     let david = CallbackDeveloper::new();
-    david.validate_with(&tx).await.unwrap();
+    david.validate_with().on(&tx).await.unwrap();
     check("L179", &take_history());
 }
 
@@ -155,8 +159,8 @@ async fn callbacks__test_existing_valid() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     take_history();
-    let david = CallbackDeveloper::find(Id::new(1), &tx).await.unwrap();
-    david.change().validate_with(&tx).await.unwrap();
+    let david = CallbackDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
+    david.change().validate_with().on(&tx).await.unwrap();
     check("L198", &take_history());
 }
 
@@ -167,7 +171,8 @@ async fn callbacks__test_create() {
     CallbackDeveloper::new()
         .set(CallbackDeveloper::name, "David")
         .set(CallbackDeveloper::salary, 1_000_000)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L220", &take_history());
@@ -181,7 +186,8 @@ async fn callbacks__test_validate_on_create() {
     OnCallbacksDeveloper::new()
         .set(OnCallbacksDeveloper::name, "David")
         .set(OnCallbacksDeveloper::salary, 1_000_000)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L258", &take_log());
@@ -195,7 +201,8 @@ async fn callbacks__test_validate_on_contextual_create() {
     ContextualDeveloper::new()
         .set(ContextualDeveloper::name, "David")
         .set(ContextualDeveloper::salary, 1_000_000)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L269", &take_log());
@@ -206,8 +213,11 @@ async fn callbacks__test_update() {
     let cx = Cx::isolated(FIXTURES).await;
     take_history();
     // `david = CallbackDeveloper.find(1); david.save`: nothing changed, the callbacks still run.
-    let david = CallbackDeveloper::find(Id::new(1), cx.db()).await.unwrap();
-    david.change().update(cx.db()).await.unwrap();
+    let david = CallbackDeveloper::find(Id::new(1))
+        .on(cx.db())
+        .await
+        .unwrap();
+    david.change().update().on(cx.db()).await.unwrap();
     check("L281", &take_history());
 }
 
@@ -215,9 +225,12 @@ async fn callbacks__test_update() {
 async fn callbacks__test_validate_on_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = OnCallbacksDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let david = OnCallbacksDeveloper::find(Id::new(1))
+        .on(&tx)
+        .await
+        .unwrap();
     take_log();
-    david.change().update(&tx).await.unwrap();
+    david.change().update().on(&tx).await.unwrap();
     check("L324", &take_log());
 }
 
@@ -225,9 +238,9 @@ async fn callbacks__test_validate_on_update() {
 async fn callbacks__test_validate_on_contextual_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ContextualDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let david = ContextualDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     take_log();
-    david.change().update(&tx).await.unwrap();
+    david.change().update().on(&tx).await.unwrap();
     check("L336", &take_log());
 }
 
@@ -235,8 +248,11 @@ async fn callbacks__test_validate_on_contextual_update() {
 async fn callbacks__test_destroy() {
     let cx = Cx::isolated(FIXTURES).await;
     take_history();
-    let david = CallbackDeveloper::find(Id::new(1), cx.db()).await.unwrap();
-    david.destroy(cx.db()).await.unwrap();
+    let david = CallbackDeveloper::find(Id::new(1))
+        .on(cx.db())
+        .await
+        .unwrap();
+    david.destroy().on(cx.db()).await.unwrap();
     check("L348", &take_history());
 }
 
@@ -245,10 +261,11 @@ async fn callbacks__test_delete() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     take_history();
-    let david = CallbackDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let david = CallbackDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     // `CallbackDeveloper.delete(david.id)`: no callbacks.
     CallbackDeveloper::filter(CallbackDeveloper::id.eq(david.id))
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap();
     check("L375", &take_history());
@@ -259,10 +276,11 @@ async fn callbacks__test_callback_throwing_abort() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     take_history();
-    let david = HaltedValidationDeveloper::find(Id::new(1), &tx)
+    let david = HaltedValidationDeveloper::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap();
-    let _ = david.change().update(&tx).await;
+    let _ = david.change().update().on(&tx).await;
     check("L447", &take_history());
 }
 
@@ -276,14 +294,14 @@ async fn callbacks__test_inheritance_of_callbacks() {
         "L466",
         &PARENT_CALLED.load(Ordering::SeqCst).then_some(true),
     );
-    ParentDeveloper::new().create(&tx).await.unwrap();
+    ParentDeveloper::new().create().on(&tx).await.unwrap();
     check("L468", &PARENT_CALLED.load(Ordering::SeqCst));
     PARENT_CALLED.store(false, Ordering::SeqCst);
     check(
         "L471",
         &PARENT_CALLED.load(Ordering::SeqCst).then_some(true),
     );
-    ChildDeveloper::new().create(&tx).await.unwrap();
+    ChildDeveloper::new().create().on(&tx).await.unwrap();
     check("L473", &PARENT_CALLED.load(Ordering::SeqCst));
 }
 
@@ -296,7 +314,8 @@ async fn dirty__test_changed_in_around_callbacks_after_yield_returns_false() {
     let tx = cx.tx().await;
     let person = AroundPerson::new()
         .set(AroundPerson::first_name, "Sean")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L938", &person.is_ok());
 }

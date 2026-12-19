@@ -39,16 +39,18 @@ impl From<Error> for Raised {
 
 /// `Topic.find(id).approved?`.
 async fn approved(tx: &impl Primary, id: i64) -> Result<bool> {
-    Ok(Topic::find(Id::new(id), tx).await?.approved == Some(true))
+    Ok(Topic::find(Id::new(id)).on(tx).await?.approved == Some(true))
 }
 
 /// `topic.approved = value; topic.save`.
 async fn set_approved(tx: &impl Primary, id: i64, value: bool) -> Result<Topic> {
-    Topic::find(Id::new(id), tx)
+    Topic::find(Id::new(id))
+        .on(tx)
         .await?
         .change()
         .set(Topic::approved, value)
-        .update(tx)
+        .update()
+        .on(tx)
         .await
 }
 
@@ -183,17 +185,19 @@ async fn transactions__test_no_savepoint_in_nested_transaction_without_force() {
 }
 
 async fn write_content(tx: &impl Primary, content: &str) -> Result<()> {
-    Topic::find(Id::new(topics::FIRST), tx)
+    Topic::find(Id::new(topics::FIRST))
+        .on(tx)
         .await?
         .change()
         .set(Topic::content, content)
-        .update(tx)
+        .update()
+        .on(tx)
         .await?;
     Ok(())
 }
 
 async fn read_content(tx: &impl Primary) -> Result<Option<String>> {
-    Ok(Topic::find(Id::new(topics::FIRST), tx).await?.content)
+    Ok(Topic::find(Id::new(topics::FIRST)).on(tx).await?.content)
 }
 
 #[tokio::test]
@@ -362,7 +366,7 @@ use loco_orm_conformance::models::Developer;
 
 /// `@first = Topic.find(1)` with the per-instance callbacks of `transactions_test.rb`.
 async fn hooked_first(tx: &impl Primary) -> TxTopic {
-    TxTopic::find(Id::new(topics::FIRST), tx).await.unwrap()
+    TxTopic::find(Id::new(topics::FIRST)).on(tx).await.unwrap()
 }
 
 /// Every statement the pool sends from now on, transaction control included
@@ -513,7 +517,12 @@ async fn transactions__test_raising_exception_in_callback_rollbacks_in_save() {
     // `@first.save`: the save's own transaction is a savepoint of the test's (the block).
     let saved = tx
         .transaction::<_, _, Error>(async |sp| {
-            first.change().set(TxTopic::approved, true).update(sp).await
+            first
+                .change()
+                .set(TxTopic::approved, true)
+                .update()
+                .on(sp)
+                .await
         })
         .await;
     check_err("L613", &saved);
@@ -539,7 +548,8 @@ async fn transactions__test_rolling_back_in_a_callback_rollbacks_before_save() {
             first
                 .change()
                 .set(TxTopic::approved, true)
-                .update(sp)
+                .update()
+                .on(sp)
                 .await?;
             Ok(())
         })
@@ -567,7 +577,8 @@ async fn transactions__test_releasing_named_savepoints() {
             // The typed guard is consumed by `release`, so a second `release_savepoint` is
             // the statement itself: the database no longer knows the name.
             let again = loco_orm::raw::execute("RELEASE SAVEPOINT another")
-                .run(sp)
+                .run()
+                .on(sp)
                 .await;
             check_err("L1010", &again);
             // The failed statement leaves a PostgreSQL transaction aborted: the block ends by
@@ -592,15 +603,18 @@ async fn transactions__test_rollback_when_thread_killed() {
             .await
             .change()
             .set(TxTopic::approved, true)
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
-        let second = TxTopic::find(Id::new(topics::SECOND), &tx)
+        let second = TxTopic::find(Id::new(topics::SECOND))
+            .on(&tx)
             .await
             .unwrap()
             .change()
             .set(TxTopic::approved, false)
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
         sent.send((first, second)).await.unwrap();
@@ -625,7 +639,8 @@ async fn transactions__test_rollback_on_composite_key_model() {
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 3)
         .set(CpkBook::title, "Charlotte's Web")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::Book.new(id: [1, 3])` saved inside a transaction block.
@@ -634,7 +649,8 @@ async fn transactions__test_rollback_on_composite_key_model() {
             CpkBook::new()
                 .set(CpkBook::author_id, 1)
                 .set(CpkBook::id, 3)
-                .create(sp)
+                .create()
+                .on(sp)
                 .await
         })
         .await;
@@ -650,7 +666,8 @@ async fn transactions__test_sqlite_add_column_in_transaction() {
     let db = cx.db();
     let columns = async || {
         loco_orm::raw::query::<(String,)>("SELECT name FROM pragma_table_info('topics')")
-            .all(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .into_iter()
@@ -658,12 +675,14 @@ async fn transactions__test_sqlite_add_column_in_transaction() {
             .collect::<Vec<String>>()
     };
     loco_orm::raw::execute("ALTER TABLE topics ADD COLUMN stuff varchar")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let with_stuff = columns().await;
     loco_orm::raw::execute("ALTER TABLE topics DROP COLUMN stuff")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let without_stuff = columns().await;
@@ -673,7 +692,8 @@ async fn transactions__test_sqlite_add_column_in_transaction() {
     let block = db
         .transaction::<_, _, Error>(async |tx| {
             loco_orm::raw::execute("ALTER TABLE topics ADD COLUMN stuff varchar")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -709,24 +729,27 @@ async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     loco_orm::raw::execute("CREATE TABLE transaction_without_primary_keys (thing_id integer)")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
-    let before = BeKeyless::query().count(db).await.unwrap();
+    let before = BeKeyless::query().count().on(db).await.unwrap();
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        BeKeyless::new().create(tx).await?;
+        BeKeyless::new().create().on(tx).await?;
         tx.set_rollback_only();
         Ok(())
     })
     .await
     .unwrap();
-    let after = BeKeyless::query().count(db).await.unwrap();
+    let after = BeKeyless::query().count().on(db).await.unwrap();
     loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     check("L1437", &(after - before));
@@ -739,7 +762,7 @@ async fn transactions__test_unprepared_statement_materializes_transaction() {
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             // `Topic.where("1=1").first`
-            Topic::query().order(Topic::id).first(tx).await?;
+            Topic::query().order(Topic::id).first().on(tx).await?;
             Ok(())
         })
         .await
@@ -753,13 +776,14 @@ async fn transactions__test_prepared_statement_materializes_transaction() {
     // `Topic.first` once before, so the second is a prepared statement.
     Topic::query()
         .order(Topic::id)
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await
         .unwrap();
     let seen = record_statements(cx.db());
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
-            Topic::query().order(Topic::id).first(tx).await?;
+            Topic::query().order(Topic::id).first().on(tx).await?;
             Ok(())
         })
         .await
@@ -771,11 +795,16 @@ async fn transactions__test_prepared_statement_materializes_transaction() {
 async fn transactions__test_automatic_savepoint_in_outer_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let first = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     // `Topic.transaction { @first.approved = true; @first.save!; raise }`.
     let block: Result<(), Raised> = tx
         .transaction(async |sp| {
-            first.change().set(Topic::approved, true).update(sp).await?;
+            first
+                .change()
+                .set(Topic::approved, true)
+                .update()
+                .on(sp)
+                .await?;
             Err(Raised::Bad)
         })
         .await;
@@ -793,7 +822,7 @@ async fn transactions__test_transaction_isolation_read_committed() {
     }
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
-    let salary = async |db: &Db| Developer::find(Id::new(1), db).await.map(|d| d.salary);
+    let salary = async |db: &Db| Developer::find(Id::new(1)).on(db).await.map(|d| d.salary);
     let original = salary(db).await.unwrap();
     let temporary = 200_000;
     let mut workers = Vec::new();
@@ -801,21 +830,25 @@ async fn transactions__test_transaction_isolation_read_committed() {
         let db = db.clone();
         workers.push(tokio::spawn(async move {
             db.transaction::<_, _, Error>(async |tx| {
-                let seen_first = Developer::find(Id::new(1), tx).await?;
-                Developer::find(Id::new(1), tx)
+                let seen_first = Developer::find(Id::new(1)).on(tx).await?;
+                Developer::find(Id::new(1))
+                    .on(tx)
                     .await?
                     .change()
                     .set(Developer::salary, temporary)
-                    .update(tx)
+                    .update()
+                    .on(tx)
                     .await?;
-                let seen_temporary = Developer::find(Id::new(1), tx).await?.salary;
-                Developer::find(Id::new(1), tx)
+                let seen_temporary = Developer::find(Id::new(1)).on(tx).await?.salary;
+                Developer::find(Id::new(1))
+                    .on(tx)
                     .await?
                     .change()
                     .set(Developer::salary, original.unwrap_or_default())
-                    .update(tx)
+                    .update()
+                    .on(tx)
                     .await?;
-                let seen_back = Developer::find(Id::new(1), tx).await?.salary;
+                let seen_back = Developer::find(Id::new(1)).on(tx).await?.salary;
                 Ok((seen_first.salary, seen_temporary, seen_back))
             })
             .await
@@ -829,7 +862,7 @@ async fn transactions__test_transaction_isolation_read_committed() {
                 tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                 seen.push(
                     db.transaction::<_, _, Error>(async |tx| {
-                        Ok(Developer::find(Id::new(1), tx).await?.salary)
+                        Ok(Developer::find(Id::new(1)).on(tx).await?.salary)
                     })
                     .await,
                 );
@@ -858,7 +891,7 @@ async fn transactions__test_transaction_isolation_read_committed() {
 // `before_*` callback that runs `Book.create` and then `throw :abort`: the extra `Book` is
 // rolled back with the cancelled write (D395: the hook gets the write's executor).
 async fn book_count(db: &impl Executor) -> i64 {
-    Book::query().count(db).await.unwrap()
+    Book::query().count().on(db).await.unwrap()
 }
 
 #[tokio::test]
@@ -866,13 +899,15 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
     use loco_orm_conformance::ar::be::BeDestroyTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
+    let first = BeDestroyTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     let before = book_count(&tx).await;
-    let status = first.clone().destroy(&tx).await.is_ok();
+    let status = first.clone().destroy().on(&tx).await.is_ok();
     check("L677", &status);
-    BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
+    BeDestroyTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     check("L679", &(before == book_count(&tx).await));
@@ -883,7 +918,8 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     use loco_orm_conformance::ar::be::BeSaveTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+    let first = BeSaveTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     let before = book_count(&tx).await;
@@ -893,11 +929,13 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
             BeSaveTopic::author_name,
             Some("David_this_should_not_end_up_in_the_db".to_owned()),
         )
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .is_ok();
     check("L689", &status);
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     check("L690", &reloaded.author_name);
@@ -909,7 +947,8 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     use loco_orm_conformance::ar::be::BeSaveTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+    let first = BeSaveTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     let before = book_count(&tx).await;
@@ -921,10 +960,12 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
             BeSaveTopic::author_name,
             Some("David_this_should_not_end_up_in_the_db".to_owned()),
         )
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     raised.expect_err("a before callback that aborts fails the write");
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST), &tx)
+    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     check("L705", &reloaded.author_name);
@@ -1049,10 +1090,10 @@ async fn transactions__test_nested_transactions_skip_excess_savepoints() {
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             tx.transaction::<_, _, Error>(async |a| {
-                Topic::query().all_rows().delete_all(a).await?;
+                Topic::query().all_rows().delete_all().on(a).await?;
                 a.transaction::<_, _, Error>(async |b| {
                     b.transaction::<_, _, Error>(async |c| {
-                        Topic::query().all_rows().delete_all(c).await?;
+                        Topic::query().all_rows().delete_all().on(c).await?;
                         Ok(())
                     })
                     .await
@@ -1060,7 +1101,7 @@ async fn transactions__test_nested_transactions_skip_excess_savepoints() {
                 .await
             })
             .await?;
-            Topic::query().all_rows().delete_all(tx).await?;
+            Topic::query().all_rows().delete_all().on(tx).await?;
             Ok(())
         })
         .await
@@ -1094,14 +1135,14 @@ async fn transactions__test_nested_transactions_after_disable_lazy_transactions(
     cx.db()
         .transaction_with(TxOptions::new().eager(), async |tx| {
             tx.transaction::<_, _, Error>(async |a| {
-                Topic::query().all_rows().delete_all(a).await?;
+                Topic::query().all_rows().delete_all().on(a).await?;
                 a.transaction::<_, _, Error>(async |b| {
                     b.transaction::<_, _, Error>(async |_| Ok(())).await
                 })
                 .await
             })
             .await?;
-            Topic::query().all_rows().delete_all(tx).await?;
+            Topic::query().all_rows().delete_all().on(tx).await?;
             Ok::<_, Error>(())
         })
         .await
@@ -1195,13 +1236,19 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     // handle: its `raise` is rescued and the write it made first stays (no savepoint of its
     // own; `loco-orm/tests/to_features.rs` counts the statements).
     tx.transaction::<_, _, Error>(async |sp| {
-        let first = Topic::find(Id::new(topics::FIRST), sp).await?;
-        let first = first.change().set(Topic::approved, true).update(sp).await?;
+        let first = Topic::find(Id::new(topics::FIRST)).on(sp).await?;
+        let first = first
+            .change()
+            .set(Topic::approved, true)
+            .update()
+            .on(sp)
+            .await?;
         let inner = async {
             first
                 .change()
                 .set(Topic::approved, false)
-                .update(sp)
+                .update()
+                .on(sp)
                 .await?;
             Err::<(), Raised>(Raised::Bad)
         }

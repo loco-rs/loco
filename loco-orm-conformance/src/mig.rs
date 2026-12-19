@@ -325,7 +325,7 @@ impl Mig {
     /// # Errors
     /// The database error.
     pub async fn execute(&self, sql: &str) -> loco_orm::Result<()> {
-        raw::execute(sql).run(&self.db).await.map(|_| ())
+        raw::execute(sql).run().on(&self.db).await.map(|_| ())
     }
 }
 

@@ -28,7 +28,7 @@ async fn db() -> Db {
         "INSERT INTO xc_rf_posts (title) VALUES ('a'), ('b')",
         "INSERT INTO xc_rf_comments (post_id, label) VALUES (1, 'x'), (1, 'y'), (2, 'z')",
     ] {
-        loco_orm::raw::execute(sql).run(&db).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(&db).await.unwrap();
     }
     db
 }
@@ -44,7 +44,7 @@ async fn includes_become_eager_when_the_order_names_their_table() {
     assert!(ordered.eager_loading());
     assert_eq!(ordered.references_values(), ["xc_rf_comments"]);
     // The join is there: the order names a table the statement reads, and each post is one record.
-    let rows = ordered.all(&db).await.unwrap();
+    let rows = ordered.all().on(&db).await.unwrap();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].comments().len() + rows[1].comments().len(), 3);
 }
@@ -74,7 +74,8 @@ async fn a_projection_preloads_the_record_its_key_names() {
     let db = db().await;
     let rows = Comment::query()
         .select((Comment::post_id, Comment::label))
-        .with_related(Comment::post, |(post_id, _)| Some(*post_id), &db)
+        .with_related(Comment::post, |(post_id, _)| Some(*post_id))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows.len(), 3);

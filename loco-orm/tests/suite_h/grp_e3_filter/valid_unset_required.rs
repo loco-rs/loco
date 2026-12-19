@@ -25,7 +25,8 @@ async fn unset_required_column_is_not_a_validation_error() -> Result<()> {
         "CREATE TABLE vur_members (id integer PRIMARY KEY, name text NOT NULL, \
          email text NOT NULL, role text NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
     let bad = Member::new()
         .set(Member::name, "ab")
@@ -34,7 +35,7 @@ async fn unset_required_column_is_not_a_validation_error() -> Result<()> {
     assert!(errors.kinds_on(Member::email).next().is_none());
     assert_eq!(errors.kinds_on(Member::role).count(), 1);
     assert_eq!(errors.kinds_on(Member::name).count(), 1);
-    let Err(Error::Validation(with)) = bad.validate_with(&db).await else {
+    let Err(Error::Validation(with)) = bad.validate_with().on(&db).await else {
         panic!("expected the declared rules to fail");
     };
     assert_eq!(with.len(), errors.len());
@@ -44,8 +45,8 @@ async fn unset_required_column_is_not_a_validation_error() -> Result<()> {
         .set(Member::name, "carol")
         .set(Member::role, "user");
     assert!(good.validate().is_ok());
-    assert!(good.validate_with(&db).await.is_ok());
-    let Err(Error::Validation(at_create)) = good.create(&db).await else {
+    assert!(good.validate_with().on(&db).await.is_ok());
+    let Err(Error::Validation(at_create)) = good.create().on(&db).await else {
         panic!("the unset column still stops the insert");
     };
     let blank: Vec<_> = at_create.kinds_on(Member::email).cloned().collect();

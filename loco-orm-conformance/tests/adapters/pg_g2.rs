@@ -15,7 +15,7 @@ async fn persistence(db: &Db, table: &str) -> String {
         "SELECT relpersistence::text FROM pg_class WHERE relname = $1 AND (pg_table_is_visible(oid) OR relpersistence = 't')",
     )
     .bind(table.to_owned())
-    .one(db)
+    .one().on(db)
     .await
     .unwrap()
     .0
@@ -121,7 +121,8 @@ async fn num_indices_named(db: &Db, name: &str) -> usize {
          WHERE pg_class.relname = $1 AND pg_class.relnamespace = current_schema()::regnamespace",
     )
     .bind(name.to_owned())
-    .all(db)
+    .all()
+    .on(db)
     .await
     .unwrap()
     .len()
@@ -175,7 +176,8 @@ async fn adapters__postgresql__rename_table__test_renaming_a_table_also_renames_
         .unwrap();
     let (seq,): (String,) =
         raw::query::<(String,)>("SELECT pg_get_serial_sequence('after_rename', 'id')")
-            .one(m.db())
+            .one()
+            .on(m.db())
             .await
             .unwrap();
     // `seq.identifier`: the sequence's own name, without its schema.

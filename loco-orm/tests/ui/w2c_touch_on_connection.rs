@@ -17,7 +17,7 @@ pub struct Comment {
 // A touching write sends more than one statement; a `Connection` cannot begin the
 // transaction it needs.
 async fn case(conn: &Connection, post: Id<Post>) {
-    let _ = Comment::new().set(Comment::post_id, post).create(conn).await;
+    let _ = Comment::new().set(Comment::post_id, post).create().on(conn).await;
 }
 
 fn main() {}

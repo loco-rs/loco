@@ -15,13 +15,17 @@ async fn post(tx: &Transaction<'_>, title: &str, body: &str) -> EncPost {
     EncPost::new()
         .set(EncPost::title, Encrypted::new(title))
         .set(EncPost::body, Encrypted::new(body))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
 
 async fn raw_post(tx: &Transaction<'_>, post: &EncPost) -> PostDisk {
-    PostDisk::find(Id::new(*post.id.get()), tx).await.unwrap()
+    PostDisk::find(Id::new(*post.id.get()))
+        .on(tx)
+        .await
+        .unwrap()
 }
 
 /// `assert_encrypted_attribute` (helper.rb) of a persisted record: eight recorded assertions from `occ` of `line`
@@ -71,7 +75,7 @@ async fn encryption__encryptable_record_api__test_encrypt_encrypts_all_the_encry
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let p = without_encryption(async { post(&tx, TITLE, BODY).await }).await;
-    p.encrypt(&tx).await.unwrap();
+    p.encrypt().on(&tx).await.unwrap();
     let raw = raw_post(&tx, &p).await;
     aea("L25", 0, TITLE, &raw.title, &dec_title(&raw.title));
     aea("L26", 0, BODY, &raw.body, &dec_body(&raw.body));
@@ -85,10 +89,11 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes
     let row = PlainPost::new()
         .set(PlainPost::title, "welcome")
         .set(PlainPost::body, "Such a lovely day")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    check_holds("L30", row.encrypt(&tx).await.is_ok());
+    check_holds("L30", row.encrypt().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -100,12 +105,12 @@ async fn encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_att
     let raw = raw_post(&tx, &p).await;
     aea("L39", 0, title, &raw.title, &dec_title(&raw.title));
     aea("L40", 0, body, &raw.body, &dec_body(&raw.body));
-    let p = p.decrypt(&tx).await.unwrap();
+    let p = p.decrypt().on(&tx).await.unwrap();
     let raw = raw_post(&tx, &p).await;
     anea(
         "L44",
         title,
-        &EncPost::find(p.id, &tx).await.unwrap().title.0,
+        &EncPost::find(p.id).on(&tx).await.unwrap().title.0,
         &raw.title,
     );
     anea("L45", body, &p.body.0, &raw.body);
@@ -118,13 +123,13 @@ async fn encryption__encryptable_record_api__test_decrypt_can_be_invoked_multipl
     let p = post(&tx, "the Starfleet is here", BODY).await;
     let mut p = p;
     for _ in 0..3 {
-        p = p.decrypt(&tx).await.unwrap();
+        p = p.decrypt().on(&tx).await.unwrap();
     }
     let raw = raw_post(&tx, &p).await;
     anea(
         "L53",
         "the Starfleet is here",
-        &EncPost::find(p.id, &tx).await.unwrap().title.0,
+        &EncPost::find(p.id).on(&tx).await.unwrap().title.0,
         &raw.title,
     );
     anea("L54", BODY, &p.body.0, &raw.body);
@@ -136,7 +141,7 @@ async fn encryption__encryptable_record_api__test_encrypt_can_be_invoked_multipl
     let tx = cx.tx().await;
     let mut p = post(&tx, "the Starfleet is here", BODY).await;
     for _ in 0..3 {
-        p = p.encrypt(&tx).await.unwrap();
+        p = p.encrypt().on(&tx).await.unwrap();
     }
     let raw = raw_post(&tx, &p).await;
     aea(
@@ -154,7 +159,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = EncBook::new().create(&tx).await.unwrap();
+    let book = EncBook::new().create().on(&tx).await.unwrap();
     check("L68", &book.ciphertext_for("created_at").is_some());
 }
 
@@ -165,10 +170,14 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_tr
     let tx = cx.tx().await;
     let book = EncBook::new()
         .set(EncBook::name, Some(Encrypted::new("Dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let raw = BookDisk::find(Id::new(*book.id.get()), &tx).await.unwrap();
+    let raw = BookDisk::find(Id::new(*book.id.get()))
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L73",
         &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
@@ -183,12 +192,16 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
     let book = without_encryption(async {
         EncBook::new()
             .set(EncBook::name, Some(Encrypted::new("Dune")))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
-    let raw = BookDisk::find(Id::new(*book.id.get()), &tx).await.unwrap();
+    let raw = BookDisk::find(Id::new(*book.id.get()))
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L78",
         &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
@@ -198,7 +211,8 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
 async fn dune(tx: &Transaction<'_>) -> EncBook {
     EncBook::new()
         .set(EncBook::name, Some(Encrypted::new("Dune")))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -261,7 +275,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = dune(&tx).await.decrypt(&tx).await.unwrap();
+    let book = dune(&tx).await.decrypt().on(&tx).await.unwrap();
     let ct = book.ciphertext_for("name").unwrap();
     acdt(
         "L105",
@@ -292,11 +306,11 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_change_the_encod
     // A Rust string is UTF-8 throughout: the title comes back unchanged after it is compressed and encrypted.
     let title = format!("The Starfleet is here  {}!", "OMG\u{1f44c}".repeat(50));
     let p = without_encryption(async { post(&tx, &title, "some body").await }).await;
-    p.encrypt(&tx).await.unwrap();
+    p.encrypt().on(&tx).await.unwrap();
     check_held(
         "L119",
         &["assert_equal"],
-        EncPost::find(p.id, &tx).await.unwrap().title.0 == title,
+        EncPost::find(p.id).on(&tx).await.unwrap().title.0 == title,
     );
 }
 
@@ -306,11 +320,18 @@ async fn encryption__encryptable_record_api__test_encrypt_will_honor_forced_enco
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = without_encryption(async { dune(&tx).await }).await;
-    book.encrypt(&tx).await.unwrap();
+    book.encrypt().on(&tx).await.unwrap();
     check_held(
         "L127",
         &["assert_equal"],
-        EncBook::find(book.id, &tx).await.unwrap().name.unwrap().0 == "Dune",
+        EncBook::find(book.id)
+            .on(&tx)
+            .await
+            .unwrap()
+            .name
+            .unwrap()
+            .0
+            == "Dune",
     );
 }
 
@@ -320,11 +341,18 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_force_encoding_f
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = without_encryption(async { dune(&tx).await }).await;
-    book.encrypt(&tx).await.unwrap();
+    book.encrypt().on(&tx).await.unwrap();
     check_held(
         "L135",
         &["assert_equal"],
-        EncBook::find(book.id, &tx).await.unwrap().name.unwrap().0 == "Dune",
+        EncBook::find(book.id)
+            .on(&tx)
+            .await
+            .unwrap()
+            .name
+            .unwrap()
+            .0
+            == "Dune",
     );
 }
 
@@ -333,7 +361,8 @@ async fn unencrypted_ic_book(tx: &Transaction<'_>) -> IcBook {
         IcBook::new()
             .set(IcBook::name, Some(Encrypted::new("Dune")))
             .set(IcBook::original_name, Some(Encrypted::new("Dune")))
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap()
     })
@@ -341,7 +370,7 @@ async fn unencrypted_ic_book(tx: &Transaction<'_>) -> IcBook {
 }
 
 async fn ic_read(tx: &Transaction<'_>, id: Id<IcBook, i32>) -> String {
-    let book = IcBook::find(id, tx).await.unwrap();
+    let book = IcBook::find(id).on(tx).await.unwrap();
     IcName::read(book.name.as_ref(), book.original_name.as_ref()).unwrap()
 }
 
@@ -356,10 +385,12 @@ async fn encryption__encryptable_record_api__test_encrypt_will_preserve_case_whe
         &without_encryption(async { ic_read(&tx, book.id).await }).await,
     );
     check("L144", &ic_read(&tx, book.id).await);
-    IcBook::find(book.id, &tx)
+    IcBook::find(book.id)
+        .on(&tx)
         .await
         .unwrap()
-        .encrypt(&tx)
+        .encrypt()
+        .on(&tx)
         .await
         .unwrap();
     check("L148", &ic_read(&tx, book.id).await);
@@ -377,10 +408,12 @@ async fn encryption__encryptable_record_api__test_re_encrypting_will_preserve_ca
     );
     check("L157", &ic_read(&tx, book.id).await);
     for _ in 0..2 {
-        IcBook::find(book.id, &tx)
+        IcBook::find(book.id)
+            .on(&tx)
             .await
             .unwrap()
-            .encrypt(&tx)
+            .encrypt()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -394,27 +427,32 @@ async fn encryption__encryptable_record_api__test_encrypt_attributes_encrypted_w
     let tx = cx.tx().await;
     let author = EncAuthor::new()
         .set(EncAuthor::name, Encrypted::new("david"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `old_type.serialize("dhh")`: the value as the previous (deterministic) scheme stores it.
     let old = lenient().encrypt("dhh", true).unwrap();
-    AuthorDisk::find(Id::new(*author.id.get()), &tx)
+    AuthorDisk::find(Id::new(*author.id.get()))
+        .on(&tx)
         .await
         .unwrap()
         .change()
         .set(AuthorDisk::name, old)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    EncAuthor::find(author.id, &tx)
+    EncAuthor::find(author.id)
+        .on(&tx)
         .await
         .unwrap()
-        .encrypt(&tx)
+        .encrypt()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L173",
-        &EncAuthor::find(author.id, &tx).await.unwrap().name.0,
+        &EncAuthor::find(author.id).on(&tx).await.unwrap().name.0,
     );
 }

@@ -33,9 +33,10 @@ async fn after_validation_runs_on_invalid() -> Result<()> {
     loco_orm::raw::execute(
         "CREATE TABLE sx_av_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
-    let bad = Note::new().set(Note::title, "").create(&db).await;
+    let bad = Note::new().set(Note::title, "").create().on(&db).await;
     assert!(matches!(bad, Err(Error::Validation(_))));
     assert_eq!(
         std::mem::take(&mut *HISTORY.lock().unwrap()),

@@ -134,12 +134,14 @@ async fn attributes__test_overloaded_properties_save() {
             ViOverloaded::overloaded_float,
             Attr::cast("2.2").expect("cast").expect("not nil"),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("ok");
     let data = ViOverloaded::query()
         .order(ViOverloaded::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("ok");
@@ -148,7 +150,8 @@ async fn attributes__test_overloaded_properties_save() {
     kind_of::<i64>(data.overloaded_float.as_ref().map(|a| a.0));
     let plain = ViUnoverloaded::query()
         .order(ViUnoverloaded::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("ok");
@@ -347,10 +350,11 @@ async fn attributes__test_attributes_not_backed_by_database_columns_are_not_dirt
 async fn attributes__test_attributes_not_backed_by_database_columns_are_always_initialized() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    ViOverloaded::new().create(&tx).await.expect("ok");
+    ViOverloaded::new().create().on(&tx).await.expect("ok");
     let model = ViOverloaded::query()
         .order(ViOverloaded::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("ok");
@@ -370,10 +374,11 @@ async fn attributes__test_attributes_not_backed_by_database_columns_return_the_d
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    ViChildDefault::new().create(&tx).await.expect("ok");
+    ViChildDefault::new().create().on(&tx).await.expect("ok");
     let model = ViChildDefault::query()
         .order(ViChildDefault::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("ok");
@@ -403,11 +408,16 @@ async fn attributes__test_overloading_properties_does_not_attribute_method_order
 async fn attributes__test_model_with_nonexistent_attribute_with_default_value_can_be_saved() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let model = ViExtraTransient::new().create(&tx).await.expect("saved");
+    let model = ViExtraTransient::new()
+        .create()
+        .on(&tx)
+        .await
+        .expect("saved");
     // `assert model.save`: the save went through, so the row is there.
     let stored = ViExtraTransient::query()
         .filter(ViExtraTransient::id.eq(model.id))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L153", &stored);
@@ -417,8 +427,8 @@ async fn attributes__test_model_with_nonexistent_attribute_with_default_value_ca
 async fn attributes__test_user_provided_defaults_are_persisted_even_if_unchanged() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let model = ViOverloaded::new().create(&tx).await.expect("created");
-    let reloaded = model.reload(&tx).await.expect("reload");
+    let model = ViOverloaded::new().create().on(&tx).await.expect("created");
+    let reloaded = model.reload().on(&tx).await.expect("reload");
     check("L260", &reloaded.string_with_default);
 }
 

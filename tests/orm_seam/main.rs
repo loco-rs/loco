@@ -54,13 +54,15 @@ pub struct SeamUser {
 #[async_trait]
 impl Authenticable for SeamUser {
     async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+        Ok(Self::find_by(Self::api_key.eq(api_key))
+            .on(db)
             .await
             .required()?)
     }
 
     async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::pid.eq(claims_key), db)
+        Ok(Self::find_by(Self::pid.eq(claims_key))
+            .on(db)
             .await
             .required()?)
     }
@@ -117,26 +119,27 @@ async fn create(State(ctx): State<AppContext>, Json(p): Json<NoteParams>) -> Res
     let note = Note::new()
         .set(Note::slug, p.slug)
         .set(Note::title, p.title)
-        .create(&ctx.db)
+        .create()
+        .on(&ctx.db)
         .await?;
     Ok((StatusCode::CREATED, Json(NoteView::from(note))).into_response())
 }
 
 async fn show(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
     // `?` turns `orm::Error::NotFound` into the 404 response.
-    let note = Note::find(id, &ctx.db).await?;
+    let note = Note::find(id).on(&ctx.db).await?;
     Ok(Json(NoteView::from(note)).into_response())
 }
 
 // A handler that goes through the model error type, as the starter's `User` finders do.
 async fn show_model(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
-    let note: ModelResult<Note> = Note::find(id, &ctx.db).await.map_err(ModelError::from);
+    let note: ModelResult<Note> = Note::find(id).on(&ctx.db).await.map_err(ModelError::from);
     Ok(Json(NoteView::from(note?)).into_response())
 }
 
 // The `Db` is also a plain axum state.
 async fn count(State(db): State<Db>) -> Result<Response> {
-    let n = Note::query().count(&db).await?;
+    let n = Note::query().count().on(&db).await?;
     Ok(Json(serde_json::json!({ "count": n })).into_response())
 }
 
@@ -144,7 +147,8 @@ async fn count(State(db): State<Db>) -> Result<Response> {
 async fn page(State(ctx): State<AppContext>, Path(page): Path<u64>) -> Result<Response> {
     let page = Note::query()
         .order(Note::id)
-        .paginate(page, 2, &ctx.db)
+        .paginate(page, 2)
+        .on(&ctx.db)
         .await?;
     let pager: Pager<Vec<Note>> = page.into();
     Ok(Json(Pager::new(
@@ -301,7 +305,8 @@ impl TestDb {
                 let admin = Db::connect(&admin_uri).await.expect("admin connection");
                 let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
                 loco_orm::raw::execute(&sql)
-                    .run(&admin)
+                    .run()
+                    .on(&admin)
                     .await
                     .expect("drop");
                 admin.close().await;
@@ -367,7 +372,7 @@ async fn boot_migrates_and_serves_a_request() {
         // A second `up` is a no-op, `redo` replays the migration on an empty table.
         db::migrate::<SeamApp>(&ctx.db).await.unwrap();
         db::redo::<SeamApp>(&ctx.db, 2).await.unwrap();
-        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
 
         ctx.db.close().await;
         test_db.drop_db().await;
@@ -449,7 +454,14 @@ async fn shared_test_boot_makes_and_drops_a_database_of_its_own() {
             .json(&serde_json::json!({"slug": "own", "title": "Own"}))
             .await;
         assert_eq!(created.status_code(), StatusCode::CREATED);
-        assert_eq!(Note::query().count(&boot.app_context.db).await.unwrap(), 1);
+        assert_eq!(
+            Note::query()
+                .count()
+                .on(&boot.app_context.db)
+                .await
+                .unwrap(),
+            1
+        );
 
         // The original database was never touched.
         let original = Db::connect(&test_db.uri).await.expect("connect");
@@ -593,7 +605,8 @@ async fn ctx_clock_moves_orm_timestamps() {
         let note = Note::new()
             .set(Note::slug, "clock")
             .set(Note::title, "Clock")
-            .create(&ctx.db)
+            .create()
+            .on(&ctx.db)
             .await
             .unwrap();
         assert_eq!(note.created_at, note.updated_at);
@@ -602,7 +615,8 @@ async fn ctx_clock_moves_orm_timestamps() {
         let note = note
             .change()
             .set(Note::title, "Later")
-            .update(&ctx.db)
+            .update()
+            .on(&ctx.db)
             .await
             .unwrap();
         // The clock ran on the wall until it travelled, so the gap is the hour plus the
@@ -640,24 +654,26 @@ async fn truncate_status_and_reset() {
             Note::new()
                 .set(Note::slug, slug)
                 .set(Note::title, "Title")
-                .create(&ctx.db)
+                .create()
+                .on(&ctx.db)
                 .await
                 .unwrap();
         }
         assert_eq!(db::truncate::<Note>(&ctx.db).await.unwrap(), 3);
-        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
 
         // `RunDbCommand::Truncate` goes through `Hooks::truncate`.
         Note::new()
             .set(Note::slug, "b1")
             .set(Note::title, "Title")
-            .create(&ctx.db)
+            .create()
+            .on(&ctx.db)
             .await
             .unwrap();
         loco_rs::boot::run_db::<SeamApp>(&ctx, loco_rs::boot::RunDbCommand::Truncate)
             .await
             .unwrap();
-        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
 
         // `down` drops the table, `status` says pending, `reset` brings it back.
         db::down::<SeamApp>(&ctx.db, 1).await.unwrap();
@@ -666,7 +682,7 @@ async fn truncate_status_and_reset() {
         let table = db::status_table::<SeamApp>(&ctx.db).await.unwrap();
         assert!(table.contains("Create notes"));
         db::reset::<SeamApp>(&ctx.db).await.unwrap();
-        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
 
         // A missing fixture file is an error.
         assert!(db::seed::<Note>(&ctx.db, FsPath::new("no-such-file.yaml"))
@@ -696,13 +712,13 @@ async fn seed_with_keys() {
         .unwrap();
         db::seed::<Note>(&ctx.db, &path).await.unwrap();
         std::fs::remove_file(&path).unwrap();
-        let seven = Note::find(7, &ctx.db).await.unwrap();
+        let seven = Note::find(7).on(&ctx.db).await.unwrap();
         assert_eq!(seven.slug, "seven");
         assert_eq!(seven.created_at.to_rfc3339(), "2023-11-12T12:34:56+00:00");
         let next = Note::new()
             .set(Note::slug, "ten")
             .set(Note::title, "Ten")
-            .create(&ctx.db)
+            .create().on(&ctx.db)
             .await
             .unwrap();
         assert!(next.id > Id::new(9));
@@ -729,12 +745,14 @@ async fn pragmas_are_applied() {
         .expect("connect with pragmas");
     // `synchronous = FULL` reads back as 2; the explicit pragma overrides the default.
     let (synchronous,) = loco_orm::raw::query::<(i64,)>("PRAGMA synchronous")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(synchronous, 2);
     let (timeout,) = loco_orm::raw::query::<(i64,)>("PRAGMA busy_timeout")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(timeout, 1234);
@@ -780,24 +798,26 @@ async fn converge_follows_the_config_switches() {
     Note::new()
         .set(Note::slug, "keep")
         .set(Note::title, "Keep")
-        .create(&ctx.db)
+        .create()
+        .on(&ctx.db)
         .await
         .unwrap();
     let mut database = ctx.config.database.clone();
     database.dangerously_truncate = true;
     db::converge::<SeamApp>(&ctx, &database).await.unwrap();
-    assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+    assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
 
     Note::new()
         .set(Note::slug, "gone")
         .set(Note::title, "Gone")
-        .create(&ctx.db)
+        .create()
+        .on(&ctx.db)
         .await
         .unwrap();
     database.dangerously_truncate = false;
     database.dangerously_recreate = true;
     db::converge::<SeamApp>(&ctx, &database).await.unwrap();
-    assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+    assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
 
     ctx.db.close().await;
     test_db.drop_db().await;
@@ -829,7 +849,8 @@ async fn an_orm_page_becomes_a_pager() {
             Note::new()
                 .set(Note::slug, slug)
                 .set(Note::title, "Title")
-                .create(&ctx.db)
+                .create()
+                .on(&ctx.db)
                 .await
                 .unwrap();
         }
@@ -860,7 +881,8 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
         SeamUser::new()
             .set(SeamUser::pid, "pid-1")
             .set(SeamUser::api_key, "key-1")
-            .create(&ctx.db)
+            .create()
+            .on(&ctx.db)
             .await
             .unwrap();
 
@@ -935,7 +957,7 @@ mod b7v_prelude {
 
     #[allow(dead_code)]
     async fn names_resolve(db: &Db) -> loco_orm::Result<()> {
-        let n: i64 = Thing::query().count(db).await?;
+        let n: i64 = Thing::query().count().on(db).await?;
         let _ = n;
         let _ = Thing::name.eq("x") & Thing::id.gt(Id::new(1));
         Ok(())

@@ -15,7 +15,7 @@ pub struct Payload {
 }
 
 async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
-    raw::execute(ddl).run(db).await?;
+    raw::execute(ddl).run().on(db).await?;
     Payload::insert_all([
         Payload::new().set(
             Payload::doc,
@@ -23,9 +23,10 @@ async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
         ),
         Payload::new().set(Payload::doc, Json(json!({"unit": "C", "seq": 7}))),
     ])
-    .run(db)
+    .run()
+    .on(db)
     .await?;
-    let rows: Vec<Payload> = Payload::query().order(Payload::id).all(db).await?;
+    let rows: Vec<Payload> = Payload::query().order(Payload::id).all().on(db).await?;
     let text: Vec<String> = rows
         .iter()
         .map(|p| serde_json::to_string(&p.doc.0).unwrap())
@@ -40,7 +41,7 @@ async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
         rows[0].doc.0,
         json!({"mid": [1, 2], "alpha": {"x": 3, "y": 2}, "zeta": 1})
     );
-    raw::execute("DROP TABLE be_payloads").run(db).await?;
+    raw::execute("DROP TABLE be_payloads").run().on(db).await?;
     Ok(())
 }
 
@@ -59,7 +60,8 @@ async fn json_object_keys_keep_insertion_order() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url)).await?;
     raw::execute("DROP TABLE IF EXISTS be_payloads")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     checks(
         &db,

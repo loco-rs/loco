@@ -157,25 +157,23 @@ fn a_join_gets_no_comment() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let sink = std::sync::Arc::clone(&seen);
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
-    let nest = Nest::new().set(Nest::name, "tree").create(db).await?;
-    let other = Nest::new().set(Nest::name, "roof").create(db).await?;
+    let nest = Nest::new().set(Nest::name, "tree").create().on(db).await?;
+    let other = Nest::new().set(Nest::name, "roof").create().on(db).await?;
     // `create_all` creates through the relation: the owner key and the `filter` value fill
     // every row, the given shape wins.
     let made = nest
         .related(Nest::birds)
         .filter(Bird::color.eq("blue"))
-        .create_all(
-            [
-                Bird::new().set(Bird::name, "first"),
-                Bird::new().set(Bird::name, "second"),
-            ],
-            db,
-        )
+        .create_all([
+            Bird::new().set(Bird::name, "first"),
+            Bird::new().set(Bird::name, "second"),
+        ])
+        .on(db)
         .await?;
     assert_eq!(made.len(), 2);
     assert!(made
@@ -183,7 +181,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all(|b| b.nest_id == Some(nest.id) && b.color.as_deref() == Some("blue")));
     let mut names = nest
         .related(Nest::birds)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|b| (b.name, b.color))
@@ -196,30 +195,33 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             ("second".to_owned(), Some("blue".to_owned()))
         ]
     );
-    assert_eq!(other.related(Nest::birds).count(db).await?, 0);
+    assert_eq!(other.related(Nest::birds).count().on(db).await?, 0);
     // An empty list creates nothing.
     assert!(nest
         .related(Nest::birds)
-        .create_all([Bird::new().set(Bird::name, "x")].into_iter().take(0), db)
+        .create_all([Bird::new().set(Bird::name, "x")].into_iter().take(0))
+        .on(db)
         .await?
         .is_empty());
     // The proxy form of `create_all`, over the owner key.
     let more = nest
         .assoc(Nest::birds)
-        .create_all(
-            [
-                Bird::new().set(Bird::name, "third"),
-                Bird::new().set(Bird::name, "fourth"),
-            ],
-            db,
-        )
+        .create_all([
+            Bird::new().set(Bird::name, "third"),
+            Bird::new().set(Bird::name, "fourth"),
+        ])
+        .on(db)
         .await?;
     assert!(more.iter().all(|b| b.nest_id == Some(nest.id)));
-    assert_eq!(nest.related(Nest::birds).count(db).await?, 4);
+    assert_eq!(nest.related(Nest::birds).count().on(db).await?, 4);
     // A preload reads through the relation scope, so its statement carries the comment;
     // the plain relation's does not.
     seen.lock().unwrap().clear();
-    let nests = Nest::query().includes(Nest::noted_birds).all(db).await?;
+    let nests = Nest::query()
+        .includes(Nest::noted_birds)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(nests.len(), 2);
     let preload = seen.lock().unwrap().clone();
     assert_eq!(
@@ -231,10 +233,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "{preload:?}"
     );
     seen.lock().unwrap().clear();
-    Nest::query().includes(Nest::birds).all(db).await?;
+    Nest::query().includes(Nest::birds).all().on(db).await?;
     assert!(seen.lock().unwrap().iter().all(|s| !s.contains("/*")));
     // A comment does not change what a statement reads.
-    assert_eq!(nest.related(Nest::noted_birds).count(db).await?, 4);
+    assert_eq!(nest.related(Nest::noted_birds).count().on(db).await?, 4);
     Ok(())
 }
 
@@ -253,7 +255,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE d166_birds", "DROP TABLE d166_nests"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

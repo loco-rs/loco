@@ -56,7 +56,8 @@ async fn extensions_text(m: &Mig) -> String {
 /// The first column of `connection.query(sql)`, as the rows Ruby sees (`[["hstore"]]`).
 async fn names(m: &Mig, sql: &str) -> Vec<Vec<String>> {
     let rs = raw::select_all(sql)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("query: {e}"));
     rs.rows()

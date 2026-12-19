@@ -41,16 +41,16 @@ fn take() -> Vec<String> {
 
 async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     take();
     // The named savepoint: Rho is undone and still committed (unless its id was handed to Sigma).
     db.transaction::<_, _, Error>(async |tx| {
-        Item::new().set(Item::name, "Pi").create(tx).await?;
+        Item::new().set(Item::name, "Pi").create().on(tx).await?;
         let a = tx.savepoint("a").await?;
-        Item::new().set(Item::name, "Rho").create(&a).await?;
+        Item::new().set(Item::name, "Rho").create().on(&a).await?;
         a.rollback_to().await?;
-        Item::new().set(Item::name, "Sigma").create(&a).await?;
+        Item::new().set(Item::name, "Sigma").create().on(&a).await?;
         a.release().await?;
         Ok(())
     })
@@ -59,7 +59,8 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     let names: Vec<String> = Item::query()
         .order(Item::id)
         .select(Item::name)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(names, ["Pi", "Sigma"]);
     assert!(log.iter().all(|l| l.starts_with("commit:")), "{log:?}");
@@ -71,7 +72,7 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     // A requires_new block does track its writes: its commit callbacks are dropped and its rollback callbacks run.
     db.transaction::<_, _, Error>(async |tx| {
         tx.transaction::<_, _, Error>(async |sp| {
-            Item::new().set(Item::name, "Mu").create(sp).await?;
+            Item::new().set(Item::name, "Mu").create().on(sp).await?;
             sp.set_rollback_only();
             Ok(())
         })
@@ -93,6 +94,6 @@ async fn raw_savepoint_rollback() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     run(&db, &POSTGRES_DDL, false).await?;
-    raw::execute("DROP TABLE xe_rs_items").run(&db).await?;
+    raw::execute("DROP TABLE xe_rs_items").run().on(&db).await?;
     Ok(())
 }

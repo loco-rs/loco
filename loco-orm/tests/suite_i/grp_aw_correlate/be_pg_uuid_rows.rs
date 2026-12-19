@@ -79,7 +79,7 @@ async fn uuid_rows() -> Result<()> {
         "CREATE TABLE be_pg_uuids (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), \
          name text, other_uuid uuid NOT NULL DEFAULT gen_random_uuid())",
     ] {
-        raw::execute(sql).run(&db).await?;
+        raw::execute(sql).run().on(&db).await?;
     }
 
     // test_id_is_uuid / test_id_has_a_default / test_auto_create_uuid.
@@ -87,9 +87,9 @@ async fn uuid_rows() -> Result<()> {
     let id = cols.iter().find(|c| c.name == "id").unwrap();
     assert_eq!(id.sql_type, "uuid");
     assert!(id.primary_key);
-    let made = Item::new().create(&db).await?;
+    let made = Item::new().create().on(&db).await?;
     assert_ne!(made.id, Uuid::nil());
-    let again = Item::find(made.id, &db).await?;
+    let again = Item::find(made.id).on(&db).await?;
     assert_ne!(again.other_uuid, Uuid::nil());
     assert_ne!(again.other_uuid, again.id);
 
@@ -106,22 +106,25 @@ async fn uuid_rows() -> Result<()> {
     .enumerate()
     {
         let sql = format!("INSERT INTO be_pg_uuids (id, name) VALUES ('{spelling}', 'f{i}')");
-        raw::execute(&sql).run(&db).await?;
+        raw::execute(&sql).run().on(&db).await?;
         let row = Item::filter(Item::name.eq(format!("f{i}")))
-            .first(&db)
+            .first()
+            .on(&db)
             .await?
             .unwrap();
         assert_eq!(row.id, want);
         assert_eq!(row.id.to_string(), CANON);
         raw::execute("DELETE FROM be_pg_uuids WHERE name LIKE 'f%'")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
 
     // test_find_with_uuid / test_find_by_with_uuid: a key that is not there.
-    assert!(Item::find(Uuid::from_u128(123_456), &db).await.is_err());
+    assert!(Item::find(Uuid::from_u128(123_456)).on(&db).await.is_err());
     assert!(Item::filter(Item::id.eq(Uuid::from_u128(789)))
-        .first(&db)
+        .first()
+        .on(&db)
         .await?
         .is_none());
     Ok(())

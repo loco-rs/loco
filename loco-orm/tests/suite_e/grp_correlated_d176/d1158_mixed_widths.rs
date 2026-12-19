@@ -39,7 +39,8 @@ where
     Item::filter(filter)
         .order(Item::id)
         .select(Item::kind)
-        .all(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -53,7 +54,7 @@ async fn guide_mixed(db: &Db) -> Result<(Vec<String>, Vec<String>, Vec<String>)>
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (kind, small, qty, big, price, ratio) in [
         ("a", 1, 3, 3, "10.50", "10.0"),
@@ -64,7 +65,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO d1158_items (kind, small, qty, big, price, ratio) \
              VALUES ('{kind}', {small}, {qty}, {big}, {price}, {ratio})"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     }
     let (wide, priced, ratio) = guide_mixed(db).await?;
@@ -81,7 +83,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .is_empty());
     let total: Option<i64> = Item::query()
         .select(sum(Item::big * Item::qty))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(total, Some(9 + 36 + 25));
@@ -108,7 +111,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE d1158_items").run(&db).await?;
+    raw::execute("DROP TABLE d1158_items").run().on(&db).await?;
     Ok(())
 }
 

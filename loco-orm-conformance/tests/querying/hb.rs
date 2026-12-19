@@ -19,24 +19,28 @@ async fn relation__delete_all__test_delete_all_return_value_ignores_cascades() {
     let tx = cx.tx().await;
     let student = h1::Student::new()
         .set(h1::Student::name, "Ruy Rocha")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let lesson = h1::Lesson::new()
         .set(h1::Lesson::name, "Anything Possible")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     student
         .assoc(h1::Student::lessons)
-        .push(&lesson, &tx)
+        .push(&lesson)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L46",
         &h1::Student::query()
             .all_rows()
-            .delete_all(&tx)
+            .delete_all()
+            .on(&tx)
             .await
             .unwrap(),
     );

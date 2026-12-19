@@ -135,10 +135,12 @@ pub struct WrittenTopic {
 async fn round_trip(tx: &Transaction<'_>, time: Timestamp) -> Timestamp {
     let topic = WrittenTopic::new()
         .set(WrittenTopic::written_on, time)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
-    WrittenTopic::find(topic.id, tx)
+    WrittenTopic::find(topic.id)
+        .on(tx)
         .await
         .unwrap()
         .written_on
@@ -205,14 +207,16 @@ async fn base__test_attributes_on_dummy_time() {
     let parsed = TimeZone::utc().parse_time_of_day("5:42:00AM").unwrap();
     check("L914", &parsed.utc());
     let wall = parsed.time().time();
-    let topic = DummyTimeTopic::find(Id::new(1), &tx).await.unwrap();
+    let topic = DummyTimeTopic::find(Id::new(1)).on(&tx).await.unwrap();
     let saved = topic
         .change()
         .set(DummyTimeTopic::bonus_time, wall)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(wall), &tx)
+    let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(wall))
+        .on(&tx)
         .await
         .unwrap();
     check_passes("L917", found.is_some_and(|f| f.id == saved.id));

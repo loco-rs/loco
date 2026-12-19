@@ -40,7 +40,8 @@ async fn money_features() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d966_prices")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     // The migration's typed default, as PostgreSQL gets it (the shared migration table is left
     // alone: other tests own it).
@@ -55,26 +56,33 @@ async fn money_features() -> Result<()> {
         "CREATE TABLE d966_prices (id bigserial PRIMARY KEY, name text NOT NULL, \
          cost money DEFAULT 9.99)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
 
-    let defaulted = Price::new().set(Price::name, "d").create(&db).await?;
-    assert_eq!(Price::find(defaulted.id, &db).await?.cost, Some(m("9.99")));
+    let defaulted = Price::new().set(Price::name, "d").create().on(&db).await?;
+    assert_eq!(
+        Price::find(defaulted.id).on(&db).await?.cost,
+        Some(m("9.99"))
+    );
     Price::new()
         .set(Price::name, "a")
         .set(Price::cost, m("1.50"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     Price::new()
         .set(Price::name, "b")
         .set(Price::cost, m("2.25"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
 
     // SUM(money) is money.
     let total = Price::query()
         .filter(Price::name.ne("d"))
-        .sum(Price::cost, &db)
+        .sum(Price::cost)
+        .on(&db)
         .await?;
     assert_eq!(total, Some(m("3.75")));
 
@@ -82,7 +90,8 @@ async fn money_features() -> Result<()> {
     let mut costs = Price::query()
         .filter(Price::name.ne("d"))
         .select(Price::cost)
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
     costs.sort();
     assert_eq!(costs, [Some(m("1.50")), Some(m("2.25"))]);
@@ -92,13 +101,15 @@ async fn money_features() -> Result<()> {
         .filter(Price::name.eq("a"))
         .change()
         .set(Price::cost, m("7.00"))
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await?;
     assert_eq!(n, 1);
     assert_eq!(
         Price::query()
             .filter(Price::cost.eq(m("7.00")))
-            .count(&db)
+            .count()
+            .on(&db)
             .await?,
         1
     );

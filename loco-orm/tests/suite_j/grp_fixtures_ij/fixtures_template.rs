@@ -73,7 +73,8 @@ async fn schema(db: &Db) -> Result<()> {
         "prefix_topics_suffix",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     for ddl in [
@@ -86,7 +87,7 @@ async fn schema(db: &Db) -> Result<()> {
         format!("CREATE TABLE fxt_lights (id {pk}, name text NOT NULL, state {json} NOT NULL)"),
         format!("CREATE TABLE prefix_topics_suffix (id {pk}, title text NOT NULL, author_email_address text)"),
     ] {
-        raw::execute(&ddl).run(db).await?;
+        raw::execute(&ddl).run().on(db).await?;
     }
     Ok(())
 }
@@ -105,15 +106,15 @@ async fn erb_in_fixtures() -> Result<()> {
                 ))),
             })
             .table::<Dev>("dev_5:\n  name: <%= name %>\n  salary: <%= five %>0\n")?;
-        fx.load(&db).await?;
-        let d: Dev = fx.get("dev_5", &db).await?;
+        fx.load().on(&db).await?;
+        let d: Dev = fx.get("dev_5").on(&db).await?;
         assert_eq!((d.name.as_str(), d.salary), ("fixture_5", 50));
         // $LABEL still works next to it
         let fx = Fixtures::new()
             .with_template(|_| Ok("1".into()))
             .table::<Dev>("a:\n  name: $LABEL-<%= x %>\n  salary: 1\n")?;
-        fx.load(&db).await?;
-        assert_eq!(fx.get::<Dev, _>("a", &db).await?.name, "a-1");
+        fx.load().on(&db).await?;
+        assert_eq!(fx.get::<Dev>("a").on(&db).await?.name, "a-1");
         // control flow and unknown tags are refused
         let none = Fixtures::new().with_template(|_| Ok(String::new()));
         assert!(none
@@ -138,10 +139,10 @@ async fn insert_with_default_value_and_function() -> Result<()> {
              no_time:\n  name: boeing-with-no-manufactured-at\n  wheels_count: 3\n",
         )?;
         let before = chrono::Utc::now();
-        fx.load(&db).await?;
-        let a: Aircraft = fx.get("no_wheels", &db).await?;
+        fx.load().on(&db).await?;
+        let a: Aircraft = fx.get("no_wheels").on(&db).await?;
         assert_eq!(a.wheels_count, 0, "DB default for a left-out column");
-        let b: Aircraft = fx.get("no_time", &db).await?;
+        let b: Aircraft = fx.get("no_time").on(&db).await?;
         assert_eq!(b.wheels_count, 3);
         let secs = (b.manufactured_at - before).num_milliseconds().abs();
         assert!(secs < 5_000, "DB default function, got {} ms off", secs);
@@ -159,8 +160,8 @@ async fn insert_with_datetime() -> Result<()> {
         let fx = Fixtures::new()
             .at(at)
             .table::<Aircraft>("stamped:\n  name: s\n  manufactured_at: 2004-04-15 10:00:00\n")?;
-        fx.load(&db).await?;
-        let a: Aircraft = fx.get("stamped", &db).await?;
+        fx.load().on(&db).await?;
+        let a: Aircraft = fx.get("stamped").on(&db).await?;
         assert_eq!(a.manufactured_at.to_rfc3339(), "2004-04-15T10:00:00+00:00");
     }
     Ok(())
@@ -174,11 +175,12 @@ async fn inserts_with_null_and_pre_and_suffix() -> Result<()> {
             "first:\n  title: The First Topic\n  author_email_address: david@loudthinking.com\n\
              second:\n  title: The Second Topic\n",
         )?;
-        fx.load(&db).await?;
+        fx.load().on(&db).await?;
         let rows = raw::query::<(String, Option<String>)>(
             "SELECT title, author_email_address FROM prefix_topics_suffix ORDER BY title",
         )
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
         assert_eq!(rows[0].0, "The First Topic");
         assert_eq!(rows[1], ("The Second Topic".into(), None));
@@ -203,10 +205,10 @@ async fn binary_and_serialized_fixtures() -> Result<()> {
                 "flowers:\n  name: flowers.jpg\n  data: !binary |\n    <%= flowers %>\n",
             )?
             .table::<Light>("uk:\n  name: uk\n  state: [Green, Red, Orange]\n")?;
-        fx.load(&db).await?;
-        let f: Flower = fx.get("flowers", &db).await?;
+        fx.load().on(&db).await?;
+        let f: Flower = fx.get("flowers").on(&db).await?;
         assert_eq!(f.data, raw_bytes);
-        let l: Light = fx.get("uk", &db).await?;
+        let l: Light = fx.get("uk").on(&db).await?;
         assert_eq!(l.state, serde_json::json!(["Green", "Red", "Orange"]));
     }
     Ok(())
@@ -224,9 +226,9 @@ async fn ignore_labels_are_not_rows() -> Result<()> {
              mary:\n  <<: *other\n  name: Mary\n",
         )?;
         assert_eq!(fx.labels::<Dev>(), ["david", "mary"]);
-        fx.load(&db).await?;
-        assert_eq!(Dev::count(&db).await?, 2);
-        assert_eq!(fx.get::<Dev, _>("mary", &db).await?.salary, 2);
+        fx.load().on(&db).await?;
+        assert_eq!(Dev::count().on(&db).await?, 2);
+        assert_eq!(fx.get::<Dev>("mary").on(&db).await?.salary, 2);
     }
     Ok(())
 }

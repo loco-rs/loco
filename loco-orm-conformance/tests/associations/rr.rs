@@ -35,17 +35,18 @@ async fn associations__has_and_belongs_to_many_associations__test_scoped_find_on
     let tx = cx.tx().await;
     // `tag = Post.find(1).tags.find_by_name("General")`: a row of a through association is a plain
     // row, so it can be saved.
-    let post = HtPost::find(Id::new(1), &tx).await.unwrap();
+    let post = HtPost::find(Id::new(1)).on(&tx).await.unwrap();
     let tag = post
         .related(HtPost::tags)
-        .find_by(HtTag::name.eq("General"), &tx)
+        .find_by(HtTag::name.eq("General"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     // `assert_nothing_raised { tag.save! }`: the update goes through, and the row it returns is the
     // tag that was found.
     let found = tag.name.clone();
-    let saved = tag.change().update(&tx).await.unwrap();
+    let saved = tag.change().update().on(&tx).await.unwrap();
     check(
         "L788",
         &(saved.name == found && saved.name.as_deref() == Some("General")),
@@ -89,7 +90,8 @@ async fn associations__belongs_to_associations__test_cant_save_readonly_associat
     let client = RrClient::query()
         .filter(RrClient::id.eq(Id::new(companies::FIRST_CLIENT)))
         .includes(RrClient::readonly_firm)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -106,7 +108,8 @@ async fn associations__has_one_associations__test_cant_save_readonly_association
     let firm = RrFirm::query()
         .filter(RrFirm::id.eq(Id::new(companies::FIRST_FIRM)))
         .includes(RrFirm::readonly_account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -125,7 +128,8 @@ async fn associations__eager__test_loading_associations_dont_leak_instance_state
         let firm = RrFirm::query()
             .includes(RrFirm::readonly_account)
             .includes(RrFirm::accounts)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
@@ -156,7 +160,8 @@ async fn associations__eager__test_preloading_readonly_association() {
     let firm = RrFirm::query()
         .filter(RrFirm::id.eq(Id::new(1)))
         .includes(RrFirm::readonly_account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -168,7 +173,8 @@ async fn associations__eager__test_preloading_readonly_association() {
     let project = RrProject::query()
         .filter(RrProject::id.eq(Id::new(2)))
         .includes(RrProject::readonly_developers)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -183,7 +189,8 @@ async fn associations__eager__test_preloading_readonly_association() {
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
         .includes(RrAuthor::readonly_comments)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -203,7 +210,8 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     let firm = RrFirm::query()
         .filter(RrFirm::id.eq(Id::new(1)))
         .includes(RrFirm::readonly_account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -214,7 +222,8 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     let project = RrProject::query()
         .filter(RrProject::id.eq(Id::new(2)))
         .includes(RrProject::readonly_developers)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -228,7 +237,8 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
         .includes(RrAuthor::readonly_comments)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -242,7 +252,8 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     let post = RrPost::query()
         .filter(RrPost::id.eq(Id::new(1)))
         .includes(RrPost::readonly_author)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -274,7 +285,8 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
     let firm = RrFirm::query()
         .filter(RrFirm::id.eq(Id::new(1)))
         .eager_load(RrFirm::account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -282,7 +294,8 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
     let project = RrProject::query()
         .filter(RrProject::id.eq(Id::new(2)))
         .eager_load(RrProject::developers)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -296,7 +309,8 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
         .eager_load(RrAuthor::comments)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -307,7 +321,8 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
     let post = RrPost::query()
         .filter(RrPost::id.eq(Id::new(1)))
         .eager_load(RrPost::author)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

@@ -69,28 +69,32 @@ const POSTGRES_DDL: [&str; 4] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let ann = Author::new()
         .set(Author::name, "ann")
         .set(Author::active, true)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let bob = Author::new()
         .set(Author::name, "bob")
         .set(Author::active, false)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Author::new()
         .set(Author::name, "cy")
         .set(Author::active, true)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     for (author, title) in [(&ann, "one"), (&ann, "two"), (&bob, "three")] {
         Post::new()
             .set(Post::author_id, author.id)
             .set(Post::title, title)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     let seen = capture(db);
@@ -114,7 +118,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let last = |seen: &Arc<Mutex<Vec<String>>>| take(seen).pop().unwrap_or_default();
 
     // A belongs_to: one statement, the author comes with each post.
-    let posts = Post::query().order(Post::id).all(db).await?;
+    let posts = Post::query().order(Post::id).all().on(db).await?;
     let sql = take(&seen);
     assert_eq!(sql.len(), 1, "{sql:?}");
     assert_eq!(
@@ -125,20 +129,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(names, ["ann", "ann", "bob"]);
 
     // Conditions on the model's own columns, find, first and count all carry the join.
-    let found = Post::query().find(posts[2].id, db).await?;
+    let found = Post::query().find(posts[2].id).on(db).await?;
     assert_eq!(found.author().name, "bob");
     assert_eq!(take(&seen).len(), 1);
     let one = Post::filter(Post::title.eq("two"))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(one.author().name, "ann");
-    assert_eq!(Post::query().count(db).await?, 3);
+    assert_eq!(Post::query().count().on(db).await?, 3);
     let counted = last(&seen);
     assert!(counted.starts_with("SELECT COUNT(*) FROM"), "{counted}");
 
     // A has_many: the joined rows fold into one parent each, and a parent with none has an empty list.
-    let authors = Author::query().order(Author::id).all(db).await?;
+    let authors = Author::query().order(Author::id).all().on(db).await?;
     let sql = last(&seen);
     assert!(
         sql.contains(r#"LEFT OUTER JOIN "de_posts" ON "de_posts"."author_id" = "de_authors"."id""#),
@@ -153,7 +158,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         [("ann".into(), 2), ("bob".into(), 1), ("cy".into(), 0)]
     );
     // A window over a joined has_many cuts parents, not joined rows.
-    let two = Author::query().order(Author::id).limit(2).all(db).await?;
+    let two = Author::query()
+        .order(Author::id)
+        .limit(2)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         two.iter().map(|a| a.posts().len()).collect::<Vec<_>>(),
         [2, 1]
@@ -161,7 +171,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     take(&seen);
 
     // `unscoped()` is the plain table: no join, no accessor.
-    let plain = Post::unscoped().order(Post::id).all(db).await?;
+    let plain = Post::unscoped().order(Post::id).all().on(db).await?;
     assert_eq!(plain.len(), 3);
     let sql = last(&seen);
     assert!(!sql.contains("JOIN"), "{sql}");
@@ -170,13 +180,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let both = Post::query()
         .includes(Post::author)
         .order(Post::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both.len(), 3);
 
     // A scope that joins and filters, plus the eager load: still one statement, and the join is the
     // scope's own (INNER), not a second one.
-    let live = Live::query().order(Live::id).all(db).await?;
+    let live = Live::query().order(Live::id).all().on(db).await?;
     let sql = last(&seen);
     assert_eq!(
         sql,
@@ -194,12 +205,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Writes through the query: the join is rewritten out of the statement, not sent to `DELETE`.
     take(&seen);
     assert_eq!(
-        Post::filter(Post::title.eq("three")).delete_all(db).await?,
+        Post::filter(Post::title.eq("three"))
+            .delete_all()
+            .on(db)
+            .await?,
         1
     );
     let sql = last(&seen);
     assert!(sql.starts_with(r#"DELETE FROM "de_posts" WHERE"#), "{sql}");
-    assert_eq!(Post::query().count(db).await?, 2);
+    assert_eq!(Post::query().count().on(db).await?, 2);
 
     // `to_sql` shows the join per dialect.
     let sql = Post::query().to_sql(db.dialect())?;
@@ -222,7 +236,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE de_posts", "DROP TABLE de_authors"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

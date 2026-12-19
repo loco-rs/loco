@@ -43,7 +43,7 @@ async fn postgres_foreign_tables() -> Result<()> {
         ),
         "CREATE TABLE IF NOT EXISTS bk_professors (id bigint PRIMARY KEY)".to_owned(),
     ] {
-        raw::execute(&sql).run(&db).await?;
+        raw::execute(&sql).run().on(&db).await?;
     }
     let s = db.schema();
     // test_table_exists: a foreign table is not a table.
@@ -70,13 +70,18 @@ async fn postgres_foreign_tables() -> Result<()> {
         .collect();
     assert_eq!(cols, ["id", "name"]);
     // test_attributes: a model over the foreign table reads it.
-    assert_eq!(ForeignProfessor::find(1, &db).await?.name, "Nicola");
+    assert_eq!(ForeignProfessor::find(1).on(&db).await?.name, "Nicola");
     raw::execute("DROP SERVER bk_foreign_server CASCADE")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
-    raw::execute("DROP TABLE bk_professors").run(&db).await?;
+    raw::execute("DROP TABLE bk_professors")
+        .run()
+        .on(&db)
+        .await?;
     raw::execute("DROP EXTENSION IF EXISTS file_fdw")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     std::fs::remove_file(csv).ok();
     Ok(())

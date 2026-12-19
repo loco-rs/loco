@@ -19,7 +19,8 @@ async fn connect_with(name: &str, value: SessionValue) -> loco_orm::Result<Db> {
 /// `exec_query("SHOW <name>").rows`.
 async fn show_rows(db: &Db, name: &str) -> Vec<Vec<String>> {
     raw::query::<(String,)>(&format!("SHOW {name}"))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -29,7 +30,11 @@ async fn show_rows(db: &Db, name: &str) -> Vec<Vec<String>> {
 
 /// `connection.active?`: a statement runs.
 async fn active(conn: &loco_orm::Connection) -> bool {
-    raw::query::<(i64,)>("SELECT 1").one(conn).await.is_ok()
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(conn)
+        .await
+        .is_ok()
 }
 
 #[tokio::test]
@@ -43,9 +48,10 @@ async fn adapters__postgresql__connection__test_reconnection_after_actual_discon
     let conn = db.acquire().await.unwrap();
     check("L153", &active(&conn).await);
     // `cause_server_side_disconnect`: begin, `idle_in_transaction_session_timeout = '10ms'`, wait.
-    raw::execute("BEGIN").run(&conn).await.unwrap();
+    raw::execute("BEGIN").run().on(&conn).await.unwrap();
     raw::execute("SET idle_in_transaction_session_timeout = '10ms'")
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -128,7 +134,8 @@ async fn advisory_locks(conn: &loco_orm::Connection) -> Vec<(String, i64)> {
         "SELECT locktype, (classid::bigint << 32) | objid::bigint AS lock_id \
          FROM pg_locks WHERE locktype = 'advisory'",
     )
-    .all(conn)
+    .all()
+    .on(conn)
     .await
     .unwrap()
 }
@@ -142,7 +149,8 @@ async fn adapters__postgresql__connection__test_get_and_release_advisory_lock() 
     let db = Db::connect(&url()).await.unwrap();
     let conn = db.acquire().await.unwrap();
     let (got,) = select((pg::try_advisory_lock(val(LOCK_ID)),))
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap();
     check("L213", &got);
@@ -152,7 +160,8 @@ async fn adapters__postgresql__connection__test_get_and_release_advisory_lock() 
         .find(|(_, id)| *id == LOCK_ID);
     check("L216", &held);
     let (released,) = select((pg::advisory_unlock(val(LOCK_ID)),))
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap();
     check("L220", &released);
@@ -173,7 +182,8 @@ async fn adapters__postgresql__connection__test_release_non_existent_advisory_lo
     let db = Db::connect(&url()).await.unwrap();
     let conn = db.acquire().await.unwrap();
     let (released,) = select((pg::advisory_unlock(val(FAKE_LOCK_ID)),))
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap();
     check("L231", &released);

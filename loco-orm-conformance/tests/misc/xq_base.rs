@@ -25,7 +25,8 @@ async fn base__test_when_reload_called_ignored_columns_attribute_methods_are_not
     let tx = cx.tx().await;
     let developer = XqIgnoringDeveloper::new()
         .set(XqIgnoringDeveloper::name, Some("Developer".to_owned()))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for line in [1868, 1869] {
@@ -35,7 +36,7 @@ async fn base__test_when_reload_called_ignored_columns_attribute_methods_are_not
             !XqIgnoringDeveloper::has_attribute("first_name"),
         );
     }
-    let developer = developer.reload(&tx).await.unwrap();
+    let developer = developer.reload().on(&tx).await.unwrap();
     // The reloaded row still answers for its own columns and not for the ignored one.
     for line in [1873, 1874] {
         check_held(
@@ -52,7 +53,7 @@ async fn base__test_when_reload_called_ignored_columns_attribute_methods_are_not
 async fn base__test_all() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(XqAllDeveloper::query().all(&tx)).await;
+    let (rows, sql) = capture(XqAllDeveloper::query().all().on(&tx)).await;
     rows.unwrap();
     loco_orm_conformance::oracle::check_relation_sql("L1406", &sql);
 }
@@ -78,18 +79,21 @@ async fn base__test_default_values_are_deeply_dupped() {
     let tx = cx.tx().await;
     let first = Company::new()
         .set(Company::name, "a")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     first
         .change()
         .set(Company::description, Some("foo".to_owned()))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let second = Company::new()
         .set(Company::name, "b")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L1710", &second.description);
@@ -113,10 +117,11 @@ async fn base__test_find_on_abstract_base_class_doesnt_use_type_condition() {
     let tx = cx.tx().await;
     let created = XqLoosePerson::new()
         .set(XqLoosePerson::first_name, "bob")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = XqLoosePerson::find(created.id, &tx).await;
+    let found = XqLoosePerson::find(created.id).on(&tx).await;
     check_held(
         "L1452",
         &["refute_nil"],

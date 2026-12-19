@@ -43,19 +43,21 @@ async fn through_the_guard(db: &Db) {
     let guard = db.preventing_writes();
     for sql in READS {
         raw::execute(sql)
-            .run(&guard)
+            .run()
+            .on(&guard)
             .await
             .map_or_else(|e| panic!("{sql:?}: {e:?}"), |_| ());
     }
     for sql in WRITES {
-        let out = raw::execute(sql).run(&guard).await;
+        let out = raw::execute(sql).run().on(&guard).await;
         assert!(
             matches!(out, Err(Error::ReadOnly { .. })),
             "{sql:?}: {out:?}"
         );
     }
     let (n,): (i64,) = raw::query("SELECT count(*) FROM ea_pw_rows")
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(n, 0, "nothing reached the database");
@@ -65,7 +67,8 @@ async fn through_the_guard(db: &Db) {
 async fn sqlite_comment_prefixed_statements_through_the_guard() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE ea_pw_rows (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     through_the_guard(&db).await;
@@ -79,16 +82,19 @@ async fn postgres_comment_prefixed_statements_through_the_guard() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS ea_pw_rows")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE ea_pw_rows (id bigserial PRIMARY KEY, name text)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     through_the_guard(&db).await;
     raw::execute("DROP TABLE ea_pw_rows")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -103,11 +109,13 @@ async fn sqlite_read_only_option_true_false_and_unspecified() {
     // Unspecified: writable.
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE TABLE ea_pw_rows (id INTEGER PRIMARY KEY, name TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO ea_pw_rows(name) VALUES ('a')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     drop(db);
@@ -117,7 +125,8 @@ async fn sqlite_read_only_option_true_false_and_unspecified() {
         .await
         .unwrap();
     raw::execute("INSERT INTO ea_pw_rows(name) VALUES ('b')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     drop(db);
@@ -127,7 +136,8 @@ async fn sqlite_read_only_option_true_false_and_unspecified() {
         .await
         .unwrap();
     let (n,): (i64,) = raw::query("SELECT count(*) FROM ea_pw_rows")
-        .one(&ro)
+        .one()
+        .on(&ro)
         .await
         .unwrap();
     assert_eq!(n, 2);
@@ -136,7 +146,7 @@ async fn sqlite_read_only_option_true_false_and_unspecified() {
         "UPDATE ea_pw_rows SET name = 'z'",
         "DELETE FROM ea_pw_rows",
     ] {
-        let out = raw::execute(sql).run(&ro).await;
+        let out = raw::execute(sql).run().on(&ro).await;
         // Rails: `StatementInvalid` (`SQLite3::ReadOnlyException`), not `ReadOnlyError`.
         assert!(matches!(out, Err(Error::Database(_))), "{sql}: {out:?}");
     }

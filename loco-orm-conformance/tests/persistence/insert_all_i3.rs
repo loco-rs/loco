@@ -22,7 +22,7 @@ const FIXTURES: &[&str] = &["books"];
 
 /// `Book.count`.
 async fn book_count(tx: &Transaction<'_>) -> Result<i64> {
-    Book::query().count(tx).await
+    Book::query().count().on(tx).await
 }
 
 /// The enum name of `status` (`enum :status, [:proposed, :written, :published]`).
@@ -49,15 +49,17 @@ async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent()
     let name = || serde_json::to_string(&vec!["Array"]).unwrap();
     let created = JsonBook::new()
         .set(JsonBook::name, name())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let inserted = JsonBook::insert_all([JsonBook::new().set(JsonBook::name, name())])
-        .returning_keys(&tx)
+        .returning_keys()
+        .on(&tx)
         .await
         .unwrap();
-    let created = JsonBook::find(created.id, &tx).await.unwrap();
-    let inserted = JsonBook::find(inserted[0], &tx).await.unwrap();
+    let created = JsonBook::find(created.id).on(&tx).await.unwrap();
+    let inserted = JsonBook::find(inserted[0]).on(&tx).await.unwrap();
     let text = |b: &JsonBook| b.name.clone();
     // Rails' `assert_equal created.name, inserted.name`: both names are the recorded text.
     check("L58#0", &text(&created));
@@ -70,19 +72,22 @@ async fn insert_all__test_insert_all_should_handle_empty_arrays() {
     let tx = cx.tx().await;
     let skipped = Book::insert_all(Vec::<Book>::new())
         .on_conflict_ignore()
-        .returning(&tx)
+        .returning()
+        .on(&tx)
         .await
         .unwrap();
     check("L81", &result_of(&skipped));
     let strict = Book::insert_all(Vec::<Book>::new())
-        .returning(&tx)
+        .returning()
+        .on(&tx)
         .await
         .unwrap();
     check("L82", &result_of(&strict));
     let upserted = Book::upsert_all(Vec::<Book>::new())
         .on_conflict(Book::id)
         .update_all_columns()
-        .returning(&tx)
+        .returning()
+        .on(&tx)
         .await
         .unwrap();
     check("L83", &result_of(&upserted));
@@ -101,7 +106,7 @@ async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options()
             .target_where(Book::published_on.is_not_null())
             .ignore()
     };
-    skip_isbn("Rework").run(&tx).await.unwrap();
+    skip_isbn("Rework").run().on(&tx).await.unwrap();
     Book::upsert(
         Book::new()
             .set(Book::name, "Remote")
@@ -109,10 +114,11 @@ async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options()
     )
     .on_conflict((Book::author_id, Book::name))
     .ignore()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    skip_isbn("Renote").run(&tx).await.unwrap();
+    skip_isbn("Renote").run().on(&tx).await.unwrap();
     Book::upsert(
         Book::new()
             .set(Book::name, "Recoat")
@@ -120,7 +126,8 @@ async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options()
     )
     .on_conflict(Book::id)
     .ignore()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -134,7 +141,8 @@ async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options()
     .on_conflict(Book::isbn)
     .target_where(Book::published_on.is_not_null())
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await;
     check_err("L229", &clash);
 }
@@ -157,7 +165,8 @@ async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_un
     )
     .on_conflict((Book::name, Book::author_id))
     .ignore()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     Book::upsert(
@@ -167,7 +176,8 @@ async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_un
     )
     .on_conflict((Book::name, Book::author_id))
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -183,7 +193,8 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     Book::insert_all([Book::new()
         .set(Book::name, "Remote")
         .set(Book::author_id, 1)])
-    .returning(&tx)
+    .returning()
+    .on(&tx)
     .await
     .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -197,7 +208,8 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     )
     .on_conflict(Book::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     Book::upsert(
@@ -209,10 +221,11 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     )
     .on_conflict(Book::id)
     .update((Book::name, Book::isbn))
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let book = Book::find(Id::new(101), &tx).await.unwrap();
+    let book = Book::find(Id::new(101)).on(&tx).await.unwrap();
     check("L367", &book.name);
     check("L368", &book.isbn);
     check("L369", &book.author_id);
@@ -230,7 +243,8 @@ async fn insert_all__test_upsert_and_db_warnings() {
     )
     .on_conflict(Book::id)
     .update_all_columns()
-    .returning(&tx)
+    .returning()
+    .on(&tx)
     .await
     .unwrap();
     let rows: Vec<Book> = stored.into_iter().collect();
@@ -255,12 +269,16 @@ async fn insert_all__test_upsert_all_implicitly_sets_primary_keys_when_nil() {
     ])
     .on_conflict(Book::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let after = book_count(&tx).await.unwrap();
     check("L445", &(after - before));
-    check("L453", &Book::find(Id::new(1), &tx).await.map(|b| b.name));
+    check(
+        "L453",
+        &Book::find(Id::new(1)).on(&tx).await.map(|b| b.name),
+    );
 }
 
 #[tokio::test]
@@ -276,10 +294,14 @@ async fn insert_all__test_upsert_all_does_not_update_readonly_attributes() {
     )
     .on_conflict(ReadonlyNameBook::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    check("L498", &Book::find(Id::new(1), &tx).await.map(|b| b.name));
+    check(
+        "L498",
+        &Book::find(Id::new(1)).on(&tx).await.map(|b| b.name),
+    );
 }
 
 #[tokio::test]
@@ -293,19 +315,20 @@ async fn insert_all__test_upsert_all_updates_using_provided_sql() {
     ])
     .on_conflict(Book::id)
     .set(Book::status, greatest(Book::status, 1))
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let status = |b: Result<Book>| b.map(|b| status_name(b.status));
-    check("L878", &status(Book::find(Id::new(1), &tx).await));
-    check("L879", &status(Book::find(Id::new(2), &tx).await));
+    check("L878", &status(Book::find(Id::new(1)).on(&tx).await));
+    check("L879", &status(Book::find(Id::new(2)).on(&tx).await));
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = Book::find(Id::new(2), &tx).await.unwrap();
+    let book = Book::find(Id::new(2)).on(&tx).await.unwrap();
     check("L906", &status_name(book.status));
     // `unique_by: [:name, :author_id], on_duplicate: Arel.sql("status = 2")`.
     Book::upsert(
@@ -315,12 +338,13 @@ async fn insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by() 
     )
     .on_conflict((Book::name, Book::author_id))
     .set(Book::status, 2)
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     check(
         "L913",
-        &book.reload(&tx).await.map(|b| status_name(b.status)),
+        &book.reload().on(&tx).await.map(|b| status_name(b.status)),
     );
 }
 
@@ -392,10 +416,11 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_creat
     .record_timestamps(false)
     .on_conflict(StampedShip::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
+    let ship = StampedShip::find(Id::new(101)).on(&tx).await.unwrap();
     check_years(627, ship_years(&ship));
 }
 
@@ -411,10 +436,11 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_creat
     )
     .on_conflict(ShipOff::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let ship = ShipOff::find(Id::new(101), &tx).await.unwrap();
+    let ship = ShipOff::find(Id::new(101)).on(&tx).await.unwrap();
     check_years(641, ship_years(&ship));
 }
 
@@ -431,10 +457,11 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_m
     .record_timestamps(true)
     .on_conflict(ShipOff::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let ship = ShipOff::find(Id::new(101), &tx).await.unwrap();
+    let ship = ShipOff::find(Id::new(101)).on(&tx).await.unwrap();
     check_years(655, ship_years(&ship));
 }
 
@@ -448,7 +475,8 @@ async fn ship_of_2016(tx: &Transaction<'_>) {
         .set(StampedShip::created_on, at)
         .set(StampedShip::updated_at, at)
         .set(StampedShip::updated_on, at)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -467,10 +495,11 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
     .record_timestamps(false)
     .on_conflict(StampedShip::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
+    let ship = StampedShip::find(Id::new(101)).on(&tx).await.unwrap();
     check_years(699, ship_years(&ship));
 }
 
@@ -483,7 +512,8 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
     ShipOff::new()
         .set(ShipOff::id, Id::new(101))
         .set(ShipOff::name, "RSS Boaty McBoatface")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ShipOff::upsert(
@@ -493,10 +523,11 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
     )
     .on_conflict(ShipOff::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let ship = ShipOff::find(Id::new(101), &tx).await.unwrap();
+    let ship = ShipOff::find(Id::new(101)).on(&tx).await.unwrap();
     check_years(715, ship_years(&ship));
 }
 
@@ -508,7 +539,8 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
     ShipOff::new()
         .set(ShipOff::id, Id::new(101))
         .set(ShipOff::name, "RSS Boaty McBoatface")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ShipOff::upsert(
@@ -519,10 +551,11 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
     .record_timestamps(true)
     .on_conflict(ShipOff::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let ship = ShipOff::find(Id::new(101), &tx).await.unwrap();
+    let ship = ShipOff::find(Id::new(101)).on(&tx).await.unwrap();
     check_years(731, ship_years(&ship));
 }
 
@@ -537,10 +570,11 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     )
     .on_conflict(StampedDeveloper::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let alice = StampedDeveloper::find(Id::new(101), &tx).await.unwrap();
+    let alice = StampedDeveloper::find(Id::new(101)).on(&tx).await.unwrap();
     check("L744", &alice.legacy_created_at.is_some());
     check("L745", &alice.legacy_created_on.is_some());
     check("L746", &alice.legacy_updated_at.is_some());
@@ -554,7 +588,8 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
         .set(StampedDeveloper::legacy_created_on, none)
         .set(StampedDeveloper::legacy_updated_at, none)
         .set(StampedDeveloper::legacy_updated_on, none)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     StampedDeveloper::upsert(
@@ -565,10 +600,11 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     )
     .on_conflict(StampedDeveloper::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let alice = StampedDeveloper::find(alice.id, &tx).await.unwrap();
+    let alice = StampedDeveloper::find(alice.id).on(&tx).await.unwrap();
     check("L754", &alice.legacy_created_at);
     check("L755", &alice.legacy_created_on);
     check("L756", &alice.legacy_updated_at.is_some());
@@ -580,13 +616,19 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
 async fn jimmy(tx: &Transaction<'_>) -> AuthorI3 {
     AuthorI3::new()
         .set(AuthorI3::name, "Jimmy")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
 
 async fn books_of(author: &AuthorI3, tx: &Transaction<'_>) -> i64 {
-    author.related(AuthorI3::books).count(tx).await.unwrap()
+    author
+        .related(AuthorI3::books)
+        .count()
+        .on(tx)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -600,7 +642,8 @@ async fn insert_all__test_insert_all_on_relation() {
         .insert_all([BookI3::new()
             .set(BookI3::name, "My little book")
             .set(BookI3::isbn, "1974522598")])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check("L790", &(books_of(&author, &tx).await - before));
@@ -613,7 +656,8 @@ async fn insert_all__test_insert_all_on_relation_precedence() {
     let author = jimmy(&tx).await;
     let second = AuthorI3::new()
         .set(AuthorI3::name, "Bob")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let before = books_of(&author, &tx).await;
@@ -623,7 +667,8 @@ async fn insert_all__test_insert_all_on_relation_precedence() {
             .set(BookI3::name, "My little book")
             .set(BookI3::isbn, "1974522598")
             .set(BookI3::author_id, second.id)])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check("L799", &(books_of(&author, &tx).await - before));
@@ -634,17 +679,21 @@ async fn insert_all__test_insert_all_create_with() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let with_format = || Book::query().filter(Book::format.eq("X"));
-    let before = with_format().count(&tx).await.unwrap();
+    let before = with_format().count().on(&tx).await.unwrap();
     Book::query()
         .create_with(Book::new().set(Book::format, "X"))
         .insert_all([
             Book::new().set(Book::name, "A"),
             Book::new().set(Book::name, "B"),
         ])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    check("L813", &(with_format().count(&tx).await.unwrap() - before));
+    check(
+        "L813",
+        &(with_format().count().on(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
@@ -660,7 +709,8 @@ async fn insert_all__test_upsert_all_on_relation() {
             .set(BookI3::isbn, "1974522598")])
         .on_conflict(BookI3::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check("L828", &(books_of(&author, &tx).await - before));
@@ -673,7 +723,8 @@ async fn insert_all__test_upsert_all_on_relation_precedence() {
     let author = jimmy(&tx).await;
     let second = AuthorI3::new()
         .set(AuthorI3::name, "Bob")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let before = books_of(&author, &tx).await;
@@ -685,7 +736,8 @@ async fn insert_all__test_upsert_all_on_relation_precedence() {
             .set(BookI3::author_id, second.id)])
         .on_conflict(BookI3::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check("L839", &(books_of(&author, &tx).await - before));
@@ -696,7 +748,7 @@ async fn insert_all__test_upsert_all_create_with() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let with_format = || Book::query().filter(Book::format.eq("X"));
-    let before = with_format().count(&tx).await.unwrap();
+    let before = with_format().count().on(&tx).await.unwrap();
     Book::query()
         .create_with(Book::new().set(Book::format, "X"))
         .upsert_all([
@@ -705,8 +757,12 @@ async fn insert_all__test_upsert_all_create_with() {
         ])
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    check("L857", &(with_format().count(&tx).await.unwrap() - before));
+    check(
+        "L857",
+        &(with_format().count().on(&tx).await.unwrap() - before),
+    );
 }

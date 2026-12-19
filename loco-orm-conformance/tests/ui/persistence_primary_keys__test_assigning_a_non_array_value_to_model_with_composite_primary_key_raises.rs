@@ -12,7 +12,7 @@ pub struct Book {
 }
 
 async fn find(db: &Db) -> Result<Book> {
-    Book::find(1, db).await
+    Book::find(1).on(db).await
 }
 
 fn main() {}

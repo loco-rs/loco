@@ -64,13 +64,15 @@ async fn batches__test_in_batches_should_error_on_ignore_the_order() {
     let each = PostWithDefaultScope::query()
         .in_batches()
         .error_on_ignore(true)
-        .each(&tx, async |_| Ok(()))
+        .each(async |_| Ok(()))
+        .on(&tx)
         .await;
     check_err("L320", &each);
     let delete = PostWithDefaultScope::query()
         .in_batches()
         .error_on_ignore(true)
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
     check_err("L324", &delete);
 }
@@ -83,7 +85,8 @@ async fn batches__test_in_batches_should_yield_relation_if_block_given() {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L338", &sent(&sql));
@@ -94,7 +97,7 @@ async fn batches__test_in_batches_should_be_enumerable_if_no_block_given() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `each` on the enumerator is `collect` here: the batches, then a walk over them.
-    let (_, sql) = capture(Post::query().batch_size(2).in_batches().all(&tx)).await;
+    let (_, sql) = capture(Post::query().batch_size(2).in_batches().all().on(&tx)).await;
     check("L346", &sent(&sql));
 }
 
@@ -106,7 +109,8 @@ async fn batches__test_in_batches_each_record_should_yield_record_if_block_is_gi
         Post::query()
             .batch_size(2)
             .in_batches()
-            .each_record(&tx, async |_| Ok(())),
+            .each_record(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L354", &sent(&sql));
@@ -120,7 +124,8 @@ async fn batches__test_in_batches_each_record_should_return_enumerator_if_no_blo
         Post::query()
             .batch_size(2)
             .in_batches()
-            .each_record(&tx, async |_| Ok(())),
+            .each_record(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L363", &sent(&sql));
@@ -134,11 +139,12 @@ async fn batches__test_in_batches_update_all_affect_all_records() {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .update_all(&tx, |c| c.set(Post::title, "updated-title")),
+            .update_all(|c| c.set(Post::title, "updated-title"))
+            .on(&tx),
     )
     .await;
     check("L381", &sent(&sql));
-    let titles = Post::query().select(Post::title).all(&tx).await;
+    let titles = Post::query().select(Post::title).all().on(&tx).await;
     check("L384", &titles);
 }
 
@@ -149,7 +155,8 @@ async fn batches__test_in_batches_update_all_returns_rows_affected() {
     let n = Post::query()
         .batch_size(2)
         .in_batches()
-        .update_all(&tx, |c| c.set(Post::title, "updated-title"))
+        .update_all(|c| c.set(Post::title, "updated-title"))
+        .on(&tx)
         .await;
     check("L388", &n);
 }
@@ -163,7 +170,8 @@ async fn batches__test_in_batches_update_all_returns_zero_when_no_batches() {
         .none()
         .batch_size(2)
         .in_batches()
-        .update_all(&tx, |c| c.set(Post::title, "updated-title"))
+        .update_all(|c| c.set(Post::title, "updated-title"))
+        .on(&tx)
         .await;
     check("L392", &n);
 }
@@ -177,13 +185,15 @@ async fn batches__test_in_batches_touch_all_affect_all_records() {
         StampedDeveloper::query()
             .batch_size(2)
             .in_batches()
-            .touch_all(Some(time), &tx),
+            .touch_all(Some(time))
+            .on(&tx),
     )
     .await;
     check("L397", &sent(&sql));
     let stamps = StampedDeveloper::query()
         .select(StampedDeveloper::legacy_updated_at)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L400", &stamps);
 }
@@ -195,7 +205,8 @@ async fn batches__test_in_batches_touch_all_returns_rows_affected() {
     let n = StampedDeveloper::query()
         .batch_size(2)
         .in_batches()
-        .touch_all(None, &tx)
+        .touch_all(None)
+        .on(&tx)
         .await;
     check("L404", &n);
 }
@@ -207,7 +218,8 @@ async fn batches__test_in_batches_delete_all_returns_rows_affected() {
     let n = Post::query()
         .batch_size(2)
         .in_batches()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
     check("L419", &n);
 }
@@ -220,7 +232,8 @@ async fn batches__test_in_batches_destroy_all_returns_rows_affected() {
     let n = PostWithDestroyCallback::query()
         .batch_size(2)
         .in_batches()
-        .destroy_all(&tx)
+        .destroy_all()
+        .on(&tx)
         .await;
     check("L435", &n);
 }
@@ -233,7 +246,8 @@ async fn batches__test_in_batches_destroy_all_returns_zero_when_no_batches() {
         .none()
         .batch_size(2)
         .in_batches()
-        .destroy_all(&tx)
+        .destroy_all()
+        .on(&tx)
         .await;
     check("L439", &n);
 }
@@ -245,19 +259,21 @@ async fn batches__test_in_batches_should_not_be_loaded() {
     let first = Post::query()
         .batch_size(1)
         .in_batches()
-        .each(&tx, async |b| {
+        .each(async |b| {
             check("L444", &!b.loaded());
             Ok(())
         })
+        .on(&tx)
         .await;
     let second = Post::query()
         .batch_size(1)
         .in_batches()
         .load(false)
-        .each(&tx, async |b| {
+        .each(async |b| {
             check("L448", &!b.loaded());
             Ok(())
         })
+        .on(&tx)
         .await;
     first.and(second).unwrap();
 }
@@ -270,10 +286,11 @@ async fn batches__test_in_batches_should_be_loaded() {
         .batch_size(1)
         .in_batches()
         .load(true)
-        .each(&tx, async |b| {
+        .each(async |b| {
             check("L454", &b.loaded());
             Ok(())
         })
+        .on(&tx)
         .await;
     r.unwrap();
 }
@@ -287,7 +304,8 @@ async fn batches__test_in_batches_if_not_loaded_executes_more_queries() {
             .batch_size(1)
             .in_batches()
             .load(false)
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L459", &sent(&sql));
@@ -298,7 +316,7 @@ async fn batches__test_in_batches_if_not_loaded_executes_more_queries() {
 async fn batches__test_in_batches_when_loaded_runs_no_queries() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().all(&tx).await.unwrap();
+    let posts = Post::query().all().on(&tx).await.unwrap();
     let size = posts.len();
     let (batches, sql) =
         capture(async { loco_orm::loaded_batches(posts, 1, None, None, BatchOrder::Asc) }).await;
@@ -311,7 +329,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries() {
 async fn batches__test_in_batches_when_loaded_runs_no_queries_with_order_argument() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let (batches, sql) =
         capture(async { loco_orm::loaded_batches(posts, 1, None, None, BatchOrder::Desc) }).await;
     check("L488", &sent(&sql));
@@ -322,7 +340,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_with_order_argumen
 async fn batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let start = posts[1].id;
     let finish = posts[posts.len() - 2].id;
     let (batches, sql) = capture(async {
@@ -338,7 +356,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let start = posts[posts.len() - 2].id;
     let finish = posts[1].id;
     let (batches, sql) = capture(async {
@@ -353,7 +371,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end
 async fn batches__test_in_batches_when_loaded_can_return_an_enum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().all(&tx).await.unwrap();
+    let posts = Post::query().all().on(&tx).await.unwrap();
     let (batches, sql) =
         capture(async { loco_orm::loaded_batches(posts, 1, None, None, BatchOrder::Asc) }).await;
     check("L539", &sent(&sql));
@@ -368,7 +386,8 @@ async fn batches__test_in_batches_should_return_relations() {
         Post::query()
             .batch_size(1)
             .in_batches()
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L590", &sent(&sql));
@@ -383,10 +402,11 @@ async fn batches__test_in_batches_should_start_from_the_start_option() {
             .batch_size(1)
             .in_batches()
             .start(2)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await?;
         match batch {
-            Some(b) => b.relation().first(&tx).await,
+            Some(b) => b.relation().first().on(&tx).await,
             None => Ok(None),
         }
     })
@@ -406,7 +426,7 @@ const POST_ID: &str = r#""posts"."id""#;
 async fn batches__test_in_batches_executes_range_queries_when_unconstrained() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (relations, sql) = capture(Post::query().batch_size(2).in_batches().all(&tx)).await;
+    let (relations, sql) = capture(Post::query().batch_size(2).in_batches().all().on(&tx)).await;
     let peeks = queries_match(&sql, Some(6), |s| {
         s.ends_with(&format!("ORDER BY {POST_ID} ASC LIMIT ? OFFSET ?"))
     });
@@ -416,7 +436,7 @@ async fn batches__test_in_batches_executes_range_queries_when_unconstrained() {
     check("L616", &peeks.or(plucks));
     let (_, sql) = capture(async {
         for b in relations.unwrap() {
-            b.relation().first(&tx).await?;
+            b.relation().first().on(&tx).await?;
         }
         Ok::<_, Error>(())
     })
@@ -438,7 +458,8 @@ async fn batches__test_in_batches_executes_in_queries_when_unconstrained_and_opt
             .batch_size(2)
             .in_batches()
             .use_ranges(false)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check(
@@ -449,7 +470,7 @@ async fn batches__test_in_batches_executes_in_queries_when_unconstrained_and_opt
     );
     let (_, sql) = capture(async {
         for b in relations.unwrap() {
-            b.relation().first(&tx).await?;
+            b.relation().first().on(&tx).await?;
         }
         Ok::<_, Error>(())
     })
@@ -464,7 +485,7 @@ async fn batches__test_in_batches_executes_in_queries_when_unconstrained_and_opt
 async fn batches__test_in_batches_executes_in_queries_when_constrained() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (relations, sql) = capture(before_five().batch_size(2).in_batches().all(&tx)).await;
+    let (relations, sql) = capture(before_five().batch_size(2).in_batches().all().on(&tx)).await;
     check(
         "L642",
         &queries_match(&sql, Some(3), |s| {
@@ -473,7 +494,7 @@ async fn batches__test_in_batches_executes_in_queries_when_constrained() {
     );
     let (_, sql) = capture(async {
         for b in relations.unwrap() {
-            b.relation().first(&tx).await?;
+            b.relation().first().on(&tx).await?;
         }
         Ok::<_, Error>(())
     })
@@ -494,7 +515,8 @@ async fn batches__test_in_batches_executes_range_queries_when_constrained_and_op
             .batch_size(2)
             .in_batches()
             .use_ranges(true)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let peeks = queries_match(&sql, Some(3), |s| {
@@ -506,7 +528,7 @@ async fn batches__test_in_batches_executes_range_queries_when_constrained_and_op
     check("L654", &peeks.or(plucks));
     let (_, sql) = capture(async {
         for b in relations.unwrap() {
-            b.relation().first(&tx).await?;
+            b.relation().first().on(&tx).await?;
         }
         Ok::<_, Error>(())
     })
@@ -523,7 +545,14 @@ async fn batches__test_in_batches_executes_range_queries_when_constrained_and_op
 async fn batches__test_in_batches_no_subqueries_for_whole_tables_batching() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(Post::query().batch_size(2).in_batches().delete_all(&tx)).await;
+    let (_, sql) = capture(
+        Post::query()
+            .batch_size(2)
+            .in_batches()
+            .delete_all()
+            .on(&tx),
+    )
+    .await;
     check(
         "L667",
         &queries_match(&sql, None, |s| {
@@ -538,13 +567,14 @@ async fn batches__test_in_batches_no_subqueries_for_whole_tables_batching() {
 async fn batches__test_in_batches_shouldnt_execute_query_unless_needed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let total = Post::query().count(&tx).await.unwrap();
+    let total = Post::query().count().on(&tx).await.unwrap();
     let total = u64::try_from(total).unwrap_or(0);
     let (_, sql) = capture(
         Post::query()
             .batch_size(total)
             .in_batches()
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L673", &sent(&sql));
@@ -552,7 +582,8 @@ async fn batches__test_in_batches_shouldnt_execute_query_unless_needed() {
         Post::query()
             .batch_size(total + 1)
             .in_batches()
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L677", &sent(&sql));
@@ -574,18 +605,20 @@ async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
         Post::filter(Post::id.in_list(all_ids.clone()))
             .batch_size(1)
             .in_batches()
-            .each(&tx, async |b| {
+            .each(async |b| {
                 found.push(
                     b.relation()
                         .limit(1)
                         .select(Post::id)
-                        .all(&tx)
+                        .all()
+                        .on(&tx)
                         .await?
                         .into_iter()
                         .next(),
                 );
                 Ok(())
             })
+            .on(&tx)
             .await
     })
     .await;
@@ -615,7 +648,8 @@ async fn batches__test_in_batches_loaded_should_unscope_cursor_after_pluck() {
             .batch_size(1)
             .in_batches()
             .load(true)
-            .each(&tx, async |b| b.delete_all(&tx).await.map(|_| ()))
+            .each(async |b| b.delete_all().on(&tx).await.map(|_| ()))
+            .on(&tx)
             .await
     })
     .await;
@@ -633,7 +667,8 @@ async fn batches__test_in_batches_should_quote_batch_order() {
         Post::query()
             .batch_size(1)
             .in_batches()
-            .each(&tx, async |b| b.relation().first(&tx).await.map(|_| ())),
+            .each(async |b| b.relation().first().on(&tx).await.map(|_| ()))
+            .on(&tx),
     )
     .await;
     check(
@@ -651,10 +686,11 @@ async fn batches__test_in_batches_enumerator_should_quote_batch_order_with_desc_
             .batch_size(1)
             .in_batches()
             .order(BatchOrder::Desc)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await?;
         match batch {
-            Some(b) => b.relation().first(&tx).await.map(|_| ()),
+            Some(b) => b.relation().first().on(&tx).await.map(|_| ()),
             None => Ok(()),
         }
     })
@@ -677,7 +713,8 @@ async fn batches__test_in_batches_enumerator_each_record_should_quote_batch_orde
             .batch_size(1)
             .in_batches()
             .order(BatchOrder::Desc)
-            .each_record(&tx, async |_| Ok(())),
+            .each_record(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check(
@@ -697,15 +734,16 @@ async fn batches__test_in_batches_should_not_use_records_after_yielding_them_in_
     let r = Post::query()
         .batch_size(1)
         .in_batches()
-        .each(&tx, async |b| {
-            let first = b.relation().first(&tx).await?;
+        .each(async |b| {
+            let first = b.relation().first().on(&tx).await?;
             let mut junk = vec![
                 String::from("not a post");
-                usize::try_from(b.relation().count(&tx).await?).unwrap_or(0)
+                usize::try_from(b.relation().count().on(&tx).await?).unwrap_or(0)
             ];
             junk.clear();
             first.map(|_| ()).ok_or(Error::not_found("Post"))
         })
+        .on(&tx)
         .await;
     check("L744", &raised(&r));
 }
@@ -715,7 +753,8 @@ async fn batches__test_in_batches_relations_with_condition_should_not_overlap_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Post::query()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .and_then(|p| p.author_id)
@@ -723,23 +762,26 @@ async fn batches__test_in_batches_relations_with_condition_should_not_overlap_wi
     let by_author = Post::query()
         .select(Post::id)
         .filter(Post::author_id.eq(author))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut seen: Vec<Id<Post>> = Vec::new();
     Post::query()
         .batch_size(2)
         .in_batches()
-        .each(&tx, async |b| {
+        .each(async |b| {
             seen.extend(
                 b.relation()
                     .filter(Post::author_id.eq(author))
                     .select(Post::id)
-                    .all(&tx)
+                    .all()
+                    .on(&tx)
                     .await?,
             );
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     seen.sort();
@@ -758,31 +800,35 @@ async fn batches__test_in_batches_relations_update_all_should_not_affect_matchin
         .all_rows()
         .change()
         .set(Post::author_id, 0)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let person = Post::query().last(&tx).await.unwrap().unwrap();
+    let person = Post::query().last().on(&tx).await.unwrap().unwrap();
     let person = person
         .change()
         .set(Post::author_id, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     Post::query()
         .batch_size(2)
         .in_batches()
-        .each(&tx, async |b| {
+        .each(async |b| {
             b.relation()
                 .filter(Post::author_id.ge(1))
                 .change()
                 .set(Post::author_id, Post::author_id + 1)
-                .update_all(&tx)
+                .update_all()
+                .on(&tx)
                 .await
                 .map(|_| ())
         })
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = Post::find(person.id, &tx).await.map(|p| p.author_id);
+    let reloaded = Post::find(person.id).on(&tx).await.map(|p| p.author_id);
     check("L826", &reloaded);
 }
 
@@ -819,7 +865,8 @@ async fn batches__test_in_batches_each_record_should_be_ordered_by_id() {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .each_record(&tx, async |_| Ok(())),
+            .each_record(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L373", &sent(&sql));
@@ -830,21 +877,23 @@ async fn batches__test_in_batches_delete_all_should_not_delete_records_in_other_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let not_deleted = Post::filter(Post::id.le(Id::new(2)))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     Post::filter(Post::id.gt(Id::new(2)))
         .batch_size(2)
         .in_batches()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L414",
-        &Post::filter(Post::id.gt(Id::new(2))).count(&tx).await,
+        &Post::filter(Post::id.gt(Id::new(2))).count().on(&tx).await,
     );
     let _ = not_deleted;
-    check("L415", &Post::query().count(&tx).await);
+    check("L415", &Post::query().count().on(&tx).await);
 }
 
 #[tokio::test]
@@ -854,21 +903,27 @@ async fn batches__test_in_batches_destroy_all_should_not_destroy_records_in_othe
     Post::filter(Post::id.gt(Id::new(2)))
         .batch_size(2)
         .in_batches()
-        .destroy_all(&tx)
+        .destroy_all()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L429",
-        &Post::filter(Post::id.gt(Id::new(2))).count(&tx).await,
+        &Post::filter(Post::id.gt(Id::new(2))).count().on(&tx).await,
     );
-    check("L430", &Post::query().count(&tx).await);
+    check("L430", &Post::query().count().on(&tx).await);
 }
 
 #[tokio::test]
 async fn batches__test_in_batches_when_loaded_iterates_using_custom_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ordered = Post::query().order(Post::id.desc()).all(&tx).await.unwrap();
+    let ordered = Post::query()
+        .order(Post::id.desc())
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     // `cursor: :id` is the key; the unique index on `title` Rails adds only proves the
     // cursor is unique, which the primary key always is.
     let (batches, sql) = capture(async {
@@ -886,7 +941,8 @@ async fn batches__test_in_batches_should_end_at_the_finish_option() {
     let tx = cx.tx().await;
     let post = Post::filter(Post::id.le(Id::new(5)))
         .order(Post::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let _ = post;
@@ -897,10 +953,11 @@ async fn batches__test_in_batches_should_end_at_the_finish_option() {
             .batch_size(1)
             .in_batches()
             .finish(5)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await?;
         match walk.into_iter().next_back() {
-            Some(b) => b.relation().last(&tx).await,
+            Some(b) => b.relation().last().on(&tx).await,
             None => Ok(None),
         }
     })
@@ -918,7 +975,8 @@ async fn batches__test_in_batches_should_quote_batch_order_with_desc_order() {
             .batch_size(1)
             .in_batches()
             .order(BatchOrder::Desc)
-            .each(&tx, async |b| b.relation().first(&tx).await.map(|_| ())),
+            .each(async |b| b.relation().first().on(&tx).await.map(|_| ()))
+            .on(&tx),
     )
     .await;
     check(
@@ -938,13 +996,14 @@ async fn batches__test_in_batches_relations_should_not_overlap_with_each_other()
         .batch_size(2)
         .in_batches()
         .load(true)
-        .each(&tx, async |b| {
+        .each(async |b| {
             for post in b.rows().unwrap_or_default() {
                 check("L801", &seen.contains(post));
                 seen.push(post.clone());
             }
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
 }
@@ -959,8 +1018,8 @@ async fn batches__test_find_each_bypasses_the_query_cache_for_its_own_queries() 
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        Post::query().find_each(&cache, async |_| Ok(())).await?;
-        Post::query().find_each(&cache, async |_| Ok(())).await
+        Post::query().find_each(async |_| Ok(())).on(&cache).await?;
+        Post::query().find_each(async |_| Ok(())).on(&cache).await
     })
     .await;
     check("L995", &sent(&sql));
@@ -973,12 +1032,16 @@ async fn batches__test_find_each_does_not_disable_the_query_cache_inside_the_giv
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
         Post::filter(Post::id.eq(Id::new(1)))
-            .find_each(&cache, async |post| {
-                let comments =
-                    || Comment::filter(Comment::post_id.eq(Id::new(*post.id.get()))).count(&cache);
+            .find_each(async |post| {
+                let comments = || {
+                    Comment::filter(Comment::post_id.eq(Id::new(*post.id.get())))
+                        .count()
+                        .on(&cache)
+                };
                 comments().await?;
                 comments().await.map(|_| ())
             })
+            .on(&cache)
             .await
     })
     .await;
@@ -993,10 +1056,12 @@ async fn batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_quer
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
         Post::query()
-            .find_in_batches(&cache, async |_| Ok(()))
+            .find_in_batches(async |_| Ok(()))
+            .on(&cache)
             .await?;
         Post::query()
-            .find_in_batches(&cache, async |_| Ok(()))
+            .find_in_batches(async |_| Ok(()))
+            .on(&cache)
             .await
     })
     .await;
@@ -1010,13 +1075,16 @@ async fn batches__test_find_in_batches_does_not_disable_the_query_cache_inside_t
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
         Post::filter(Post::id.eq(Id::new(1)))
-            .find_in_batches(&cache, async |batch| {
+            .find_in_batches(async |batch| {
                 let comments = || {
-                    Comment::filter(Comment::post_id.eq(Id::new(*batch[0].id.get()))).count(&cache)
+                    Comment::filter(Comment::post_id.eq(Id::new(*batch[0].id.get())))
+                        .count()
+                        .on(&cache)
                 };
                 comments().await?;
                 comments().await.map(|_| ())
             })
+            .on(&cache)
             .await
     })
     .await;
@@ -1031,11 +1099,13 @@ async fn batches__test_in_batches_bypasses_the_query_cache_for_its_own_queries()
     let (_, sql) = capture(async {
         Post::query()
             .in_batches()
-            .each(&cache, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&cache)
             .await?;
         Post::query()
             .in_batches()
-            .each(&cache, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&cache)
             .await
     })
     .await;
@@ -1052,11 +1122,12 @@ async fn batches__test_in_batches_does_not_disable_the_query_cache_inside_the_gi
             .in_batches()
             .start(1)
             .finish(1)
-            .each(&cache, async |relation| {
-                let count = || relation.relation().count(&cache);
+            .each(async |relation| {
+                let count = || relation.relation().count().on(&cache);
                 count().await?;
                 count().await.map(|_| ())
             })
+            .on(&cache)
             .await
     })
     .await;
@@ -1072,10 +1143,11 @@ async fn batches__test_in_batches_should_not_ignore_default_scope_without_order_
     let mut seen: Vec<Id<Special>> = Vec::new();
     Special::query()
         .in_batches()
-        .each(&tx, async |batch| {
-            seen.extend(batch.relation().select(Special::id).all(&tx).await?);
+        .each(async |batch| {
+            seen.extend(batch.relation().select(Special::id).all().on(&tx).await?);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     seen.sort();
@@ -1092,10 +1164,11 @@ async fn batches__test_in_batches_iterating_using_custom_columns() {
         .batch_size(1)
         .in_batches()
         .order(BatchOrder::Desc)
-        .each_record(&tx, async |post| {
+        .each_record(async |post| {
             posts.push(post);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L897", &posts);
@@ -1110,7 +1183,8 @@ async fn batches__test_each_should_return_a_sized_enumerator() {
     let all = Post::query()
         .batch_size(1)
         .in_batches()
-        .each_record(&tx, async |_| Ok(()))
+        .each_record(async |_| Ok(()))
+        .on(&tx)
         .await
         .unwrap();
     check("L43", &all);
@@ -1118,14 +1192,16 @@ async fn batches__test_each_should_return_a_sized_enumerator() {
         .batch_size(1)
         .in_batches()
         .start(7)
-        .each_record(&tx, async |_| Ok(()))
+        .each_record(async |_| Ok(()))
+        .on(&tx)
         .await
         .unwrap();
     check("L44", &from7);
     let big = Post::query()
         .batch_size(10_000)
         .in_batches()
-        .each_record(&tx, async |_| Ok(()))
+        .each_record(async |_| Ok(()))
+        .on(&tx)
         .await
         .unwrap();
     check("L45", &big);
@@ -1141,7 +1217,8 @@ async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
         &Post::query()
             .batch_size(1)
             .in_batches()
-            .each(&tx, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1150,7 +1227,8 @@ async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
         &Post::query()
             .batch_size(2)
             .in_batches()
-            .each(&tx, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1160,7 +1238,8 @@ async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
             .batch_size(2)
             .in_batches()
             .start(4)
-            .each(&tx, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1169,7 +1248,8 @@ async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
         &Post::query()
             .batch_size(3)
             .in_batches()
-            .each(&tx, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1178,7 +1258,8 @@ async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
         &Post::query()
             .batch_size(10_000)
             .in_batches()
-            .each(&tx, async |_| Ok(()))
+            .each(async |_| Ok(()))
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1197,7 +1278,8 @@ async fn batches__test_find_each_respects_table_alias() {
     let (_, sql) = capture(
         Post::query()
             .from_alias::<OmgPosts>()
-            .find_each(&tx, async |_| Ok(())),
+            .find_each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     check("L985", &sent(&sql));

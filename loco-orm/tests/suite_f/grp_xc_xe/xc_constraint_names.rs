@@ -45,7 +45,8 @@ async fn sqlite_constraint_names() {
     let sql: Vec<(String,)> = raw::query(
         "SELECT sql FROM sqlite_master WHERE name IN ('xc_cn_articles', 'xc_cn_people')",
     )
-    .all(&db)
+    .all()
+    .on(&db)
     .await
     .unwrap();
     let all = sql.into_iter().map(|(s,)| s).collect::<Vec<_>>().join("\n");
@@ -65,19 +66,21 @@ async fn postgres_constraint_names() {
     let db = Db::connect(&url).await.unwrap();
     for t in ["xc_cn_articles", "xc_cn_posts", "xc_cn_people"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t} CASCADE"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     raw::execute("DELETE FROM schema_migrations WHERE version IN (20260301000101, 20260301000102)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(&db, migrations()).up().await.unwrap();
     let names: Vec<(String,)> = raw::query(
         "SELECT conname FROM pg_constraint WHERE conrelid IN ('xc_cn_articles'::regclass, 'xc_cn_people'::regclass) AND contype IN ('f', 'c') ORDER BY conname",
     )
-    .all(&db)
+    .all().on(&db)
     .await
     .unwrap();
     let names: Vec<String> = names.into_iter().map(|(n,)| n).collect();
@@ -91,12 +94,14 @@ async fn postgres_constraint_names() {
     );
     for t in ["xc_cn_articles", "xc_cn_people"] {
         raw::execute(&format!("DROP TABLE {t} CASCADE"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     raw::execute("DELETE FROM schema_migrations WHERE version IN (20260301000101, 20260301000102)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
 }

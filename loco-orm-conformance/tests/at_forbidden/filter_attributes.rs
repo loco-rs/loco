@@ -30,12 +30,12 @@ async fn filter_attributes__test_filter_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
-    for user in AdminUser::all(&tx).await.unwrap() {
+    for user in AdminUser::all().on(&tx).await.unwrap() {
         let text = format!("{user:?}");
         check_match("L25", &text, r"name: \[FILTERED\]");
         check("L26", &filtered(&text));
     }
-    for account in AdminAccount::all(&tx).await.unwrap() {
+    for account in AdminAccount::all().on(&tx).await.unwrap() {
         let text = format!("{account:?}");
         check_match("L30", &text, r"name: \[FILTERED\]");
         check("L31", &filtered(&text));
@@ -48,7 +48,7 @@ async fn filter_attributes__test_filter_attributes_affects_attribute_for_inspect
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
-    for user in AdminUser::all(&tx).await.unwrap() {
+    for user in AdminUser::all().on(&tx).await.unwrap() {
         let shown = user.attribute_for_inspect(AdminUser::name);
         // Rails records an opaque `InspectionMask` for the value, whose `==` is the text it stands
         // for; the recorded `expected` is "[FILTERED]" and the shown text must be exactly that.
@@ -63,7 +63,7 @@ async fn filter_attributes__test_string_filter_attributes_perform_partial_match(
     let tx = cx.tx().await;
     // `["n"]` is a partial match on the column name.
     let _default = set_default([AttrFilter::name_contains("n")]);
-    for account in AdminAccount::all(&tx).await.unwrap() {
+    for account in AdminAccount::all().on(&tx).await.unwrap() {
         let text = format!("{account:?}");
         check_match("L44", &text, r"name: \[FILTERED\]");
         check("L45", &filtered(&text));
@@ -77,7 +77,8 @@ async fn filter_attributes__test_regex_filter_attributes_are_accepted() {
     let tx = cx.tx().await;
     // `[/\An\z/]`: the whole column name.
     let first = set_default([AttrFilter::name_where(|name| name == "n")]);
-    let account = AdminAccount::find_by(AdminAccount::name.eq("37signals"), &tx)
+    let account = AdminAccount::find_by(AdminAccount::name.eq("37signals"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -88,7 +89,7 @@ async fn filter_attributes__test_regex_filter_attributes_are_accepted() {
 
     // `[/\An/]`: a name that starts with `n`.
     let _second = set_default([AttrFilter::name_where(|name| name.starts_with('n'))]);
-    let account = account.reload(&tx).await.unwrap();
+    let account = account.reload().on(&tx).await.unwrap();
     let text = format!("{account:?}");
     check_match("L57", &text, r"name: \[FILTERED\]");
     check("L58", &filtered(&text));
@@ -110,7 +111,8 @@ async fn filter_attributes__test_proc_filter_attributes_are_accepted() {
             text
         }
     })]);
-    let account = AdminAccount::find_by(AdminAccount::name.eq("37signals"), &tx)
+    let account = AdminAccount::find_by(AdminAccount::name.eq("37signals"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -123,18 +125,18 @@ async fn filter_attributes__test_filter_attributes_could_be_overwritten_by_model
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
-    for account in AdminAccount::all(&tx).await.unwrap() {
+    for account in AdminAccount::all().on(&tx).await.unwrap() {
         let text = format!("{account:?}");
         check_match("L76", &text, r"name: \[FILTERED\]");
         check("L77", &filtered(&text));
     }
     // `Admin::Account.filter_attributes = []` does not impact other models.
-    for user in AdminUser::all(&tx).await.unwrap() {
+    for user in AdminUser::all().on(&tx).await.unwrap() {
         let text = format!("{user:?}");
         check_match("L85", &text, r"name: \[FILTERED\]");
         check("L86", &filtered(&text));
     }
-    for account in UnfilteredAccount::all(&tx).await.unwrap() {
+    for account in UnfilteredAccount::all().on(&tx).await.unwrap() {
         let text = format!("{account:?}");
         check_match("L90", &text, r"name: \[FILTERED\]");
         check("L91", &filtered(&text));
@@ -148,7 +150,7 @@ async fn filter_attributes__test_filter_attributes_should_not_filter_nil_value()
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
     // `Admin::Account.new`: a row whose name is NULL.
-    let account = AdminAccount::new().create(&tx).await.unwrap();
+    let account = AdminAccount::new().create().on(&tx).await.unwrap();
     let text = format!("{account:?}");
     check_match("L101", &text, r"name: None");
     check_match("L102", &text, r"name: \[FILTERED\]");
@@ -164,7 +166,8 @@ async fn filter_attributes__test_filter_attributes_should_handle_filtered_value_
     let user = User::new()
         .set(User::token, "[FILTERED]")
         .set(User::auth_token, "[FILTERED]")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let text = format!("{user:?}");
@@ -178,7 +181,7 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
-    let user = AdminUser::find(admin__users::DAVID, &tx).await.unwrap();
+    let user = AdminUser::find(admin__users::DAVID).on(&tx).await.unwrap();
     let text = format!("{user:#?}");
     check_match("L121", &text, r"name: \[FILTERED\]");
     check("L122", &filtered(&text));
@@ -190,7 +193,7 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print_should_not_fi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
-    let user = AdminUser::new().create(&tx).await.unwrap();
+    let user = AdminUser::new().create().on(&tx).await.unwrap();
     let text = format!("{user:#?}");
     check_match("L130", &text, r"name: None");
     check_match("L131", &text, r"name: \[FILTERED\]");
@@ -207,7 +210,8 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle
     let user = User::new()
         .set(User::token, "[FILTERED]")
         .set(User::auth_token, "[FILTERED]")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let text = format!("{user:#?}");

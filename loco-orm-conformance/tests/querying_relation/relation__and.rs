@@ -27,6 +27,9 @@ async fn relation__and__test_and() {
         RqAuthor::filter(RqAuthor::id.in_list([Id::new(2), Id::new(3)])).order(RqAuthor::id);
     check(
         "L16",
-        &relation("Author", &david_and_mary.and(mary_and_bob).all(&tx).await),
+        &relation(
+            "Author",
+            &david_and_mary.and(mary_and_bob).all().on(&tx).await,
+        ),
     );
 }

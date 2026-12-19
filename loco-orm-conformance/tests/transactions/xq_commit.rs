@@ -30,11 +30,13 @@ fn count(seen: &std::sync::Mutex<Vec<String>>, word: &str) -> usize {
 }
 
 async fn approve(db: &impl Primary, id: i64, value: bool) -> Result<()> {
-    Topic::find(Id::new(id), db)
+    Topic::find(Id::new(id))
+        .on(db)
         .await?
         .change()
         .set(Topic::approved, value)
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -63,8 +65,14 @@ async fn transactions__test_successful_with_return_outside_inner_transaction() {
     let seen = record_statements(cx.db());
     transaction_with_shallow_return(cx.db()).await.unwrap();
     check_passes("L471", count(&seen, "COMMIT") >= 1);
-    let first = Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
-    let second = Topic::find(Id::new(topics::SECOND), cx.db()).await.unwrap();
+    let first = Topic::find(Id::new(topics::FIRST))
+        .on(cx.db())
+        .await
+        .unwrap();
+    let second = Topic::find(Id::new(topics::SECOND))
+        .on(cx.db())
+        .await
+        .unwrap();
     check_held("L473", &["assert_predicate"], first.approved == Some(true));
     check_held("L474", &["refute_predicate"], second.approved != Some(true));
 }
@@ -82,14 +90,15 @@ async fn transactions__test_rollback_when_commit_raises() {
         "CREATE TABLE xq_cr_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
          REFERENCES xq_cr_parents(id) DEFERRABLE INITIALLY DEFERRED)",
     ] {
-        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
     let seen = record_statements(cx.db());
     let outcome = cx
         .db()
         .transaction::<_, _, Error>(async |tx| {
             loco_orm::raw::execute("INSERT INTO xq_cr_children (id, parent_id) VALUES (1, 99)")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -99,7 +108,7 @@ async fn transactions__test_rollback_when_commit_raises() {
     check("L1041", &count(&seen, "BEGIN"));
     check("L1043", &count(&seen, "ROLLBACK"));
     for sql in ["DROP TABLE xq_cr_children", "DROP TABLE xq_cr_parents"] {
-        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
 }
 
@@ -124,11 +133,13 @@ async fn update_then_roll_back(db: &Db, title: &str) -> Result<()> {
 }
 
 async fn approve_title(db: &impl Primary, title: &str) -> Result<()> {
-    Topic::find(Id::new(topics::FIFTH), db)
+    Topic::find(Id::new(topics::FIFTH))
+        .on(db)
         .await?
         .change()
         .set(Topic::title, Some(title.to_owned()))
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -142,7 +153,11 @@ fn message<T>(outcome: &Result<T>) -> Option<String> {
 }
 
 async fn fifth_title(db: &Db) -> Option<String> {
-    Topic::find(Id::new(topics::FIFTH), db).await.unwrap().title
+    Topic::find(Id::new(topics::FIFTH))
+        .on(db)
+        .await
+        .unwrap()
+        .title
 }
 
 #[tokio::test]
@@ -165,11 +180,13 @@ async fn transactions__test_rollback_dirty_changes_even_with_raise_during_rollba
     let _ = update_then_roll_back(cx.db(), "Rails is broken").await;
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
-            Topic::find(Id::new(topics::FIFTH), tx)
+            Topic::find(Id::new(topics::FIFTH))
+                .on(tx)
                 .await?
                 .change()
                 .set(Topic::content, Some("Ruby on Rails - modified".to_owned()))
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok(())
         })

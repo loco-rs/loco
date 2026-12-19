@@ -10,7 +10,7 @@ pub struct Edge {
 
 #[allow(dead_code)]
 async fn case(db: &Db) {
-    let _ = Edge::first(db).await;
+    let _ = Edge::first().on(db).await;
 }
 
 fn main() {}

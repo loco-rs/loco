@@ -38,7 +38,7 @@ async fn postgres_round_trip() {
         "CREATE TABLE in_arr_elems (id bigserial PRIMARY KEY, at timestamp[] NOT NULL, \
          zoned timestamptz[] NOT NULL, prices numeric[] NOT NULL, maybe numeric[])",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let zoned = vec![Utc.with_ymd_and_hms(2024, 5, 6, 7, 8, 9).unwrap()];
     let row = Elems::new()
@@ -46,16 +46,18 @@ async fn postgres_round_trip() {
         .set(Elems::zoned, zoned.clone())
         .set(Elems::prices, vec![dec("1.50"), dec("-0.25")])
         .set(Elems::maybe, Some(vec![dec("3")]))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = Elems::find(row.id, &db).await.unwrap();
+    let found = Elems::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.at, vec![naive(1), naive(2)]);
     assert_eq!(found.zoned, zoned);
     assert_eq!(found.prices, vec![dec("1.50"), dec("-0.25")]);
     assert_eq!(found.maybe, Some(vec![dec("3")]));
     raw::execute("DROP TABLE in_arr_elems")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -66,7 +68,7 @@ async fn sqlite_has_no_arrays() {
     raw::execute(
         "CREATE TABLE in_arr_elems (id integer PRIMARY KEY, at text, zoned text, prices text, maybe text)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let made = Elems::new()
@@ -74,7 +76,8 @@ async fn sqlite_has_no_arrays() {
         .set(Elems::zoned, vec![])
         .set(Elems::prices, vec![dec("1")])
         .set(Elems::maybe, None)
-        .create(&db)
+        .create()
+        .on(&db)
         .await;
     assert!(
         matches!(made, Err(loco_orm::error::Error::Unsupported { .. })),
@@ -102,21 +105,23 @@ async fn postgres_nullable_elements() {
         "CREATE TABLE in_arr_nulls (id bigserial PRIMARY KEY, ints integer[] NOT NULL, \
          words text[] NOT NULL, prices numeric[] NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let row = Holes::new()
         .set(Holes::ints, vec![Some(1), None, Some(3)])
         .set(Holes::words, vec![None, Some("a".into())])
         .set(Holes::prices, vec![Some(dec("2.5")), None])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = Holes::find(row.id, &db).await.unwrap();
+    let found = Holes::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.ints, vec![Some(1), None, Some(3)]);
     assert_eq!(found.words, vec![None, Some("a".to_owned())]);
     assert_eq!(found.prices, vec![Some(dec("2.5")), None]);
     raw::execute("DROP TABLE in_arr_nulls")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

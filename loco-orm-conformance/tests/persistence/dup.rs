@@ -11,11 +11,11 @@ use std::sync::atomic::Ordering;
 const FIXTURES: &[&str] = &["topics"];
 
 async fn first_topic(tx: &Transaction<'_>) -> Topic {
-    Topic::find(Id::new(topics::FIRST), tx).await.unwrap()
+    Topic::find(Id::new(topics::FIRST)).on(tx).await.unwrap()
 }
 
 async fn rows(tx: &Transaction<'_>) -> i64 {
-    Topic::query().count(tx).await.unwrap()
+    Topic::query().count().on(tx).await.unwrap()
 }
 
 /// `Topic.new.freeze.dup.frozen?`: a copy is a fresh value that can still be written.
@@ -24,7 +24,7 @@ async fn dup__test_dup() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
-    let copy = Topic::new_from(&topic).create(&tx).await;
+    let copy = Topic::new_from(&topic).create().on(&tx).await;
     check("L14", &copy.is_ok());
 }
 
@@ -37,7 +37,7 @@ async fn dup__test_dup_not_persisted() {
     let draft = Topic::new_from(&topic);
     // `persisted?` (L36): the draft has no row; `new_record?` (L37): `create` adds one.
     check("L36", &(rows(&tx).await != before));
-    let copy = draft.create(&tx).await.unwrap();
+    let copy = draft.create().on(&tx).await.unwrap();
     check(
         "L37",
         &(copy.id != topic.id && rows(&tx).await == before + 1),
@@ -60,8 +60,8 @@ async fn dup__test_dup_not_destroyed() {
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
     let snapshot = topic.clone();
-    topic.destroy(&tx).await.unwrap();
-    let copy = Topic::new_from(&snapshot).create(&tx).await;
+    topic.destroy().on(&tx).await.unwrap();
+    let copy = Topic::new_from(&snapshot).create().on(&tx).await;
     check("L52", &copy.is_ok());
 }
 
@@ -177,10 +177,11 @@ async fn dup__test_dup_topics_are_independent() {
 async fn dup__test_dup_locking_column_is_cleared() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = LockedCar::find(Id::new(loco_orm_conformance::fixtures::cars::HONDA), &tx)
+    let car = LockedCar::find(Id::new(loco_orm_conformance::fixtures::cars::HONDA))
+        .on(&tx)
         .await
         .unwrap();
-    let car = car.touch(&tx).await.unwrap();
+    let car = car.touch().on(&tx).await.unwrap();
     check("L125", &car.lock_version);
     let copy = LockedCar::new_from(&car);
     check(
@@ -194,10 +195,11 @@ async fn dup__test_dup_locking_column_is_cleared() {
 async fn dup__test_dup_locking_column_is_not_dirty() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = LockedCar::find(Id::new(loco_orm_conformance::fixtures::cars::HONDA), &tx)
+    let car = LockedCar::find(Id::new(loco_orm_conformance::fixtures::cars::HONDA))
+        .on(&tx)
         .await
         .unwrap();
-    let car = car.touch(&tx).await.unwrap();
+    let car = car.touch().on(&tx).await.unwrap();
     check("L136", &car.lock_version);
     let copy = LockedCar::new_from(&car);
     check(
@@ -216,7 +218,10 @@ async fn dup__test_not_readonly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
-    check("L21", &Topic::new_from(&topic).create(&tx).await.is_err());
+    check(
+        "L21",
+        &Topic::new_from(&topic).create().on(&tx).await.is_err(),
+    );
 }
 
 /// `Topic.new` and `topic.dup` both run `after_initialize` (D743).
@@ -227,7 +232,7 @@ async fn dup__test_dup_after_initialize_callbacks() {
     DUP_TOPIC_INITIALIZED.store(false, Ordering::SeqCst);
     let _topic = DupTopic::new();
     check("L145", &DUP_TOPIC_INITIALIZED.load(Ordering::SeqCst));
-    let stored = DupTopic::query().first(&tx).await.unwrap().unwrap();
+    let stored = DupTopic::query().first().on(&tx).await.unwrap().unwrap();
     DUP_TOPIC_INITIALIZED.store(false, Ordering::SeqCst);
     let _copy = DupTopic::new_from(&stored);
     check("L148", &DUP_TOPIC_INITIALIZED.load(Ordering::SeqCst));

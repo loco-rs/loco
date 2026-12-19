@@ -56,12 +56,14 @@ async fn validations__i18n_validation__test_validates_uniqueness_of_on_generated
     let tx = cx.tx().await;
     VaMsgTopic::new()
         .set(VaMsgTopic::title, "unique!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let errors = match VaMsgTopic::new()
         .set(VaMsgTopic::title, "unique!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
     {
         Err(loco_orm::Error::Validation(errors)) => errors,

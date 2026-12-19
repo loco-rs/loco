@@ -129,10 +129,12 @@ async fn pg_shapes() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS sr_shapes")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DELETE FROM schema_migrations WHERE version = '20240301000001'")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(
@@ -142,16 +144,18 @@ async fn pg_shapes() -> Result<()> {
     .up()
     .await?;
     raw::execute("ALTER TABLE sr_shapes DROP COLUMN trail, DROP COLUMN hosts")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("ALTER TABLE sr_shapes ADD COLUMN trail point[], ADD COLUMN hosts inet[]")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
 
     // defaults come from the database, the dump keeps the type and the default
-    let row = Shape::new().set(Shape::name, "d").create(&db).await?;
+    let row = Shape::new().set(Shape::name, "d").create().on(&db).await?;
     assert_eq!(
-        Shape::find(row.id, &db).await?.spot,
+        Shape::find(row.id).on(&db).await?.spot,
         Some(Point::new(1.0, 2.0))
     );
     let dump = db
@@ -172,9 +176,10 @@ async fn pg_shapes() -> Result<()> {
         .set(Shape::name, "arrays")
         .set(Shape::trail, trail.clone())
         .set(Shape::hosts, hosts.clone())
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let back = Shape::find(a.id, &db).await?;
+    let back = Shape::find(a.id).on(&db).await?;
     assert_eq!(back.trail, Some(trail));
     assert_eq!(back.hosts, Some(hosts));
     Ok(())
@@ -184,12 +189,13 @@ async fn pg_shapes() -> Result<()> {
 async fn sqlite_refuses() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE sr_shapes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, spot TEXT, trail TEXT, hosts TEXT)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let err = Shape::new()
         .set(Shape::name, "x")
         .set(Shape::spot, Point::new(1.0, 1.0))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");

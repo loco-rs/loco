@@ -95,9 +95,10 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
         .set(Row::maybe_blob, Some(vec![]))
         .set(Row::maybe_at, Some(at))
         .set(Row::maybe_price, Some(Decimal::new(-1, 6)))
-        .create(ex)
+        .create()
+        .on(ex)
         .await?;
-    let r = Row::find(full.id, ex).await?;
+    let r = Row::find(full.id).on(ex).await?;
     // type.i16, i32, i64, f32, f64, bool, string, text
     assert_eq!((r.small, r.medium, r.big), (i16::MIN, i32::MAX, i64::MIN));
     assert_eq!((r.single, r.double), (0.5, -1.0e-300));
@@ -118,7 +119,7 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
     assert_eq!(r.maybe_at, Some(at));
     assert_eq!(r.maybe_price, Some(Decimal::new(-1, 6)));
     // type.id: a typed key finds, filters and orders
-    assert_eq!(Row::filter(Row::id.eq(full.id)).count(ex).await?, 1);
+    assert_eq!(Row::filter(Row::id.eq(full.id)).count().on(ex).await?, 1);
 
     // the other end: maxima, minima and absent options
     let low = Row::new()
@@ -138,9 +139,10 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
         .set(Row::token, Uuid::nil())
         .set(Row::doc, serde_json::json!(null))
         .set(Row::mood, Mood::Sad)
-        .create(ex)
+        .create()
+        .on(ex)
         .await?;
-    let r = Row::find(low.id, ex).await?;
+    let r = Row::find(low.id).on(ex).await?;
     assert_eq!((r.small, r.medium, r.big), (i16::MAX, i32::MIN, i64::MAX));
     assert_eq!(r.double, f64::MAX);
     assert!(!r.flag && r.name.is_empty() && r.body.is_empty() && r.blob.is_empty());
@@ -161,19 +163,29 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
         (None, None, None, None, None)
     );
     // equality filters on the typed values
-    assert_eq!(Row::filter(Row::token.eq(token)).count(ex).await?, 1);
-    assert_eq!(Row::filter(Row::price.eq(price)).count(ex).await?, 1);
-    assert_eq!(Row::filter(Row::at.eq(at)).count(ex).await?, 1);
-    assert_eq!(Row::filter(Row::mood.eq(Mood::Sad)).count(ex).await?, 1);
-    assert_eq!(Row::filter(Row::mood.ne(Mood::Sad)).count(ex).await?, 1);
-    assert_eq!(Row::filter(!Row::mood.eq(Mood::Sad)).count(ex).await?, 1);
+    assert_eq!(Row::filter(Row::token.eq(token)).count().on(ex).await?, 1);
+    assert_eq!(Row::filter(Row::price.eq(price)).count().on(ex).await?, 1);
+    assert_eq!(Row::filter(Row::at.eq(at)).count().on(ex).await?, 1);
+    assert_eq!(
+        Row::filter(Row::mood.eq(Mood::Sad)).count().on(ex).await?,
+        1
+    );
+    assert_eq!(
+        Row::filter(Row::mood.ne(Mood::Sad)).count().on(ex).await?,
+        1
+    );
+    assert_eq!(
+        Row::filter(!Row::mood.eq(Mood::Sad)).count().on(ex).await?,
+        1
+    );
     assert_eq!(
         Row::filter(Row::mood.in_list([Mood::Sad, Mood::Happy]))
-            .count(ex)
+            .count()
+            .on(ex)
             .await?,
         2
     );
-    assert_eq!(Row::filter(Row::day.eq(day)).count(ex).await?, 1);
+    assert_eq!(Row::filter(Row::day.eq(day)).count().on(ex).await?, 1);
     Ok(())
 }
 
@@ -193,21 +205,23 @@ async fn arrays(ex: &impl Writes<Arr>) -> Result<()> {
         .set(Arr::scores, vec![1, -2, i32::MAX])
         .set(Arr::marks, Some(vec![i64::MIN, 0]))
         .set(Arr::moods, vec![Mood::Happy, Mood::Sad])
-        .create(ex)
+        .create()
+        .on(ex)
         .await?;
     let b = Arr::new()
         .set(Arr::tags, Vec::<String>::new())
         .set(Arr::scores, vec![])
         .set(Arr::marks, None)
         .set(Arr::moods, vec![])
-        .create(ex)
+        .create()
+        .on(ex)
         .await?;
-    let ra = Arr::find(a.id, ex).await?;
+    let ra = Arr::find(a.id).on(ex).await?;
     assert_eq!(ra.tags, vec!["a".to_string(), "b,c".into(), String::new()]);
     assert_eq!(ra.scores, vec![1, -2, i32::MAX]);
     assert_eq!(ra.marks, Some(vec![i64::MIN, 0]));
     assert_eq!(ra.moods, vec![Mood::Happy, Mood::Sad]);
-    let rb = Arr::find(b.id, ex).await?;
+    let rb = Arr::find(b.id).on(ex).await?;
     assert!(rb.tags.is_empty() && rb.scores.is_empty() && rb.moods.is_empty());
     assert_eq!(rb.marks, None);
     Ok(())
@@ -224,7 +238,7 @@ async fn each_db(
     let db = Db::connect_with(opts(ConnectOptions::new(&url)))
         .await
         .unwrap();
-    raw::execute(SQLITE_DDL).run(&db).await.unwrap();
+    raw::execute(SQLITE_DDL).run().on(&db).await.unwrap();
     out.push(("sqlite", db));
     if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
@@ -233,7 +247,7 @@ async fn each_db(
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
         ] {
-            raw::execute(&sql).run(&admin).await.unwrap();
+            raw::execute(&sql).run().on(&admin).await.unwrap();
         }
         let o = opts(
             ConnectOptions::new(&pg_url)
@@ -241,7 +255,7 @@ async fn each_db(
         );
         let db = Db::connect_with(o).await.unwrap();
         for sql in PG_DDL {
-            raw::execute(sql).run(&db).await.unwrap();
+            raw::execute(sql).run().on(&db).await.unwrap();
         }
         out.push(("postgres", db));
     }

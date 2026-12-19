@@ -24,7 +24,7 @@ pub struct Project {
 }
 
 async fn clear(firm: Firm, db: &Db) -> Result<u64> {
-    firm.assoc(Firm::clients).delete_all(Dependent::Destroy, db).await
+    firm.assoc(Firm::clients).delete_all(Dependent::Destroy).on(db).await
 }
 
 fn main() {}

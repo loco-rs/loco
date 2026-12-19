@@ -20,7 +20,8 @@ async fn upsert(db: &Db, code: &str, seen: &Arc<AtomicU64>) -> u64 {
     Sc::upsert(Sc::new().set(Sc::code, code).set(Sc::qty, 1))
         .on_conflict(Sc::code)
         .update_all_columns()
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     seen.load(Ordering::SeqCst)
@@ -32,7 +33,7 @@ async fn a_loaded_dump_avoids_reflection() {
     raw::execute(
         "CREATE TABLE d1838_sc (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, qty INTEGER NOT NULL DEFAULT 0)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let seen = Arc::new(AtomicU64::new(0));

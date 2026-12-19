@@ -36,11 +36,13 @@ async fn setup(name: &str) -> Option<Db> {
         "CREATE TABLE postgresql_infinities (id bigserial PRIMARY KEY, \"float\" float8, \
          datetime timestamp, date date)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("CREATE TABLE pg_infinity_tz (id bigserial PRIMARY KEY, datetime timestamptz)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Some(db)
@@ -57,10 +59,11 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_float_c
     };
     let record = PostgresqlInfinity::new()
         .set(PostgresqlInfinity::float, f64::INFINITY)
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let record = PostgresqlInfinity::find(record.id, &db).await.unwrap();
+    let record = PostgresqlInfinity::find(record.id).on(&db).await.unwrap();
     assert_eq!(record.float, Some(f64::INFINITY));
     // The string forms Rails casts on assignment: "Infinity", "-Infinity", "NaN".
     assert_eq!("Infinity".parse::<f64>().unwrap(), f64::INFINITY);
@@ -71,19 +74,26 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_float_c
             PostgresqlInfinity::float,
             "-Infinity".parse::<f64>().unwrap(),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
-        PostgresqlInfinity::find(neg.id, &db).await.unwrap().float,
+        PostgresqlInfinity::find(neg.id)
+            .on(&db)
+            .await
+            .unwrap()
+            .float,
         Some(f64::NEG_INFINITY)
     );
     let nan = PostgresqlInfinity::new()
         .set(PostgresqlInfinity::float, "NaN".parse::<f64>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    assert!(PostgresqlInfinity::find(nan.id, &db)
+    assert!(PostgresqlInfinity::find(nan.id)
+        .on(&db)
         .await
         .unwrap()
         .float
@@ -96,15 +106,16 @@ async fn adapters__postgresql__infinity__test_update_all_with_infinity_on_a_floa
     let Some(db) = setup("hp_inf_float_ua").await else {
         return;
     };
-    let record = PostgresqlInfinity::new().create(&db).await.unwrap();
+    let record = PostgresqlInfinity::new().create().on(&db).await.unwrap();
     PostgresqlInfinity::query()
         .all_rows()
         .change()
         .set(PostgresqlInfinity::float, f64::INFINITY)
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
-    let record = PostgresqlInfinity::find(record.id, &db).await.unwrap();
+    let record = PostgresqlInfinity::find(record.id).on(&db).await.unwrap();
     assert_eq!(record.float, Some(f64::INFINITY));
 }
 
@@ -117,10 +128,11 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_datetim
     for v in [Infinitable::Infinity, Infinitable::NegInfinity] {
         let record = PostgresqlInfinity::new()
             .set(PostgresqlInfinity::datetime, v)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let record = PostgresqlInfinity::find(record.id, &db).await.unwrap();
+        let record = PostgresqlInfinity::find(record.id).on(&db).await.unwrap();
         assert_eq!(record.datetime, Some(v));
     }
 }
@@ -133,10 +145,11 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_date_co
     for v in [Infinitable::Infinity, Infinitable::NegInfinity] {
         let record = PostgresqlInfinity::new()
             .set(PostgresqlInfinity::date, v)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let record = PostgresqlInfinity::find(record.id, &db).await.unwrap();
+        let record = PostgresqlInfinity::find(record.id).on(&db).await.unwrap();
         assert_eq!(record.date, Some(v));
     }
 }
@@ -146,15 +159,16 @@ async fn adapters__postgresql__infinity__test_update_all_with_infinity_on_a_date
     let Some(db) = setup("hp_inf_dt_ua").await else {
         return;
     };
-    let record = PostgresqlInfinity::new().create(&db).await.unwrap();
+    let record = PostgresqlInfinity::new().create().on(&db).await.unwrap();
     PostgresqlInfinity::query()
         .all_rows()
         .change()
         .set(PostgresqlInfinity::datetime, Infinitable::Infinity)
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
-    let record = PostgresqlInfinity::find(record.id, &db).await.unwrap();
+    let record = PostgresqlInfinity::find(record.id).on(&db).await.unwrap();
     assert_eq!(record.datetime, Some(Infinitable::Infinity));
 }
 
@@ -169,12 +183,13 @@ async fn tz_aware_datetime_keeps_infinity() {
     for v in [Infinitable::Infinity, Infinitable::NegInfinity] {
         let record = TzInfinity::new()
             .set(TzInfinity::datetime, v)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(record.datetime, Some(v));
         assert_eq!(
-            TzInfinity::find(record.id, &db).await.unwrap().datetime,
+            TzInfinity::find(record.id).on(&db).await.unwrap().datetime,
             Some(v)
         );
     }
@@ -189,7 +204,8 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
     let now = chrono::Utc::now().naive_utc();
     let record = PostgresqlInfinity::new()
         .set(PostgresqlInfinity::datetime, Infinitable::Finite(now))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let q = || {
@@ -197,7 +213,7 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
             PostgresqlInfinity::datetime.between(Infinitable::NegInfinity, Infinitable::Infinity),
         )
     };
-    let taken = q().first(&db).await.unwrap().unwrap();
+    let taken = q().first().on(&db).await.unwrap().unwrap();
     assert_eq!(taken.id, record.id);
     // The range renders the same SQL whichever way it is written.
     let sql = q().to_sql(Dialect::Postgres).unwrap();
@@ -214,12 +230,14 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
             PostgresqlInfinity::date,
             Infinitable::Finite(d(2026, 12, 10)),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let taken = PostgresqlInfinity::query()
         .filter(PostgresqlInfinity::date.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .first(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -240,12 +258,14 @@ async fn adapters__postgresql__date__test_load_infinity_and_beyond() {
         raw::execute(&format!(
             "INSERT INTO postgresql_infinities (date) VALUES ('{lit}'::date)"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         let row = PostgresqlInfinity::query()
             .filter(PostgresqlInfinity::date.eq(want))
-            .first(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -264,7 +284,8 @@ async fn adapters__postgresql__date__test_save_infinity_and_beyond() {
     for v in [Infinitable::Infinity, Infinitable::NegInfinity] {
         let t = PostgresqlInfinity::new()
             .set(PostgresqlInfinity::date, v)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(t.date, Some(v));
@@ -277,11 +298,12 @@ async fn bc_round_trip(name: &str, date: Date) {
     };
     let t = PostgresqlInfinity::new()
         .set(PostgresqlInfinity::date, Infinitable::Finite(date))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
-        PostgresqlInfinity::find(t.id, &db).await.unwrap().date,
+        PostgresqlInfinity::find(t.id).on(&db).await.unwrap().date,
         Some(Infinitable::Finite(date))
     );
 }

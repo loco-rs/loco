@@ -58,46 +58,60 @@ fn violation(error: &Error, model: &str, association: &str) {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     let book = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Review::new()
         .set(Review::book_id, book.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let seen = capture(db);
 
     // A plain row is not strict, and reads lazily as ever.
-    let plain = Author::find(ann.id, db).await?;
+    let plain = Author::find(ann.id).on(db).await?;
     assert!(!plain.is_strict_loading());
-    assert_eq!(plain.related(Author::books).all(db).await?.len(), 1);
+    assert_eq!(plain.related(Author::books).all().on(db).await?.len(), 1);
 
     // The query mark: every row is strict, preloads still read, `related` fails unsent.
     let authors = Author::query()
         .strict_loading()
         .includes(Author::books)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let author = &authors[0];
     assert!(author.is_strict_loading());
     assert_eq!(author.books().len(), 1, "a preload reads as usual");
     seen.lock().unwrap().clear();
-    let error = author.related(Author::books).all(db).await.unwrap_err();
+    let error = author
+        .related(Author::books)
+        .all()
+        .on(db)
+        .await
+        .unwrap_err();
     violation(&error, "Author", "books");
     let error = author
         .related_unscoped(Author::books)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap_err();
     violation(&error, "Author", "books");
     let error = author
         .related_through(Author::reviews)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap_err();
     violation(&error, "Author", "reviews");
@@ -106,20 +120,21 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(error.label(), "strict_loading");
 
     // The mark on a row (Rails `strict_loading!`): a plain record, and a loaded one.
-    let strict = Author::find(ann.id, db).await?.strict_loading();
+    let strict = Author::find(ann.id).on(db).await?.strict_loading();
     assert!(strict.is_strict_loading());
-    assert!(strict.related(Author::books).all(db).await.is_err());
+    assert!(strict.related(Author::books).all().on(db).await.is_err());
     assert_eq!(strict.name, "Ann", "it is still the record");
     let loaded = Author::query()
         .includes(Author::books)
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .expect("ann");
     assert!(!loaded.is_strict_loading());
     let loaded = loaded.strict_loading();
     assert!(loaded.is_strict_loading());
     assert_eq!(loaded.books().len(), 1);
-    assert!(loaded.related(Author::books).all(db).await.is_err());
+    assert!(loaded.related(Author::books).all().on(db).await.is_err());
 
     // Serialized as if unmarked; `into_parts` carries a `()` for the mark.
     let json = serde_json::to_value(&loaded).expect("serialize");
@@ -129,14 +144,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // The children of an include are strict when the include says so.
     let authors = Author::query()
         .includes(Author::books.strict_loading())
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let book = &authors[0].books()[0];
     assert!(book.is_strict_loading());
-    let error = book.related(Book::reviews).all(db).await.unwrap_err();
+    let error = book.related(Book::reviews).all().on(db).await.unwrap_err();
     violation(&error, "Book", "reviews");
     assert!(!authors[0].is_strict_loading());
-    assert!(authors[0].related(Author::books).all(db).await.is_ok());
+    assert!(authors[0].related(Author::books).all().on(db).await.is_ok());
     Ok(())
 }
 
@@ -175,7 +191,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["sl_reviews", "sl_books", "sl_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

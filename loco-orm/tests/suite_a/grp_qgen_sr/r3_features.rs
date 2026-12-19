@@ -95,17 +95,22 @@ async fn guide_composition(db: &Db) -> Result<()> {
         Item::new()
             .set(Item::name, name)
             .set(Item::delta, delta)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     // `round` to zero digits keeps whole numbers: every row matches its own value.
     assert_eq!(
-        Item::filter(round(Item::delta, 0).eq(5)).count(db).await?,
+        Item::filter(round(Item::delta, 0).eq(5))
+            .count()
+            .on(db)
+            .await?,
         1
     );
     // `abs` reads the magnitude: both signs match.
     let mut deltas: Vec<i32> = Item::filter(abs(Item::delta).eq(5))
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|i| i.delta)
@@ -114,17 +119,18 @@ async fn guide_composition(db: &Db) -> Result<()> {
     assert_eq!(deltas, [-5, 5]);
     // The merged query's `unscope(Where)` empties the left side's condition: every row.
     let merged = Item::filter(Item::name.eq("a")).merge(Item::query().unscope(Clause::Where));
-    assert_eq!(merged.count(db).await?, 4);
+    assert_eq!(merged.count().on(db).await?, 4);
     // Without the unscope the merge keeps both conditions.
     let kept = Item::filter(Item::name.eq("a")).merge(Item::filter(Item::delta.eq(5)));
-    assert_eq!(kept.count(db).await?, 1);
+    assert_eq!(kept.count().on(db).await?, 1);
     // `or` over two groupings: names seen more than once, or starting with `b`.
     let groups = || Item::query().group(Item::name);
     let mut names: Vec<(String, i64)> = groups()
         .having(count().gt(1))
         .or(groups().having(Item::name.starts_with("b")))
         .select((Item::name, count()))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     names.sort();
     assert_eq!(names, [("a".to_owned(), 2), ("b".to_owned(), 1)]);
@@ -153,7 +159,7 @@ fn locked_merge_sql() {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_composition(&db).await
 }
@@ -164,13 +170,14 @@ async fn sqlite() -> Result<()> {
 async fn sqlite_affix_with_nul() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     for name in ["a\0b", "a", "\u{e9}t\u{e9}"] {
         Item::new()
             .set(Item::name, name)
             .set(Item::delta, 0)
-            .create(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     for (cond, want) in [
@@ -181,7 +188,8 @@ async fn sqlite_affix_with_nul() -> Result<()> {
         (Item::name.ends_with("t\u{e9}"), vec!["\u{e9}t\u{e9}"]),
     ] {
         let mut got: Vec<String> = Item::filter(cond)
-            .all(&db)
+            .all()
+            .on(&db)
             .await?
             .into_iter()
             .map(|i| i.name)
@@ -202,9 +210,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_composition(&db).await?;
-    raw::execute("DROP TABLE r3_items").run(&db).await?;
+    raw::execute("DROP TABLE r3_items").run().on(&db).await?;
     Ok(())
 }

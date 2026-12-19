@@ -84,7 +84,8 @@ async fn serialization__test_read_attribute_for_serialization_with_format_after_
 async fn serialization__test_read_attribute_for_serialization_with_format_after_find() {
     let cx = Cx::new(SER_FIXTURES).await;
     let tx = cx.tx().await;
-    let book = Book::find(1, &tx)
+    let book = Book::find(1)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L97", &book.format);
@@ -96,13 +97,15 @@ async fn serialization__test_find_records_by_serialized_attributes_through_join(
     let tx = cx.tx().await;
     let author = BmcAuthor::new()
         .set(BmcAuthor::name, "David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     BmcSerializedPost::new()
         .set(BmcSerializedPost::author_id, author.id.into_inner())
         .set(BmcSerializedPost::title, "Hello")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // SQL is not compared: Rails binds the YAML text of the title (`serialize :title`, a Ruby coder).
@@ -110,7 +113,8 @@ async fn serialization__test_find_records_by_serialized_attributes_through_join(
         .joins(BmcAuthor::serialized_posts)
         .filter(BmcAuthor::name.eq("David"))
         .filter(BmcSerializedPost::title.eq("Hello"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L104", &found.map(|v| v.len()));
 }
@@ -146,7 +150,8 @@ async fn json_serialization__test_includes_uses_association_name() {
     let tx = cx.tx().await;
     let david = BmcAuthor::query()
         .includes(BmcAuthor::posts)
-        .find(Id::new(1), &tx)
+        .find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let json = to_json(&david);
@@ -167,7 +172,8 @@ async fn json_serialization__test_includes_doesnt_merge_opts_from_base() {
     let tx = cx.tx().await;
     let david = SrAuthor::query()
         .includes(SrAuthor::posts)
-        .find(Id::new(1), &tx)
+        .find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let json = Serializable::<_, SrAuthor>::of(&david)
@@ -188,10 +194,12 @@ async fn coders__json__test_returns_nil_if_nil_given() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = AdminUser::new()
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let user = AdminUser::find(user.id, &tx)
+    let user = AdminUser::find(user.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L15", &user.json_options);
@@ -207,12 +215,14 @@ async fn coders__json__test_dump_does_not_html_escape() {
             AdminUser::json_options,
             Json(serde_json::json!({ "k": "<>&" })),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let stored =
         loco_orm::raw::query::<(String,)>("SELECT CAST(json_options AS TEXT) FROM admin_users")
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap_or_else(|e| panic!("raw: {e}"));
     // PostgreSQL prints a stored document with a space after each `:`; the compact text is the dump.
@@ -474,7 +484,8 @@ async fn json_serialization__test_includes_uses_association_name_and_applies_att
     let tx = cx.tx().await;
     let david = SrAuthor::query()
         .includes(SrAuthor::posts)
-        .find(Id::new(1), &tx)
+        .find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let json = Serializable::<_, SrAuthor>::of(&david)
@@ -495,7 +506,8 @@ async fn json_serialization__test_includes_fetches_second_level_associations() {
     let tx = cx.tx().await;
     let david = SrAuthor::query()
         .includes(SrAuthor::posts.includes(SrPost::comments))
-        .find(Id::new(1), &tx)
+        .find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let json = Serializable::<_, SrAuthor>::of(&david)
@@ -523,7 +535,8 @@ async fn json_serialization__test_includes_fetches_nth_level_associations() {
     let tx = cx.tx().await;
     let david = SrAuthor::query()
         .includes(SrAuthor::posts.includes(SrPost::taggings.includes(SrTagging::tag)))
-        .find(Id::new(1), &tx)
+        .find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let json = Serializable::<_, SrAuthor>::of(&david)
@@ -547,7 +560,8 @@ async fn david_and_mary(tx: &impl Executor) -> Vec<SrAuthor> {
     let mut out = Vec::new();
     for id in [1, 2] {
         out.push(
-            SrAuthor::find(Id::new(id), tx)
+            SrAuthor::find(Id::new(id))
+                .on(tx)
                 .await
                 .unwrap_or_else(|e| panic!("find: {e}")),
         );
@@ -593,7 +607,8 @@ async fn json_serialization__test_should_allow_includes_for_list_of_authors() {
         .includes(SrAuthor::posts)
         .filter(SrAuthor::id.in_list(vec![Id::new(1), Id::new(2)]))
         .order(SrAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
     let spec = Spec::<SrAuthor>::new()
@@ -621,7 +636,8 @@ async fn json_serialization__test_should_allow_includes_for_list_of_authors() {
 async fn json_serialization__test_should_allow_options_for_hash_of_authors() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = SrAuthor::find(Id::new(1), &tx)
+    let david = SrAuthor::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     // `{ 1 => @david, 2 => @mary }` with `only: [1, :name]`: the hash's own key filter keeps
@@ -640,7 +656,8 @@ async fn json_serialization__test_should_be_able_to_encode_relation() {
     let tx = cx.tx().await;
     let authors = SrAuthor::filter(SrAuthor::id.in_list(vec![Id::new(1), Id::new(2)]))
         .order(SrAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
     let json = to_json_list(
@@ -712,7 +729,8 @@ async fn insert_text(m: &Mig, text: &str) {
 async fn first(m: &Mig) -> BmcJsonDataType {
     BmcJsonDataType::query()
         .order(BmcJsonDataType::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
         .unwrap_or_else(|| panic!("no row"))
@@ -721,13 +739,15 @@ async fn first(m: &Mig) -> BmcJsonDataType {
 async fn create(m: &Mig, payload: Doc) -> BmcJsonDataType {
     BmcJsonDataType::new()
         .set(BmcJsonDataType::payload, payload)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"))
 }
 
 async fn reload(m: &Mig, r: &BmcJsonDataType) -> BmcJsonDataType {
-    BmcJsonDataType::find(r.id, m.db())
+    BmcJsonDataType::find(r.id)
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("find: {e}"))
 }
@@ -810,7 +830,8 @@ async fn json_shared_test_cases__test_rewrite() {
             BmcJsonDataType::payload,
             doc(serde_json::json!({ "\"a'": "b" })),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await;
     check("L73", &saved.map(|_| true));
 }
@@ -844,7 +865,8 @@ async fn nil_payload_record(m: &Mig) -> Option<serde_json::Value> {
         BmcJsonDataType::query()
             .filter(BmcJsonDataType::payload.is_null())
             .order(BmcJsonDataType::id.asc())
-            .first(m.db())
+            .first()
+            .on(m.db())
             .await
             .unwrap_or_else(|e| panic!("first: {e}"))
             .map(|r| r.ser())
@@ -852,7 +874,8 @@ async fn nil_payload_record(m: &Mig) -> Option<serde_json::Value> {
         BmcJsonDataTypePg::query()
             .filter(BmcJsonDataTypePg::payload.is_null())
             .order(BmcJsonDataTypePg::id.asc())
-            .first(m.db())
+            .first()
+            .on(m.db())
             .await
             .unwrap_or_else(|e| panic!("first: {e}"))
             .map(|r| r.ser())
@@ -873,7 +896,8 @@ async fn json_shared_test_cases__test_select_nil_json_after_update() {
     check("L103", &nil_payload_record(&m).await);
     json.change()
         .set(BmcJsonDataType::payload, None)
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     check("L107", &nil_payload_record(&m).await);
@@ -897,7 +921,8 @@ async fn json_shared_test_cases__test_rewrite_array_json_value() {
             BmcJsonDataType::payload,
             doc(serde_json::json!(["v1", { "k2": "v2" }, "v3"])),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await;
     check("L120", &saved.map(|_| true));
 }
@@ -918,7 +943,8 @@ async fn json_shared_test_cases__test_with_store_accessors() {
         &resolution(draft.attribute(BmcJsonDataType::settings).as_ref()),
     );
     draft
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let x = first(&m).await;
@@ -928,7 +954,8 @@ async fn json_shared_test_cases__test_with_store_accessors() {
             BmcJsonDataType::settings,
             doc(serde_json::json!({ "resolution": "640\u{d7}1136" })),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let x = first(&m).await;
@@ -948,7 +975,8 @@ async fn json_shared_test_cases__test_changes_in_place() {
     check("L160", &change.has_changes_to_save());
     check("L161", &changed_names!(change).contains(&"payload"));
     let saved = change
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     check("L164", &!saved.clone().change().has_changes_to_save());
@@ -961,7 +989,8 @@ async fn json_shared_test_cases__test_changes_in_place() {
     let change = saved.change().set(BmcJsonDataType::payload, doc(edited));
     check("L167", &changed_names!(change).contains(&"payload"));
     let saved = change
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
@@ -989,7 +1018,8 @@ async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
     let saved = json
         .change()
         .set(BmcJsonDataType::payload, doc(list()))
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
@@ -1035,12 +1065,14 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
     };
     BmcTypedJsonData::new()
         .set(BmcTypedJsonData::settings, settings("one", "two"))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let record = BmcTypedJsonData::query()
         .order(BmcTypedJsonData::id.asc())
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
         .unwrap_or_else(|| panic!("no row"));
@@ -1054,10 +1086,12 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
     let saved = record
         .change()
         .set(BmcTypedJsonData::settings, settings("three", "four"))
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let again = BmcTypedJsonData::find(saved.id, m.db())
+    let again = BmcTypedJsonData::find(saved.id)
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check(
@@ -1087,7 +1121,8 @@ async fn json_shared_test_cases__test_schema_dumping() {
 /// The text a JSON column stores, before any cast: `with_defaults_before_type_cast`.
 async fn raw_text(m: &Mig, sql: &str) -> String {
     loco_orm::raw::query::<(String,)>(sql)
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("raw: {e}"))
         .0
@@ -1172,11 +1207,11 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
         return;
     }
     let m = table().await;
-    let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
+    let model = BmcLenientJsonData::new().create().on(m.db()).await.unwrap();
     m.execute("UPDATE json_data_type SET payload = '---'")
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let model = BmcLenientJsonData::find(model.id, m.db()).await.unwrap();
+    let model = BmcLenientJsonData::find(model.id).on(m.db()).await.unwrap();
     let payload = model.payload.clone().unwrap();
     // `payload_before_type_cast`.
     check("L35", &payload.raw);
@@ -1190,7 +1225,8 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
             BmcLenientJsonData::payload,
             LenientJson::new(serde_json::json!("no longer invalid")),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap();
     check("L41", &model.payload.unwrap().value.unwrap());
@@ -1199,11 +1235,11 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
 #[tokio::test]
 async fn json_attribute__test_invalid_json_can_be_updated() {
     let m = text_table().await;
-    let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
+    let model = BmcLenientJsonData::new().create().on(m.db()).await.unwrap();
     m.execute("UPDATE json_data_type SET payload = '---'")
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let model = BmcLenientJsonData::find(model.id, m.db()).await.unwrap();
+    let model = BmcLenientJsonData::find(model.id).on(m.db()).await.unwrap();
     let payload = model.payload.clone().unwrap();
     // `assert_equal "---", model.payload_before_type_cast`
     check("L33", &payload.raw);
@@ -1216,7 +1252,8 @@ async fn json_attribute__test_invalid_json_can_be_updated() {
             BmcLenientJsonData::payload,
             LenientJson::new(serde_json::json!("no longer invalid")),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap();
     check("L39", &model.payload.unwrap().value.unwrap());
@@ -1234,7 +1271,8 @@ async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     let rows = loco_orm::raw::query::<(Json<serde_json::Value>, String)>(
         "SELECT payload->'a', payload->>'b' FROM json_data_type",
     )
-    .all(m.db())
+    .all()
+    .on(m.db())
     .await
     .unwrap_or_else(|e| panic!("raw: {e}"));
     let rows: Vec<_> = rows.into_iter().map(|(a, b)| (a.0, b)).collect();
@@ -1259,11 +1297,13 @@ async fn adapters__postgresql__json__test_deserialize_with_array() {
     check("L35", &read(&before));
     let draft = BmcJsonArrayData::new().set(BmcJsonArrayData::objects, before);
     let saved = draft
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("save: {e}"));
     check("L37", &read(&saved.objects));
-    let reloaded = BmcJsonArrayData::find(saved.id, m.db())
+    let reloaded = BmcJsonArrayData::find(saved.id)
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L39", &read(&reloaded.objects));
@@ -1414,10 +1454,11 @@ async fn coders__yaml_column__test_load_doesnt_swallow_yaml_exceptions() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     loco_orm::raw::execute("UPDATE topics SET content = '--- {' WHERE id = 1")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    check("L63", &YamlTopic::find(1, &tx).await.map(|_| true));
+    check("L63", &YamlTopic::find(1).on(&tx).await.map(|_| true));
 }
 
 /// `to_json(include: :posts, methods: :favorite_quote)`: the computed key belongs to the author's level and is not
@@ -1428,7 +1469,8 @@ async fn json_serialization__test_should_not_call_methods_on_associations_that_d
     let tx = cx.tx().await;
     let david = SrAuthor::query()
         .includes(SrAuthor::posts)
-        .find(Id::new(1), &tx)
+        .find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let json = Serializable::<_, SrAuthor>::of(&david)
@@ -1476,7 +1518,8 @@ async fn json_shared_test_cases__test_cast_value_on_write() {
     );
     check("L51", &value(draft.attribute(BmcJsonDataType::payload)));
     let x = draft
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L53", &value(reload(&m, &x).await.payload));
@@ -1494,7 +1537,8 @@ async fn json_shared_test_cases__test_duplication_with_store_accessors() {
             BmcJsonDataType::settings,
             doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L140", &resolution(x.settings.as_ref()));
@@ -1515,7 +1559,8 @@ async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
             BmcJsonDataType::settings,
             doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let settings = x.settings.clone().map_or(serde_json::Value::Null, |j| j.0);
@@ -1550,11 +1595,12 @@ async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     loco_orm::raw::execute("UPDATE topics SET content = '--- foo' WHERE id = 1")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     // L35 is the message, which names Ruby classes ("was supposed to be a Array, but was a String").
-    check("L32", &TagsTopic::find(1, &tx).await.map(|_| true));
+    check("L32", &TagsTopic::find(1).on(&tx).await.map(|_| true));
 }
 
 /// `serialize :payload, coder: JSON` over a `json` column: refused (`ColumnNotSerializableError`).

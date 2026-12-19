@@ -60,13 +60,15 @@ pub struct TypedAddress {
 /// `PostgresqlCompositeBehavior#setup`.
 async fn setup(cx: &Cx) {
     raw::execute("CREATE TYPE full_address AS (city VARCHAR(90), street VARCHAR(90))")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE postgresql_composites (id bigserial PRIMARY KEY, address full_address)",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
 }
@@ -117,10 +119,16 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
     let (_, warning) = warned(&cx).await;
     check_match("L78", &warning, WARNING);
     raw::execute("INSERT INTO postgresql_composites VALUES (1, ROW('Paris', 'Champs-Élysées'))")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let composite = PlainAddress::query().first(cx.db()).await.unwrap().unwrap();
+    let composite = PlainAddress::query()
+        .first()
+        .on(cx.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L65", &composite.address.as_ref().map(|a| a.0.clone()));
     let composite = composite
         .change()
@@ -128,10 +136,11 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
             PlainAddress::address,
             Composite(String::from("(Paris,Rue Basse)")),
         )
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let composite = composite.reload(cx.db()).await.unwrap();
+    let composite = composite.reload().on(cx.db()).await.unwrap();
     check("L70", &composite.address.as_ref().map(|a| a.0.clone()));
 }
 
@@ -158,10 +167,16 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     raw::execute("INSERT INTO postgresql_composites VALUES (1, ROW('Paris', 'Champs-Élysées'))")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let composite = TypedAddress::query().first(cx.db()).await.unwrap().unwrap();
+    let composite = TypedAddress::query()
+        .first()
+        .on(cx.db())
+        .await
+        .unwrap()
+        .unwrap();
     let address = composite.address.as_ref().map(|a| a.0.clone()).unwrap();
     check("L125", &address.city);
     check("L126", &address.street);
@@ -174,10 +189,11 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
                 street: "Rue Basse".into(),
             }),
         )
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let composite = composite.reload(cx.db()).await.unwrap();
+    let composite = composite.reload().on(cx.db()).await.unwrap();
     let address = composite.address.as_ref().map(|a| a.0.clone()).unwrap();
     check("L131", &address.city);
     check("L132", &address.street);

@@ -205,61 +205,67 @@ fn p(dialect: Dialect, n: usize) -> String {
 
 /// `aircraft.wheels << Wheel.create!` and `wheel.destroy`, and a wheel moved to a car.
 async fn guide_morph_counter_page(db: &Db) -> Result<()> {
-    let aircraft = Aircraft::new().create(db).await?;
-    let car = Car::new().create(db).await?;
+    let aircraft = Aircraft::new().create().on(db).await?;
+    let car = Car::new().create().on(db).await?;
     let wheel = Wheel::new()
         .set(Wheel::wheelable, WheelWheelable::from(aircraft.id))
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // Created: the aircraft's count is up by one; the car's is untouched (NULL).
-    assert_eq!(Aircraft::find(aircraft.id, db).await?.wheels_count, 1);
-    assert_eq!(Car::find(car.id, db).await?.wheels_count, None);
+    assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 1);
+    assert_eq!(Car::find(car.id).on(db).await?.wheels_count, None);
     // Moved to a car: the old target goes down, the new one up (a NULL column starts at 0).
     let wheel = wheel
         .change()
         .set(Wheel::wheelable, WheelWheelable::from(car.id))
-        .update(db)
+        .update()
+        .on(db)
         .await?;
-    assert_eq!(Aircraft::find(aircraft.id, db).await?.wheels_count, 0);
-    assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(1));
+    assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 0);
+    assert_eq!(Car::find(car.id).on(db).await?.wheels_count, Some(1));
     // A write that leaves the target alone moves nothing.
-    let wheel = wheel.change().update(db).await?;
-    assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(1));
+    let wheel = wheel.change().update().on(db).await?;
+    assert_eq!(Car::find(car.id).on(db).await?.wheels_count, Some(1));
     // Deleted: down by one.
-    wheel.destroy(db).await?;
-    assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(0));
+    wheel.destroy().on(db).await?;
+    assert_eq!(Car::find(car.id).on(db).await?.wheels_count, Some(0));
     // `reset_counters`: counts the rows through the `has_many`.
     Wheel::new()
         .set(Wheel::wheelable, WheelWheelable::from(aircraft.id))
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Aircraft::counters([aircraft.id])
         .add(Aircraft::wheels_count, 5)
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     Aircraft::counters([aircraft.id])
         .reset(Aircraft::wheels)
-        .update(db)
+        .update()
+        .on(db)
         .await?;
-    assert_eq!(Aircraft::find(aircraft.id, db).await?.wheels_count, 1);
+    assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 1);
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let dialect = db.dialect();
     let n = |i| p(dialect, i);
-    let aircraft = Aircraft::new().create(db).await?;
-    let car = Car::new().create(db).await?;
+    let aircraft = Aircraft::new().create().on(db).await?;
+    let car = Car::new().create().on(db).await?;
 
     // A create bumps the target it names: one INSERT, then one UPDATE on that table only, in one
     // transaction.
     let got = sent(db, || async {
         Wheel::new()
             .set(Wheel::wheelable, WheelWheelable::from(car.id))
-            .create(db)
+            .create()
+            .on(db)
             .await
             .map(|_| ())
     })
@@ -278,9 +284,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ),
         "{got:?}"
     );
-    assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(1));
+    assert_eq!(Car::find(car.id).on(db).await?.wheels_count, Some(1));
     // The other target class is not named at all.
-    assert_eq!(Aircraft::find(aircraft.id, db).await?.wheels_count, 0);
+    assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 0);
     // An aggregate-only select is one row even over an empty `IN`: it is sent and is `0`.
     // (`Query::sum` is `Option`: Rails' `sum` of nothing, `0`, is `unwrap_or(0)`; it sends nothing
     // over an empty set.)
@@ -289,7 +295,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         assert_eq!(
             Wheel::filter(Wheel::id.in_list(none))
                 .select(count())
-                .one(db)
+                .one()
+                .on(db)
                 .await?,
             0
         );
@@ -303,16 +310,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // `count`, `sum` (Rails `calculate`) and a column select send nothing.
     let got = sent(db, || async {
-        assert_eq!(Wheel::filter(Wheel::id.in_list(none)).count(db).await?, 0);
+        assert_eq!(
+            Wheel::filter(Wheel::id.in_list(none))
+                .count()
+                .on(db)
+                .await?,
+            0
+        );
         assert_eq!(
             Car::filter(Car::id.in_list([] as [Id<Car>; 0]))
-                .sum(Car::wheels_count, db)
+                .sum(Car::wheels_count)
+                .on(db)
                 .await?,
             Some(0)
         );
         assert!(Wheel::filter(Wheel::id.in_list(none))
             .select(Wheel::id)
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .is_none());
         Ok(())
@@ -341,7 +356,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE cd_aircraft",
         "DROP TABLE cd_cars",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

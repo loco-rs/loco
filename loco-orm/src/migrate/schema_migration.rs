@@ -7,7 +7,7 @@
 //! columns loco-orm adds (`name`, `dirty`, `completed_operations`); this one is the plain Rails
 //! shape, for tools that read or write versions as text.
 
-use crate::error::{Dialect, Result};
+use crate::error::Result;
 use crate::exec::{Executor, Primary};
 use crate::raw;
 use crate::render::ddl::quote;
@@ -54,43 +54,26 @@ impl SchemaMigration {
         &self.table
     }
 
-    fn ph(dialect: Dialect) -> &'static str {
-        if dialect == Dialect::Postgres {
-            "$1"
-        } else {
-            "?"
-        }
-    }
-
     /// `CREATE TABLE IF NOT EXISTS (version varchar NOT NULL PRIMARY KEY)`.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn create_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!(
             "CREATE TABLE IF NOT EXISTS {} (version varchar NOT NULL PRIMARY KEY)",
             quote(&self.table)
         ))
-        .run(db)
+        .__in_run(db)
         .await
         .map(|_| ())
     }
 
     /// `DROP TABLE IF EXISTS`.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn drop_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!("DROP TABLE IF EXISTS {}", quote(&self.table)))
-            .run(db)
+            .__in_run(db)
             .await
             .map(|_| ())
     }
 
     /// Whether the table is there.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
         use crate::migrate::reflect::Reflect;
         db.schema().table_exists(&self.table).await
@@ -98,63 +81,51 @@ impl SchemaMigration {
 
     /// Record `version` (Rails `create_version`) and return it. Recording a version twice is
     /// an error, as the primary key says.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn create_version<E: Primary>(&self, db: &E, version: &str) -> Result<String> {
         raw::execute(&format!(
             "INSERT INTO {} (version) VALUES ({})",
             quote(&self.table),
-            Self::ph(db.dialect())
+            super::runner::placeholder(db.dialect(), 1)
         ))
         .bind(version.to_owned())
-        .run(db)
+        .__in_run(db)
         .await?;
         Ok(version.to_owned())
     }
 
     /// Forget `version` (Rails `delete_version`): whether a row went.
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn delete_version<E: Primary>(&self, db: &E, version: &str) -> Result<bool> {
         let removed = raw::execute(&format!(
             "DELETE FROM {} WHERE version = {}",
             quote(&self.table),
-            Self::ph(db.dialect())
+            super::runner::placeholder(db.dialect(), 1)
         ))
         .bind(version.to_owned())
-        .run(db)
+        .__in_run(db)
         .await?;
         Ok(removed > 0)
     }
 
     /// Whether `version` is recorded (Rails `exists?(version:)`).
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn version_exists<E: Executor>(&self, db: &E, version: &str) -> Result<bool> {
         let row: Option<(String,)> = raw::query(&format!(
             "SELECT version FROM {} WHERE version = {}",
             quote(&self.table),
-            Self::ph(db.dialect())
+            super::runner::placeholder(db.dialect(), 1)
         ))
         .bind(version.to_owned())
-        .first(db)
+        .__in_first(db)
         .await?;
         Ok(row.is_some())
     }
 
     /// Every recorded version, as text, in version order (Rails `versions`).
-    ///
-    /// # Errors
-    /// The database error.
     pub async fn versions<E: Executor>(&self, db: &E) -> Result<Vec<String>> {
         let rows: Vec<(String,)> = raw::query(&format!(
             "SELECT version FROM {} ORDER BY version",
             quote(&self.table)
         ))
-        .all(db)
+        .__in_all(db)
         .await?;
         Ok(rows.into_iter().map(|r| r.0).collect())
     }

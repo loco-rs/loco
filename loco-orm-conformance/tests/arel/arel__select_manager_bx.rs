@@ -25,7 +25,7 @@ async fn arel__select_manager__test_backwards_compatibility_as_can_make_a_subsel
     let cx = Cx::arel().await;
     // `SELECT name FROM (SELECT * FROM zomg) foo`
     let q = Query::<Foo>::derived(Zomg::query().select(Zomg::name)).select(Foo::name);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L71", &sql);
 }
@@ -70,7 +70,7 @@ async fn arel__select_manager__test_backwards_compatibility_from_should_support_
     .select(Omg::lol);
     // The `omg` table has no `lol` column in the database either (Arel's test only compiles): the
     // statement is compiled and captured, its execution error is not what Arel's test is about.
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L98", &sql);
 }
 
@@ -100,7 +100,7 @@ async fn arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation
     let q = User::query()
         .join_derived::<Counts, _, _, _>(counts, Counts::user_id.eq(10_i64))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L663", &sql);
 }

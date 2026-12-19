@@ -21,7 +21,8 @@ pub struct Item {
 async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
     for db in common::dbs("xa_async").await {
         raw::execute("DROP TABLE IF EXISTS xa_async_posts")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -32,21 +33,25 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         raw::execute(&format!(
             "CREATE TABLE xa_async_posts ({id}, views bigint NOT NULL, name varchar(10) NOT NULL)"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         for (v, n) in [(10, "a"), (20, "b"), (30, "c")] {
             Item::new()
                 .set(Item::views, v)
                 .set(Item::name, n)
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }
 
         assert_eq!(
             Item::query()
-                .count_async(&db)
+                .count_async()
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -55,16 +60,20 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .sum_async(Item::views, &db)
+                .sum_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
                 .unwrap(),
-            Item::query().sum(Item::views, &db).await.unwrap()
+            Item::query().sum(Item::views).on(&db).await.unwrap()
         );
         assert_eq!(
             Item::query()
-                .minimum_async(Item::views, &db)
+                .minimum_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -73,7 +82,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .maximum_async(Item::views, &db)
+                .maximum_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -82,7 +93,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .average_async(Item::views, &db)
+                .average_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -91,7 +104,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .ids_async(&db)
+                .ids_async()
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -101,17 +116,23 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
 
         // One handle read twice is one statement.
-        let mut h = Item::query().order(Item::id).load_async(&db);
+        let mut h = Item::query()
+            .order(Item::id)
+            .load_async()
+            .on(&db)
+            .await
+            .unwrap();
         let a = h.get().await.unwrap().len();
         let b = h.get().await.unwrap().len();
         assert_eq!((a, b), (3, 3));
 
         // The failure shows when the handle is read, not when it is started.
         raw::execute("DROP TABLE xa_async_posts")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
-        let broken = Item::query().count_async(&db).unwrap();
+        let broken = Item::query().count_async().on(&db).await.unwrap();
         assert!(broken.wait().await.is_err());
     }
 }
@@ -131,7 +152,8 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
     dbs.extend(common::pg("xa_async_tx").await);
     for db in dbs {
         raw::execute("DROP TABLE IF EXISTS xa_async_posts")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -142,42 +164,59 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
         raw::execute(&format!(
             "CREATE TABLE xa_async_posts ({id}, views bigint NOT NULL, name varchar(10) NOT NULL)"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         Item::new()
             .set(Item::views, 10)
             .set(Item::name, "a")
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
 
         db.transaction(async |tx| {
             let is = |e: Error| matches!(e, Error::AsynchronousQueryInsideTransaction);
-            assert!(is(Item::query().count_async(tx).err().unwrap()));
-            assert!(is(Item::query().exists_async(tx).err().unwrap()));
-            assert!(is(Item::query().sum_async(Item::views, tx).err().unwrap()));
+            assert!(is(Item::query().count_async().on(tx).await.err().unwrap()));
+            assert!(is(Item::query().exists_async().on(tx).await.err().unwrap()));
             assert!(is(Item::query()
-                .minimum_async(Item::views, tx)
+                .sum_async(Item::views)
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query()
-                .maximum_async(Item::views, tx)
+                .minimum_async(Item::views)
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query()
-                .average_async(Item::views, tx)
+                .maximum_async(Item::views)
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
-            assert!(is(Item::query().ids_async(tx).err().unwrap()));
+            assert!(is(Item::query()
+                .average_async(Item::views)
+                .on(tx)
+                .await
+                .err()
+                .unwrap()));
+            assert!(is(Item::query().ids_async().on(tx).await.err().unwrap()));
             assert!(is(Item::query()
                 .select(Item::name)
-                .load_async(tx)
+                .load_async()
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query()
                 .select(Item::name)
-                .first_async(tx)
+                .first_async()
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert_eq!(
@@ -185,7 +224,7 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
                 "Asynchronous queries are not allowed inside transactions"
             );
             // `load_async` runs in the foreground.
-            let mut rows = Item::query().load_async(tx);
+            let mut rows = Item::query().load_async().on(tx).await.unwrap();
             assert_eq!(rows.get().await?.len(), 1);
             Ok::<_, Error>(())
         })
@@ -195,7 +234,9 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
         // Outside a transaction it still starts.
         assert_eq!(
             Item::query()
-                .count_async(&db)
+                .count_async()
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -217,10 +258,16 @@ pub struct Loose {
 async fn reverse_order_with_nothing_to_reverse_is_irreversible() {
     let db = common::sqlite().await;
     raw::execute("CREATE TABLE xa_async_loose (name varchar(10) NOT NULL)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let err = Loose::query().reverse_order().all(&db).await.unwrap_err();
+    let err = Loose::query()
+        .reverse_order()
+        .all()
+        .on(&db)
+        .await
+        .unwrap_err();
     assert!(matches!(err, Error::IrreversibleOrder { model: "Loose" }));
     assert!(err
         .to_string()
@@ -229,7 +276,8 @@ async fn reverse_order_with_nothing_to_reverse_is_irreversible() {
     assert!(Loose::query()
         .order(Loose::name)
         .reverse_order()
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap()
         .is_empty());

@@ -8,7 +8,8 @@ error[E0599]: no associated function or constant named `find_by_title_and_author
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
    |
 help: there is an associated function `find_by_token_for` with a similar name
+  --> $WORKSPACE/loco-orm/src/model/signed.rs
    |
-14 -     Topic::find_by_title_and_author_name(Topic::title.eq("The First Topic"), db).await
-14 +     Topic::find_by_token_for(Topic::title.eq("The First Topic"), db).await
-   |
+   | #[loco_orm_macros::terminals]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `loco_orm_macros::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)

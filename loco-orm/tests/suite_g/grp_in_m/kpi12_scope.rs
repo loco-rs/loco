@@ -40,7 +40,7 @@ async fn each_db() -> scratch::Held<Vec<(&'static str, Db)>> {
     let db = Db::connect(&format!("sqlite://{}?mode=rwc", path.display()))
         .await
         .unwrap();
-    raw::execute(sqlite).run(&db).await.unwrap();
+    raw::execute(sqlite).run().on(&db).await.unwrap();
     out.push(("sqlite", db));
     if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
@@ -48,7 +48,7 @@ async fn each_db() -> scratch::Held<Vec<(&'static str, Db)>> {
             "DROP SCHEMA IF EXISTS kq_scope CASCADE",
             "CREATE SCHEMA kq_scope",
         ] {
-            raw::execute(sql).run(&admin).await.unwrap();
+            raw::execute(sql).run().on(&admin).await.unwrap();
         }
         let db = Db::connect_with(
             ConnectOptions::new(&url)
@@ -56,7 +56,7 @@ async fn each_db() -> scratch::Held<Vec<(&'static str, Db)>> {
         )
         .await
         .unwrap();
-        raw::execute(pg).run(&db).await.unwrap();
+        raw::execute(pg).run().on(&db).await.unwrap();
         out.push(("postgres", db));
     }
     scratch::Held::new(out, [path])
@@ -69,17 +69,19 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
             Post::new()
                 .set(Post::title, title)
                 .set(Post::views, views)
-                .create(ex)
+                .create()
+                .on(ex)
                 .await?
                 .id,
         );
     }
     // soft-delete the most viewed post: scopes never see it
-    Post::find(ids[4], ex).await?.destroy(ex).await?;
+    Post::find(ids[4]).on(ex).await?.destroy().on(ex).await?;
 
     let popular: Vec<String> = Post::filter(Post::popular())
         .order(Post::views)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?
         .into_iter()
         .map(|p| p.title)
@@ -89,20 +91,22 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
     let top: Vec<String> = Post::query()
         .filter(Post::popular())
         .scope(Post::top)
-        .all(ex)
+        .all()
+        .on(ex)
         .await?
         .into_iter()
         .map(|p| p.title)
         .collect();
     assert_eq!(top, ["b", "c"], "{d}: condition and query scope compose");
 
-    let n = Post::query().scope(Post::top).count(ex).await?;
+    let n = Post::query().scope(Post::top).count().on(ex).await?;
     assert!(n <= 2, "{d}: {n}");
     // the same scopes over the deleted rows
     let gone = Post::query()
         .only_deleted()
         .filter(Post::popular())
-        .all(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(gone.len(), 1, "{d}");
     assert_eq!(gone[0].title, "e", "{d}");
@@ -116,7 +120,11 @@ async fn s_scope() {
             .await
             .unwrap_or_else(|e| panic!("{d}: pool: {e:?}"));
         // clean for the transaction run
-        raw::execute("DELETE FROM kq_posts").run(&db).await.unwrap();
+        raw::execute("DELETE FROM kq_posts")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
         db.transaction(async |t| exercise(d, t).await)
             .await
             .unwrap_or_else(|e| panic!("{d}: tx: {e:?}"));

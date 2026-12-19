@@ -1083,9 +1083,6 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
     /// (`160016` for 16.16); on SQLite `major * 10000 + minor * 100 + patch` (`3.45.1` is `34501`).
-    ///
-    /// # Errors
-    /// The database does not answer.
     pub async fn database_version(&self) -> Result<u32> {
         let postgres = self.postgres();
         let sql = if postgres {
@@ -1172,7 +1169,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         "SELECT 1 FROM pg_class WHERE oid = to_regclass($1::text) AND relkind IN ('r', 'p')",
                     )
                     .bind(crate::render::ddl::quote_table(table))
-                    .first(self.exec)
+                    .__in_first(self.exec)
                     .await?
                     .is_some());
                 }
@@ -1315,7 +1312,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         )
         .bind(crate::render::ddl::quote_table(table))
         .bind(column.to_owned())
-        .first(self.exec)
+        .__in_first(self.exec)
         .await?;
         Ok(row.and_then(|(name,)| name))
     }
@@ -1332,9 +1329,6 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
     /// composite key (it has no single sequence).
-    ///
-    /// # Errors
-    /// The database does not answer.
     pub async fn sequence_name<M: crate::model::Model>(&self) -> Result<Option<String>> {
         if !self.postgres() {
             return Ok(None);
@@ -1359,7 +1353,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             });
         }
         crate::raw::query::<(String,)>("SELECT current_schema()::text")
-            .first(self.exec)
+            .__in_first(self.exec)
             .await?
             .map(|(name,)| name)
             .ok_or_else(|| Error::Configuration("current_schema returned nothing".to_owned()))
@@ -1373,7 +1367,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(
             crate::raw::query::<(i32,)>("SELECT 1 FROM pg_namespace WHERE nspname = $1")
                 .bind(name.to_owned())
-                .first(self.exec)
+                .__in_first(self.exec)
                 .await?
                 .is_some(),
         )
@@ -1391,9 +1385,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `collation` (PostgreSQL): the database's `datcollate`.
-    ///
-    /// # Errors
-    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn collation(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datcollate::text FROM pg_database WHERE datname = current_database()",
@@ -1403,9 +1394,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `ctype` (PostgreSQL): the database's `datctype`.
-    ///
-    /// # Errors
-    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn ctype(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datctype::text FROM pg_database WHERE datname = current_database()",
@@ -1415,9 +1403,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`.
-    ///
-    /// # Errors
-    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn client_min_messages(&self) -> Result<String> {
         self.pg_database_setting("SHOW client_min_messages", "client_min_messages")
             .await
@@ -1431,7 +1416,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             });
         }
         Ok(crate::raw::query::<(String,)>(sql)
-            .first(self.exec)
+            .__in_first(self.exec)
             .await?
             .map(|r| r.0)
             .unwrap_or_default())
@@ -1492,7 +1477,7 @@ impl<E: Executor> SchemaReader<'_, E> {
              WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
         Ok(crate::raw::query::<(String, String, String)>(sql)
             .bind(crate::render::ddl::quote_table(table))
-            .first(self.exec)
+            .__in_first(self.exec)
             .await?
             .map(|(column, schema, name)| PkSequence {
                 column,
@@ -1508,7 +1493,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             crate::raw::query::<(Option<i64>,)>("SELECT setval($1::regclass, $2)")
                 .bind(seq.qualified())
                 .bind(value)
-                .first(self.exec)
+                .__in_first(self.exec)
                 .await?;
         }
         Ok(())
@@ -1527,7 +1512,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             );
             crate::raw::query::<(Option<i64>,)>(&sql)
                 .bind(seq.qualified())
-                .first(self.exec)
+                .__in_first(self.exec)
                 .await?;
         }
         Ok(())
@@ -2949,9 +2934,6 @@ impl PgType {
 impl<E: Executor> SchemaReader<'_, E> {
     /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
     /// read from the catalog. `None` when the oid names no type.
-    ///
-    /// # Errors
-    /// The catalog read failed, or the dialect is not PostgreSQL.
     pub fn pg_type<'a>(
         &'a self,
         oid: u32,
@@ -2970,7 +2952,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                  FROM pg_type t WHERE t.oid = $1::int8::oid",
             )
             .bind(i64::from(oid))
-            .first(self.exec)
+            .__in_first(self.exec)
             .await?;
             let Some((name, delim, elem, typtype, range_sub)) = row else {
                 return Ok(None);

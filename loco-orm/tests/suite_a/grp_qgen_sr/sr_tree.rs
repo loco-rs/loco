@@ -26,7 +26,7 @@ const POSTGRES_DDL: [&str; 2] = [
 /// ALL > HW > (BOLT > M6, NUT), ALL > SW; OTHER stands alone.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (code, parent) in [
         ("ALL", None),
@@ -41,7 +41,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO srt_groups (code, parent, label) VALUES ('{code}', {}, 'L-{code}')",
             parent.map_or("NULL".to_owned(), |p| format!("'{p}'"))
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     }
     Ok(())
@@ -52,31 +53,36 @@ async fn guide_tree(db: &Db) -> Result<()> {
     let below: Vec<String> = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "HW")
         .order(Grp::code)
         .select(Grp::code)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(below, ["BOLT", "HW", "M6", "NUT"]);
     let up: Vec<String> = Query::<Grp>::ancestors_of(Grp::code, Grp::parent, "M6")
         .order(Grp::code)
         .select(Grp::code)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(up, ["ALL", "BOLT", "HW", "M6"]);
     // Composes: a filter on the rows, and a count.
     let nuts = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "ALL")
         .filter(Grp::label.like("L-N%"))
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(nuts, 1);
     // A leaf walks down to itself; a missing root walks to nothing.
     assert_eq!(
         Query::<Grp>::descendants_of(Grp::code, Grp::parent, "M6")
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
     assert_eq!(
         Query::<Grp>::descendants_of(Grp::code, Grp::parent, "NOPE")
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
@@ -86,10 +92,12 @@ async fn guide_tree(db: &Db) -> Result<()> {
 /// A cycle ends (the walk is a `UNION`).
 async fn cycle_ends(db: &Db) -> Result<()> {
     raw::execute("UPDATE srt_groups SET parent = 'M6' WHERE code = 'ALL'")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let all = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "ALL")
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(all, 6);
     Ok(())
@@ -115,6 +123,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE srt_groups").run(&db).await?;
+    raw::execute("DROP TABLE srt_groups").run().on(&db).await?;
     Ok(())
 }

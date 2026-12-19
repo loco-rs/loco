@@ -12,7 +12,7 @@ const ZAPHOD: i64 = 2;
 const BARNEY: i64 = 3;
 
 async fn customer(tx: &Transaction<'_>, id: i64) -> Customer {
-    Customer::find(Id::new(id), tx).await.expect("customer")
+    Customer::find(Id::new(id)).on(tx).await.expect("customer")
 }
 
 /// `Money#exchange_to`: `EXCHANGE_RATES = { "USD_TO_DKK" => 6 }` (`customer.rb`).
@@ -194,10 +194,11 @@ async fn aggregations__test_reloaded_instance_refreshes_aggregations() {
         .all_rows()
         .change()
         .set(Customer::gps_location, Some("24x113".to_owned()))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .expect("update_all");
-    let david = david.reload(&tx).await.expect("reload");
+    let david = david.reload().on(&tx).await.expect("reload");
     check("L58", &david.gps_location);
     check("L60", &GpsLocation::compose(&david));
 }
@@ -218,10 +219,11 @@ async fn aggregations__test_allow_nil_address_loaded_when_only_some_attributes_a
         .clone()
         .change()
         .set(Customer::address_street, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .expect("update");
-    let zaphod = zaphod.reload(&tx).await.expect("reload");
+    let zaphod = zaphod.reload().on(&tx).await.expect("reload");
     let address = NilAddress::compose(&zaphod);
     check("L104", &address);
     check("L105", &address.and_then(|a| a.street));
@@ -397,7 +399,8 @@ async fn aggregations__test_change_single_value_object() {
     david
         .change()
         .compose(&Money { amount: 100 })
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .expect("save");
     let balance = Money::compose(&customer(&tx, DAVID).await).expect("balance");
@@ -418,7 +421,7 @@ async fn aggregations__test_inferred_mapping() {
     let assigned = change.composed::<GpsLocation>().expect("assigned");
     check("L41", &latitude(&assigned));
     check("L42", &longitude(&assigned));
-    change.update(&tx).await.expect("save");
+    change.update().on(&tx).await.expect("save");
     let gps = GpsLocation::compose(&customer(&tx, DAVID).await).expect("gps");
     check("L48", &latitude(&gps));
     check("L49", &longitude(&gps));
@@ -432,7 +435,8 @@ async fn aggregations__test_allow_nil_gps_set_to_nil() {
         .await
         .change()
         .compose_none::<GpsLocation>()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .expect("save");
     check("L79", &GpsLocation::compose(&customer(&tx, DAVID).await));
@@ -459,7 +463,8 @@ async fn aggregations__test_allow_nil_address_set_to_nil() {
         .await
         .change()
         .compose_none::<Address>()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .expect("save");
     check("L93", &Address::compose(&customer(&tx, ZAPHOD).await));
@@ -485,7 +490,8 @@ async fn aggregations__test_nil_return_from_converter_is_respected_when_allow_ni
         .await
         .change()
         .compose_from_nil::<NonBlankGps, _>("")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .expect("save");
     check(
@@ -546,7 +552,8 @@ async fn aggregations__test_value_object_with_hash_mapping_assignment_changes_mo
     barney
         .change()
         .compose(&address)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .expect("save");
     check("L167", &customer(&tx, BARNEY).await.address_street);

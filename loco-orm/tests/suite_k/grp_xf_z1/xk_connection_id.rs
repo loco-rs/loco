@@ -33,15 +33,15 @@ async fn ids(db: &Db) {
             Some(TagValue::Bool(true))
         })),
     );
-    raw::execute("SELECT 1").run(&again).await.unwrap();
+    raw::execute("SELECT 1").run().on(&again).await.unwrap();
     let named = db.with_query_context(QueryContext::new().with_connection(first));
     let held = named.acquire().await.unwrap();
-    raw::execute("SELECT 1").run(&held).await.unwrap();
+    raw::execute("SELECT 1").run().on(&held).await.unwrap();
     let seen = log.lock().unwrap().clone();
     assert_eq!(seen[0], Some(again.id()));
     assert_eq!(seen[1], Some(first));
     // a pooled handle has no one connection
-    raw::execute("SELECT 1").run(db).await.unwrap();
+    raw::execute("SELECT 1").run().on(db).await.unwrap();
     assert_eq!(log.lock().unwrap().last().copied().flatten(), None);
 }
 

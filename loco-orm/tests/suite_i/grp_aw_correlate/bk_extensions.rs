@@ -37,16 +37,20 @@ async fn postgres_extension_migrations() -> Result<()> {
     let db = Db::connect(&url).await?;
     let reset = async || -> Result<()> {
         raw::execute("DROP TABLE IF EXISTS bk_citexts")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         raw::execute("DROP EXTENSION IF EXISTS citext CASCADE")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         raw::execute("DROP SCHEMA IF EXISTS bk_other_schema CASCADE")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         raw::execute("DELETE FROM schema_migrations")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .ok();
         Ok(())
@@ -54,7 +58,8 @@ async fn postgres_extension_migrations() -> Result<()> {
     reset().await?;
     // test_enable_extension_migration_with_schema
     raw::execute("CREATE SCHEMA bk_other_schema")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     up(&db, 1, |s| s.enable_extension("bk_other_schema.citext")).await?;
     assert!(db.schema().extension_enabled("citext").await?);
@@ -62,7 +67,8 @@ async fn postgres_extension_migrations() -> Result<()> {
         "SELECT n.nspname::text FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace \
          WHERE e.extname = 'citext'",
     )
-    .one(&db)
+    .one()
+    .on(&db)
     .await?;
     assert_eq!(ns, "bk_other_schema");
     reset().await?;
@@ -71,7 +77,8 @@ async fn postgres_extension_migrations() -> Result<()> {
     assert!(db.schema().extension_enabled("citext").await?);
     // test_disable_extension_raises_when_dependent_objects_exist
     raw::execute("CREATE TABLE bk_citexts (settings citext)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let err = up(&db, 3, |s| s.disable_extension("citext"))
         .await
@@ -84,7 +91,8 @@ async fn postgres_extension_migrations() -> Result<()> {
     );
     // test_disable_extension_drops_extension_when_cascading
     raw::execute("DELETE FROM schema_migrations WHERE version = 3")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     up(&db, 4, |s| s.disable_extension_cascade("citext")).await?;

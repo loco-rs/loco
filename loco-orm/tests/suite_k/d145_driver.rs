@@ -50,7 +50,8 @@ fn cleanup(path: &std::path::Path) {
 
 async fn text(db: &Db, pragma: &str) -> String {
     let (v,): (String,) = raw::query(&format!("PRAGMA {pragma}"))
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     v
@@ -58,7 +59,8 @@ async fn text(db: &Db, pragma: &str) -> String {
 
 async fn number(db: &Db, pragma: &str) -> i64 {
     let (v,): (i64,) = raw::query(&format!("PRAGMA {pragma}"))
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     v
@@ -123,17 +125,20 @@ async fn pool_options_are_accepted() {
         .row_buffer_size(4);
     let db = Db::connect_with(options).await.unwrap();
     raw::execute("CREATE TABLE t (n INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO t VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     // More rows than the row buffer, more distinct statements than the cache.
     for k in 0..20 {
         let rows: Vec<(i64,)> = raw::query(&format!("SELECT n FROM t WHERE n > {k} ORDER BY n"))
-            .all(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows.len(), 9usize.saturating_sub(k));
@@ -163,21 +168,24 @@ macro_rules! items {
 
 async fn items_table(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS d145_items")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE d145_items (id bigserial PRIMARY KEY, name text NOT NULL UNIQUE, \
          note text, qty integer NOT NULL CHECK (qty < 100000))",
     )
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
 }
 
 async fn stored(db: &Db) -> Vec<(String, Option<String>, i32)> {
     raw::query("SELECT name, note, qty FROM d145_items ORDER BY id")
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
 }
@@ -197,7 +205,7 @@ async fn copy_stores_what_insert_stores() {
 
     items_table(&copying).await;
     let n = copying
-        .transaction(async |tx| Item::insert_all(items!(1500)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(1500)).run().on(tx).await)
         .await
         .unwrap();
     assert_eq!(n, 1500);
@@ -205,7 +213,7 @@ async fn copy_stores_what_insert_stores() {
 
     items_table(&copying).await;
     let n = inserting
-        .transaction(async |tx| Item::insert_all(items!(1500)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(1500)).run().on(tx).await)
         .await
         .unwrap();
     assert_eq!(n, 1500);
@@ -220,7 +228,7 @@ async fn copy_stores_what_insert_stores() {
                 .set(Item::note, None::<String>),
         ));
         let err = db
-            .transaction(async |tx| Item::insert_all(dup).run(tx).await)
+            .transaction(async |tx| Item::insert_all(dup).run().on(tx).await)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::UniqueViolation(_)), "{label}: {err:?}");
@@ -232,7 +240,7 @@ async fn copy_stores_what_insert_stores() {
                 .set(Item::note, None::<String>)
         });
         let err = db
-            .transaction(async |tx| Item::insert_all(rows).run(tx).await)
+            .transaction(async |tx| Item::insert_all(rows).run().on(tx).await)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::CheckViolation(_)), "{label}: {err:?}");
@@ -245,7 +253,8 @@ async fn copy_stores_what_insert_stores() {
         .transaction(async |tx| {
             Item::insert_all(items!(1200))
                 .on_conflict_ignore()
-                .run(tx)
+                .run()
+                .on(tx)
                 .await
         })
         .await
@@ -264,16 +273,17 @@ async fn copy_runs_only_above_the_threshold() {
     };
     items_table(&db).await;
     raw::execute("CREATE RULE swallow AS ON INSERT TO d145_items DO INSTEAD NOTHING")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let small = db
-        .transaction(async |tx| Item::insert_all(items!(4999)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(4999)).run().on(tx).await)
         .await
         .unwrap();
     assert_eq!(small, 0, "4999 rows are an INSERT");
     let big = db
-        .transaction(async |tx| Item::insert_all(items!(5000)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(5000)).run().on(tx).await)
         .await
         .unwrap();
     assert_eq!(big, 5000, "5000 rows are a COPY");
@@ -290,8 +300,12 @@ async fn copy_types_are_cached_until_the_schema_cache_is_cleared() {
     };
     items_table(&db).await;
     let run = || async {
-        raw::execute("TRUNCATE d145_items").run(&db).await.unwrap();
-        Item::insert_all(items!(5000)).run(&db).await.unwrap()
+        raw::execute("TRUNCATE d145_items")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        Item::insert_all(items!(5000)).run().on(&db).await.unwrap()
     };
     assert_eq!(run().await, 5000);
     assert_eq!(run().await, 5000, "the second COPY reuses the types");
@@ -406,7 +420,8 @@ async fn dump(db: &Db, table: &str) -> Vec<String> {
     let rows: Vec<(String,)> = raw::query(&format!(
         "SELECT to_jsonb(t)::text FROM {table} t ORDER BY id"
     ))
-    .all(db)
+    .all()
+    .on(db)
     .await
     .unwrap();
     rows.into_iter().map(|(t,)| t).collect()
@@ -428,18 +443,21 @@ async fn copy_carries_every_logical_type() {
         .unwrap();
     for table in ["t_pool", "t_tx", "t_plain"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute(&format!("CREATE TABLE {table} {ALL_DDL}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         if table != "t_plain" {
             raw::execute(&format!(
                 "CREATE RULE swallow AS ON INSERT TO {table} DO INSTEAD NOTHING"
             ))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         }
@@ -447,19 +465,24 @@ async fn copy_carries_every_logical_type() {
 
     // The pool path.
     assert_eq!(
-        all_types_insert("t_pool", 1100).run(&db).await.unwrap(),
+        all_types_insert("t_pool", 1100)
+            .run()
+            .on(&db)
+            .await
+            .unwrap(),
         1100
     );
     // A transaction.
     let n = db
-        .transaction(async |tx| all_types_insert("t_tx", 1100).run(tx).await)
+        .transaction(async |tx| all_types_insert("t_tx", 1100).run().on(tx).await)
         .await
         .unwrap();
     assert_eq!(n, 1100);
     // The INSERT path, same rows.
     assert_eq!(
         all_types_insert("t_plain", 1100)
-            .run(&inserting)
+            .run()
+            .on(&inserting)
             .await
             .unwrap(),
         1100
@@ -500,19 +523,22 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
                 .join(", ")
         );
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute(&format!(
             "CREATE TABLE {table} (id bigserial PRIMARY KEY, v {column} NOT NULL)"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         raw::execute(&format!(
             "CREATE RULE swallow AS ON INSERT TO {table} DO INSTEAD NOTHING"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         let mut q = raw::execute(&sql);
@@ -523,7 +549,7 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
                 q.bind(r as f64 + 0.123_456_789_012_345_67)
             };
         }
-        let n = q.run(&db).await;
+        let n = q.run().on(&db).await;
         // A `json` column refuses INSERT's jsonb bind itself (22P03); either way the INSERT ran, not COPY.
         assert!(
             matches!(n, Ok(0)) || (kind == "json" && n.is_err()),
@@ -556,13 +582,14 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
     let mut seen = Vec::new();
     for db in [&copying, &inserting] {
         raw::execute("DROP TABLE IF EXISTS d145_mix")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(
             "CREATE TABLE d145_mix (id bigserial PRIMARY KEY, n numeric NOT NULL, k integer NOT NULL)",
         )
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
         let rows = (0..1200).map(|i| {
@@ -571,13 +598,14 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
                 .set(Mix::k, f64::from(i) + 0.5)
         });
         let n = db
-            .transaction(async |tx| Mix::insert_all(rows).run(tx).await)
+            .transaction(async |tx| Mix::insert_all(rows).run().on(tx).await)
             .await
             .unwrap();
         assert_eq!(n, 1200);
         let stored: Vec<(String, String)> =
             raw::query("SELECT n::text, k::text FROM d145_mix ORDER BY id")
-                .all(db)
+                .all()
+                .on(db)
                 .await
                 .unwrap();
         seen.push(stored);
@@ -599,7 +627,7 @@ async fn a_dropped_copy_leaves_the_pool_usable() {
         let tx = db.begin().await.unwrap();
         let timed_out = tokio::time::timeout(
             std::time::Duration::from_micros(micros),
-            Item::insert_all(items!(20_000)).run(&tx),
+            Item::insert_all(items!(20_000)).run().on(&tx),
         )
         .await
         .is_err();
@@ -626,12 +654,14 @@ async fn a_terminated_backend_is_replaced_not_fatal() {
     let admin = Db::connect(&url).await.unwrap();
     for idle in [0, 1300] {
         let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap();
         let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
             .bind(pid)
-            .one(&admin)
+            .one()
+            .on(&admin)
             .await
             .unwrap();
         assert!(gone);

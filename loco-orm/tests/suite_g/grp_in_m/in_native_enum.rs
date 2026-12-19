@@ -28,27 +28,31 @@ pub struct Person {
 async fn exercise(db: &Db) {
     let a = Person::new()
         .set(Person::mood, Mood::Happy)
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let b = Person::new()
         .set(Person::mood, Mood::Sad)
         .set(Person::later, Some(Mood::Happy))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let found = Person::find(b.id, db).await.unwrap();
+    let found = Person::find(b.id).on(db).await.unwrap();
     assert_eq!(found.mood, Mood::Sad);
     assert_eq!(found.later, Some(Mood::Happy));
-    assert_eq!(Person::find(a.id, db).await.unwrap().later, None);
+    assert_eq!(Person::find(a.id).on(db).await.unwrap().later, None);
 
     let sad = Person::filter(Person::mood.eq(Mood::Sad))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(sad.len(), 1);
     let either = Person::filter(Person::mood.in_list([Mood::Happy, Mood::Sad]))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(either.len(), 2);
@@ -66,12 +70,17 @@ async fn postgres_native_enum() {
         "CREATE TYPE in_mood AS ENUM ('happy', 'sad')",
         "CREATE TABLE in_moods (id bigserial PRIMARY KEY, mood in_mood NOT NULL, later in_mood)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     exercise(&db).await;
-    raw::execute("DROP TABLE in_moods").run(&db).await.unwrap();
+    raw::execute("DROP TABLE in_moods")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     raw::execute("DROP TYPE in_mood CASCADE")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -80,7 +89,8 @@ async fn postgres_native_enum() {
 async fn sqlite_stores_text() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE in_moods (id integer PRIMARY KEY, mood text NOT NULL, later text)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     exercise(&db).await;
@@ -113,29 +123,37 @@ async fn postgres_native_enum_arrays() {
         "CREATE TABLE in_mood_sets (id bigserial PRIMARY KEY, moods in_mood_set[] NOT NULL, \
          gaps in_mood_set[] NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let row = MoodSet::new()
         .set(MoodSet::moods, vec![SetMood::Sad, SetMood::Happy])
         .set(MoodSet::gaps, vec![Some(SetMood::Happy), None])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = MoodSet::find(row.id, &db).await.unwrap();
+    let found = MoodSet::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.moods, vec![SetMood::Sad, SetMood::Happy]);
     assert_eq!(found.gaps, vec![Some(SetMood::Happy), None]);
     let empty = MoodSet::new()
         .set(MoodSet::moods, vec![])
         .set(MoodSet::gaps, vec![])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    assert!(MoodSet::find(empty.id, &db).await.unwrap().moods.is_empty());
+    assert!(MoodSet::find(empty.id)
+        .on(&db)
+        .await
+        .unwrap()
+        .moods
+        .is_empty());
     // D784: the array operators bind the values under the enum array cast.
     let sad_only = MoodSet::new()
         .set(MoodSet::moods, vec![SetMood::Sad])
         .set(MoodSet::gaps, vec![])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let ids = |rows: Vec<MoodSet>| {
@@ -146,31 +164,37 @@ async fn postgres_native_enum_arrays() {
     let mut both = vec![row.id, sad_only.id];
     both.sort();
     let contains = MoodSet::filter(MoodSet::moods.contains(vec![SetMood::Sad]))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(ids(contains), both);
     let strict = MoodSet::filter(MoodSet::moods.contains(vec![SetMood::Sad, SetMood::Happy]))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(ids(strict), vec![row.id]);
     let overlap = MoodSet::filter(MoodSet::moods.overlaps(vec![SetMood::Happy]))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(ids(overlap), vec![row.id]);
     let any = MoodSet::filter(MoodSet::moods.any(SetMood::Happy))
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(ids(any), vec![row.id]);
     raw::execute("DROP TABLE in_mood_sets")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE in_mood_set")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

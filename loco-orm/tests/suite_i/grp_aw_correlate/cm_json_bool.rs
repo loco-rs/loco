@@ -16,7 +16,7 @@ pub struct Flag {
 }
 
 async fn checks(db: &Db, ddl: &str) -> Result<()> {
-    raw::execute(ddl).run(db).await?;
+    raw::execute(ddl).run().on(db).await?;
     for (label, doc) in [
         ("yes", json!({"on": true})),
         ("no", json!({"on": false})),
@@ -28,29 +28,33 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         Flag::new()
             .set(Flag::label, label)
             .set(Flag::doc, Json(doc))
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     let on = Flag::filter(Flag::doc.bool_at(&["on"]).eq(true))
         .order(Flag::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         on.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(),
         ["yes"]
     );
     let off = Flag::filter(Flag::doc.bool_at(&["on"]).eq(false))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         off.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(),
         ["no"]
     );
     let deep = Flag::filter(Flag::doc.bool_at(&["a", "on"]).eq(true))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(deep.len(), 1);
-    raw::execute("DROP TABLE cm_flags").run(db).await?;
+    raw::execute("DROP TABLE cm_flags").run().on(db).await?;
     Ok(())
 }
 
@@ -64,7 +68,8 @@ async fn bool_at_on_both_dialects() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url)).await?;
     raw::execute("DROP TABLE IF EXISTS cm_flags")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     checks(
         &db,

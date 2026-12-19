@@ -50,7 +50,8 @@ async fn adapters__postgresql__xml__test_column() {
         "SELECT data_type FROM information_schema.columns WHERE table_name = 'xml_data_type' \
          AND column_name = 'payload' AND table_schema = current_schema()",
     )
-    .one(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(ty, "xml");
@@ -62,12 +63,14 @@ async fn adapters__postgresql__xml__test_null_xml() {
         return;
     };
     raw::execute("INSERT INTO xml_data_type (payload) VALUES (null)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
         XmlDataType::query()
-            .first(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap()
@@ -83,11 +86,12 @@ async fn adapters__postgresql__xml__test_round_trip() {
     };
     let data = XmlDataType::new()
         .set(XmlDataType::payload, Xml::new("<foo>bar</foo>"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(data.payload, Some(Xml::new("<foo>bar</foo>")));
-    let again = XmlDataType::find(data.id, &db).await.unwrap();
+    let again = XmlDataType::find(data.id).on(&db).await.unwrap();
     assert_eq!(again.payload, Some(Xml::new("<foo>bar</foo>")));
 }
 
@@ -96,16 +100,17 @@ async fn adapters__postgresql__xml__test_update_all() {
     let Some(db) = setup("qr_xml_d").await else {
         return;
     };
-    let data = XmlDataType::new().create(&db).await.unwrap();
+    let data = XmlDataType::new().create().on(&db).await.unwrap();
     XmlDataType::query()
         .all_rows()
         .change()
         .set(XmlDataType::payload, Xml::new("<bar>baz</bar>"))
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
-        XmlDataType::find(data.id, &db).await.unwrap().payload,
+        XmlDataType::find(data.id).on(&db).await.unwrap().payload,
         Some(Xml::new("<bar>baz</bar>"))
     );
 }

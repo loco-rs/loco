@@ -271,7 +271,8 @@ async fn default_david<M: Model, E: Executor>(
     db: &E,
 ) -> Result<Option<Id<SrDeveloper>>> {
     Ok(SrDeveloper::filter(SrDeveloper::name.eq("David"))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .map(|d| d.id))
 }
@@ -281,5 +282,5 @@ async fn default_first<M: Model, E: Executor>(
     _draft: &Draft<'_, M>,
     db: &E,
 ) -> Result<Option<Id<SrDeveloper>>> {
-    Ok(SrDeveloper::query().first(db).await?.map(|d| d.id))
+    Ok(SrDeveloper::query().first().on(db).await?.map(|d| d.id))
 }

@@ -28,32 +28,34 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxu_pets", "fxu_owners"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxu_owners (id {uuid} PRIMARY KEY, name {text} NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxu_pets (id {uuid} PRIMARY KEY, owner_id {uuid} NOT NULL, name {text} NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     let fx = Fixtures::new()
         .table::<Owner>("daddy:\n  name: Daddy\nsonny:\n  name: Sonny\n")?
         .table::<Pet>("rex:\n  owner: daddy\n  name: Rex\n")?
         .refer(Pet::owner);
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 3);
-    let owners = Owner::query().all(&tx).await?;
+    assert_eq!(fx.load().on(&tx).await?, 3);
+    let owners = Owner::query().all().on(&tx).await?;
     let daddy = owners
         .iter()
         .find(|o| o.id == identify_uuid("daddy"))
         .unwrap();
     assert_eq!(daddy.name, "Daddy");
-    let rex = Pet::query().all(&tx).await?.pop().unwrap();
+    let rex = Pet::query().all().on(&tx).await?.pop().unwrap();
     assert_eq!(rex.owner_id, identify_uuid("daddy"));
     assert_ne!(rex.owner_id, identify_uuid("sonny"));
     Ok(())

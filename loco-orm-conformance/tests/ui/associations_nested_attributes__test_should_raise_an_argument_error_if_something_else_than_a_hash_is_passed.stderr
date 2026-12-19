@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `&str: loco_orm::write::nested::IntoEntries<BirdParams>` is not satisfied
  --> tests/ui/associations_nested_attributes__test_should_raise_an_argument_error_if_something_else_than_a_hash_is_passed.rs:8:46
   |
-8 |     Graph::of(&pirate).nested(Pirate::birds, "foo").save(db).await?;
+8 |     Graph::of(&pirate).nested(Pirate::birds, "foo").save().on(db).await?;
   |                        ------                ^^^^^ the trait `loco_orm::write::nested::IntoEntries<BirdParams>` is not implemented for `&str`
   |                        |
   |                        required by a bound introduced by this call

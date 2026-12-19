@@ -8,16 +8,25 @@
 //! # use loco_orm::raw;
 //! # #[tokio::main] async fn main() -> Result<()> {
 //! let db = Db::connect("sqlite::memory:").await?;
-//! assert_queries_count(&db, 1, async { raw::execute("SELECT 1").run(&db).await.unwrap(); }).await;
-//! assert_no_queries(&db, async {}).await;
-//! assert_queries_match(&db, "SELECT", Some(1), async { raw::execute("SELECT 1").run(&db).await.unwrap(); }).await;
+//! assert_queries_count(1, async { raw::execute("SELECT 1").run().await.unwrap(); }).on(&db).await;
+//! assert_no_queries(async {}).on(&db).await;
+//! assert_queries_match("SELECT", Some(1), async { raw::execute("SELECT 1").run().await.unwrap(); }).on(&db).await;
 //! # Ok(()) }
 //! ```
 
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use crate::exec::Db;
+use crate::exec::{Current, Db, Run};
+
+/// The pool of the database in scope ([`Current`]); an assertion with none panics, as a
+/// failed one does.
+fn db_in_scope() -> Db {
+    Current::db().unwrap_or_else(|| match Current::get() {
+        Err(e) => panic!("{e}"),
+        Ok(_) => panic!("the executor in scope has no pool to watch"),
+    })
+}
 
 /// What matches a statement's SQL (Rails' `match === sql`): a `&str` is a substring, a closure any test.
 pub trait QueryMatch {
@@ -64,31 +73,36 @@ impl Captured {
 }
 
 /// Run `fut` and return its output with the statements it sent.
-pub async fn capture_queries<T>(db: &Db, fut: impl Future<Output = T>) -> (T, Captured) {
-    let log = Arc::new(Mutex::new(Captured::default()));
-    let sink = Arc::clone(&log);
-    let out = db
-        .subscribed(
-            move |event| {
-                if event.cached() {
-                    return;
-                }
-                let mut log = sink
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                log.all.push(event.sql().to_owned());
-                if event.name().as_deref() != Some("SCHEMA") {
-                    log.queries.push(event.sql().to_owned());
-                }
-            },
-            fut,
-        )
-        .await;
-    let captured = log
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone();
-    (out, captured)
+pub fn capture_queries<T>(
+    fut: impl IntoFuture<Output = T>,
+) -> Run<impl Future<Output = (T, Captured)>> {
+    Run::__new(async move {
+        let db = &db_in_scope();
+        let log = Arc::new(Mutex::new(Captured::default()));
+        let sink = Arc::clone(&log);
+        let out = db
+            .subscribed(
+                move |event| {
+                    if event.cached() {
+                        return;
+                    }
+                    let mut log = sink
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    log.all.push(event.sql().to_owned());
+                    if event.name().as_deref() != Some("SCHEMA") {
+                        log.queries.push(event.sql().to_owned());
+                    }
+                },
+                fut.into_future(),
+            )
+            .await;
+        let captured = log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        (out, captured)
+    })
 }
 
 fn listing(queries: &[String]) -> String {
@@ -101,97 +115,106 @@ fn listing(queries: &[String]) -> String {
 
 /// [`assert_queries_count`] as a value: `Err` holds Rails' message (`1 instead of 2 queries were executed.`).
 /// `count: None` is "any number, at least one".
-pub async fn check_queries_count<T>(
-    db: &Db,
+pub fn check_queries_count<T>(
     count: Option<usize>,
     include_schema: bool,
-    fut: impl Future<Output = T>,
-) -> (T, Result<(), String>) {
-    let (out, captured) = capture_queries(db, fut).await;
-    let queries = captured.pick(include_schema);
-    let verdict = match count {
-        Some(n) if queries.len() != n => Err(format!(
-            "{} instead of {n} queries were executed. Queries: {}",
-            queries.len(),
-            queries.join("\n\n")
-        )),
-        None if queries.is_empty() => Err(format!(
-            "1 or more queries expected, but none were executed.{}",
-            listing(queries)
-        )),
-        _ => Ok(()),
-    };
-    (out, verdict)
+    fut: impl IntoFuture<Output = T>,
+) -> Run<impl Future<Output = (T, Result<(), String>)>> {
+    Run::__new(async move {
+        let (out, captured) = capture_queries(fut).await;
+        let queries = captured.pick(include_schema);
+        let verdict = match count {
+            Some(n) if queries.len() != n => Err(format!(
+                "{} instead of {n} queries were executed. Queries: {}",
+                queries.len(),
+                queries.join("\n\n")
+            )),
+            None if queries.is_empty() => Err(format!(
+                "1 or more queries expected, but none were executed.{}",
+                listing(queries)
+            )),
+            _ => Ok(()),
+        };
+        (out, verdict)
+    })
 }
 
 /// Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements.
-pub async fn assert_queries_count<T>(db: &Db, count: usize, fut: impl Future<Output = T>) -> T {
-    let (out, verdict) = check_queries_count(db, Some(count), false, fut).await;
-    if let Err(message) = verdict {
-        panic!("{message}");
-    }
-    out
+pub fn assert_queries_count<T>(
+    count: usize,
+    fut: impl IntoFuture<Output = T>,
+) -> Run<impl Future<Output = T>> {
+    Run::__new(async move {
+        let (out, verdict) = check_queries_count(Some(count), false, fut).await;
+        if let Err(message) = verdict {
+            panic!("{message}");
+        }
+        out
+    })
 }
 
 /// Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one statement.
-pub async fn assert_any_queries<T>(db: &Db, fut: impl Future<Output = T>) -> T {
-    let (out, verdict) = check_queries_count(db, None, false, fut).await;
-    if let Err(message) = verdict {
-        panic!("{message}");
-    }
-    out
+pub fn assert_any_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
+    Run::__new(async move {
+        let (out, verdict) = check_queries_count(None, false, fut).await;
+        if let Err(message) = verdict {
+            panic!("{message}");
+        }
+        out
+    })
 }
 
 /// Rails `assert_no_queries { .. }`.
-pub async fn assert_no_queries<T>(db: &Db, fut: impl Future<Output = T>) -> T {
-    assert_queries_count(db, 0, fut).await
+pub fn assert_no_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
+    Run::__new(async move { assert_queries_count(0, fut).await })
 }
 
 /// [`assert_queries_match`] as a value.
-pub async fn check_queries_match<T>(
-    db: &Db,
+pub fn check_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,
     include_schema: bool,
-    fut: impl Future<Output = T>,
-) -> (T, Result<(), String>) {
-    let (out, captured) = capture_queries(db, fut).await;
-    let queries = captured.pick(include_schema);
-    let matched = queries.iter().filter(|q| matcher.matches(q)).count();
-    let verdict = match count {
-        Some(n) if matched != n => Err(format!(
-            "{matched} instead of {n} queries were executed.{}",
-            listing(queries)
-        )),
-        None if matched == 0 => Err(format!(
-            "1 or more queries expected, but none were executed.{}",
-            listing(queries)
-        )),
-        _ => Ok(()),
-    };
-    (out, verdict)
+    fut: impl IntoFuture<Output = T>,
+) -> Run<impl Future<Output = (T, Result<(), String>)>> {
+    Run::__new(async move {
+        let (out, captured) = capture_queries(fut).await;
+        let queries = captured.pick(include_schema);
+        let matched = queries.iter().filter(|q| matcher.matches(q)).count();
+        let verdict = match count {
+            Some(n) if matched != n => Err(format!(
+                "{matched} instead of {n} queries were executed.{}",
+                listing(queries)
+            )),
+            None if matched == 0 => Err(format!(
+                "1 or more queries expected, but none were executed.{}",
+                listing(queries)
+            )),
+            _ => Ok(()),
+        };
+        (out, verdict)
+    })
 }
 
 /// Rails `assert_queries_match(pattern, count: ..) { .. }`: panics unless `count` statements (at least one when
 /// `None`) match.
-pub async fn assert_queries_match<T>(
-    db: &Db,
+pub fn assert_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,
-    fut: impl Future<Output = T>,
-) -> T {
-    let (out, verdict) = check_queries_match(db, matcher, count, false, fut).await;
-    if let Err(message) = verdict {
-        panic!("{message}");
-    }
-    out
+    fut: impl IntoFuture<Output = T>,
+) -> Run<impl Future<Output = T>> {
+    Run::__new(async move {
+        let (out, verdict) = check_queries_match(matcher, count, false, fut).await;
+        if let Err(message) = verdict {
+            panic!("{message}");
+        }
+        out
+    })
 }
 
 /// Rails `assert_no_queries_match(pattern) { .. }`.
-pub async fn assert_no_queries_match<T>(
-    db: &Db,
+pub fn assert_no_queries_match<T>(
     matcher: impl QueryMatch,
-    fut: impl Future<Output = T>,
-) -> T {
-    assert_queries_match(db, matcher, Some(0), fut).await
+    fut: impl IntoFuture<Output = T>,
+) -> Run<impl Future<Output = T>> {
+    Run::__new(async move { assert_queries_match(matcher, Some(0), fut).await })
 }

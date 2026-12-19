@@ -28,7 +28,8 @@ macro_rules! client {
 async fn firms(tx: &Transaction<'_>) -> i64 {
     Firm::query()
         .filter(Firm::type_.eq("Firm"))
-        .count(tx)
+        .count()
+        .on(tx)
         .await
         .unwrap() as i64
 }
@@ -36,7 +37,8 @@ async fn firms(tx: &Transaction<'_>) -> i64 {
 async fn clients(tx: &Transaction<'_>) -> i64 {
     Client::query()
         .filter(Client::type_.eq("Client"))
-        .count(tx)
+        .count()
+        .on(tx)
         .await
         .unwrap() as i64
 }
@@ -44,7 +46,8 @@ async fn clients(tx: &Transaction<'_>) -> i64 {
 async fn pirate(tx: &Transaction<'_>) -> Pirate {
     Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -72,7 +75,7 @@ async fn autosave_association__test_should_save_parent_but_not_invalid_child_2()
             .validate()
             .is_err(),
     );
-    check("L396", &graph().save(&tx).await.is_ok());
+    check("L396", &graph().save().on(&tx).await.is_ok());
     check("L397", &(firms(&tx).await == before));
 }
 
@@ -83,13 +86,14 @@ async fn autosave_association__test_save_fails_for_invalid_belongs_to() {
     let log = AuditLog::new()
         .set(AuditLog::message, " ")
         .set(AuditLog::developer_id, Id::new(0))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = || Graph::of(&log).belongs_to(AuditLog::developer, Developer::new());
     check("L405", &Graph::create(Developer::new()).validate().is_err());
     check("L406", &graph().validate().is_err());
-    check("L407", &graph().save(&tx).await.is_ok());
+    check("L407", &graph().save().on(&tx).await.is_ok());
     let errors = graph().validate().unwrap_err();
     check(
         "L408",
@@ -107,13 +111,14 @@ async fn autosave_association__test_save_succeeds_for_invalid_belongs_to_with_va
     let log = AuditLog::new()
         .set(AuditLog::message, " ")
         .set(AuditLog::developer_id, Id::new(0))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = || Graph::of(&log).belongs_to(AuditLog::unvalidated_developer, Developer::new());
     check("L416", &Graph::create(Developer::new()).validate().is_err());
     check("L417", &graph().validate().is_ok());
-    check("L418", &graph().save(&tx).await.is_ok());
+    check("L418", &graph().save().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -123,9 +128,9 @@ async fn autosave_association__test_store_two_association_with_one_save() {
     let graph = Graph::create(Order::new())
         .belongs_to(Order::billing, Customer::new())
         .belongs_to(Order::shipping, Customer::new());
-    check("L456", &graph.save(&tx).await.is_ok());
-    check("L465", &Order::query().count(&tx).await.unwrap());
-    check("L466", &Customer::query().count(&tx).await.unwrap());
+    check("L456", &graph.save().on(&tx).await.is_ok());
+    check("L465", &Order::query().count().on(&tx).await.unwrap());
+    check("L466", &Customer::query().count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -134,7 +139,8 @@ async fn autosave_association__test_validation_does_not_validate_stale_associati
     let tx = cx.tx().await;
     let valid = Developer::new()
         .set(Developer::name, "Dude")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `auditlog.developer = invalid` is replaced by `developer_id = valid.id`: only the key is held.
@@ -157,16 +163,18 @@ async fn autosave_association__test_validation_does_not_validate_non_dirty_assoc
     // `mouse.name = nil; mouse.save! validate: false`
     let mouse = Graph::create(Mouse::new())
         .skip_validation()
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let squeak = Squeak::new()
         .set(Squeak::mouse_id, mouse.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L564", &Graph::of(&squeak).validate().is_ok());
-    check("L565", &Mouse::find(mouse.id, &tx).await.is_ok());
+    check("L565", &Mouse::find(mouse.id).on(&tx).await.is_ok());
     check("L566", &Graph::of(&squeak).validate().is_ok());
 }
 
@@ -191,7 +199,7 @@ async fn autosave_association__test_invalid_adding_with_nested_attributes() {
             .validate()
             .is_ok(),
     );
-    check("L593", &graph().save(&tx).await.is_ok());
+    check("L593", &graph().save().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -312,14 +320,15 @@ async fn autosave_association__test_valid_adding_with_nested_attributes() {
             .validate()
             .is_ok(),
     );
-    let molecule = graph.save(&tx).await;
+    let molecule = graph.save().on(&tx).await;
     check("L814", &molecule.is_ok());
     check(
         "L815",
         &molecule
             .unwrap()
             .related(Molecule::electrons)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -331,14 +340,14 @@ async fn autosave_association__test_valid_adding_with_nested_attributes() {
 async fn autosave_association__test_invalid_adding() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let before = clients(&tx).await;
     let graph = || Graph::of(&firm).has_many(Firm::clients_of_firm, Client::new());
     // `<<` answers false: the new client is not saved.
-    check("L824", &graph().save(&tx).await.ok().map(|_| 1_i64));
+    check("L824", &graph().save().on(&tx).await.ok().map(|_| 1_i64));
     check("L825", &(clients(&tx).await == before));
     check("L826", &graph().validate().is_err());
-    check("L827", &graph().save(&tx).await.is_ok());
+    check("L827", &graph().save().on(&tx).await.is_ok());
     check("L828", &(clients(&tx).await == before));
 }
 
@@ -359,7 +368,7 @@ async fn autosave_association__test_invalid_adding_before_save() {
     check("L834", &(clients(&tx).await == clients_before));
     check("L835", &Graph::create(Client::new()).validate().is_err());
     check("L836", &graph().validate().is_err());
-    check("L837", &graph().save(&tx).await.is_ok());
+    check("L837", &graph().save().on(&tx).await.is_ok());
     check("L838", &(clients(&tx).await == clients_before));
     check("L839", &(firms(&tx).await == firms_before));
 }
@@ -368,12 +377,12 @@ async fn autosave_association__test_invalid_adding_before_save() {
 async fn autosave_association__test_invalid_adding_with_validate_false() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let before = clients(&tx).await;
     let graph = || Graph::of(&firm).has_many(Firm::unvalidated_clients_of_firm, Client::new());
     check("L859", &Graph::of(&firm).validate().is_ok());
     check("L860", &Graph::create(Client::new()).validate().is_err());
-    check("L861", &graph().save(&tx).await.is_ok());
+    check("L861", &graph().save().on(&tx).await.is_ok());
     // The invalid client is attempted and left out.
     check("L862", &(clients(&tx).await == before));
 }
@@ -382,13 +391,13 @@ async fn autosave_association__test_invalid_adding_with_validate_false() {
 async fn autosave_association__test_valid_adding_with_validate_false() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let before = clients(&tx).await;
     check("L871", &Graph::of(&firm).validate().is_ok());
     check("L872", &Graph::create(client!("Apple")).validate().is_ok());
     check("L873", &(clients(&tx).await == before));
     let graph = Graph::of(&firm).has_many(Firm::unvalidated_clients_of_firm, client!("Apple"));
-    check("L877", &graph.save(&tx).await.is_ok());
+    check("L877", &graph.save().on(&tx).await.is_ok());
     check("L878", &(clients(&tx).await == before + 1));
     check("L879", &clients(&tx).await);
 }
@@ -397,18 +406,19 @@ async fn autosave_association__test_valid_adding_with_validate_false() {
 async fn autosave_association__test_invalid_build() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let before = clients(&tx).await;
     let graph = || Graph::of(&firm).has_many(Firm::clients_of_firm, Client::new());
     check("L941", &(clients(&tx).await == before));
     check("L942", &graph().validate().is_err());
-    check("L944", &graph().save(&tx).await.is_ok());
+    check("L944", &graph().save().on(&tx).await.is_ok());
     check("L945", &(clients(&tx).await == before));
     check(
         "L946",
         &firm
             .related(Firm::clients_of_firm)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -429,10 +439,10 @@ async fn autosave_association__test_adding_before_save() {
     // L957..L961: sizes of the built target (two clients), not rows.
     check("L961", &firms(&tx).await);
     check("L962", &clients(&tx).await);
-    let saved = graph.save(&tx).await;
+    let saved = graph.save().on(&tx).await;
     check("L963", &saved.is_ok());
     let firm = saved.unwrap();
-    check("L964", &Firm::find(firm.id, &tx).await.is_ok());
+    check("L964", &Firm::find(firm.id).on(&tx).await.is_ok());
     check("L965", &(clients(&tx).await > clients_before));
     check("L967", &firms(&tx).await);
     check("L968", &clients(&tx).await);
@@ -440,7 +450,8 @@ async fn autosave_association__test_adding_before_save() {
         "L971",
         &firm
             .related(Firm::clients_of_firm)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -450,18 +461,20 @@ async fn autosave_association__test_adding_before_save() {
 async fn autosave_association__test_build_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     // `assert_queries_count(0) { build }`: a built record is a shape; nothing is sent.
     let saved = Graph::update(firm.clone().change().set(Firm::name, "37signals-changed"))
         .has_many(Firm::clients_of_firm, client!("Another Client"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1038", &saved.is_ok());
     check(
         "L1039",
         &firm
             .related(Firm::clients_of_firm)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -471,18 +484,20 @@ async fn autosave_association__test_build_before_save() {
 async fn autosave_association__test_build_many_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     Graph::update(firm.clone().change().set(Firm::name, "37signals-changed"))
         .has_many(Firm::clients_of_firm, client!("Another Client"))
         .has_many(Firm::clients_of_firm, client!("Another Client II"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1049",
         &firm
             .related(Firm::clients_of_firm)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -492,18 +507,20 @@ async fn autosave_association__test_build_many_before_save() {
 async fn autosave_association__test_build_via_block_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     // `build { |client| client.name = .. }` is the same shape with the name set.
     let saved = Graph::update(firm.clone().change().set(Firm::name, "37signals-changed"))
         .has_many(Firm::clients_of_firm, client!("Another Client"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1060", &saved.is_ok());
     check(
         "L1061",
         &firm
             .related(Firm::clients_of_firm)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -513,18 +530,20 @@ async fn autosave_association__test_build_via_block_before_save() {
 async fn autosave_association__test_build_many_via_block_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     Graph::update(firm.clone().change().set(Firm::name, "37signals-changed"))
         .has_many(Firm::clients_of_firm, client!("changed"))
         .has_many(Firm::clients_of_firm, client!("changed"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1075",
         &firm
             .related(Firm::clients_of_firm)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -535,7 +554,7 @@ async fn autosave_association__test_replace_on_new_object() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
     // `firm.clients = [companies(:second_client), Client.new("New Client")]` on a new firm.
-    let second = Client::find(3, &tx).await.unwrap();
+    let second = Client::find(3).on(&tx).await.unwrap();
     let graph = Graph::create(
         Firm::new()
             .set(Firm::type_, "Firm")
@@ -543,12 +562,12 @@ async fn autosave_association__test_replace_on_new_object() {
     )
     .has_many(Firm::clients, Graph::update(second.change()))
     .has_many(Firm::clients, client!("New Client"));
-    let firm = graph.save(&tx).await;
+    let firm = graph.save().on(&tx).await;
     check("L1081", &firm.is_ok());
     let firm = firm.unwrap();
     check(
         "L1083",
-        &firm.related(Firm::clients).count(&tx).await.unwrap(),
+        &firm.related(Firm::clients).count().on(&tx).await.unwrap(),
     );
     // L1084: `assert_includes` compares whole `Client` records.
 }
@@ -561,10 +580,11 @@ async fn autosave_association__test_replace_on_duplicated_object() {
     Firm::new()
         .set(Firm::type_, "Firm")
         .set(Firm::name, "New Firm")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let second = Client::find(3, &tx).await.unwrap();
+    let second = Client::find(3).on(&tx).await.unwrap();
     let graph = Graph::create(
         Firm::new()
             .set(Firm::type_, "Firm")
@@ -572,12 +592,12 @@ async fn autosave_association__test_replace_on_duplicated_object() {
     )
     .has_many(Firm::clients, Graph::update(second.change()))
     .has_many(Firm::clients, client!("New Client"));
-    let firm = graph.save(&tx).await;
+    let firm = graph.save().on(&tx).await;
     check("L1090", &firm.is_ok());
     let firm = firm.unwrap();
     check(
         "L1092",
-        &firm.related(Firm::clients).count(&tx).await.unwrap(),
+        &firm.related(Firm::clients).count().on(&tx).await.unwrap(),
     );
     // L1093: `assert_includes` compares whole `Client` records.
 }
@@ -599,7 +619,8 @@ async fn autosave_association__test_autosave_new_record_on_belongs_to_can_be_dis
                 .set(Firm::type_, "Firm")
                 .set(Firm::name, "some firm"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1112", &(firms(&tx).await == before + 1));
@@ -611,7 +632,8 @@ async fn autosave_association__test_autosave_new_record_on_belongs_to_can_be_dis
                 .set(Firm::type_, "Firm")
                 .set(Firm::name, "some firm"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1121", &(firms(&tx).await == before + 1));
@@ -622,7 +644,7 @@ async fn autosave_association__test_autosave_new_record_on_has_one_can_be_disabl
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let before = Account::query().count(&tx).await.unwrap();
+    let before = Account::query().count().on(&tx).await.unwrap();
     let firm = || {
         Graph::create(
             Firm::new()
@@ -632,35 +654,37 @@ async fn autosave_association__test_autosave_new_record_on_has_one_can_be_disabl
     };
     check(
         "L1128",
-        &(Account::query().count(&tx).await.unwrap() == before),
+        &(Account::query().count().on(&tx).await.unwrap() == before),
     );
     firm()
         .has_one(
             Firm::account,
             Account::new().set(Account::credit_limit, 1000),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1132",
-        &(Account::query().count(&tx).await.unwrap() == before + 1),
+        &(Account::query().count().on(&tx).await.unwrap() == before + 1),
     );
     firm()
         .has_one(
             Firm::unautosaved_account,
             Account::new().set(Account::credit_limit, 1000),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1139",
-        &(Account::query().count(&tx).await.unwrap() == before + 1),
+        &(Account::query().count().on(&tx).await.unwrap() == before + 1),
     );
     check(
         "L1143",
-        &(Account::query().count(&tx).await.unwrap() == before + 1),
+        &(Account::query().count().on(&tx).await.unwrap() == before + 1),
     );
 }
 
@@ -669,7 +693,7 @@ async fn autosave_association__test_autosave_new_record_on_has_many_can_be_disab
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let before = Account::query().count(&tx).await.unwrap();
+    let before = Account::query().count().on(&tx).await.unwrap();
     let firm = || {
         Graph::create(
             Firm::new()
@@ -679,35 +703,37 @@ async fn autosave_association__test_autosave_new_record_on_has_many_can_be_disab
     };
     check(
         "L1150",
-        &(Account::query().count(&tx).await.unwrap() == before),
+        &(Account::query().count().on(&tx).await.unwrap() == before),
     );
     firm()
         .has_many(
             Firm::accounts,
             Account::new().set(Account::credit_limit, 1000),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1154",
-        &(Account::query().count(&tx).await.unwrap() == before + 1),
+        &(Account::query().count().on(&tx).await.unwrap() == before + 1),
     );
     check(
         "L1159",
-        &(Account::query().count(&tx).await.unwrap() == before + 1),
+        &(Account::query().count().on(&tx).await.unwrap() == before + 1),
     );
     firm()
         .has_many(
             Firm::unautosaved_accounts,
             Account::new().set(Account::credit_limit, 1000),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1163",
-        &(Account::query().count(&tx).await.unwrap() == before + 1),
+        &(Account::query().count().on(&tx).await.unwrap() == before + 1),
     );
 }
 
@@ -721,7 +747,8 @@ async fn autosave_association__test_should_automatically_validate_associations()
     let bird = Bird::new()
         .set(Bird::name, "birds_1")
         .set(Bird::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L2233", &Graph::of(&pirate).validate().is_ok());
@@ -741,7 +768,8 @@ async fn autosave_association__test_should_automatically_validate_associations_w
     let ship = Ship::new()
         .set(Ship::name, "Nights Dirty Lightning")
         .set(Ship::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L2293", &Graph::of(&pirate).validate().is_ok());
@@ -761,7 +789,8 @@ async fn autosave_association__test_should_not_automatically_add_validate_associ
     let ship = Ship::new()
         .set(Ship::name, "Nights Dirty Lightning")
         .set(Ship::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L2299", &Graph::of(&pirate).validate().is_ok());
@@ -831,7 +860,8 @@ async fn autosave_association__test_should_merge_errors_on_the_associated_models
     let bird = Bird::new()
         .set(Bird::name, "birds_1")
         .set(Bird::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = Graph::update(pirate.change().set(Pirate::catchphrase, None::<String>)).has_many(
@@ -888,7 +918,8 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_destro
     let bird = Bird::new()
         .set(Bird::name, "birds_1")
         .set(Bird::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let invalid = Graph::of(&pirate).has_many(
@@ -897,7 +928,7 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_destro
     );
     check("L1388", &invalid.validate().is_err());
     // `birds.each(&:destroy)`: the stored record is gone and nothing is attached.
-    bird.destroy(&tx).await.unwrap();
+    bird.destroy().on(&tx).await.unwrap();
     check("L1391", &Graph::of(&pirate).validate().is_ok());
 }
 
@@ -914,33 +945,37 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
         .set(Pirate::id, Id::<Pirate>::new(rails_id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     pirate
         .assoc(Pirate::birds)
-        .create(Bird::new().set(Bird::name, "parrot"), &tx)
+        .create(Bird::new().set(Bird::name, "parrot"))
+        .on(&tx)
         .await
         .unwrap();
     // `@pirate.birds.first.destroy`, then `@pirate.save!`: the destroyed child is not written back.
     let first = pirate
         .related(Pirate::birds)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    first.clone().destroy(&tx).await.unwrap();
+    first.clone().destroy().on(&tx).await.unwrap();
     // Narrowed (D264): a graph holds no loaded children, so this checks the owner's save leaves the
     // destroyed row gone and the relation's SQL. Gap `owner-save-destroyed-child`: a `Destroy` of an
     // already deleted record is `NotFound`, where Rails skips a `destroyed?` child (recorded below).
     Graph::of(&pirate)
         .has_many(Pirate::birds, Graph::of(&first))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_empty @pirate.reload.birds` records the unloaded relation's SQL (Rails L1366).
-    let pirate = Pirate::find(pirate.id, &tx).await.unwrap();
-    let (rows, sql) = capture(pirate.related(Pirate::birds).all(&tx)).await;
+    let pirate = Pirate::find(pirate.id).on(&tx).await.unwrap();
+    let (rows, sql) = capture(pirate.related(Pirate::birds).all().on(&tx)).await;
     check_relation_sql("L1366", &sql);
     if !rows.unwrap().is_empty() {
         panic!("a destroyed bird was written back by the owner's save");
@@ -955,12 +990,14 @@ async fn autosave_association__test_should_save_changed_child_objects_if_parent_
     let ship = Ship::new()
         .set(Ship::name, "Nights Dirty Lightning")
         .set(Ship::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let parrot = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "Posideons Killer"), &tx)
+        .create(Parrot::new().set(Parrot::name, "Posideons Killer"))
+        .on(&tx)
         .await
         .unwrap();
     // `@parrot.name = "NewName"; @ship.save`: the ship saves its pirate, the pirate its parrots.
@@ -972,10 +1009,14 @@ async fn autosave_association__test_should_save_changed_child_objects_if_parent_
                 Graph::update(parrot.clone().change().set(Parrot::name, "NewName")),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L1342", &Parrot::find(parrot.id, &tx).await.unwrap().name);
+    check(
+        "L1342",
+        &Parrot::find(parrot.id).on(&tx).await.unwrap().name,
+    );
 }
 
 #[tokio::test]
@@ -986,34 +1027,38 @@ async fn autosave_association__test_should_destroy_habtm_as_part_of_the_save_tra
     let pirate = pirate(&tx).await;
     let first = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_0"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_0"))
+        .on(&tx)
         .await
         .unwrap();
     let second = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_1"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_1"))
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1485",
         &pirate
             .related(Pirate::parrots)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .is_empty(),
     );
-    let before = Parrot::query().count(&tx).await.unwrap();
+    let before = Parrot::query().count().on(&tx).await.unwrap();
     Graph::of(&pirate)
         .habtm(Pirate::parrots, Destroy(first))
         .habtm(Pirate::parrots, Destroy(second))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_no_difference "Parrot.count"`: the join rows go, the parrots stay.
     check(
         "L1488",
-        &(Parrot::query().count(&tx).await.unwrap() as i64 - before as i64),
+        &(Parrot::query().count().on(&tx).await.unwrap() as i64 - before as i64),
     );
     // L1492 and L1495 assert on an unloaded relation, recorded as its SQL.
 }
@@ -1025,12 +1070,14 @@ async fn autosave_association__test_should_skip_validation_on_habtm_if_marked_fo
     let pirate = pirate(&tx).await;
     let first = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_0"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_0"))
+        .on(&tx)
         .await
         .unwrap();
     let second = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_1"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_1"))
+        .on(&tx)
         .await
         .unwrap();
     let renamed = || {
@@ -1048,7 +1095,7 @@ async fn autosave_association__test_should_skip_validation_on_habtm_if_marked_fo
     let destroyed = Graph::of(&pirate)
         .habtm(Pirate::parrots, Destroy(first.clone()))
         .habtm(Pirate::parrots, Destroy(second.clone()));
-    destroyed.save(&tx).await.unwrap();
+    destroyed.save().on(&tx).await.unwrap();
     // L1512 asserts on an unloaded relation, recorded as its SQL.
 }
 
@@ -1059,7 +1106,8 @@ async fn autosave_association__test_should_skip_validation_on_habtm_if_destroyed
     let pirate = pirate(&tx).await;
     let parrot = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_1"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_1"))
+        .on(&tx)
         .await
         .unwrap();
     let invalid = Graph::of(&pirate).habtm(
@@ -1069,10 +1117,11 @@ async fn autosave_association__test_should_skip_validation_on_habtm_if_destroyed
     check("L1519", &invalid.validate().is_err());
     pirate
         .assoc(Pirate::parrots)
-        .delete(&parrot, &tx)
+        .delete(&parrot)
+        .on(&tx)
         .await
         .unwrap();
-    parrot.destroy(&tx).await.unwrap();
+    parrot.destroy().on(&tx).await.unwrap();
     check("L1522", &Graph::of(&pirate).validate().is_ok());
 }
 
@@ -1083,7 +1132,8 @@ async fn autosave_association__test_should_be_valid_on_habtm_if_persisted_and_un
     let pirate = pirate(&tx).await;
     let parrot = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_1"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_1"))
+        .on(&tx)
         .await
         .unwrap();
     // `parrot.update_column(:name, "")`: stored without validation.
@@ -1092,7 +1142,8 @@ async fn autosave_association__test_should_be_valid_on_habtm_if_persisted_and_un
         .change()
         .set(Parrot::name, "")
         .skip_validation()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -1104,7 +1155,7 @@ async fn autosave_association__test_should_be_valid_on_habtm_if_persisted_and_un
     // The unchanged stored parrot is not validated again.
     let graph = Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr"))
         .habtm(Pirate::parrots, Graph::of(&parrot));
-    graph.save(&tx).await.unwrap();
+    graph.save().on(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -1114,7 +1165,8 @@ async fn autosave_association__test_should_update_children_when_autosave_is_true
     let tx = cx.tx().await;
     let parrot = Parrot::new()
         .set(Parrot::name, "Polly")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Graph::create(Pirate::new().set(Pirate::catchphrase, "Arrrr"))
@@ -1122,10 +1174,14 @@ async fn autosave_association__test_should_update_children_when_autosave_is_true
             Pirate::parrots,
             Graph::update(parrot.clone().change().set(Parrot::name, "Squawky")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L2040", &Parrot::find(parrot.id, &tx).await.unwrap().name);
+    check(
+        "L2040",
+        &Parrot::find(parrot.id).on(&tx).await.unwrap().name,
+    );
 }
 
 #[tokio::test]
@@ -1135,19 +1191,22 @@ async fn autosave_association__test_should_not_update_children_when_parent_creat
     let tx = cx.tx().await;
     let parrot = Parrot::new()
         .set(Parrot::name, "Polly")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L2045", &parrot.updated_count.unwrap_or(0));
     // `parrot_ids: [parrot.id]` links the stored parrot and writes nothing to it.
     Graph::create(Pirate::new().set(Pirate::catchphrase, "Arrrr"))
         .habtm(Pirate::parrots, Graph::of(&parrot))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L2048",
-        &Parrot::find(parrot.id, &tx)
+        &Parrot::find(parrot.id)
+            .on(&tx)
             .await
             .unwrap()
             .updated_count
@@ -1173,14 +1232,16 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
         CategorizedPost::categories,
         Category::new().set(Category::name, "bar"),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     check(
         "L1180",
         &post
             .related(CategorizedPost::categories)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1196,20 +1257,22 @@ async fn autosave_association__test_should_save_with_non_nullable_foreign_keys()
             Comment::post,
             Post::new().set(Post::title, "foo").set(Post::body, "..."),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L2006", &Post::find(comment.post_id, &tx).await.unwrap());
+    check("L2006", &Post::find(comment.post_id).on(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn autosave_association__test_autosave_with_touch_should_not_raise_system_stack_error() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let invoice = Invoice::new().create(&tx).await.unwrap();
+    let invoice = Invoice::new().create().on(&tx).await.unwrap();
     let item = invoice
         .assoc(Invoice::line_items)
-        .create(LineItem::new().set(LineItem::amount, 10), &tx)
+        .create(LineItem::new().set(LineItem::amount, 10))
+        .on(&tx)
         .await;
     check("L2386", &item.unwrap());
 }
@@ -1218,16 +1281,14 @@ async fn autosave_association__test_autosave_with_touch_should_not_raise_system_
 async fn autosave_association__test_store_association_with_a_polymorphic_relationship() {
     let cx = Cx::new(BELONGS_TO).await;
     let tx = cx.tx().await;
-    let tag = Tag::find(2, &tx).await.unwrap();
-    let post = Post::find(2, &tx).await.unwrap();
+    let tag = Tag::find(2).on(&tx).await.unwrap();
+    let post = Post::find(2).on(&tx).await.unwrap();
     tag.assoc(Tag::tagging)
-        .create(
-            Tagging::new().set(Tagging::taggable, TaggingTaggable::Post(post.id)),
-            &tx,
-        )
+        .create(Tagging::new().set(Tagging::taggable, TaggingTaggable::Post(post.id)))
+        .on(&tx)
         .await
         .unwrap();
-    check("L534", &Tagging::query().count(&tx).await.unwrap());
+    check("L534", &Tagging::query().count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -1235,8 +1296,8 @@ async fn autosave_association__test_assign_ids() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
     // `firm.client_ids = [first_client.id, second_client.id]` on a new firm.
-    let first = Client::find(2, &tx).await.unwrap();
-    let second = Client::find(3, &tx).await.unwrap();
+    let first = Client::find(2).on(&tx).await.unwrap();
+    let second = Client::find(3).on(&tx).await.unwrap();
     let firm = Graph::create(
         Firm::new()
             .set(Firm::type_, "Firm")
@@ -1244,12 +1305,13 @@ async fn autosave_association__test_assign_ids() {
     )
     .has_many(Firm::clients, Graph::update(first.change()))
     .has_many(Firm::clients, Graph::update(second.change()))
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     check(
         "L979",
-        &firm.related(Firm::clients).count(&tx).await.unwrap(),
+        &firm.related(Firm::clients).count().on(&tx).await.unwrap(),
     );
 }
 
@@ -1273,15 +1335,18 @@ async fn autosave_association__test_rollbacks_whole_transaction_and_raises_activ
                     .set(PublishedBook::isbn, "1234"),
             )
     };
-    let before = Author::query().count(&tx).await.unwrap() as i64;
+    let before = Author::query().count().on(&tx).await.unwrap() as i64;
     // `save!` raises RecordInvalid: the whole transaction is rolled back.
-    author().save(&tx).await.unwrap_err();
+    author().save().on(&tx).await.unwrap_err();
     check(
         "L2243",
-        &(Author::query().count(&tx).await.unwrap() as i64 - before),
+        &(Author::query().count().on(&tx).await.unwrap() as i64 - before),
     );
-    check("L2253", &Author::query().count(&tx).await.unwrap());
-    check("L2254", &PublishedBook::query().count(&tx).await.unwrap());
+    check("L2253", &Author::query().count().on(&tx).await.unwrap());
+    check(
+        "L2254",
+        &PublishedBook::query().count().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -1302,14 +1367,17 @@ async fn autosave_association__test_rollbacks_whole_transaction_when_association
                 .set(PublishedBook::name, "Remote")
                 .set(PublishedBook::isbn, "1234"),
         );
-    let before = Author::query().count(&tx).await.unwrap() as i64;
-    author.save(&tx).await.unwrap_err();
+    let before = Author::query().count().on(&tx).await.unwrap() as i64;
+    author.save().on(&tx).await.unwrap_err();
     check(
         "L2261",
-        &(Author::query().count(&tx).await.unwrap() as i64 - before),
+        &(Author::query().count().on(&tx).await.unwrap() as i64 - before),
     );
-    check("L2271", &Author::query().count(&tx).await.unwrap());
-    check("L2272", &PublishedBook::query().count(&tx).await.unwrap());
+    check("L2271", &Author::query().count().on(&tx).await.unwrap());
+    check(
+        "L2272",
+        &PublishedBook::query().count().on(&tx).await.unwrap(),
+    );
 }
 
 // ---- rows that were gaps before the review ----------------------------------------------------------
@@ -1321,17 +1389,25 @@ async fn autosave_association__test_foreign_key_attribute_is_not_set_unless_chan
     // `Eye.create!(iris_with_read_only_foreign_key_attributes: { color: "honey" })`
     let eye = Graph::create(Eye::new())
         .has_one(Eye::iris, Iris::new().set(Iris::color, "honey"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let iris = eye.related(Eye::iris).first(&tx).await.unwrap().unwrap();
+    let iris = eye
+        .related(Eye::iris)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     // `eye.update!(override_..: true)` sets the iris colour: the readonly key is not written.
     let saved = Graph::of(&eye)
         .has_one(
             Eye::iris,
             Graph::update(iris.change().set(Iris::color, "blue")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L380", &saved.is_ok());
 }
@@ -1340,7 +1416,7 @@ async fn autosave_association__test_foreign_key_attribute_is_not_set_unless_chan
 async fn autosave_association__test_parent_should_not_get_saved_with_duplicate_children_records() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let before = Reply::query().count(&tx).await.unwrap() as i64;
+    let before = Reply::query().count().on(&tx).await.unwrap() as i64;
     let same = || {
         SillyUniqueReply::new()
             .set(SillyUniqueReply::type_, "SillyUniqueReply")
@@ -1349,13 +1425,14 @@ async fn autosave_association__test_parent_should_not_get_saved_with_duplicate_c
     let saved = Graph::create(Reply::new().set(Reply::type_, "Reply"))
         .has_many(Reply::silly_unique_replies, same())
         .has_many(Reply::silly_unique_replies, same())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     // The second one is taken: the parent is not saved either.
     let failed = saved.unwrap_err();
     check(
         "L919",
-        &(Reply::query().count(&tx).await.unwrap() as i64 - before),
+        &(Reply::query().count().on(&tx).await.unwrap() as i64 - before),
     );
     drop(failed);
 }
@@ -1386,7 +1463,7 @@ async fn autosave_association__test_adding_unsavable_association() {
             .is_ok(),
     );
     check("L848", &graph().validate().is_ok());
-    check("L849", &graph().save(&tx).await.is_ok());
+    check("L849", &graph().save().on(&tx).await.is_ok());
     check("L850", &(firms(&tx).await == firms_before));
     check("L851", &(clients(&tx).await == clients_before));
 }
@@ -1397,19 +1474,22 @@ async fn treasure_with_invalid_estimate(tx: &Transaction<'_>) -> (PirateTreasure
     let pirate = pirate(tx).await;
     let treasure = pirate
         .assoc(Pirate::treasures)
-        .create(PirateTreasure::new().set(PirateTreasure::name, "gold"), tx)
+        .create(PirateTreasure::new().set(PirateTreasure::name, "gold"))
+        .on(tx)
         .await
         .unwrap();
     let estimate = treasure
         .assoc(PirateTreasure::price_estimates)
-        .create(PriceEstimate::new().set(PriceEstimate::price, 1), tx)
+        .create(PriceEstimate::new().set(PriceEstimate::price, 1))
+        .on(tx)
         .await
         .unwrap();
     let estimate = estimate
         .change()
         .set(PriceEstimate::price, -1)
         .skip_validation()
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
     (treasure, estimate)
@@ -1436,7 +1516,7 @@ async fn autosave_association__test_should_be_invalid_on_habtm_when_any_record_i
             ),
         )
     };
-    check_err("L1550", &graph().save(&tx).await);
+    check_err("L1550", &graph().save().on(&tx).await);
     check("L1553", &graph().validate().unwrap_err().full_messages());
 }
 
@@ -1461,7 +1541,7 @@ async fn autosave_association__test_should_be_invalid_on_habtm_when_any_record_i
             ),
         )
     };
-    check_err("L1579", &graph().save(&tx).await);
+    check_err("L1579", &graph().save().on(&tx).await);
     check("L1582", &graph().validate().unwrap_err().full_messages());
 }
 
@@ -1482,7 +1562,8 @@ async fn autosave_association__test_should_be_valid_on_habtm_when_any_record_in_
             Pirate::treasures,
             Graph::of(&treasure).has_many(PirateTreasure::price_estimates, Graph::of(&estimate)),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1598", &saved.is_ok());
 }
@@ -1500,7 +1581,8 @@ async fn autosave_association__test_build_and_then_save_parent_should_not_reload
                 .set(Firm::type_, "Firm")
                 .set(Firm::name, "Apple"),
         )
-        .save_saved(&tx)
+        .save_saved()
+        .on(&tx)
         .await
         .unwrap();
     let (firm, sql) = capture(async { saved.parent(Client::firm).cloned() }).await;
@@ -1518,15 +1600,17 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
     let pirate = pirate(&tx).await;
     let parrot = pirate
         .assoc(Pirate::parrots)
-        .create(Parrot::new().set(Parrot::name, "parrots_1"), &tx)
+        .create(Parrot::new().set(Parrot::name, "parrots_1"))
+        .on(&tx)
         .await
         .unwrap();
     let first = Graph::of(&pirate)
         .habtm(Pirate::parrots, Destroy(parrot))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1607", &first.is_ok());
-    let (second, sql) = capture(Graph::of(&pirate).save(&tx)).await;
+    let (second, sql) = capture(Graph::of(&pirate).save().on(&tx)).await;
     second.unwrap();
     check("L1610", &sql.statements.len());
 }
@@ -1537,8 +1621,8 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
 async fn autosave_association__test_should_not_load_the_associated_model_2() {
     let cx = Cx::new(BELONGS_TO).await;
     let tx = cx.tx().await;
-    let tagging = Tagging::find(1, &tx).await.unwrap();
-    let (saved, sql) = capture(Graph::of(&tagging).save(&tx)).await;
+    let tagging = Tagging::find(1).on(&tx).await.unwrap();
+    let (saved, sql) = capture(Graph::of(&tagging).save().on(&tx)).await;
     saved.unwrap();
     check("L578", &sql.statements.len());
 }

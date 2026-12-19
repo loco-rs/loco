@@ -74,7 +74,7 @@ impl Callbacks for Note {
         op: Op,
         db: &E,
     ) -> Result<()> {
-        Log::new().set(Log::note, "hook").create(db).await?;
+        Log::new().set(Log::note, "hook").create().on(db).await?;
         if op == Op::Update {
             return Err(Error::aborted::<Self>(op));
         }
@@ -96,7 +96,8 @@ impl Callbacks for Stamp {
             self.clone()
                 .change()
                 .set(Stamp::title, "before".to_owned())
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
         }
         Ok(())
@@ -130,7 +131,13 @@ impl Callbacks for Probe {
         }
         if self.title == "parent" {
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
-                Box::pin(Probe::new().set(Probe::title, "child").create(tx));
+                Box::pin(
+                    Probe::new()
+                        .set(Probe::title, "child")
+                        .create()
+                        .on(tx)
+                        .into_future(),
+                );
             write.await?;
         }
         Ok(())
@@ -183,58 +190,61 @@ fn table_names_follow_the_macro_settings() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     // A name-only table round trip, so the derived names are real tables.
-    let widget = Widget::new().set(Widget::name, "w").create(db).await?;
-    assert_eq!(Widget::find(widget.id, db).await?.name, "w");
-    let gadget = Gadget::new().set(Gadget::name, "g").create(db).await?;
-    assert_eq!(Gadget::find(gadget.id, db).await?.name, "g");
+    let widget = Widget::new().set(Widget::name, "w").create().on(db).await?;
+    assert_eq!(Widget::find(widget.id).on(db).await?.name, "w");
+    let gadget = Gadget::new().set(Gadget::name, "g").create().on(db).await?;
+    assert_eq!(Gadget::find(gadget.id).on(db).await?.name, "g");
 
     // `new_from` copies every column but the key; a column equal to its initial value is not a change.
     let part = Part::new()
         .set(Part::name, "a")
         .set(Part::bolts, 9)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let copy = Part::new_from(&part);
     assert!(copy.will_save_change_to(Part::name));
     assert!(copy.will_save_change_to(Part::bolts));
-    let saved = copy.clone().create(db).await?;
+    let saved = copy.clone().create().on(db).await?;
     assert_ne!(saved.id, part.id);
-    assert_eq!(Part::find(saved.id, db).await?.bolts, Some(9));
+    assert_eq!(Part::find(saved.id).on(db).await?.bolts, Some(9));
     let fresh = Part::new().set(Part::name, "b");
     assert!(!fresh.will_save_change_to(Part::bolts));
     assert!(fresh.clone().will_save_change_to(Part::name));
 
     // `before_save_in` gets a primary executor: a create keeps the hook's row; an update the
     // hook aborts inside a transaction takes it back (savepoint).
-    let note = Note::new().set(Note::body, "n").create(db).await?;
-    assert_eq!(Log::query().count(db).await?, 1);
+    let note = Note::new().set(Note::body, "n").create().on(db).await?;
+    assert_eq!(Log::query().count().on(db).await?, 1);
     let tx = db.begin().await?;
     let refused = note
         .change()
         .set(Note::body, "m".to_owned())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     assert!(refused.is_err());
-    assert_eq!(Log::query().count(&tx).await?, 1);
+    assert_eq!(Log::query().count().on(&tx).await?, 1);
     tx.rollback().await?;
 
     // `before_commit_in` writes inside the committing transaction: the row is stored with the
     // hook's value when the transaction commits.
     let stamp = db
-        .transaction::<_, _, loco_orm::Error>(async |tx| Stamp::new().create(tx).await)
+        .transaction::<_, _, loco_orm::Error>(async |tx| Stamp::new().create().on(tx).await)
         .await?;
     assert_eq!(
-        Stamp::find(stamp.id, db).await?.title.as_deref(),
+        Stamp::find(stamp.id).on(db).await?.title.as_deref(),
         Some("before")
     );
 
     // `cast::<T>(e)` reads an expression as another SQL type: a 32-bit column joins a 64-bit key.
     let widened = Part::query()
         .select(loco_orm::sql::cast::<i64, _>(Part::bolts))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(widened.iter().flatten().copied().max(), Some(9));
 
@@ -263,8 +273,8 @@ async fn statement_transaction_ids(db: &Db) -> Result<()> {
             ids.lock().unwrap().push(*id);
         }
     });
-    Part::query().count(db).await?;
-    db.transaction::<_, _, loco_orm::Error>(async |tx| Part::query().count(tx).await)
+    Part::query().count().on(db).await?;
+    db.transaction::<_, _, loco_orm::Error>(async |tx| Part::query().count().on(tx).await)
         .await?;
     let seen = seen.lock().unwrap().clone();
     let started = started.lock().unwrap().clone();
@@ -281,21 +291,25 @@ async fn text_document_compare(db: &Db) -> Result<()> {
     use loco_orm::{AsText, Json};
     NoteDoc::new()
         .set(NoteDoc::body, AsText(Json(vec![1, 2])))
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     NoteDoc::new()
         .set(NoteDoc::body, AsText(Json(vec![3])))
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let found = NoteDoc::query()
         .filter(NoteDoc::body.eq(AsText(Json(vec![1, 2]))))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].body.0 .0, vec![1, 2]);
     let either = NoteDoc::query()
         .filter(NoteDoc::body.in_list([AsText(Json(vec![3])), AsText(Json(vec![9]))]))
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(either, 1);
     Ok(())
@@ -344,28 +358,36 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     probe_log();
     // (a) a rolled-back transaction fires neither hook and keeps no row.
     let tx = db.begin().await?;
-    Probe::new().set(Probe::title, "a").create(&tx).await?;
+    Probe::new().set(Probe::title, "a").create().on(&tx).await?;
     tx.rollback().await?;
     assert_eq!(probe_log(), Vec::<String>::new());
-    assert_eq!(Probe::query().count(db).await?, 0);
+    assert_eq!(Probe::query().count().on(db).await?, 0);
 
     // (b) an `Err` from `before_commit_in` aborts the commit: the rows an earlier hook wrote
     // (`parent` writes `child`) and the transaction's own are undone, and no `after` runs.
     let aborted = db
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            Probe::new().set(Probe::title, "parent").create(tx).await?;
-            Probe::new().set(Probe::title, "boom").create(tx).await?;
+            Probe::new()
+                .set(Probe::title, "parent")
+                .create()
+                .on(tx)
+                .await?;
+            Probe::new()
+                .set(Probe::title, "boom")
+                .create()
+                .on(tx)
+                .await?;
             Ok(())
         })
         .await;
     assert!(aborted.is_err());
     assert_eq!(probe_log(), ["before:parent", "before:boom"]);
-    assert_eq!(Probe::query().count(db).await?, 0);
+    assert_eq!(Probe::query().count().on(db).await?, 0);
 
     // (c) a savepoint inside a transaction fires `after_commit_in` once, at the outermost commit.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         tx.transaction::<_, _, loco_orm::Error>(async |sp| {
-            Probe::new().set(Probe::title, "n").create(sp).await?;
+            Probe::new().set(Probe::title, "n").create().on(sp).await?;
             Ok(())
         })
         .await?;
@@ -378,7 +400,7 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     let outer = db
         .transaction::<_, (), loco_orm::Error>(async |tx| {
             tx.transaction::<_, _, loco_orm::Error>(async |sp| {
-                Probe::new().set(Probe::title, "m").create(sp).await?;
+                Probe::new().set(Probe::title, "m").create().on(sp).await?;
                 Ok(())
             })
             .await?;
@@ -390,22 +412,25 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     assert_eq!(
         Probe::query()
             .filter(Probe::title.eq("m"))
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
 
     // (d) once per row: a create followed by two updates of the same row runs each hook once.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        let row = Probe::new().set(Probe::title, "d").create(tx).await?;
+        let row = Probe::new().set(Probe::title, "d").create().on(tx).await?;
         let row = row
             .change()
             .set(Probe::title, "d1".to_owned())
-            .update(tx)
+            .update()
+            .on(tx)
             .await?;
         row.change()
             .set(Probe::title, "d2".to_owned())
-            .update(tx)
+            .update()
+            .on(tx)
             .await?;
         Ok(())
     })
@@ -415,7 +440,11 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     // (e) what a hook writes is queued with its `before_commit_in` cleared: `child` is stored and
     // gets its `after_commit_in`, but its `before_commit_in` does not run.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Probe::new().set(Probe::title, "parent").create(tx).await?;
+        Probe::new()
+            .set(Probe::title, "parent")
+            .create()
+            .on(tx)
+            .await?;
         Ok(())
     })
     .await?;
@@ -426,7 +455,8 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     assert_eq!(
         Probe::query()
             .filter(Probe::title.eq("child"))
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
@@ -452,7 +482,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE be_gadget",
         "DROP TABLE be_parts",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

@@ -16,7 +16,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let humans = Human::query()
         .order(Human::id.asc())
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let human = &humans[0];
@@ -41,7 +42,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let humans = Human::query()
         .order(Human::id.asc())
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let human = &humans[0];
@@ -59,16 +61,18 @@ async fn associations__inverse_associations__test_parent_instance_should_find_ch
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
-    let interest = Interest::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
+    let interest = Interest::new().create().on(&tx).await.unwrap();
     human
         .assoc(Human::interests)
-        .replace(std::slice::from_ref(&interest), &tx)
+        .replace(std::slice::from_ref(&interest))
+        .on(&tx)
         .await
         .unwrap();
     let loaded = Human::filter(Human::id.eq(human.id))
         .includes(Human::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let interests = loaded[0].interests();
@@ -101,12 +105,12 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     let mut interests = human.assoc(Human::interests).collection();
     interests.build(Interest::new());
-    check("L806", &interests.size(&tx).await.unwrap());
-    interests.save_built(&tx).await.unwrap();
-    check("L808", &interests.size(&tx).await.unwrap());
+    check("L806", &interests.size().on(&tx).await.unwrap());
+    interests.save_built().on(&tx).await.unwrap();
+    check("L808", &interests.size().on(&tx).await.unwrap());
 }
 
 /// `reflection(..)` with `SpecialPost` read as `Post`: Rails' `SpecialPost` inherits `Post`'s `author` reflection, here it is declared again.
@@ -168,12 +172,18 @@ async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
     let first = CbHuman::query()
         .order(CbHuman::id.asc())
         .limit(1)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .remove(0);
     let _ = take();
-    let rows = first.related(CbHuman::interests).all(&tx).await.unwrap();
+    let rows = first
+        .related(CbHuman::interests)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check_held(
         keys[0],
         &["assert_predicate"],
@@ -182,7 +192,8 @@ async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
     let humans = CbHuman::query()
         .order(CbHuman::id.asc())
         .includes(CbHuman::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
@@ -190,7 +201,8 @@ async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
     let humans = CbHuman::query()
         .order(CbHuman::id.asc())
         .eager_load(CbHuman::interests)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
@@ -226,7 +238,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let authors = Author::query()
         .order(Author::id.asc())
         .includes(Author::posts)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let author = &authors[0];

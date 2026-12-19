@@ -34,7 +34,8 @@ async fn copy(m: &Mig, from: &str, to: &str, options: CopyTable) -> loco_orm::Re
 
 async fn row_count(m: &Mig, table: &str) -> i64 {
     loco_orm::raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {table}"))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap()
@@ -120,7 +121,8 @@ async fn adapters__sqlite3__copy_table__test_copy_table_renaming_column() {
     check("L14", &row_count(&m, "customers2").await);
     let values: Vec<String> =
         loco_orm::raw::query::<(Option<String>,)>("SELECT person_name FROM customers2 ORDER BY id")
-            .all(m.db())
+            .all()
+            .on(m.db())
             .await
             .unwrap()
             .into_iter()

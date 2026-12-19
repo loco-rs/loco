@@ -56,7 +56,8 @@ fn from_utf8_lossy_replaces_invalid_bytes_and_keeps_valid_text() {
 async fn invalid_bytes_are_replaced_before_they_are_encrypted() -> Result<()> {
     for db in common::dbs("xb_enc_lossy").await {
         raw::execute("DROP TABLE IF EXISTS xb_enc_books")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         let pk = if db.dialect() == Dialect::Sqlite {
             "INTEGER PRIMARY KEY"
@@ -64,25 +65,29 @@ async fn invalid_bytes_are_replaced_before_they_are_encrypted() -> Result<()> {
             "bigserial PRIMARY KEY"
         };
         raw::execute(&format!("CREATE TABLE xb_enc_books (id {pk}, name text)"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         let book = Book::new()
             .set(
                 Book::name,
                 Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")),
             )
-            .create(&db)
+            .create()
+            .on(&db)
             .await?;
-        let book = Book::find(book.id, &db).await?;
+        let book = Book::find(book.id).on(&db).await?;
         assert_eq!(book.name.unwrap().0, "Hello \u{FFFD}\u{FFFD}");
         // Deterministic: the same text, spelled as a string, finds the same row.
         let found = Book::filter(Book::name.eq(Encrypted::<Det>::new("Hello \u{FFFD}\u{FFFD}")))
-            .count(&db)
+            .count()
+            .on(&db)
             .await?;
         assert_eq!(found, 1);
         // What the table holds is ciphertext, not the replaced text.
         let (stored,) = raw::query::<(String,)>("SELECT name FROM xb_enc_books")
-            .one(&db)
+            .one()
+            .on(&db)
             .await?;
         assert!(!stored.contains("Hello"), "{stored}");
     }

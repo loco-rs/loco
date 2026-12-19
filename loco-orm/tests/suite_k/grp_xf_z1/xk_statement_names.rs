@@ -30,18 +30,21 @@ async fn names(db: &Db) {
     db.transaction(async |tx| {
         Book::insert_all([Book::new().set(Book::name, "a")])
             .insert()
-            .run(tx)
+            .run()
+            .on(tx)
             .await?;
         Book::insert_all([
             Book::new().set(Book::name, "b"),
             Book::new().set(Book::name, "c"),
         ])
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
         Book::upsert(Book::new().set(Book::id, Id::new(1)).set(Book::name, "d"))
             .on_conflict(Book::id)
             .update_all_columns()
-            .run(tx)
+            .run()
+            .on(tx)
             .await?;
         Book::upsert_all([
             Book::new().set(Book::id, Id::new(2)).set(Book::name, "e"),
@@ -49,7 +52,8 @@ async fn names(db: &Db) {
         ])
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
         Ok::<_, Error>(())
     })
@@ -79,18 +83,21 @@ async fn bulk_write_statement_names() {
     raw::execute(
         "CREATE TABLE xk_names_books (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     names(&db).await;
     if let Ok(url) = crate::common::pg_url() {
         let db = Db::connect(&url).await.unwrap();
         raw::execute("DROP TABLE IF EXISTS xk_names_books")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute("CREATE TABLE xk_names_books (id bigserial PRIMARY KEY, name text NOT NULL)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         names(&db).await;

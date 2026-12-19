@@ -22,18 +22,21 @@ async fn eager_explain(cx: &Cx, tx: &Transaction<'_>, options: &ExplainOptions) 
     registry.set_collect(true);
     Author::filter(Author::id.eq(Id::new(1)))
         .includes(Author::posts)
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("load: {e}"));
     registry.set_collect(false);
-    explain_collected_with(&registry, tx, options)
+    explain_collected_with(&registry, options)
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("explain: {e}"))
 }
 
 async fn plain_explain(tx: &Transaction<'_>, options: &ExplainOptions) -> String {
     Author::filter(Author::id.eq(Id::new(1)))
-        .explain_with(tx, options)
+        .explain_with(options)
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("explain: {e}"))
 }

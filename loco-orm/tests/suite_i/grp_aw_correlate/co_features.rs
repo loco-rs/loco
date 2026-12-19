@@ -103,7 +103,8 @@ async fn checks(db: &Db) -> Result<()> {
         Src::new()
             .set(Src::owner, owner)
             .set(Src::tag, tag)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     // The backfill runs twice: the second pass inserts nothing and does not fail.
@@ -114,15 +115,16 @@ async fn checks(db: &Db) -> Result<()> {
         )
         .on_conflict_ignore()
     };
-    assert_eq!(copy().run(db).await?, 4);
-    assert_eq!(copy().run(db).await?, 0);
+    assert_eq!(copy().run().on(db).await?, 4);
+    assert_eq!(copy().run().on(db).await?, 0);
     Src::new()
         .set(Src::owner, 3)
         .set(Src::tag, 1)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    assert_eq!(copy().run(db).await?, 1);
-    assert_eq!(Dst::query().count(db).await?, 5);
+    assert_eq!(copy().run().on(db).await?, 1);
+    assert_eq!(Dst::query().count().on(db).await?, 5);
     // A join without a filter still parses ahead of `ON CONFLICT` on SQLite.
     let joined = Dst::insert_select(
         (Dst::owner, Dst::tag),
@@ -131,25 +133,27 @@ async fn checks(db: &Db) -> Result<()> {
             .select((Src::owner, Src::tag)),
     )
     .on_conflict_ignore();
-    assert_eq!(joined.run(db).await?, 0);
+    assert_eq!(joined.run().on(db).await?, 0);
     // Rails refuses delete_all on a relation with a CTE ("delete_all doesn't support with"):
     // nothing is sent and every row stays.
     let refused = Src::query()
         .with_cte(&ranked())
         .filter(Src::id.in_query(Ranked::query().select(Ranked::id)))
-        .delete_all(db)
+        .delete_all()
+        .on(db)
         .await;
     assert!(
         matches!(refused, Err(Error::Unsupported { .. })),
         "{refused:?}"
     );
-    assert_eq!(Src::query().count(db).await?, 5);
+    assert_eq!(Src::query().count().on(db).await?, 5);
     // The same rows go through a plain subselect instead of a CTE.
     let gone = Src::filter(Src::id.in_query(Src::filter(Src::tag.gt(1)).select(Src::id)))
-        .delete_all(db)
+        .delete_all()
+        .on(db)
         .await?;
     assert_eq!(gone, 2);
-    assert_eq!(Src::query().count(db).await?, 3);
+    assert_eq!(Src::query().count().on(db).await?, 3);
     Ok(())
 }
 
@@ -157,7 +161,7 @@ async fn checks(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     checks(&db).await
 }
@@ -170,10 +174,10 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     checks(&db).await?;
-    raw::execute("DROP TABLE co_src").run(&db).await?;
-    raw::execute("DROP TABLE co_dst").run(&db).await?;
+    raw::execute("DROP TABLE co_src").run().on(&db).await?;
+    raw::execute("DROP TABLE co_dst").run().on(&db).await?;
     Ok(())
 }

@@ -138,11 +138,11 @@ async fn rows(db: &Db) -> Result<Vec<Item>> {
             .set(Item::score, score)
             .set(Item::name, format!("n{n}"));
         match rank {
-            Some(rank) => create.set(Item::rank, rank).create(db).await?,
-            None => create.create(db).await?,
+            Some(rank) => create.set(Item::rank, rank).create().on(db).await?,
+            None => create.create().on(db).await?,
         };
     }
-    Item::query().order(Item::id).all(db).await
+    Item::query().order(Item::id).all().on(db).await
 }
 
 /// `key` sorts like the keyset: a list of components, each with its direction and
@@ -187,7 +187,8 @@ async fn every_check(db: &Db) -> Result<()> {
             .keyset(&by_score)
             .after(cursor)
             .limit(3)
-            .page(db, |i| (i.score, i.id))
+            .page(|i| (i.score, i.id))
+            .on(db)
             .await?;
         pages += 1;
         walked.extend(page.items.clone());
@@ -202,7 +203,8 @@ async fn every_check(db: &Db) -> Result<()> {
     let page = Item::query()
         .keyset(&by_score)
         .limit(11)
-        .page(db, |i| (i.score, i.id))
+        .page(|i| (i.score, i.id))
+        .on(db)
         .await?;
     assert_eq!((page.items.len(), page.next), (11, None));
 
@@ -218,7 +220,8 @@ async fn every_check(db: &Db) -> Result<()> {
             .keyset(&mixed)
             .after(cursor)
             .limit(2)
-            .page(db, |i| (i.score, i.id))
+            .page(|i| (i.score, i.id))
+            .on(db)
             .await?;
         walked.extend(page.items.clone());
         cursor = page.next;
@@ -246,7 +249,8 @@ async fn every_check(db: &Db) -> Result<()> {
                 .keyset(&ranked)
                 .after(cursor)
                 .limit(size)
-                .page(db, |i| (i.rank, i.id))
+                .page(|i| (i.rank, i.id))
+                .on(db)
                 .await?;
             walked.extend(page.items.clone());
             cursor = page.next;
@@ -268,7 +272,8 @@ async fn every_check(db: &Db) -> Result<()> {
                 .keyset(&ranked)
                 .after(cursor)
                 .limit(size)
-                .page(db, |i| (i.rank, i.id))
+                .page(|i| (i.rank, i.id))
+                .on(db)
                 .await?;
             walked.extend(page.items.clone());
             cursor = page.next;
@@ -294,7 +299,8 @@ async fn every_check(db: &Db) -> Result<()> {
             .keyset(&three)
             .after(cursor)
             .limit(2)
-            .page(db, |i| (i.score, i.rank, i.id))
+            .page(|i| (i.score, i.rank, i.id))
+            .on(db)
             .await?;
         walked.extend(page.items.clone());
         cursor = page.next;
@@ -308,7 +314,8 @@ async fn every_check(db: &Db) -> Result<()> {
     let middle = Item::query()
         .keyset(&by_score)
         .after((2, all[3].id))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let expected: Vec<Item> = sorted(all.clone(), |a, b| {
         b.score.cmp(&a.score).then(b.id.cmp(&a.id))
@@ -323,18 +330,21 @@ async fn every_check(db: &Db) -> Result<()> {
     let first = Item::query()
         .keyset(&by_score)
         .limit(3)
-        .page(db, |i| (i.score, i.id))
+        .page(|i| (i.score, i.id))
+        .on(db)
         .await?;
     Item::new()
         .set(Item::score, 99)
         .set(Item::name, "late")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let second = Item::query()
         .keyset(&by_score)
         .after(first.next)
         .limit(3)
-        .page(db, |i| (i.score, i.id))
+        .page(|i| (i.score, i.id))
+        .on(db)
         .await?;
     let overlap = second
         .items
@@ -348,16 +358,16 @@ async fn every_check(db: &Db) -> Result<()> {
 async fn keyset_walks_equal_the_ordered_list() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     every_check(&db).await?;
     if let Ok(url) = crate::common::pg_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db).await?;
-        raw::execute("DROP TABLE ar_ks_items").run(&db).await?;
+        raw::execute("DROP TABLE ar_ks_items").run().on(&db).await?;
     }
     Ok(())
 }

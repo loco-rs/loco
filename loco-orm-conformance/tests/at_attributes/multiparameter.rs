@@ -703,12 +703,13 @@ async fn type__time__test_default_year_is_correct() {
     check("L14", &TimeClass);
     let saved = Topic::new()
         .set(Topic::bonus_time, time)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L18", &saved.bonus_time);
     check("L19", &TimeClass);
-    let reloaded = Topic::find(saved.id, &tx).await.unwrap();
+    let reloaded = Topic::find(saved.id).on(&tx).await.unwrap();
     check("L23", &reloaded.bonus_time);
     check("L24", &TimeClass);
 }

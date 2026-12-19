@@ -11,7 +11,8 @@ async fn associations__has_one_associations__test_has_one_loading_for_new_record
         .set(Post::author_id, Some(Id::new(42)))
         .set(Post::title, "foo")
         .set(Post::body, "bar")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Author.new(id: 42)`: an owner that is not stored, whose key is the one the post refers to.
@@ -21,7 +22,8 @@ async fn associations__has_one_associations__test_has_one_loading_for_new_record
     };
     let found = author
         .related(PostAuthor::post)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -57,7 +59,8 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_n
     let tx = cx.tx().await;
     let car = SpecialCar::new()
         .set(SpecialCar::name, "honda")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car.
@@ -88,27 +91,29 @@ async fn associations__has_one_associations__test_has_one_assignment_dont_trigge
             Pirate::catchphrase,
             "Don' botharrr talkin' like one, savvy?",
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `ship = pirate.build_ship(name: "old name"); ship.save!`, then `ship.name = "new name"` (changed in place).
     let ship = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().set(Ship::name, "old name"), &tx)
+        .create(Ship::new().set(Ship::name, "old name"))
+        .on(&tx)
         .await
         .unwrap();
     let mut ship = Tracked::new(ship);
     ship.name = Some("new name".to_owned());
     check_held("L737", &["assert_predicate"], ship.changed());
     // `pirate.ship = ship`: one `UPDATE` of the name, none for `pirate_id` (a savepoint pair wraps it in Rails' count).
-    let (done, sql) = capture(pirate.assoc(Pirate::ship).set_tracked(&mut ship, &tx)).await;
+    let (done, sql) = capture(pirate.assoc(Pirate::ship).set_tracked(&mut ship).on(&tx)).await;
     done.unwrap();
     check_held(
         "L738",
         &["assert_queries_count"],
         sql.statements.len() + 2 == 3,
     );
-    let stored = Ship::find(ship.id, &tx).await.unwrap();
+    let stored = Ship::find(ship.id).on(&tx).await.unwrap();
     check("L743", &stored.name);
 }
 
@@ -124,14 +129,21 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     let (chef_and_back, sql) = capture(async {
         let chef = Graph::create(TouchChef::new())
             .belongs_to_morph(TouchChef::employable, TouchDesigner::new())
-            .save(&tx)
+            .save()
+            .on(&tx)
             .await
             .unwrap();
         // `chef.employable.chef`: the designer the chef points at, and the chef it points back to.
-        let designer = TouchDesigner::query().first(&tx).await.unwrap().unwrap();
+        let designer = TouchDesigner::query()
+            .first()
+            .on(&tx)
+            .await
+            .unwrap()
+            .unwrap();
         let back = designer
             .related(TouchDesigner::chef)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         (chef, back)
@@ -161,28 +173,32 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     // `DrinkDesignerWithPolymorphicTouchChef.create(chef: Chef.new)`, then `designer = ...last; designer.update(name: "foo")`.
     Graph::create(TouchDesigner::new())
         .has_one(TouchDesigner::chef, TouchChef::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let designer = TouchDesigner::query()
         .order(TouchDesigner::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     // The chef was stamped long ago; the update of the designer touches it though nothing loaded it (Rails reads it first, five
     // statements with the savepoint; the touch here is one `UPDATE` by the designer's key).
     loco_orm::raw::execute("UPDATE chefs SET updated_at = '2000-01-01 00:00:00'")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     designer
         .change()
         .set(TouchDesigner::name, "foo")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let chef = TouchChef::query().first(&tx).await.unwrap().unwrap();
+    let chef = TouchChef::query().first().on(&tx).await.unwrap().unwrap();
     check_held(
         "L826",
         &["assert_queries_count"],

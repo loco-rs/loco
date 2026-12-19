@@ -8,10 +8,22 @@ use loco_orm_conformance::prelude::*;
 async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_operator() {
     let cx = Cx::arel().await;
     let two = || Id::<User>::new(2);
-    let (rows, sql) = capture(User::query().select(max(User::id) * two()).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(max(User::id) * two())
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L25", &sql);
-    let (rows, sql) = capture(User::query().select(max(User::id) / two()).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(max(User::id) / two())
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L25", &sql);
 }
@@ -22,7 +34,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id) * 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -30,7 +43,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id) / 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -41,10 +55,22 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
 async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_operator() {
     let cx = Cx::arel().await;
     let two = || Id::<User>::new(2);
-    let (rows, sql) = capture(User::query().select(min(User::id) * two()).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(min(User::id) * two())
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L32", &sql);
-    let (rows, sql) = capture(User::query().select(min(User::id) / two()).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(min(User::id) / two())
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L32", &sql);
 }
@@ -56,7 +82,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id) + 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -65,7 +92,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id) - 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -74,7 +102,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id).bit_and(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -83,7 +112,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id).bit_or(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -92,7 +122,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id).shift_left(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -101,7 +132,8 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     let (rows, sql) = capture(
         User::query()
             .select(count_of(User::id).shift_right(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -119,7 +151,8 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(max(User::id.raw()) + 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -128,7 +161,8 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(max(User::id.raw()) - 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -137,7 +171,8 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(max(User::id.raw()).bit_and(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -146,7 +181,8 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(max(User::id.raw()).bit_or(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -155,7 +191,8 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(max(User::id.raw()).shift_left(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -164,7 +201,8 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(max(User::id.raw()).shift_right(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -182,7 +220,8 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(min(User::id.raw()) + 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -191,7 +230,8 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(min(User::id.raw()) - 2_i64)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -200,7 +240,8 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(min(User::id.raw()).bit_and(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -209,7 +250,8 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(min(User::id.raw()).bit_or(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -218,7 +260,8 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(min(User::id.raw()).shift_left(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -227,7 +270,8 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     let (rows, sql) = capture(
         User::query()
             .select(min(User::id.raw()).shift_right(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -242,26 +286,51 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
 async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2() {
     let cx = Cx::arel().await;
     // `+`
-    let (rows, sql) = capture(User::query().select(User::id.raw() + 2_i64).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id.raw() + 2_i64)
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L76", &sql);
     // `-`
-    let (rows, sql) = capture(User::query().select(User::id.raw() - 2_i64).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id.raw() - 2_i64)
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L76", &sql);
     // `&`
-    let (rows, sql) = capture(User::query().select(User::id.raw().bit_and(2)).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id.raw().bit_and(2))
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L76", &sql);
     // `|`
-    let (rows, sql) = capture(User::query().select(User::id.raw().bit_or(2)).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id.raw().bit_or(2))
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L76", &sql);
     // `<<`
     let (rows, sql) = capture(
         User::query()
             .select(User::id.raw().shift_left(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -270,7 +339,8 @@ async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_m
     let (rows, sql) = capture(
         User::query()
             .select(User::id.raw().shift_right(2))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -284,10 +354,22 @@ async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_m
 #[tokio::test]
 async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().select(User::id.raw() * 2_i64).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id.raw() * 2_i64)
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L39", &sql);
-    let (rows, sql) = capture(User::query().select(User::id.raw() / 2_i64).all(cx.db())).await;
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id.raw() / 2_i64)
+            .all()
+            .on(cx.db()),
+    )
+    .await;
     rows.expect("query");
     check_sql("L39", &sql);
 }
@@ -296,11 +378,11 @@ async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_m
 async fn arel__attributes__math__test_average_should_be_compatible_with_math_operator() {
     let cx = Cx::arel().await;
     let q = User::query().select(avg(User::id.raw()) * 2.0);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L11", &sql);
     let q = User::query().select(avg(User::id.raw()) / 2.0);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L11", &sql);
 }
@@ -310,12 +392,12 @@ async fn arel__attributes__math__test_average_should_be_compatible_with_math_ope
     let cx = Cx::arel().await;
     // `+`
     let q = User::query().select(avg(User::id.raw()) + 2.0);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L48", &sql);
     // `-`
     let q = User::query().select(avg(User::id.raw()) - 2.0);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L48", &sql);
     // Left out: `&`, `|`, `^`, `<<`, `>>`. An average is a float (`f64`), and the

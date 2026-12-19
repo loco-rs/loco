@@ -29,11 +29,13 @@ pub struct Thing {
 
 async fn setup(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS xa_things")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("DROP TABLE IF EXISTS xa_owners")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let id = if db.dialect() == Dialect::Postgres {
@@ -42,13 +44,13 @@ async fn setup(db: &Db) {
         "id INTEGER PRIMARY KEY AUTOINCREMENT"
     };
     raw::execute(&format!("CREATE TABLE xa_owners ({id}, name varchar(20) NOT NULL, active boolean NOT NULL DEFAULT false)"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE xa_things ({id}, owner_id bigint NOT NULL REFERENCES xa_owners(id), title varchar(20) NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
 }
@@ -86,17 +88,17 @@ async fn defaults_merge_only_through_the_anchor_and_a_file_may_come_first() {
             "`ignore: base` takes one label, DEFAULTS is no row"
         );
         let tx = db.begin().await.unwrap();
-        fx.clear(&tx).await.unwrap();
-        fx.load(&tx).await.unwrap();
+        fx.clear().on(&tx).await.unwrap();
+        fx.load().on(&tx).await.unwrap();
         tx.commit().await.unwrap();
-        let plain: Owner = fx.get("plain", &db).await.unwrap();
-        let merged: Owner = fx.get("merged", &db).await.unwrap();
+        let plain: Owner = fx.get("plain").on(&db).await.unwrap();
+        let merged: Owner = fx.get("merged").on(&db).await.unwrap();
         assert!(
             !plain.active,
             "a row does not take DEFAULTS without `<<: *DEFAULTS`"
         );
         assert!(merged.active);
-        let thing = Thing::query().sole(&db).await.unwrap();
+        let thing = Thing::query().sole().on(&db).await.unwrap();
         assert_eq!(thing.owner_id.into_inner(), identify("merged"));
     }
 }

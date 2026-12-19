@@ -14,8 +14,8 @@ async fn calculations__test_from_option_with_specified_index() {
     let tx = cx.tx().await;
     let hinted = || OrderedEdge::query().from_raw("edges /*! USE INDEX(unique_edge_index) */");
     let (counts, sql) = capture(async {
-        let all = OrderedEdge::query().count(&tx).await?;
-        let hinted_all = hinted().count(&tx).await?;
+        let all = OrderedEdge::query().count().on(&tx).await?;
+        let hinted_all = hinted().count().on(&tx).await?;
         Ok::<_, loco_orm::Error>((all, hinted_all))
     })
     .await;
@@ -24,11 +24,13 @@ async fn calculations__test_from_option_with_specified_index() {
     check_sql("L891", &sql);
     let (counts, sql) = capture(async {
         let all = OrderedEdge::filter(OrderedEdge::sink_id.lt(5))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await?;
         let hinted_all = hinted()
             .filter(OrderedEdge::sink_id.lt(5))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await?;
         Ok::<_, loco_orm::Error>((all, hinted_all))
     })

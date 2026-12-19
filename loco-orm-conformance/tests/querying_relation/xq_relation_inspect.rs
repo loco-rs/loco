@@ -27,7 +27,8 @@ fn queries_match(key: &str, sql: &Sql, pattern: &str) {
 async fn relations__test_relations_show_the_records_in_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let shown = AnyPost::inspect_query(Post::query().limit(2), &tx)
+    let shown = AnyPost::inspect_query(Post::query().limit(2))
+        .on(&tx)
         .await
         .unwrap();
     check("L2169", &shown);
@@ -37,7 +38,8 @@ async fn relations__test_relations_show_the_records_in_inspect() {
 async fn relations__test_relations_limit_the_records_in_inspect_at_10() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let shown = AnyPost::inspect_query(Post::query().limit(11), &tx)
+    let shown = AnyPost::inspect_query(Post::query().limit(11))
+        .on(&tx)
         .await
         .unwrap();
     check("L2174", &shown);
@@ -47,7 +49,7 @@ async fn relations__test_relations_limit_the_records_in_inspect_at_10() {
 async fn relations__test_relations_don_t_load_all_records_in_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (shown, sql) = capture(Post::query().inspect(&tx)).await;
+    let (shown, sql) = capture(Post::query().inspect().on(&tx)).await;
     shown.unwrap();
     queries_match("L2178", &sql, "LIMIT|ROWNUM <=|FETCH FIRST");
 }
@@ -56,7 +58,7 @@ async fn relations__test_relations_don_t_load_all_records_in_inspect() {
 async fn relations__test_loading_query_is_annotated_in_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (shown, sql) = capture(Post::query().inspect(&tx)).await;
+    let (shown, sql) = capture(Post::query().inspect().on(&tx)).await;
     shown.unwrap();
     queries_match("L2184", &sql, r"/\* loading for inspect \*/");
 }
@@ -66,7 +68,7 @@ async fn relations__test_already_loaded_relations_don_t_perform_a_new_query_in_i
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `relation.to_a`: the records are loaded; the loaded relation is the `Vec`.
-    let loaded = Post::query().limit(2).all(&tx).await.unwrap();
+    let loaded = Post::query().limit(2).all().on(&tx).await.unwrap();
     let (shown, sql) = capture(async {
         let records: Vec<AnyPost> = loaded
             .iter()
@@ -84,7 +86,8 @@ async fn relations__test_already_loaded_relations_don_t_perform_a_new_query_in_i
 async fn relations__test_relations_limit_the_records_in_pretty_print_at_10() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let out = AnyPost::pretty_print_query(Post::query().limit(11), &tx)
+    let out = AnyPost::pretty_print_query(Post::query().limit(11))
+        .on(&tx)
         .await
         .unwrap();
     let records = regex::Regex::new(r"#<\w*Post:").unwrap();
@@ -96,7 +99,7 @@ async fn relations__test_relations_limit_the_records_in_pretty_print_at_10() {
 async fn relations__test_relations_don_t_load_all_records_in_pretty_print() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(Post::query().pretty_print(&tx)).await;
+    let (out, sql) = capture(Post::query().pretty_print().on(&tx)).await;
     out.unwrap();
     queries_match("L2209", &sql, "LIMIT|ROWNUM <=|FETCH FIRST");
 }
@@ -105,7 +108,7 @@ async fn relations__test_relations_don_t_load_all_records_in_pretty_print() {
 async fn relations__test_loading_query_is_annotated_in_pretty_print() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(Post::query().pretty_print(&tx)).await;
+    let (out, sql) = capture(Post::query().pretty_print().on(&tx)).await;
     out.unwrap();
     queries_match("L2215", &sql, r"/\* loading for pp \*/");
 }
@@ -114,7 +117,7 @@ async fn relations__test_loading_query_is_annotated_in_pretty_print() {
 async fn relations__test_already_loaded_relations_don_t_perform_a_new_query_in_pretty_print() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let loaded = Post::query().limit(2).all(&tx).await.unwrap();
+    let loaded = Post::query().limit(2).all().on(&tx).await.unwrap();
     let (_out, sql) = capture(async { inspect::relation_pretty_print(&loaded) }).await;
     check("L2224/1:assert_equal", &sql.statements.len());
 }

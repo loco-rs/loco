@@ -353,19 +353,25 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
     .unwrap_or_else(|e| panic!("add_unique_constraint: {e}"));
     let section = Section::new()
         .set(Section::position, 1)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Section.create!: {e}"));
     // Initially immediate: the duplicate is refused at once.
     let r: Result<(), loco_orm::Error> = m
         .db()
         .transaction(async |tx| {
-            Section::new().set(Section::position, 1).create(tx).await?;
+            Section::new()
+                .set(Section::position, 1)
+                .create()
+                .on(tx)
+                .await?;
             section
                 .clone()
                 .change()
                 .set(Section::position, 2)
-                .update(tx)
+                .update()
+                .on(tx)
                 .await
                 .map(|_| ())
         })
@@ -377,14 +383,20 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
         .db()
         .transaction(async |tx| {
             loco_orm::raw::execute("SET CONSTRAINTS unique_section_position DEFERRED")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
-            Section::new().set(Section::position, 1).create(tx).await?;
+            Section::new()
+                .set(Section::position, 1)
+                .create()
+                .on(tx)
+                .await?;
             section
                 .clone()
                 .change()
                 .set(Section::position, 2)
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Err(loco_orm::Error::Configuration("Rollback".to_owned()))
         })

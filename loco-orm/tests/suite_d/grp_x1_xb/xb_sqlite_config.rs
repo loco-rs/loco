@@ -19,7 +19,8 @@ fn dir(name: &str) -> scratch::Scratch {
 
 async fn value(db: &Db, name: &str) -> String {
     raw::query::<(String,)>(&format!("PRAGMA {name}"))
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -62,7 +63,7 @@ async fn foreign_keys_default_on_and_every_false_spelling_turns_them_off() {
         "CREATE TABLE xb_c (id INTEGER PRIMARY KEY, p_id INTEGER REFERENCES xb_p(id))",
         "INSERT INTO xb_c (p_id) VALUES (99)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
 }
 
@@ -149,7 +150,8 @@ async fn numeric_pragmas_take_a_number_or_its_text_in_memory_and_file() {
             // An in-memory database never has an mmap_size: the pragma answers no row.
             if name == "mmap_size" {
                 let rows = raw::query::<(String,)>("PRAGMA mmap_size")
-                    .all(&dbs[0])
+                    .all()
+                    .on(&dbs[0])
                     .await
                     .unwrap();
                 assert!(rows.is_empty(), "{rows:?}");

@@ -42,13 +42,14 @@ async fn guide_daily_counts(db: &Db, first: Date, last: Date) -> Result<Vec<(Dat
         .order(Day::day)
         .group(Day::day)
         .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
-        .all(db)
+        .all()
+        .on(db)
         .await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for sql in [
         "INSERT INTO ds_hits (visitor, at) VALUES (1, '2025-01-30 10:00:00')",
@@ -56,7 +57,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "INSERT INTO ds_hits (visitor, at) VALUES (2, '2025-01-30 12:00:00')",
         "INSERT INTO ds_hits (visitor, at) VALUES (3, '2025-02-02 09:00:00')",
     ] {
-        raw::execute(sql).run(db).await?;
+        raw::execute(sql).run().on(db).await?;
     }
     // Across a month end; the days with no hit are present with zeros.
     let rows = guide_daily_counts(db, d(2025, 1, 29), d(2025, 2, 3)).await?;
@@ -95,6 +96,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE ds_hits").run(&db).await?;
+    raw::execute("DROP TABLE ds_hits").run().on(&db).await?;
     Ok(())
 }

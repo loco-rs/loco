@@ -64,15 +64,18 @@ where
 async fn every_check(db: &Db) -> Result<()> {
     Essay::new()
         .set(Essay::writer_name, "David")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Essay::new()
         .set(Essay::writer_name, "Mary")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let stored = Client::new()
         .set(Client::label, "Persisted")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
 
     // `test_push_does_not_lose_additions_to_new_record` / `test_append_behaves_like_push`:
@@ -132,7 +135,8 @@ async fn every_check(db: &Db) -> Result<()> {
         Firm::new()
             .set(Firm::name, "David")
             .related(Firm::essays)
-            .count(db)
+            .count()
+            .on(db)
             .await
     })
     .await;
@@ -141,7 +145,7 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // `test_blank_custom_primary_key_on_new_record_should_not_run_queries`.
     let (n, sql) = statements(db, || async {
-        Firm::new().related(Firm::essays).count(db).await
+        Firm::new().related(Firm::essays).count().on(db).await
     })
     .await;
     assert_eq!(n?, 0);
@@ -149,7 +153,7 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // `test_belongs_to_with_new_object`: a new client has no firm.
     let (firm, sql) = statements(db, || async {
-        Client::new().related(Client::firm).first(db).await
+        Client::new().related(Client::firm).first().on(db).await
     })
     .await;
     assert!(firm?.is_none());
@@ -161,7 +165,7 @@ async fn every_check(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for s in SQLITE_DDL {
-        raw::execute(s).run(&db).await?;
+        raw::execute(s).run().on(&db).await?;
     }
     every_check(&db).await
 }
@@ -174,7 +178,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for s in POSTGRES_DDL {
-        raw::execute(s).run(&db).await?;
+        raw::execute(s).run().on(&db).await?;
     }
     every_check(&db).await
 }

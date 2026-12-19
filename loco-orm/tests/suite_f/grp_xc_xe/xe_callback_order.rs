@@ -130,14 +130,15 @@ fn kids(titles: &[&str]) -> NestedMany<KidParams> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
 
     // autosave first: the entries are saved before the parent's own after_create (Rails: `has_many` declared first).
     take();
     let first = Graph::create(First::new().set(First::name, "a"))
         .nested(First::kids, kids(&["x", "y"]))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         take(),
@@ -154,7 +155,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // autosave last: after the callbacks registered before it, still before after_save.
     let last = Graph::create(Last::new().set(Last::name, "b"))
         .nested(Last::kids, kids(&["z"]))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         take(),
@@ -168,7 +170,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // dependents first: the cascade, then before_destroy; the parent's commit callback is queued first.
-    first.destroy(db).await?;
+    first.destroy().on(db).await?;
     assert_eq!(
         take(),
         [
@@ -181,7 +183,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // dependents last: before_destroy, then the cascade.
-    last.destroy(db).await?;
+    last.destroy().on(db).await?;
     assert_eq!(
         take(),
         [
@@ -206,7 +208,8 @@ async fn callback_order() -> Result<()> {
     run(&db, &POSTGRES_DDL).await?;
     for table in ["xe_co_kids", "xe_co_parents"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

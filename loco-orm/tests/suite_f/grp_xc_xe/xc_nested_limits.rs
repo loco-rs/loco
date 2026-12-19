@@ -51,16 +51,18 @@ pub struct Amulet {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     let tight = Captain::new()
         .set(Captain::name, "Tight")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let roomy = Captain::new()
         .set(Captain::name, "Roomy")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let charms = |names: &[&str]| {
@@ -73,7 +75,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     // `limit: :method`: the owner decides (one for "Tight", three otherwise).
     let out = Graph::of(&tight)
         .nested(Captain::charms, charms(&["a", "b"]))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(
         matches!(
@@ -88,12 +91,14 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     Graph::of(&roomy)
         .nested(Captain::charms, charms(&["a", "b"]))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let out = Graph::of(&roomy)
         .nested(Captain::charms, charms(&["a", "b", "c", "d"]))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(
         matches!(
@@ -110,12 +115,14 @@ async fn run(db: &Db, ddl: &[&str]) {
     // `reject_if: :method`: a charm named like its owner is skipped.
     Graph::of(&roomy)
         .nested(Captain::charms, charms(&["Roomy", "lucky"]))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let names: Vec<_> = Charm::filter(Charm::captain_id.eq(roomy.id))
         .order(Charm::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -131,7 +138,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     };
     let out = Graph::of(&roomy)
         .nested(Captain::amulets, amulets(3))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(
         matches!(out, Err(Error::TooManyRecords { limit: 2, .. })),
@@ -139,10 +147,11 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     Graph::of(&roomy)
         .nested(Captain::amulets, amulets(2))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
-    assert_eq!(Amulet::query().count(db).await.unwrap(), 2);
+    assert_eq!(Amulet::query().count().on(db).await.unwrap(), 2);
 }
 
 #[tokio::test]
@@ -177,7 +186,8 @@ async fn postgres_limits() {
     )
     .await;
     raw::execute("DROP TABLE xc_nl_charms, xc_nl_amulets, xc_nl_captains")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

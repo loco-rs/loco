@@ -2,7 +2,7 @@
 //! open. The batch iterators (`find_each`, `find_in_batches`, `in_batches`) are the only
 //! row-at-a-time reads, and each hands over a batch it already holds, so an inner operation on
 //! the same executor, or on the pool, must work; with a pool of one connection and a
-//! transaction holding it, the pool variant fails typed (`PoolTimeout`) instead of hanging.
+//! transaction holding it, the pool handle joins that transaction (Rails) instead of waiting.
 
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -34,17 +34,19 @@ async fn dbs(name: &str, max: u32) -> scratch::Held<Vec<(&'static str, Db)>> {
     .await
     .unwrap();
     raw::execute("CREATE TABLE ks_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, qty INTEGER NOT NULL)")
-        .run(&db).await.unwrap();
+        .run().on(&db).await.unwrap();
     out.push(("sqlite", db));
     if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         let schema = format!("ks_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         let db = Db::connect_with(opt(ConnectOptions::new(&url)
@@ -52,7 +54,7 @@ async fn dbs(name: &str, max: u32) -> scratch::Held<Vec<(&'static str, Db)>> {
         .await
         .unwrap();
         raw::execute("CREATE TABLE ks_notes (id bigserial PRIMARY KEY, owner text NOT NULL, qty integer NOT NULL)")
-            .run(&db).await.unwrap();
+            .run().on(&db).await.unwrap();
         out.push(("postgres", db));
     }
     scratch::Held::new(out, [file])
@@ -63,7 +65,8 @@ async fn seed(ex: &impl Writes<Note>, owner: &str) {
         Note::new()
             .set(Note::owner, owner)
             .set(Note::qty, q)
-            .create(ex)
+            .create()
+            .on(ex)
             .await
             .unwrap();
     }
@@ -80,46 +83,51 @@ async fn interleave(
     let mut seen = 0u64;
     mine()
         .batch_size(2)
-        .find_each(outer, async |row: Note| {
+        .find_each(async |row: Note| {
             // find.by_key, find.all, agg.count, write.update, conn.raw_query on the inner executor
-            assert_eq!(Note::find(row.id, inner).await?.qty, row.qty);
-            assert_eq!(mine().all(inner).await?.len(), 5);
-            assert_eq!(mine().count(inner).await?, 5);
+            assert_eq!(Note::find(row.id).on(inner).await?.qty, row.qty);
+            assert_eq!(mine().all().on(inner).await?.len(), 5);
+            assert_eq!(mine().count().on(inner).await?, 5);
             if writes {
                 mine()
                     .filter(Note::id.eq(row.id))
                     .change()
                     .set(Note::qty, row.qty)
-                    .update_all(inner)
+                    .update_all()
+                    .on(inner)
                     .await?;
             }
             let (one,) = raw::query::<(i64,)>("SELECT 1")
-                .first(inner)
+                .first()
+                .on(inner)
                 .await?
                 .unwrap();
             assert_eq!(one, 1);
             seen += 1;
             Ok(())
         })
+        .on(outer)
         .await?;
     assert_eq!(seen, 5);
     // in_batches over the open iteration, with a create and a delete in the middle
     let batches = mine()
         .batch_size(3)
-        .find_in_batches(outer, async |_b: Vec<Note>| {
+        .find_in_batches(async |_b: Vec<Note>| {
             if writes {
                 let extra = Note::new()
                     .set(Note::owner, owner)
                     .set(Note::qty, 99)
-                    .create(inner)
+                    .create()
+                    .on(inner)
                     .await?;
-                extra.destroy(inner).await?;
+                extra.destroy().on(inner).await?;
             }
             Ok(())
         })
+        .on(outer)
         .await?;
     assert_eq!(batches, 2);
-    assert_eq!(mine().count(outer).await?, 5);
+    assert_eq!(mine().count().on(outer).await?, 5);
     Ok(())
 }
 
@@ -152,12 +160,11 @@ async fn stream_interleaved_pool_size_1() {
         seed(&db, d).await;
         // iteration and inner operation on the pool: nothing is held between batches
         interleave(&db, &db, d, true).await.unwrap();
-        // a transaction holds the only connection: the pool variant fails typed, not hangs
-        let err = db
-            .transaction(async |tx| -> Result<()> { interleave(tx, &db, d, false).await })
+        // a transaction holds the only connection: the pool handle inside it joins the
+        // transaction (Rails), so nothing waits on a second connection
+        db.transaction(async |tx| -> Result<()> { interleave(tx, &db, d, false).await })
             .await
-            .unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout { .. }), "{d}: {err:?}");
+            .unwrap();
     }
 }
 
@@ -171,22 +178,24 @@ async fn interleave_cursor(
     writes: bool,
 ) -> Result<()> {
     let mine = || Note::filter(Note::owner.eq(owner)).order(Note::qty);
-    let mut rows = mine().stream(outer).await?;
+    let mut rows = mine().stream().on(outer).await?;
     let mut seen = Vec::new();
     while let Some(row) = rows.next().await? {
-        assert_eq!(Note::find(row.id, inner).await?.qty, row.qty);
-        assert_eq!(mine().all(inner).await?.len(), 5);
-        assert_eq!(mine().count(inner).await?, 5);
+        assert_eq!(Note::find(row.id).on(inner).await?.qty, row.qty);
+        assert_eq!(mine().all().on(inner).await?.len(), 5);
+        assert_eq!(mine().count().on(inner).await?, 5);
         if writes {
             let extra = Note::new()
                 .set(Note::owner, "other")
                 .set(Note::qty, 0)
-                .create(inner)
+                .create()
+                .on(inner)
                 .await?;
-            extra.destroy(inner).await?;
+            extra.destroy().on(inner).await?;
         }
         let (one,) = raw::query::<(i64,)>("SELECT 1")
-            .first(inner)
+            .first()
+            .on(inner)
             .await?
             .unwrap();
         assert_eq!(one, 1);
@@ -196,7 +205,8 @@ async fn interleave_cursor(
     // `each` drains the rest
     let mut left = 0;
     let n = mine()
-        .stream(outer)
+        .stream()
+        .on(outer)
         .await?
         .each(async |_row| {
             left += 1;
@@ -243,32 +253,34 @@ async fn stream_cursor_pool_size_1() {
             Note::new()
                 .set(Note::owner, d)
                 .set(Note::qty, q)
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }
         let mine = || Note::filter(Note::owner.eq(d)).order(Note::qty);
         // the open cursor holds the only connection: another pool call fails typed
-        let mut rows = mine().stream(&db).await.unwrap();
+        let mut rows = mine().stream().on(&db).await.unwrap();
         let first = rows.next().await.unwrap().unwrap();
-        let err = Note::find(first.id, &db).await.unwrap_err();
+        let err = Note::find(first.id).on(&db).await.unwrap_err();
         assert!(matches!(err, Error::PoolTimeout { .. }), "{d}: {err:?}");
         // dropping it half read gives the connection back
         drop(rows);
-        assert_eq!(mine().count(&db).await.unwrap(), 60);
+        assert_eq!(mine().count().on(&db).await.unwrap(), 60);
         // a drained cursor does too
         let n = mine()
-            .stream(&db)
+            .stream()
+            .on(&db)
             .await
             .unwrap()
             .each(async |_| Ok(()))
             .await
             .unwrap();
         assert_eq!(n, 60);
-        assert_eq!(mine().count(&db).await.unwrap(), 60);
+        assert_eq!(mine().count().on(&db).await.unwrap(), 60);
         // a second cursor while one is open: PoolTimeout at the call, not a hang
-        let open = mine().stream(&db).await.unwrap();
-        let second = mine().stream(&db).await;
+        let open = mine().stream().on(&db).await.unwrap();
+        let second = mine().stream().on(&db).await;
         assert!(matches!(second, Err(Error::PoolTimeout { .. })), "{d}");
         drop(open);
     }

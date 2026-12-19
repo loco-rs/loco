@@ -17,7 +17,7 @@ async fn fixtures__test_logger_level_invariant() {
     let fx = Fixtures::new()
         .table_named::<Topic>(root, "topics")
         .unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     let after = tracing::level_filters::LevelFilter::current();
     // `assert_equal level, logger.level`: the level read back is the one set before; Rails' trace has both at 0.
     check("L500", &i64::from(after != level));
@@ -36,12 +36,13 @@ async fn fixtures__test_fixtures_are_set_up_with_database_env_variable() {
     let fx = Fixtures::new()
         .table_named::<Account>(root, "accounts")
         .unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     // `accounts(:signals37)` is the row with the `id: 1` its fixture gives (the model's long column stays out of the SELECT).
     let rows = loco_orm::raw::select_all(
         "SELECT id FROM accounts WHERE id = 1 AND firm_name = '37signals'",
     )
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let found = !rows.rows().is_empty();
@@ -68,12 +69,13 @@ async fn fixtures__test_supports_sti() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = super::xo_foxy::foxy();
-    fx.load(&tx).await.unwrap();
-    let polly: LiveParrot = fx.get("polly", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let polly: LiveParrot = fx.get("polly").on(&tx).await.unwrap();
     check("L1477", &sti_class(&polly));
     let killer: Pirate = polly
         .related(LiveParrot::killer)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -94,14 +96,15 @@ async fn fixtures__test_supports_sti_with_respective_files() {
         .unwrap()
         .refer(LiveParrot::killer)
         .habtm(LiveParrot::treasures);
-    fx.load(&tx).await.unwrap();
-    let dusty: LiveParrot = fx.get("dusty", &tx).await.unwrap();
-    let deadbird: LiveParrot = fx.get("deadbird", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let dusty: LiveParrot = fx.get("dusty").on(&tx).await.unwrap();
+    let deadbird: LiveParrot = fx.get("deadbird").on(&tx).await.unwrap();
     check("L1482", &sti_class(&dusty));
     check("L1483", &sti_class(&deadbird));
     let killer: Pirate = deadbird
         .related(LiveParrot::killer)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -117,10 +120,10 @@ async fn fixtures__test_inserts_fixtures_excluded_by_a_default_scope() {
     let fx = Fixtures::new()
         .table_named::<CwBulb>(root, "bulbs")
         .unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     // `Bulb.count` runs under `default_scope { where(name: "defaulty") }`; `Bulb.unscoped.count` does not.
-    check("L1582", &CwBulb::query().count(&tx).await.unwrap());
-    check("L1583", &CwBulb::unscoped().count(&tx).await.unwrap());
+    check("L1582", &CwBulb::query().count().on(&tx).await.unwrap());
+    check("L1583", &CwBulb::unscoped().count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -132,9 +135,9 @@ async fn fixtures__test_allows_access_to_fixtures_excluded_by_a_default_scope() 
     let fx = Fixtures::new()
         .table_named::<CwBulb>(root, "bulbs")
         .unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     // `bulbs(:special)` reads the row by id, past the default scope.
-    let special: CwBulb = fx.get("special", &tx).await.unwrap();
+    let special: CwBulb = fx.get("special").on(&tx).await.unwrap();
     check("L1587", &special.name);
 }
 
@@ -149,17 +152,18 @@ async fn fixtures__test_reloading_fixtures_through_accessor_methods() {
     let fx = Fixtures::new()
         .table_named::<Topic>(root, "topics")
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let first: Topic = fx.get("first", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let first: Topic = fx.get("first").on(&tx).await.unwrap();
     check("L788", &first.title);
     // `topics(:first, true)` reloads: the accessor reads the row again, so a change made since shows.
     loco_orm::raw::execute(
         "UPDATE topics SET title = 'Fresh Topic!' WHERE title = 'The First Topic'",
     )
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let (again, sql) = loco_orm_conformance::sql::capture(fx.get::<Topic, _>("first", &tx)).await;
+    let (again, sql) = loco_orm_conformance::sql::capture(fx.get::<Topic>("first").on(&tx)).await;
     let selects = sql
         .statements
         .iter()
@@ -179,7 +183,8 @@ async fn fixtures__test_this_should_run_cleanly() {
     let loaded = Fixtures::new()
         .table_named::<DevelopersProject>(root, "developers_projects")
         .unwrap()
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await;
     check_held("L1225", &["assert"], loaded.is_ok());
 }

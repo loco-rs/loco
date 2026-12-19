@@ -16,9 +16,9 @@ async fn validations__test_invalid_record_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `WrongReply.create!`, `WrongReply.new.save!`, and `r.save!` for a held `r`.
-    check_err("L80", &WrongReply::new().create(&tx).await);
-    check_err("L81", &WrongReply::new().create(&tx).await);
-    let result = WrongReply::new().create(&tx).await;
+    check_err("L80", &WrongReply::new().create().on(&tx).await);
+    check_err("L81", &WrongReply::new().create().on(&tx).await);
+    let result = WrongReply::new().create().on(&tx).await;
     check_err("L84", &result);
     // L87 (`invalid.record == r`) compares the unsaved object; a failed create keeps
     // none (the shape is consumed), so L87 is not asserted.
@@ -41,7 +41,7 @@ async fn validations__test_exception_on_create_bang_many() {
         WrongReply::new().set(WrongReply::title, "OK"),
         WrongReply::new().set(WrongReply::title, "Wrong Create"),
     ];
-    check_err("L105", &WrongReply::insert_all(rows).run(&tx).await);
+    check_err("L105", &WrongReply::insert_all(rows).run().on(&tx).await);
 }
 
 #[tokio::test]
@@ -53,7 +53,8 @@ async fn validations__test_exception_on_create_bang_with_block() {
         "L111",
         &WrongReply::new()
             .set(WrongReply::title, "OK")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await,
     );
 }
@@ -66,19 +67,20 @@ async fn validations__test_exception_on_create_bang_many_with_block() {
         WrongReply::new().set(WrongReply::title, "OK"),
         WrongReply::new().set(WrongReply::title, "Wrong Create"),
     ];
-    check_err("L119", &WrongReply::insert_all(rows).run(&tx).await);
+    check_err("L119", &WrongReply::insert_all(rows).run().on(&tx).await);
 }
 
 #[tokio::test]
 async fn validations__test_save_without_validation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L128", &WrongReply::new().create(&tx).await.is_ok());
+    check("L128", &WrongReply::new().create().on(&tx).await.is_ok());
     check(
         "L129",
         &WrongReply::new()
             .skip_validation()
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .is_ok(),
     );
@@ -118,7 +120,8 @@ async fn validations__test_valid_uses_update_context_when_persisted() {
     let saved = ContextReply::new()
         .set(ContextReply::title, "Bad")
         .set(ContextReply::content, "Good")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L31", &saved.is_ok());
     let r = saved.unwrap();
@@ -328,7 +331,7 @@ async fn validations__test_numericality_validator_wont_be_affected_by_custom_get
     check("L210", &typed.came_from_user());
     let draft = XbPriceEstimate::new().set(XbPriceEstimate::price, *typed.value());
     check("L211", &draft.validate().is_ok());
-    let saved = draft.create(&tx).await.unwrap();
+    let saved = draft.create().on(&tx).await.unwrap();
     // After the save the value comes from the database.
     let stored = Casted::from_database(saved.price.unwrap_or_default().to_string(), saved.price);
     check("L215", &!stored.came_from_user());

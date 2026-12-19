@@ -45,15 +45,16 @@ fn ddl(dialect: Dialect) -> &'static str {
 #[tokio::test]
 async fn each_model_filters_its_own_list() {
     for db in common::dbs("fi_inherit").await {
-        raw::execute(ddl(db.dialect())).run(&db).await.unwrap();
+        raw::execute(ddl(db.dialect())).run().on(&db).await.unwrap();
         let car = Car::new()
             .set(Car::secret_attribute, "s")
             .set(Car::car_key, "ck")
             .set(Car::computer_key, "pk")
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let computer = Computer::query().first(&db).await.unwrap().unwrap();
+        let computer = Computer::query().first().on(&db).await.unwrap().unwrap();
 
         // `Inherited::Car.filter_attributes == [:secret_attribute, :car_key]`
         let shown = format!("{car:?}");

@@ -24,7 +24,7 @@ fn url(path: &std::path::Path) -> String {
 /// `PRAGMA name` the way Rails' `execute` returns it: `[{name => value}]`.
 async fn pragma(db: &Db, name: &str) -> Value {
     let sql = format!("PRAGMA {name}");
-    let text = raw::query::<(String,)>(&sql).one(db).await.unwrap().0;
+    let text = raw::query::<(String,)>(&sql).one().on(db).await.unwrap().0;
     let v = text
         .parse::<i64>()
         .map_or_else(|_| json!(text), |n| json!(n));
@@ -51,11 +51,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_database_should_get_created_wh
     // the table names it was given.
     let db = Db::connect(&url(&path)).await.unwrap();
     raw::execute(r#"DROP TABLE IF EXISTS "ex""#)
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let gone = raw::query::<(i64,)>("SELECT count(*) FROM sqlite_master WHERE name = 'ex'")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap()
         .0
@@ -142,7 +144,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_nil_timeout() {
     check_held(
         "L154",
         &["assert"],
-        raw::query::<(i64,)>("SELECT 1").one(&db).await.is_ok(),
+        raw::query::<(i64,)>("SELECT 1").one().on(&db).await.is_ok(),
     );
 }
 
@@ -156,7 +158,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_connect() {
     check_held(
         "L158",
         &["assert"],
-        raw::query::<(i64,)>("SELECT 1").one(&db).await.is_ok(),
+        raw::query::<(i64,)>("SELECT 1").one().on(&db).await.is_ok(),
     );
 }
 
@@ -170,7 +172,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_encoding() {
     check(
         "L163",
         &raw::query::<(String,)>("PRAGMA encoding")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0,
@@ -288,7 +291,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_setting_invalid_pragma() {
     let stderr: String = o.warnings().iter().map(|w| format!("{w}\n")).collect();
     let db = Db::connect_with(o).await.unwrap();
     raw::query::<(i64,)>("PRAGMA foreign_keys")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     check("L425", &stderr);
@@ -301,7 +305,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_type_cast_should_not_mutate_en
     }
     let _cx = Cx::new(&[]).await;
     let db = Db::connect("sqlite::memory:").await.unwrap();
-    let (enc,): (String,) = raw::query("PRAGMA encoding").one(&db).await.unwrap();
+    let (enc,): (String,) = raw::query("PRAGMA encoding").one().on(&db).await.unwrap();
     // `assert_equal Encoding::UTF_8, ..`: Rails records the `Encoding` objects as opaque.
     check_held("L491", &["assert_equal"], enc == "UTF-8");
 }
@@ -312,7 +316,8 @@ async fn readonly_pair(tag: &str, read_only: Option<bool>) -> Db {
     let u = url(&d.join("ro.sqlite3"));
     let db = Db::connect(&u).await.unwrap();
     raw::execute("CREATE TABLE ar_ro (id INTEGER PRIMARY KEY, name TEXT)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     drop(db);
@@ -325,7 +330,8 @@ async fn readonly_pair(tag: &str, read_only: Option<bool>) -> Db {
 
 async fn writable(db: &Db) -> bool {
     raw::execute("INSERT INTO ar_ro(name) VALUES ('x')")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .is_ok()
 }
@@ -373,7 +379,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_re
     let _cx = Cx::new(&[]).await;
     let db = readonly_pair("row", Some(true)).await;
     let out = raw::execute("INSERT INTO ar_ro(name) VALUES ('x')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await;
     check_err("L1048", &out);
 }
@@ -385,7 +392,8 @@ async fn strict_db(strict: Option<bool>) -> Db {
     }
     let db = Db::connect_with(o).await.unwrap();
     raw::execute("CREATE TABLE testings (id INTEGER PRIMARY KEY)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db
@@ -393,7 +401,8 @@ async fn strict_db(strict: Option<bool>) -> Db {
 
 async fn index_on(db: &Db, col: &str) -> loco_orm::Result<u64> {
     raw::execute(&format!(r#"CREATE INDEX idx_{col} ON testings ("{col}")"#))
-        .run(db)
+        .run()
+        .on(db)
         .await
 }
 

@@ -1,7 +1,7 @@
 error[E0271]: type mismatch resolving `<posts as Relation>::Target == User`
  --> tests/ui/js_eager_as_other_model.rs:9:13
   |
-9 |     let _ = User::query().eager_load_as::<Earlier, _, _>(User::posts).all(db).await;
+9 |     let _ = User::query().eager_load_as::<Earlier, _, _>(User::posts).all().on(db).await;
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<posts as Relation>::Target == User`
   |
 note: expected this to be `User`

@@ -28,7 +28,8 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
     // `Sharded::BlogPostWithRevision.find(blog_post.id)`: the row's address is three columns.
     let blog_post = KqBlogPostWithRevision::query()
         .filter(KqBlogPostWithRevision::id.eq(GREAT_POST))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -36,7 +37,8 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
         blog_post
             .related(KqBlogPostWithRevision::comments)
             .order(KqComment::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -56,19 +58,21 @@ async fn associations__belongs_to_associations__test_association_with_query_cons
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Cpk::NonCpkBook.create!(id: 1, author_id: 2, non_cpk_order: Cpk::NonCpkOrder.new)`
-    let order = KqNonCpkOrder::new().create(&tx).await.unwrap();
+    let order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
     let book = KqNonCpkBook::new()
         .set(KqNonCpkBook::author_id, 2)
         .set(KqNonCpkBook::id, 1)
         .set(KqNonCpkBook::order_id, Some(order.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let other_order = KqNonCpkOrder::new().create(&tx).await.unwrap();
+    let other_order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
     // `book.non_cpk_order = other_order`
     let book = book
         .assoc(KqNonCpkBook::non_cpk_order)
-        .set(&other_order, &tx)
+        .set(&other_order)
+        .on(&tx)
         .await
         .unwrap();
     check("L1917", &book.order_id);
@@ -82,29 +86,33 @@ async fn associations__has_one_associations__test_nullification_on_cpk_associati
     let book = KqBook::new()
         .set(KqBook::author_id, 1)
         .set(KqBook::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let other_book = KqBook::new()
         .set(KqBook::author_id, 3)
         .set(KqBook::id, 4)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::OrderWithNullifiedBook.create!(book: book)`: the order's `shop_id` is NULL.
-    let order = KqNullifyingOrder::new().create(&tx).await.unwrap();
+    let order = KqNullifyingOrder::new().create().on(&tx).await.unwrap();
     order
         .assoc(KqNullifyingOrder::book)
-        .set(&book, &tx)
+        .set(&book)
+        .on(&tx)
         .await
         .unwrap();
     // `order.book = other_book` nullifies the book it replaces.
     order
         .assoc(KqNullifyingOrder::book)
-        .set(&other_book, &tx)
+        .set(&other_book)
+        .on(&tx)
         .await
         .unwrap();
-    let book = book.reload(&tx).await.unwrap();
+    let book = book.reload().on(&tx).await.unwrap();
     check("L182", &book.order_id);
     check("L183", &book.shop_id);
 }
@@ -117,11 +125,12 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 ) {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
-    let cpk_book = KqBook::find(FIRST_BOOK, &tx).await.unwrap();
+    let cpk_book = KqBook::find(FIRST_BOOK).on(&tx).await.unwrap();
     // `order = cpk_book.build_order; cpk_book.save`: the order is created with a NULL `shop_id`.
     let (cpk_book, _order) = cpk_book
         .assoc(KqBook::order)
-        .create(KqOrder::new(), &tx)
+        .create(KqOrder::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L375", &cpk_book.order_id);
@@ -132,19 +141,21 @@ async fn associations__belongs_to_associations__test_belongs_to_with_explicit_co
 ) {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
-    let cpk_book = KqBook::find(FIRST_BOOK, &tx).await.unwrap();
+    let cpk_book = KqBook::find(FIRST_BOOK).on(&tx).await.unwrap();
     // `order = cpk_book.build_order_explicit_fk_pk; order.shop_id = 123; cpk_book.save`
     let (cpk_book, _order) = cpk_book
         .assoc(KqBook::order_explicit_fk_pk)
-        .create(KqOrder::new().set(KqOrder::shop_id, Some(123)), &tx)
+        .create(KqOrder::new().set(KqOrder::shop_id, Some(123)))
+        .on(&tx)
         .await
         .unwrap();
     check("L385", &cpk_book.order_id);
     check("L386", &cpk_book.shop_id);
-    let cpk_book = cpk_book.reload(&tx).await.unwrap();
+    let cpk_book = cpk_book.reload().on(&tx).await.unwrap();
     let found = cpk_book
         .related(KqBook::order_explicit_fk_pk)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L387", &found);
@@ -160,7 +171,8 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         .set(CrBook::author_id, Id::new(1))
         .set(CrBook::id, 10)
         .set(CrBook::title, "Some book")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     book.assoc(CrBook::chapters)
@@ -168,8 +180,8 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
             CrChapter::new()
                 .set(CrChapter::id, 100)
                 .set(CrChapter::title, "Some chapter"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     // `new_book = Cpk::Book.new(id: [1, 10])`: the draft reads the chapters by the key it holds.
@@ -177,7 +189,8 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         .set(CrBook::author_id, Id::new(1))
         .set(CrBook::id, 10)
         .related(CrBook::chapters)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2046", &held);
@@ -192,7 +205,8 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 10)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     order
@@ -202,8 +216,8 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
                 .set(CrBook::author_id, Id::new(1))
                 .set(CrBook::id, 100)
                 .set(CrBook::title, "Some book"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::Order.new(id: [1, 10]).book`
@@ -211,7 +225,8 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 10)
         .related(CrOrder::book)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L193", &found);
@@ -225,7 +240,8 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 10)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     order
@@ -235,15 +251,16 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
                 .set(CrBook::author_id, Id::new(1))
                 .set(CrBook::id, 100)
                 .set(CrBook::title, "Some book"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::Order.new(shop_id: 1).book`: no `id`, so no row.
     let found = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .related(CrOrder::book)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L204", &found);
@@ -256,7 +273,8 @@ async fn associations__has_many_through_associations__test_loading_cpk_associati
     let tx = cx.tx().await;
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
@@ -266,12 +284,14 @@ async fn associations__has_many_through_associations__test_loading_cpk_associati
         .set(KqBookWithOrderAgreements::order, &order);
     CrOrderAgreement::new()
         .set(CrOrderAgreement::order_id, Some(order.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let held = book
         .related(KqBookWithOrderAgreements::order_agreements)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1708", &held);
@@ -293,7 +313,8 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
         .filter(ShBlogPost::blog_id.in_list([GREAT_POST_BLOG, 308_674_288]))
         .order(ShBlogPost::id)
         .includes(ShBlogPost::tags)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // Every post carries the tags of its own blog: a preload that mixed blogs would show here.
@@ -305,7 +326,8 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
         .filter(ShBlogPostTag::blog_id.eq(GREAT_POST_BLOG))
         .filter(ShBlogPostTag::blog_post_id.eq(GREAT_POST))
         .select(ShBlogPostTag::tag_id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_unordered("L1708", &expected_tag_ids);

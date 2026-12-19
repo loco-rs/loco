@@ -10,7 +10,7 @@ const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
 
 /// `@book = books(:awdr)` (`enum_test.rb:12`).
 async fn awdr(tx: &impl Executor) -> EBook {
-    EBook::find(books::AWDR as i32, tx).await.unwrap()
+    EBook::find(books::AWDR as i32).on(tx).await.unwrap()
 }
 
 #[tokio::test]
@@ -53,49 +53,56 @@ async fn enum__test_query_state_with_strings() {
 async fn enum__test_find_via_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = EAuthor::find(loco_orm_conformance::fixtures::authors::DAVID, &tx)
+    let david = EAuthor::find(loco_orm_conformance::fixtures::authors::DAVID)
+        .on(&tx)
         .await
         .unwrap();
     // `Book.published`, `.read`, `.in_english`, ..: `where(col: value)`.
     check(
         "L77",
         &EBook::filter(EBook::status.eq(BStatus::Published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L78",
         &EBook::filter(EBook::last_read.eq(LastRead::Read))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L79",
         &EBook::filter(EBook::language.eq(Language::English))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L80",
         &EBook::filter(EBook::author_visibility.eq(Visibility::Visible))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L81",
         &EBook::filter(EBook::illustrator_visibility.eq(Visibility::Visible))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L82",
         &EBook::filter(EBook::difficulty.eq(Difficulty::Medium))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -103,7 +110,8 @@ async fn enum__test_find_via_scope() {
     check(
         "L83",
         &EBook::filter(EBook::last_read.is_null())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -111,7 +119,8 @@ async fn enum__test_find_via_scope() {
         "L84",
         &david
             .related(EAuthor::unpublished_books)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -125,13 +134,15 @@ async fn enum__test_find_via_negative_scope() {
     // `Book.not_published` / `Book.not_proposed`: `where.not(status: ..)`.
     let not_published = EBook::filter(EBook::status.ne(BStatus::Published))
         .order(EBook::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L88", &!not_published.iter().any(|b| b.id == book.id));
     let not_proposed = EBook::filter(EBook::status.ne(BStatus::Proposed))
         .order(EBook::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L89", &not_proposed.iter().any(|b| b.id == book.id));
@@ -148,42 +159,48 @@ async fn enum__test_find_via_where_with_values() {
     check(
         "L95",
         &EBook::filter(EBook::status.eq(published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L96",
         &EBook::filter(EBook::status.eq(written))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L97",
         &EBook::filter(EBook::status.in_list([published, published]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L98",
         &EBook::filter(EBook::status.in_list([written, written]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L99",
         &EBook::filter(EBook::status.ne(published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L100",
         &EBook::filter(EBook::status.ne(written))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -197,63 +214,72 @@ async fn enum__test_find_via_where_with_symbols() {
     check(
         "L116",
         &EBook::filter(EBook::status.eq(BStatus::Published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L117",
         &EBook::filter(EBook::status.eq(BStatus::Written))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L118",
         &EBook::filter(EBook::status.in_list([BStatus::Published, BStatus::Published]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L119",
         &EBook::filter(EBook::status.in_list([BStatus::Written, BStatus::Written]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L120",
         &EBook::filter(EBook::status.ne(BStatus::Published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L121",
         &EBook::filter(EBook::status.ne(BStatus::Written))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L122",
         &EBook::filter(EBook::last_read.is_null())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L124",
         &EBook::filter(EBook::cover.eq(Cover::Soft))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L125",
         &EBook::filter(EBook::cover.ne(Cover::Hard))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -269,42 +295,48 @@ async fn enum__test_find_via_where_with_strings() {
     check(
         "L129",
         &EBook::filter(EBook::status.eq(published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L130",
         &EBook::filter(EBook::status.eq(written))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L131",
         &EBook::filter(EBook::status.in_list([published, published]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L132",
         &EBook::filter(EBook::status.in_list([written, written]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L133",
         &EBook::filter(EBook::status.ne(published))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L134",
         &EBook::filter(EBook::status.ne(written))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -312,7 +344,8 @@ async fn enum__test_find_via_where_with_strings() {
     check(
         "L135",
         &EBook::filter(EBook::last_read.is_null())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -379,21 +412,24 @@ async fn enum__test_update_by_declaration() {
     let book = book
         .change()
         .set(EBook::status, BStatus::Written)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L174", &(book.status == Some(BStatus::Written)));
     let book = book
         .change()
         .set(EBook::language, Language::English)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L176", &(book.language == Some(Language::English)));
     let book = book
         .change()
         .set(EBook::author_visibility, Visibility::Visible)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -403,7 +439,8 @@ async fn enum__test_update_by_declaration() {
     let book = book
         .change()
         .set(EBook::cover, Cover::Hard)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L180", &(book.cover == Some(Cover::Hard)));
@@ -417,14 +454,16 @@ async fn enum__test_update_by_setter() {
     let book = book
         .change()
         .set(EBook::status, BStatus::Written)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L185", &(book.status == Some(BStatus::Written)));
     let book = book
         .change()
         .set(EBook::cover, Cover::Hard)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L187", &(book.cover == Some(Cover::Hard)));
@@ -640,7 +679,8 @@ async fn enum__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_b
     // `Book.create!(nullable_status: nil)`
     let book = EBook::new()
         .set(EBook::nullable_status, None::<NullableStatus>)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = book
@@ -660,10 +700,11 @@ async fn enum__test_null_values_from_database_should_be_casted_to_nil() {
     EBook::filter(EBook::id.eq(book.id))
         .change()
         .set(EBook::status, None::<BStatus>)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let book = book.reload(&tx).await.unwrap();
+    let book = book.reload().on(&tx).await.unwrap();
     check("L356", &book.status);
 }
 
@@ -671,7 +712,7 @@ async fn enum__test_null_values_from_database_should_be_casted_to_nil() {
 async fn enum__test_deserialize_nil_value_to_enum_which_defines_nil_value_to_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ddd = EBook::find(books::DDD as i32, &tx).await.unwrap();
+    let ddd = EBook::find(books::DDD as i32).on(&tx).await.unwrap();
     check("L360", &last_read_label(ddd.last_read));
 }
 
@@ -734,22 +775,26 @@ async fn enum__test_creating_new_objects_with_enum_scopes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let written = EBook::filter(EBook::status.eq(BStatus::Written))
-        .create(EBook::new(), &tx)
+        .create(EBook::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L407", &(written.status == Some(BStatus::Written)));
     let read = EBook::filter(EBook::last_read.eq(LastRead::Read))
-        .create(EBook::new(), &tx)
+        .create(EBook::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L408", &(read.last_read == Some(LastRead::Read)));
     let spanish = EBook::filter(EBook::language.eq(Language::Spanish))
-        .create(EBook::new(), &tx)
+        .create(EBook::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L409", &(spanish.language == Some(Language::Spanish)));
     let invisible = EBook::filter(EBook::illustrator_visibility.eq(Visibility::Invisible))
-        .create(EBook::new(), &tx)
+        .create(EBook::new())
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -789,20 +834,28 @@ async fn enum__test_validate_uniqueness() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `klass.delete_all; klass.create!(status: "proposed")`
-    UniqBook::query().all_rows().delete_all(&tx).await.unwrap();
+    UniqBook::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
     UniqBook::new()
         .set(UniqBook::status, Status1::Proposed)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let written = UniqBook::new()
         .set(UniqBook::status, Status1::Written)
-        .validate_with(&tx)
+        .validate_with()
+        .on(&tx)
         .await;
     check("L645", &invalid_messages(written).is_empty());
     let proposed = UniqBook::new()
         .set(UniqBook::status, Status1::Proposed)
-        .validate_with(&tx)
+        .validate_with()
+        .on(&tx)
         .await;
     check("L647", &!invalid_messages(proposed).is_empty());
 }
@@ -843,13 +896,15 @@ async fn enum__test_enums_are_distinct_per_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book1 = Klass1::filter(Klass1::status.eq(Status1::Proposed))
-        .create(Klass1::new(), &tx)
+        .create(Klass1::new())
+        .on(&tx)
         .await
         .unwrap();
     let change1 = book1.change().set(Klass1::status, Status1::Written);
     check("L675", &change1.attribute_change(Klass1::status));
     let book2 = Klass2::filter(Klass2::status.eq(Status2::Drafted))
-        .create(Klass2::new(), &tx)
+        .create(Klass2::new())
+        .on(&tx)
         .await
         .unwrap();
     let change2 = book2.change().set(Klass2::status, Status2::Uploaded);
@@ -863,13 +918,15 @@ async fn enum__test_enums_are_inheritable() {
     // `Class.new(Book)` inherits Book's enum; the subclass with its own `enum :status`
     // overrides it. Both read and write the one `books` table.
     let book1 = EBook::filter(EBook::status.eq(BStatus::Proposed))
-        .create(EBook::new(), &tx)
+        .create(EBook::new())
+        .on(&tx)
         .await
         .unwrap();
     let change1 = book1.change().set(EBook::status, BStatus::Written);
     check("L691", &change1.attribute_change(EBook::status));
     let book2 = Klass2::filter(Klass2::status.eq(Status2::Drafted))
-        .create(Klass2::new(), &tx)
+        .create(Klass2::new())
+        .on(&tx)
         .await
         .unwrap();
     let change2 = book2.change().set(Klass2::status, Status2::Uploaded);
@@ -881,12 +938,13 @@ async fn enum__test_enum_with_alias_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book = AliasBook::filter(AliasBook::aliased_status.eq(BStatus::Proposed))
-        .create(AliasBook::new(), &tx)
+        .create(AliasBook::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L748", &(book.aliased_status == Some(BStatus::Proposed)));
     check("L749", &book.aliased_status);
-    let book = AliasBook::find(book.id, &tx).await.unwrap();
+    let book = AliasBook::find(book.id).on(&tx).await.unwrap();
     check("L752", &(book.aliased_status == Some(BStatus::Proposed)));
     check("L753", &book.aliased_status);
 }
@@ -897,7 +955,8 @@ async fn enum__test_enum_with_a_hash_with_symbol_values() {
     let tx = cx.tx().await;
     let book = EBook::new()
         .set(EBook::symbol_status, SymbolStatus::Proposed)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L758", &book.symbol_status);
@@ -958,7 +1017,8 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     let book = book
         .change()
         .set(EBook::difficulty, Difficulty::Medium)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L797", &(book.difficulty != Some(Difficulty::Easy)));
@@ -967,7 +1027,8 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     let book = book
         .change()
         .set(EBook::difficulty, Difficulty::Easy)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L802", &(book.difficulty == Some(Difficulty::Easy)));
@@ -976,7 +1037,8 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     let book = book
         .change()
         .set(EBook::difficulty, Difficulty::Hard)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L807", &(book.difficulty != Some(Difficulty::Easy)));
@@ -988,7 +1050,7 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
 async fn enum__test_uses_default_status_when_no_status_is_provided_in_fixtures() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::find(books::TLG as i32, &tx).await.unwrap();
+    let book = EBook::find(books::TLG as i32).on(&tx).await.unwrap();
     check("L814", &(book.status == Some(BStatus::Proposed)));
     check("L815", &(book.language == Some(Language::English)));
 }
@@ -998,7 +1060,7 @@ async fn enum__test_uses_default_value_from_database_on_initialization() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Book.new` reads the column default; the created row is the first place loco-orm shows it.
-    let book = EBook::new().create(&tx).await.unwrap();
+    let book = EBook::new().create().on(&tx).await.unwrap();
     check("L820", &(book.status == Some(BStatus::Proposed)));
 }
 
@@ -1006,7 +1068,7 @@ async fn enum__test_uses_default_value_from_database_on_initialization() {
 async fn enum__test_uses_default_value_from_database_on_initialization_when_using_custom_mapping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::new().create(&tx).await.unwrap();
+    let book = EBook::new().create().on(&tx).await.unwrap();
     check("L825", &(book.cover == Some(Cover::Hard)));
 }
 
@@ -1014,7 +1076,7 @@ async fn enum__test_uses_default_value_from_database_on_initialization_when_usin
 async fn enum__test_enum_labels_as_keyword_arguments() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = KwBook::new().create(&tx).await.unwrap();
+    let book = KwBook::new().create().on(&tx).await.unwrap();
     check("L946", &(book.status == Some(ActiveStatus::Active)));
     check("L947", &(book.status != Some(ActiveStatus::Archived)));
 }
@@ -1023,7 +1085,7 @@ async fn enum__test_enum_labels_as_keyword_arguments() {
 async fn enum__test_option_names_can_be_used_as_label() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = OptBook::new().create(&tx).await.unwrap();
+    let book = OptBook::new().create().on(&tx).await.unwrap();
     check("L958", &(book.status == Some(OptionNames::Default)));
     check("L959", &(book.status != Some(OptionNames::Scopes)));
     check("L960", &(book.status != Some(OptionNames::Prefix)));
@@ -1079,7 +1141,8 @@ async fn enum__test_enum_with_float_values() {
     // `instance.rating_medium!` on a new record: one INSERT of `rating: 0.5`.
     let instance = RatedBook::new()
         .set(RatedBook::rating, Rating::Medium)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L523", &(instance.rating == Some(Rating::Medium)));
@@ -1144,7 +1207,8 @@ async fn enum__test_deserialize_enum_value_to_original_hash_key() {
     // back as the key it was declared with (L1021 holds a Ruby Struct and is opaque).
     let book = EBook::new()
         .set(EBook::status, BStatus::from_int(0).unwrap())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L1022", &(book.status == Some(BStatus::Proposed)));

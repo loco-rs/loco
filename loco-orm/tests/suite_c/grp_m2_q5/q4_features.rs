@@ -55,20 +55,26 @@ fn dec(text: &str) -> Decimal {
 
 async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let none: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
+    let none: Option<Decimal> = Line::query()
+        .select(avg_decimal(Line::qty))
+        .one()
+        .on(db)
+        .await?;
     assert_eq!(none, None);
     for (qty, price) in [(1, "1.50"), (2, "2.50"), (4, "3.00"), (5, "4.00")] {
         Line::new()
             .set(Line::qty, qty)
             .set(Line::price, dec(price))
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     let price: Option<Decimal> = Line::query()
         .select(avg_decimal(Line::price))
-        .one(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(price, Some(dec("2.75")));
     guide_avg_decimal(db).await?;
@@ -78,7 +84,11 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
 /// docs/guide/querying.md §37.
 async fn guide_avg_decimal(db: &Db) -> Result<()> {
     // The mean of an integer or decimal column, as Rails' `average` gives it.
-    let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
+    let mean: Option<Decimal> = Line::query()
+        .select(avg_decimal(Line::qty))
+        .one()
+        .on(db)
+        .await?;
     assert_eq!(mean, Some(dec("3")));
     Ok(())
 }
@@ -97,7 +107,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE q4_lines").run(&db).await?;
+    raw::execute("DROP TABLE q4_lines").run().on(&db).await?;
     Ok(())
 }
 
@@ -133,7 +143,7 @@ async fn nth_checks(db: &Db) -> Result<()> {
     let sink = Arc::clone(&log);
     db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
     let qty = |rows: Vec<Line>| rows.into_iter().map(|l| l.qty).collect::<Vec<_>>();
-    let first = Line::query().first_n(2, db).await?;
+    let first = Line::query().first_n(2).on(db).await?;
     assert_eq!(
         sent(&log),
         ph(
@@ -142,7 +152,7 @@ async fn nth_checks(db: &Db) -> Result<()> {
         )
     );
     assert_eq!(qty(first), [1, 2]);
-    let last = Line::query().last_n(2, db).await?;
+    let last = Line::query().last_n(2).on(db).await?;
     assert_eq!(
         sent(&log),
         ph(
@@ -152,7 +162,7 @@ async fn nth_checks(db: &Db) -> Result<()> {
     );
     // Back in the query's order.
     assert_eq!(qty(last), [4, 5]);
-    let third = Line::query().nth(2, db).await?;
+    let third = Line::query().nth(2).on(db).await?;
     assert_eq!(
         sent(&log),
         ph(
@@ -161,7 +171,7 @@ async fn nth_checks(db: &Db) -> Result<()> {
         )
     );
     assert_eq!(third.map(|l| l.qty), Some(4));
-    let second_last = Line::query().nth_last(1, db).await?;
+    let second_last = Line::query().nth_last(1).on(db).await?;
     assert_eq!(
         sent(&log),
         ph(
@@ -171,11 +181,11 @@ async fn nth_checks(db: &Db) -> Result<()> {
     );
     assert_eq!(second_last.map(|l| l.qty), Some(4));
     // Past the end there is no row; an offset of the query is counted from.
-    assert!(Line::query().nth(9, db).await?.is_none());
-    let offset = Line::query().offset(1).nth(1, db).await?;
+    assert!(Line::query().nth(9).on(db).await?.is_none());
+    let offset = Line::query().offset(1).nth(1).on(db).await?;
     assert_eq!(offset.map(|l| l.qty), Some(4));
     // Over a window, `nth_last` reads that window backwards.
-    let in_window = Line::query().limit(3).nth_last(1, db).await?;
+    let in_window = Line::query().limit(3).nth_last(1).on(db).await?;
     assert_eq!(in_window.map(|l| l.qty), Some(2));
     guide_nth(db).await
 }
@@ -183,8 +193,8 @@ async fn nth_checks(db: &Db) -> Result<()> {
 /// docs/guide/querying.md §38.
 async fn guide_nth(db: &Db) -> Result<()> {
     // Rails' `second` and `second_to_last`.
-    let second = Line::query().nth(1, db).await?;
-    let second_to_last = Line::query().nth_last(1, db).await?;
+    let second = Line::query().nth(1).on(db).await?;
+    let second_to_last = Line::query().nth_last(1).on(db).await?;
     assert_eq!(second.map(|l| l.qty), Some(2));
     assert_eq!(second_to_last.map(|l| l.qty), Some(4));
     Ok(())

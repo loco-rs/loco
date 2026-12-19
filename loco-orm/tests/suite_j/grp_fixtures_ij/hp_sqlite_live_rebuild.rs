@@ -17,7 +17,7 @@ use common::UpOnly;
 type Step = fn(&mut loco_orm::migrate::Schema);
 
 async fn sql(db: &Db, text: &str) {
-    raw::execute(text).run(db).await.unwrap();
+    raw::execute(text).run().on(db).await.unwrap();
 }
 
 async fn migrate(db: &Db, f: Step) -> loco_orm::Result<()> {
@@ -31,14 +31,15 @@ async fn table_sql(db: &Db, name: &str) -> String {
     raw::query::<(String,)>(&format!(
         "SELECT sql FROM sqlite_master WHERE name = '{name}'"
     ))
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap()
     .0
 }
 
 async fn count(db: &Db, q: &str) -> i64 {
-    raw::query::<(i64,)>(q).one(db).await.unwrap().0
+    raw::query::<(i64,)>(q).one().on(db).await.unwrap().0
 }
 
 async fn seed(db: &Db) {
@@ -107,7 +108,8 @@ async fn raw_table_remove_column_keeps_everything() {
     // The unique on code (and the composite one) still bite.
     assert!(
         raw::execute("INSERT INTO items (code, qty, owner_id) VALUES ('ABCDEFG', 1, 1)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .is_err()
     );

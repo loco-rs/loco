@@ -38,7 +38,8 @@ async fn text_and_binary_limits() {
         let pg = db.dialect() == Dialect::Postgres;
         for table in ["ab_limits", "schema_migrations"] {
             raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-                .run(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
         }
@@ -50,9 +51,14 @@ async fn text_and_binary_limits() {
         .up()
         .await
         .unwrap();
-        raw::execute("DROP TABLE ab_limits").run(&db).await.unwrap();
+        raw::execute("DROP TABLE ab_limits")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
         raw::execute("DROP TABLE schema_migrations")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         // Past it: PostgreSQL raises (Rails ArgumentError), SQLite ignores the limit.
@@ -69,11 +75,13 @@ async fn text_and_binary_limits() {
             res.unwrap();
         }
         raw::execute("DROP TABLE IF EXISTS ab_limits")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute("DROP TABLE IF EXISTS schema_migrations")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -96,7 +104,8 @@ async fn reassigning_nan_and_infinity_is_not_a_change() {
         let db = Db::connect(&url).await.unwrap();
         let pg = db.dialect() == Dialect::Postgres;
         raw::execute("DROP TABLE IF EXISTS ab_numbers")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let pk = if pg {
@@ -109,7 +118,8 @@ async fn reassigning_nan_and_infinity_is_not_a_change() {
             "CREATE TABLE ab_numbers (id {pk}, single {real} not null, double {} not null)",
             if pg { "double precision" } else { "float" }
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         // Infinity everywhere; NaN only where the database stores it (SQLite turns NaN into NULL).
@@ -122,10 +132,11 @@ async fn reassigning_nan_and_infinity_is_not_a_change() {
             let rec = AbNumber::new()
                 .set(AbNumber::single, s)
                 .set(AbNumber::double, d)
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
-            let rec = AbNumber::find(rec.id, &db).await.unwrap();
+            let rec = AbNumber::find(rec.id).on(&db).await.unwrap();
             let change = rec
                 .change()
                 .set(AbNumber::single, s)
@@ -133,7 +144,8 @@ async fn reassigning_nan_and_infinity_is_not_a_change() {
             assert!(!change.has_changes_to_save(), "{url} {s} {d}");
         }
         raw::execute("DROP TABLE ab_numbers")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }

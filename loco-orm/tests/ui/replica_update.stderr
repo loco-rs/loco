@@ -1,8 +1,10 @@
 error[E0277]: `Replica` cannot run this write
- --> tests/ui/replica_update.rs:5:49
+ --> tests/ui/replica_update.rs:5:61
   |
-5 |     let _ = post.change().set(Post::title, "x").update(&db.replica()).await;
-  |                                                 ^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+5 |     let _ = post.change().set(Post::title, "x").update().on(&db.replica()).await;
+  |                                                          -- ^^^^^^^^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+  |                                                          |
+  |                                                          required by a bound introduced by this call
   |
   = help: the trait `Primary` is not implemented for `Replica`
   = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
@@ -18,62 +20,8 @@ error[E0277]: `Replica` cannot run this write
             loco_orm::Savepoint<'_>
           and $N others
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `ChangeSetOne::update::{anon_assoc#0}`
- --> src/write/changeset.rs
+note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
+ --> src/exec/erased.rs
   |
-  |         E: Executor + Suits<<Self::Model as Model>::Write>,
-  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::update::{anon_assoc#0}`
-
-error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
- --> tests/ui/replica_update.rs:5:13
-  |
-5 |     let _ = post.change().set(Post::title, "x").update(&db.replica()).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor cannot write
-  |
-  = help: the trait `Primary` is not implemented for `Replica`
-  = help: the following other types implement trait `Primary`:
-            Cached<'_, E>
-            Connection
-            NoTouch<'_, E>
-            PreventWrites<'_, E>
-            Routed
-            loco_orm::Current
-            loco_orm::Db
-            loco_orm::Savepoint<'_>
-          and $N others
-  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `loco_orm::write::ChangeSetOne::update`
- --> src/write/changeset.rs
-  |
-  |     fn update<E>(self, db: &E) -> impl Future<Output = Result<Self::Model>> + Send
-  |        ------ required by a bound in this associated function
-  |     where
-  |         E: Executor + Suits<<Self::Model as Model>::Write>,
-  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::update`
-
-error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
- --> tests/ui/replica_update.rs:5:71
-  |
-5 |     let _ = post.change().set(Post::title, "x").update(&db.replica()).await;
-  |                                                                       ^^^^^ this executor cannot write
-  |
-  = help: the trait `Primary` is not implemented for `Replica`
-  = help: the following other types implement trait `Primary`:
-            Cached<'_, E>
-            Connection
-            NoTouch<'_, E>
-            PreventWrites<'_, E>
-            Routed
-            loco_orm::Current
-            loco_orm::Db
-            loco_orm::Savepoint<'_>
-          and $N others
-  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `loco_orm::write::ChangeSetOne::update`
- --> src/write/changeset.rs
-  |
-  |     fn update<E>(self, db: &E) -> impl Future<Output = Result<Self::Model>> + Send
-  |        ------ required by a bound in this associated function
-  |     where
-  |         E: Executor + Suits<<Self::Model as Model>::Write>,
-  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::update`
+  |     pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
+  |                  ^^^^^^^^^^^^^^^ required by this bound in `Run::<F, PrimaryOnly<W>>::on`

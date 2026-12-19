@@ -12,13 +12,15 @@ use loco_orm::raw;
 async fn scenario(db: &Db, serial: &str) {
     let t = format!("in_raw_{}", std::process::id());
     raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE {t} (id {serial}, title varchar(40), n bigint)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     let ph = |i: usize| {
@@ -31,7 +33,8 @@ async fn scenario(db: &Db, serial: &str) {
 
     // An empty read still names its columns.
     let empty = raw::exec_query(&format!("SELECT id, title AS t2, n FROM {t}"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert!(empty.is_empty());
@@ -43,7 +46,8 @@ async fn scenario(db: &Db, serial: &str) {
     // The same with a bind in the text.
     let empty = raw::exec_query(&format!("SELECT id FROM {t} WHERE n = {}", ph(1)))
         .bind(7_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(empty.columns(), ["id"]);
@@ -56,7 +60,8 @@ async fn scenario(db: &Db, serial: &str) {
     ))
     .bind("a")
     .bind(1_i64)
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert!(w.columns().is_empty());
@@ -67,7 +72,8 @@ async fn scenario(db: &Db, serial: &str) {
     let w = raw::exec_query(&format!(
         "INSERT INTO {t} (title, n) VALUES ('b', 2), ('c', 3) RETURNING id, title"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert_eq!(w.columns(), ["id", "title"]);
@@ -75,12 +81,14 @@ async fn scenario(db: &Db, serial: &str) {
     assert_eq!(w.affected_rows(), Some(2));
 
     let u = raw::exec_query(&format!("UPDATE {t} SET n = n + 10 WHERE n > 1"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(u.affected_rows(), Some(2));
     let d = raw::exec_query(&format!("DELETE FROM {t} WHERE n = 1"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(d.affected_rows(), Some(1));
@@ -89,7 +97,8 @@ async fn scenario(db: &Db, serial: &str) {
     let c = raw::exec_query(&format!(
         "WITH x AS (SELECT id, n FROM {t} WHERE n < 0) SELECT * FROM x"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert_eq!(c.columns(), ["id", "n"]);
@@ -98,7 +107,8 @@ async fn scenario(db: &Db, serial: &str) {
     let id1 = raw::insert(&format!("INSERT INTO {t} (title, n) VALUES ({}, 0)", ph(1)))
         .bind("r")
         .returning("id")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap()
         .unwrap();
@@ -108,7 +118,8 @@ async fn scenario(db: &Db, serial: &str) {
     let conn = db.acquire().await.unwrap();
     let id2 = raw::insert(&format!("INSERT INTO {t} (title, n) VALUES ('s', 0)"))
         .read_back(&t, "id")
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap()
         .unwrap();
@@ -117,22 +128,26 @@ async fn scenario(db: &Db, serial: &str) {
     // DEFAULT VALUES on an all-default table, both ways.
     let t2 = format!("{t}_d");
     raw::execute(&format!("DROP TABLE IF EXISTS {t2}"))
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap();
     raw::execute(&format!("CREATE TABLE {t2} (id {serial})"))
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap();
     let a = raw::insert(&format!("INSERT INTO {t2} DEFAULT VALUES"))
         .returning("id")
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap()
         .unwrap();
     let b = raw::insert(&format!("INSERT INTO {t2} DEFAULT VALUES"))
         .read_back(&t2, "id")
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap()
         .unwrap();
@@ -144,7 +159,8 @@ async fn scenario(db: &Db, serial: &str) {
         "INSERT INTO {t} (id, title, n) VALUES (900, 'z', 0)"
     ))
     .id_value(900)
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert_eq!(chosen, Some(900));
@@ -152,17 +168,20 @@ async fn scenario(db: &Db, serial: &str) {
         "INSERT INTO {t} (id, title, n) VALUES (0, 'zero', 0)"
     ))
     .returning("id")
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert_eq!(zero, Some(0));
 
     raw::execute(&format!("DROP TABLE {t2}"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(&format!("DROP TABLE {t}"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }

@@ -4,7 +4,7 @@ error[E0308]: mismatched types
  7 |       let _: Result<Vec<i32>> = Post::query()
    |  _______________________________^
  8 | |         .select(Post::votes + max(Post::votes))
- 9 | |         .all(db)
+ 9 | |         .all().on(db)
 10 | |         .await;
    | |______________^ expected `Result<Vec<i32>, Error>`, found `Result<Vec<Option<i32>>, Error>`
    |

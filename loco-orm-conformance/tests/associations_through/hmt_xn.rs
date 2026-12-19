@@ -52,12 +52,12 @@ async fn associations__has_many_through_associations__test_has_many_through_uses
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = CPost::find(2, &tx).await.unwrap();
-    let david = Person::find(1, &tx).await.unwrap();
-    let michael = Person::find(2, &tx).await.unwrap();
+    let post = CPost::find(2).on(&tx).await.unwrap();
+    let david = Person::find(1).on(&tx).await.unwrap();
+    let michael = Person::find(2).on(&tx).await.unwrap();
     // `post.people = [person, other_person]`: one transaction, on the join model.
     let (done, _sql, control) =
-        capture_counted(post.assoc(CPost::people).replace(&[david, michael], &tx)).await;
+        capture_counted(post.assoc(CPost::people).replace(&[david, michael]).on(&tx)).await;
     done.unwrap();
     check("L937", &((control / 2) as i64));
 }
@@ -118,27 +118,35 @@ async fn associations__has_many_through_associations__test_single_has_many_throu
             "L1612",
         ),
     ] {
-        let author = XtAuthor::find(author, &tx).await.unwrap();
+        let author = XtAuthor::find(author).on(&tx).await.unwrap();
         // `post.author = author` on a new post: the author is the post's link, the post is not stored.
         let post = XtPost::new().set(XtPost::author_id, Some(author.id));
         let book = author
             .assoc(XtAuthor::books)
-            .create(XtBook::new().set(XtBook::name, name), &tx)
+            .create(XtBook::new().set(XtBook::name, name))
+            .on(&tx)
             .await
             .unwrap();
         let subscription = XtSubscription::query()
             .order(XtSubscription::id)
             .offset(first)
             .limit(1)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
         book.assoc(XtBook::subscriptions)
-            .push(&subscription, &tx)
+            .push(&subscription)
+            .on(&tx)
             .await
             .unwrap();
-        let read = post.related(XtPost::subscriptions).all(&tx).await.unwrap();
+        let read = post
+            .related(XtPost::subscriptions)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap();
         check(key, &read);
     }
 }
@@ -153,12 +161,13 @@ async fn associations__has_many_through_associations__test_get_ids_for_has_many_
     loco_orm::raw::execute(
         "INSERT INTO taggings (tag_id, taggable_type, taggable_id) VALUES (2, 'Post', 1)",
     )
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let welcome = TaggedPost::find(1, &tx).await.unwrap();
+    let welcome = TaggedPost::find(1).on(&tx).await.unwrap();
     // `posts(:welcome).misc_tag_ids`: one read of the keys, no preload statement behind it.
-    let (ids, sql) = capture(welcome.related(TaggedPost::misc_tags).ids(&tx)).await;
+    let (ids, sql) = capture(welcome.related(TaggedPost::misc_tags).ids().on(&tx)).await;
     ids.unwrap();
     check("L903", &((sql.statements.len() - 1) as i64));
 }
@@ -248,20 +257,23 @@ async fn associations__has_many_through_associations__test_build_for_has_many_th
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let nsa = XtOrg::filter(XtOrg::name.eq("No Such Agency"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let author = nsa
         .related(XtOrg::author)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let direct = author.assoc(XtOrgAuthor::posts).build(XtAPost::new());
     let through = nsa
         .assoc(XtOrg::posts)
-        .build_through(XtAPost::new(), &tx)
+        .build_through(XtAPost::new())
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -303,28 +315,32 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
             "L1635",
         ),
     ] {
-        let author = XtAuthor::find(author, &tx).await.unwrap();
+        let author = XtAuthor::find(author).on(&tx).await.unwrap();
         let post = XtNestedPost::new().set(XtNestedPost::author_id, Some(author.id));
         let book = author
             .assoc(XtAuthor::books)
-            .create(XtBook::new().set(XtBook::name, name), &tx)
+            .create(XtBook::new().set(XtBook::name, name))
+            .on(&tx)
             .await
             .unwrap();
         let subscription = XtSubscription::query()
             .order(XtSubscription::id)
             .offset(first)
             .limit(1)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
         book.assoc(XtBook::subscriptions)
-            .push(&subscription, &tx)
+            .push(&subscription)
+            .on(&tx)
             .await
             .unwrap();
         let read = post
             .related(XtNestedPost::subscriptions)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check(key, &read);
@@ -403,12 +419,14 @@ async fn associations__has_many_through_associations__test_has_many_through_from
                 .through(XtProgram::members, member.clone()),
         )
         .through(XtClub::simple_members, member)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let program = club
         .related(XtClub::programs)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -416,7 +434,8 @@ async fn associations__has_many_through_associations__test_has_many_through_from
         "L1589",
         &program
             .related(XtProgram::enrollments)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -424,7 +443,8 @@ async fn associations__has_many_through_associations__test_has_many_through_from
         "L1590",
         &club
             .related(XtClub::simple_memberships)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -443,7 +463,7 @@ async fn associations__has_many_through_associations__test_merge_join_associatio
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mary = XtAAuthor::find(2, &tx).await.unwrap();
+    let mary = XtAAuthor::find(2).on(&tx).await.unwrap();
     // `author.comments.ratings`: the ratings of the comments the author reaches through posts.
     let ratings = XtRating::query()
         .joins(XtRating::comment)
@@ -460,12 +480,13 @@ async fn associations__has_many_through_associations__test_through_scope_is_affe
     use loco_orm_conformance::ar::assoc::h4::{HFirstAuthor, HFirstPost};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = HFirstAuthor::find(1, &tx).await.unwrap();
+    let david = HFirstAuthor::find(1).on(&tx).await.unwrap();
     // `FirstPost.unscoped { author.comments_on_first_posts }` reads every comment of the author's posts, as `author.comments` does.
     let mut comments = david
         .related(HFirstAuthor::comments_on_first_posts)
         .unscope_default_of::<HFirstPost>()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     comments.sort_by_key(|c| c.id);
@@ -508,7 +529,8 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .joins_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
         .eager_load(XtJAuthor::categories)
         .order(XtJAuthor::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1518", &found.as_deref());
@@ -554,14 +576,19 @@ async fn associations__has_many_through_associations__test_singleton_has_many_th
     // `anonbook = book.first; namebook = Book.find(anonbook.id)`: the same row through two classes.
     let anonbook = XtSBook::query()
         .order(XtSBook::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let namebook = Book::find(anonbook.id.get().to_owned(), &tx).await.unwrap();
+    let namebook = Book::find(anonbook.id.get().to_owned())
+        .on(&tx)
+        .await
+        .unwrap();
     let subscribers = anonbook
         .related(XtSBook::subscribers)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L159", &(subscribers.len() as i64));
@@ -586,7 +613,8 @@ async fn associations__has_many_through_associations__test_cpk_stale_target() {
     let tx = cx.tx().await;
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = Book::new()
@@ -594,17 +622,19 @@ async fn associations__has_many_through_associations__test_cpk_stale_target() {
         .set(Book::id, 2)
         .set(Book::shop_id, Some(1))
         .set(Book::order_id, Some(order.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     CrOrderAgreement::new()
         .set(CrOrderAgreement::order_id, Some(order.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `book.order_agreements.load; book.order = Cpk::Order.new`: the through key changed under the loaded target.
     let mut agreements = book.assoc(Book::order_agreements).collection();
-    agreements.load(&tx).await.unwrap();
+    agreements.load().on(&tx).await.unwrap();
     let mut reassigned = book.clone();
     reassigned.shop_id = None;
     reassigned.order_id = None;
@@ -640,7 +670,8 @@ async fn associations__has_many_through_associations__test_cpk_association_build
     let order = XtSingularOrder::new()
         .set(XtSingularOrder::shop_id, 1)
         .set(XtSingularOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = order
@@ -649,23 +680,22 @@ async fn associations__has_many_through_associations__test_cpk_association_build
             CrBook::new()
                 .set(CrBook::author_id, Id::new(3))
                 .set(CrBook::id, 4),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     // `chapter = order.chapters.build; chapter.book == book`
     let chapter = order
         .assoc(XtSingularOrder::chapters)
-        .build_through(CrChapter::new(), &tx)
+        .build_through(CrChapter::new())
+        .on(&tx)
         .await
         .unwrap();
-    let found = CrBook::find(
-        (
-            chapter.get(CrChapter::author_id).unwrap(),
-            chapter.get(CrChapter::book_id).unwrap(),
-        ),
-        &tx,
-    )
+    let found = CrBook::find((
+        chapter.get(CrChapter::author_id).unwrap(),
+        chapter.get(CrChapter::book_id).unwrap(),
+    ))
+    .on(&tx)
     .await
     .unwrap();
     let _ = book;

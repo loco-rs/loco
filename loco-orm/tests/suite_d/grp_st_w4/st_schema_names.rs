@@ -91,7 +91,8 @@ async fn change_column_default_rolls_back(db: Db) {
     let migrator = Migrator::new(&db, m);
     migrator.up().await.unwrap();
     raw::execute("INSERT INTO st_cc (n) VALUES (7)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (ty_new, _) = cc_default_and_type(&db).await;
@@ -101,7 +102,8 @@ async fn change_column_default_rolls_back(db: Db) {
     assert!(ty.to_lowercase().contains("int"), "{ty}");
     assert!(def.contains('5'), "{def}");
     let rows: Vec<(String,)> = raw::query("SELECT CAST(n AS TEXT) FROM st_cc")
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows, vec![("7".to_owned(),)]);

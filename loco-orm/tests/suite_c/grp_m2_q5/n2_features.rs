@@ -114,20 +114,25 @@ async fn guide_example(db: &Db, captain: &Captain, body: &str) -> Result<Captain
     let form: Form = serde_json::from_str(body).expect("params");
     Graph::of(captain)
         .nested(Captain::birds, form.birds)
-        .save(db)
+        .save()
+        .on(db)
         .await
 }
 
 async fn count_birds(db: &Db) -> Result<i64> {
-    Bird::query().count(db).await
+    Bird::query().count().on(db).await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
-    let hook = Captain::new().set(Captain::name, "Hook").create(db).await?;
+    let hook = Captain::new()
+        .set(Captain::name, "Hook")
+        .create()
+        .on(db)
+        .await?;
 
     // New records from a JSON list, a Rails-style hash keyed by position (kept in the order written).
     seen.take();
@@ -144,7 +149,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"INSERT INTO "n2f_birds" ("name", "color", "captain_id") VALUES (?, ?, ?)"#,
         ]
     );
-    let birds = hook.related(Captain::birds).order(Bird::id).all(db).await?;
+    let birds = hook
+        .related(Captain::birds)
+        .order(Bird::id)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         birds
             .iter()
@@ -178,22 +188,28 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"UPDATE "n2f_birds" SET "color" = ? WHERE "n2f_birds"."id" = ?"#
     );
     assert_eq!(count_birds(db).await?, 1);
-    assert_eq!(Bird::find(polly.id, db).await?.color, "red");
+    assert_eq!(Bird::find(polly.id).on(db).await?.color, "red");
 
     // An id this owner does not have: a typed error naming it, nothing written.
-    let other = Captain::new().set(Captain::name, "Smee").create(db).await?;
+    let other = Captain::new()
+        .set(Captain::name, "Smee")
+        .create()
+        .on(db)
+        .await?;
     let stranger = Bird::new()
         .set(Bird::name, "Tweety")
         .set(Bird::color, "y")
         .set(Bird::captain_id, other.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let missing = Graph::of(&hook)
         .nested(
             Captain::birds,
             BirdParams::new().id(stranger.id).name("Stolen"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     match missing {
         Err(Error::NestedNotFound {
@@ -209,7 +225,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         other => panic!("expected NestedNotFound, got {other:?}"),
     }
     assert_eq!(
-        Bird::find(stranger.id, db).await?.name.as_deref(),
+        Bird::find(stranger.id).on(db).await?.name.as_deref(),
         Some("Tweety")
     );
 
@@ -224,7 +240,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 BirdParams::new().name("c"),
             ],
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(matches!(
         too_many,
@@ -240,7 +257,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let before = count_birds(db).await?;
     Graph::of(&hook)
         .nested(Captain::birds, BirdParams::new().name("skip me"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(count_birds(db).await?, before);
     let invalid = Graph::of(&hook)
@@ -248,7 +266,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Captain::birds,
             vec![BirdParams::new().name("fine"), BirdParams::new().name("")],
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let Err(Error::Validation(errors)) = invalid else {
         panic!("a blank bird name is invalid");
@@ -264,46 +283,53 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // has_one: no id builds a new ship and frees the old one; `reject_all_blank` skips blanks.
     let first = Graph::of(&other)
         .nested(Captain::ship, ShipParams::new().name("Revenge"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(first.id, other.id);
-    let revenge = other.related(Captain::ship).first(db).await?.unwrap();
+    let revenge = other.related(Captain::ship).first().on(db).await?.unwrap();
     Graph::of(&other)
         .nested(Captain::ship, ShipParams::new().name("Adventure"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         other
             .related(Captain::ship)
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .unwrap()
             .name
             .as_deref(),
         Some("Adventure")
     );
-    assert_eq!(Ship::find(revenge.id, db).await?.captain_id, None);
-    let ships = Ship::query().count(db).await?;
+    assert_eq!(Ship::find(revenge.id).on(db).await?.captain_id, None);
+    let ships = Ship::query().count().on(db).await?;
     Graph::of(&other)
         .nested(Captain::ship, ShipParams::new())
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     // `reject_all_blank` with `_destroy` and no id builds nothing either.
     Graph::of(&other)
         .nested(Captain::ship, ShipParams::new().name("").destroy())
-        .save(db)
+        .save()
+        .on(db)
         .await?;
-    assert_eq!(Ship::query().count(db).await?, ships);
+    assert_eq!(Ship::query().count().on(db).await?, ships);
 
     // `update_only` updates the current record whatever the id says.
     Graph::of(&other)
         .nested(Captain::solo_ship, ShipParams::new().name("Renamed"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         other
             .related(Captain::ship)
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .unwrap()
             .name
@@ -313,32 +339,35 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // belongs_to: the ship's captain is updated in place; `_destroy` frees the key and
     // deletes the captain.
-    let ship = other.related(Captain::ship).first(db).await?.unwrap();
+    let ship = other.related(Captain::ship).first().on(db).await?.unwrap();
     Graph::of(&ship)
         .nested(
             Ship::captain,
             CaptainParams::new().id(other.id).name("Smee II"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
-        Captain::find(other.id, db).await?.name.as_deref(),
+        Captain::find(other.id).on(db).await?.name.as_deref(),
         Some("Smee II")
     );
-    let ship = Ship::find(ship.id, db).await?;
+    let ship = Ship::find(ship.id).on(db).await?;
     let freed = Graph::of(&ship)
         .nested(Ship::captain, CaptainParams::new().id(other.id).destroy())
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(freed.captain_id, None);
-    assert!(Captain::find(other.id, db).await.is_err());
+    assert!(Captain::find(other.id).on(db).await.is_err());
 
     // A ship created with its captain through nested attributes on a new record.
     let created = Graph::create(Ship::new().set(Ship::name, "Queen Anne"))
         .nested(Ship::captain, CaptainParams::new().name("Teach"))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
-    let teach = Captain::find(created.captain_id.unwrap(), db).await?;
+    let teach = Captain::find(created.captain_id.unwrap()).on(db).await?;
     assert_eq!(teach.name.as_deref(), Some("Teach"));
     let _ = ErrorKind::Blank;
 
@@ -346,21 +375,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // transaction (where `save` opens none): the owner's change is not kept.
     let captain = Captain::new()
         .set(Captain::name, "Flint")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let outcome = db
         .transaction(async |tx| {
             let attempt = Graph::update(captain.clone().change().set(Captain::name, "Billy Bones"))
                 .nested(Captain::birds, BirdParams::new().name(""))
-                .save(tx)
+                .save()
+                .on(tx)
                 .await;
             assert!(matches!(attempt, Err(Error::Validation(_))));
-            Captain::find(captain.id, tx).await
+            Captain::find(captain.id).on(tx).await
         })
         .await?;
     assert_eq!(outcome.name.as_deref(), Some("Flint"));
     assert_eq!(
-        Captain::find(captain.id, db).await?.name.as_deref(),
+        Captain::find(captain.id).on(db).await?.name.as_deref(),
         Some("Flint")
     );
 
@@ -398,7 +429,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE n2f_ships",
         "DROP TABLE n2f_captains",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

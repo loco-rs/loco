@@ -9,7 +9,7 @@ pub struct Author {
 }
 
 async fn load(db: &Db) -> Result<Vec<Author>> {
-    Author::query().left_joins("LEFT OUTER JOIN \"posts\" ON \"posts\".\"user_id\" = \"users\".\"id\"").all(db).await
+    Author::query().left_joins("LEFT OUTER JOIN \"posts\" ON \"posts\".\"user_id\" = \"users\".\"id\"").all().on(db).await
 }
 
 fn main() {}

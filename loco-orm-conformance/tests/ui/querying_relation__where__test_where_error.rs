@@ -11,7 +11,7 @@ pub struct Post {
 }
 
 async fn bad(db: &Db) -> Result<Option<Post>> {
-    Post::filter(Post::id.author_id.eq(10)).first(db).await
+    Post::filter(Post::id.author_id.eq(10)).first().on(db).await
 }
 
 fn main() {}

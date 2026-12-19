@@ -219,7 +219,7 @@ impl<'a> Generator<'a> {
                     ) -> #p::Result<::core::option::Option<#ty>> {
                         match #key_of {
                             ::core::option::Option::Some(#key_enum::#v(__id)) => {
-                                <#ty as #p::Keyed>::find(::core::clone::Clone::clone(__id), __db)
+                                <#ty as #p::Keyed>::__in_find(::core::clone::Clone::clone(__id), __db)
                                     .await
                                     .map(::core::option::Option::Some)
                             }
@@ -272,6 +272,7 @@ impl<'a> Generator<'a> {
             #(#enums)*
 
             #[allow(non_upper_case_globals)]
+            #[#krate::terminals(crate = #krate)]
             impl #model {
                 /// The `#[delegated_type]` declarations of this model.
                 pub const DELEGATED: &'static [#krate::DelegatedInfo] = &[#(#infos),*];

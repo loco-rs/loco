@@ -332,7 +332,8 @@ pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
             loco_orm::raw::execute(&format!(
                 "SELECT setval(pg_get_serial_sequence('{table}', 'id'), {next}, false)"
             ))
-            .run(tx)
+            .run()
+            .on(tx)
             .await
             .expect("ok");
         }
@@ -340,14 +341,16 @@ pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
             loco_orm::raw::execute(&format!(
                 "DELETE FROM sqlite_sequence WHERE name = '{table}'"
             ))
-            .run(tx)
+            .run()
+            .on(tx)
             .await
             .expect("ok");
             loco_orm::raw::execute(&format!(
                 "INSERT INTO sqlite_sequence (name, seq) VALUES ('{table}', {})",
                 next - 1
             ))
-            .run(tx)
+            .run()
+            .on(tx)
             .await
             .expect("ok");
         }
@@ -426,13 +429,15 @@ impl Callbacks for PostWithAfterCreate {
             let first = self
                 .related(PostWithAfterCreate::comments)
                 .order(AuComment::id)
-                .first(db)
+                .first()
+                .on(db)
                 .await?;
             if let Some(comment) = first {
                 self.clone()
                     .change()
                     .set(Self::author_id, comment.id.into_inner())
-                    .update_in_hook(db)
+                    .update_in_hook()
+                    .on(db)
                     .await?;
             }
         }
@@ -478,7 +483,8 @@ impl Callbacks for AuCbPerson {
             self.clone()
                 .change()
                 .set(Self::first_name, "first name")
-                .update_in_hook(db)
+                .update_in_hook()
+                .on(db)
                 .await?;
         }
         Ok(())
@@ -510,9 +516,9 @@ impl Callbacks for AuCallbackBulb {
             return Ok(());
         };
         if op == Op::Create {
-            let car = AuCar::find(car_id, db).await?;
-            car.related(AuCar::callback_bulbs).all(db).await?;
-            car.change().update_in_hook(db).await?;
+            let car = AuCar::find(car_id).on(db).await?;
+            car.related(AuCar::callback_bulbs).all().on(db).await?;
+            car.change().update_in_hook().on(db).await?;
             log("bulb saved the car");
         }
         Ok(())

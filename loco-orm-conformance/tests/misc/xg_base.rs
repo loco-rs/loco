@@ -8,7 +8,7 @@ use loco_orm_conformance::prelude::*;
 async fn base__test_dup_with_aggregate_of_same_name_as_attribute() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
-    let dev = Developer::find(1, &tx).await.unwrap();
+    let dev = Developer::find(1).on(&tx).await.unwrap();
     let dup = Developer::new_from(&dev);
     check("L1019", &dup.attribute(Developer::salary));
 }

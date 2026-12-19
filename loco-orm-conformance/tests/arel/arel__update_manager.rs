@@ -12,7 +12,7 @@ async fn arel__update_manager__test_set_updates_with_null() {
         .all_rows()
         .change()
         .set(User::name, None::<String>);
-    let (n, sql) = capture(update.update_all(cx.db())).await;
+    let (n, sql) = capture(update.update_all().on(cx.db())).await;
     n.expect("update");
     // Rails inlines NULL; loco-orm binds `None`.
     check_sql("L82", &sql);
@@ -26,7 +26,7 @@ async fn arel__update_manager__test_should_not_quote_sql_literals() {
         .all_rows()
         .change()
         .set(User::name, Some("x".to_string()));
-    let (n, sql) = capture(update.update_all(cx.db())).await;
+    let (n, sql) = capture(update.update_all().on(cx.db())).await;
     n.expect("update");
     check_sql("L12", &sql);
 }

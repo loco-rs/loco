@@ -36,14 +36,16 @@ async fn structured_event_subscriber__test_strict_loding_violation() {
         .set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
     let developer = Developer::query()
         .order(Developer::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap()
         .strict_loading();
     developer
         .related(Developer::audit_logs)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let expected = vec![(

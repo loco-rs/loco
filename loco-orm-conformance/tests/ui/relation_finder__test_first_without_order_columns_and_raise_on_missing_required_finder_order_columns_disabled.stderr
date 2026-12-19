@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `Edge: Ordered` is not satisfied
   --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:27
    |
-11 |     let _ = Edge::query().first(db).await;
+11 |     let _ = Edge::query().first().on(db).await;
    |                           ^^^^^ the trait `Ordered` is not implemented for `Edge`
    |
    = help: the following other types implement trait `Ordered`:
@@ -26,8 +26,8 @@ note: required by a bound in `Query::<M, S, L>::first`
 error[E0277]: the trait bound `Edge: Ordered` is not satisfied
   --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:13
    |
-11 |     let _ = Edge::query().first(db).await;
-   |             ^^^^^^^^^^^^^^^^^^^^^^^ the trait `Ordered` is not implemented for `Edge`
+11 |     let _ = Edge::query().first().on(db).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Ordered` is not implemented for `Edge`
    |
    = help: the following other types implement trait `Ordered`:
              AHuman
@@ -49,10 +49,10 @@ note: required by a bound in `Query::<M, S, L>::first`
    |            ^^^^^^^ required by this bound in `Query::<M, S, L>::first`
 
 error[E0277]: the trait bound `Edge: Ordered` is not satisfied
-  --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:37
+  --> tests/ui/relation_finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:11:42
    |
-11 |     let _ = Edge::query().first(db).await;
-   |                                     ^^^^^ the trait `Ordered` is not implemented for `Edge`
+11 |     let _ = Edge::query().first().on(db).await;
+   |                                          ^^^^^ the trait `Ordered` is not implemented for `Edge`
    |
    = help: the following other types implement trait `Ordered`:
              AHuman

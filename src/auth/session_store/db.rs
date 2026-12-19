@@ -56,7 +56,7 @@ async fn exec<E: Primary>(conn: &E, sql: &str, values: Vec<Arg>) -> Result<u64> 
             Arg::OptText(None) => stmt.bind_null::<String>(),
             Arg::Int(v) => stmt.bind(v),
         });
-    Ok(stmt.run(conn).await?)
+    Ok(stmt.run().on(conn).await?)
 }
 
 fn json(record: &Record) -> Result<String> {
@@ -171,7 +171,8 @@ impl Backend for Database {
         )
         .portable()
         .bind(sid)
-        .first(&self.db)
+        .first()
+        .on(&self.db)
         .await?;
         let Some((user, data, expires_at)) = row else {
             return Ok(None);
@@ -263,7 +264,8 @@ impl Backend for Database {
         )
         .portable()
         .bind(series)
-        .first(&self.db)
+        .first()
+        .on(&self.db)
         .await?;
         let Some((user, generation, rotated_at, expires_at)) = row else {
             return Ok(None);

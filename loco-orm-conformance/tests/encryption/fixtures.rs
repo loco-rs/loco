@@ -59,11 +59,11 @@ fn fixtures() -> Fixtures {
 
 async fn loaded(tx: &Transaction<'_>, label: &str) -> (FxBook, FxRaw) {
     let fx = fixtures();
-    fx.load(tx).await.unwrap();
+    fx.load().on(tx).await.unwrap();
     // A fixture's id is the hash of its label (`ActiveRecord::FixtureSet.identify`); `encrypted_books.id` is an `integer`.
     let id = i32::try_from(loco_orm::fixtures::identify(label)).unwrap();
-    let book = FxBook::find(Id::new(id), tx).await.unwrap();
-    let raw = FxRaw::find(Id::new(id), tx).await.unwrap();
+    let book = FxBook::find(Id::new(id)).on(tx).await.unwrap();
+    let raw = FxRaw::find(Id::new(id)).on(tx).await.unwrap();
     (book, raw)
 }
 
@@ -107,7 +107,8 @@ async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_ca
     }
     let hit =
         FxBook::filter(FxBook::name.in_list(Encrypted::<DetDown>::candidates("Ruby for Rails")))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
     check_held("L20", &["assert"], hit.is_some());
@@ -123,10 +124,11 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
         .unwrap()
         .encrypted::<DetDown>(FxJsonBook::name)
         .encrypted_document::<Plain>(FxJsonBook::metadata);
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
     let id = i32::try_from(loco_orm::fixtures::identify("pickaxe")).unwrap();
-    let book = FxJsonBook::find(Id::new(id), &tx).await.unwrap();
-    let stored = FxJsonRaw::find(Id::new(id), &tx)
+    let book = FxJsonBook::find(Id::new(id)).on(&tx).await.unwrap();
+    let stored = FxJsonRaw::find(Id::new(id))
+        .on(&tx)
         .await
         .unwrap()
         .metadata

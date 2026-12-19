@@ -118,36 +118,41 @@ async fn stored_encrypted_read_back_and_queried() -> Result<()> {
     raw::execute(
         "CREATE TABLE enc_people (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, note TEXT)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
     let ann = Person::new()
         .set(Person::email, Some(Encrypted::new("ann@example.com")))
         .set(Person::note, Some(Encrypted::new("likes tea")))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     Person::new()
         .set(Person::email, None)
         .set(Person::note, None)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
 
     // The column holds ciphertext, not the plaintext.
-    let stored = OnDisk::all(&db).await?;
+    let stored = OnDisk::all().on(&db).await?;
     assert!(!stored[0].email.clone().unwrap().contains("ann@example.com"));
 
     // Read back as plaintext; NULL stays NULL.
-    let found = Person::find(ann.id, &db).await?;
+    let found = Person::find(ann.id).on(&db).await?;
     assert_eq!(found.email.unwrap().0, "ann@example.com");
     assert_eq!(found.note.unwrap().0, "likes tea");
-    assert!(Person::find(Id::new(2), &db).await?.email.is_none());
+    assert!(Person::find(Id::new(2)).on(&db).await?.email.is_none());
 
     // A deterministic column answers equality; a random one does not.
     let hit = Person::filter(Person::email.eq(Encrypted::<Determ>::new("ann@example.com")))
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(hit.len(), 1);
     let miss = Person::filter(Person::note.eq(Encrypted::<Random>::new("likes tea")))
-        .all(&db)
+        .all()
+        .on(&db)
         .await?;
     assert!(miss.is_empty());
     Ok(())

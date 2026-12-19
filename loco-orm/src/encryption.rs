@@ -577,6 +577,25 @@ impl<S: Scheme> Encrypted<S> {
     }
 }
 
+/// `Debug` (the plaintext is not printed: Rails' `filter_attributes` for encrypted columns) and
+/// `PartialEq` (by plaintext) of an encrypted column type over the scheme trait `$scheme`.
+macro_rules! filtered_impls {
+    ($name:ident, $scheme:ident) => {
+        impl<S: $scheme> std::fmt::Debug for $name<S> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(concat!(stringify!($name), "([FILTERED])"))
+            }
+        }
+
+        impl<S: $scheme> PartialEq for $name<S> {
+            fn eq(&self, other: &Self) -> bool {
+                self.0 == other.0
+            }
+        }
+    };
+}
+pub(crate) use filtered_impls;
+
 impl<S: Scheme> Clone for Encrypted<S> {
     fn clone(&self) -> Self {
         let mut c = Self::new(self.0.clone());
@@ -585,18 +604,7 @@ impl<S: Scheme> Clone for Encrypted<S> {
     }
 }
 
-impl<S: Scheme> std::fmt::Debug for Encrypted<S> {
-    /// The plaintext is not printed (Rails' `filter_attributes` for encrypted columns).
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Encrypted([FILTERED])")
-    }
-}
-
-impl<S: Scheme> PartialEq for Encrypted<S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+filtered_impls!(Encrypted, Scheme);
 
 /// A dumped record carries the ciphertext, never the plaintext (Rails `Marshal.dump` of a record
 /// keeps the encrypted attribute encrypted).
@@ -705,6 +713,7 @@ impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
 // ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
 
 /// What a record does with its encrypted columns beyond reading and writing them.
+#[loco_orm_macros::terminals]
 pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
     /// The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when
     /// the column is not encrypted or holds NULL. A non-deterministic value seals afresh.
@@ -845,17 +854,7 @@ impl<S: Scheme> Clone for EncryptedBytes<S> {
     }
 }
 
-impl<S: Scheme> std::fmt::Debug for EncryptedBytes<S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("EncryptedBytes([FILTERED])")
-    }
-}
-
-impl<S: Scheme> PartialEq for EncryptedBytes<S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+filtered_impls!(EncryptedBytes, Scheme);
 
 impl<S: Scheme> SqlType for EncryptedBytes<S> {
     const LOGICAL: LogicalType = LogicalType::Bytes;
@@ -878,35 +877,42 @@ impl<S: Scheme> SqlType for EncryptedBytes<S> {
     }
 }
 
+/// `new`, `Clone`, `Debug` (filtered) and `PartialEq` of a `(T, PhantomData<S>)` wrapper.
+macro_rules! wrapper_impls {
+    ($name:ident) => {
+        impl<T, S: Scheme> $name<T, S> {
+            /// Wrap a value for a write.
+            pub fn new(value: T) -> Self {
+                Self(value, PhantomData)
+            }
+        }
+
+        impl<T: Clone, S: Scheme> Clone for $name<T, S> {
+            fn clone(&self) -> Self {
+                Self::new(self.0.clone())
+            }
+        }
+
+        impl<T, S: Scheme> std::fmt::Debug for $name<T, S> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(concat!(stringify!($name), "([FILTERED])"))
+            }
+        }
+
+        impl<T: PartialEq, S: Scheme> PartialEq for $name<T, S> {
+            fn eq(&self, other: &Self) -> bool {
+                self.0 == other.0
+            }
+        }
+    };
+}
+
 /// A `bytea`/`blob` column holding an encrypted, serialized value (Rails
 /// `serialize :logo, coder: JSON` with `encrypts :logo` on a binary column): `T` is written as
 /// JSON, and the JSON is encrypted.
 pub struct EncryptedJson<T, S: Scheme>(pub T, PhantomData<S>);
 
-impl<T, S: Scheme> EncryptedJson<T, S> {
-    /// Wrap a value for a write.
-    pub fn new(value: T) -> Self {
-        Self(value, PhantomData)
-    }
-}
-
-impl<T: Clone, S: Scheme> Clone for EncryptedJson<T, S> {
-    fn clone(&self) -> Self {
-        Self::new(self.0.clone())
-    }
-}
-
-impl<T, S: Scheme> std::fmt::Debug for EncryptedJson<T, S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("EncryptedJson([FILTERED])")
-    }
-}
-
-impl<T: PartialEq, S: Scheme> PartialEq for EncryptedJson<T, S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+wrapper_impls!(EncryptedJson);
 
 impl<T, S: Scheme> SqlType for EncryptedJson<T, S>
 where
@@ -948,30 +954,7 @@ where
 /// [`Encrypted`] (a text bind) would be refused.
 pub struct EncryptedDocument<T, S: Scheme>(pub T, PhantomData<S>);
 
-impl<T, S: Scheme> EncryptedDocument<T, S> {
-    /// Wrap a document for a write.
-    pub fn new(value: T) -> Self {
-        Self(value, PhantomData)
-    }
-}
-
-impl<T: Clone, S: Scheme> Clone for EncryptedDocument<T, S> {
-    fn clone(&self) -> Self {
-        Self::new(self.0.clone())
-    }
-}
-
-impl<T, S: Scheme> std::fmt::Debug for EncryptedDocument<T, S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("EncryptedDocument([FILTERED])")
-    }
-}
-
-impl<T: PartialEq, S: Scheme> PartialEq for EncryptedDocument<T, S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+wrapper_impls!(EncryptedDocument);
 
 impl<T, S: Scheme> SqlType for EncryptedDocument<T, S>
 where
@@ -1019,30 +1002,7 @@ where
 /// `Option<EncryptedSerialized<T, S>>`; the value is `.0`.
 pub struct EncryptedSerialized<T, S: Scheme>(pub T, PhantomData<S>);
 
-impl<T, S: Scheme> EncryptedSerialized<T, S> {
-    /// Wrap a value for a write.
-    pub fn new(value: T) -> Self {
-        Self(value, PhantomData)
-    }
-}
-
-impl<T: Clone, S: Scheme> Clone for EncryptedSerialized<T, S> {
-    fn clone(&self) -> Self {
-        Self::new(self.0.clone())
-    }
-}
-
-impl<T, S: Scheme> std::fmt::Debug for EncryptedSerialized<T, S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("EncryptedSerialized([FILTERED])")
-    }
-}
-
-impl<T: PartialEq, S: Scheme> PartialEq for EncryptedSerialized<T, S> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+wrapper_impls!(EncryptedSerialized);
 
 impl<T, S: Scheme> SqlType for EncryptedSerialized<T, S>
 where

@@ -690,6 +690,23 @@ pub(crate) fn valid_record<M: Model>(record: &M) -> Result<(), crate::error::Val
     valid_record_in(record, 0)
 }
 
+/// Rails `valid?` on a stored record, the `unique` rules included (the record's own row is left
+/// out), in the contexts of `mask`.
+pub(crate) async fn valid_record_with<M: Model, E: Executor>(
+    record: &M,
+    mask: u64,
+    db: &E,
+) -> Result<()> {
+    let mut sets = Vec::new();
+    validation_phase::<M, E>(
+        &mut Draft::updating(record, &mut sets)
+            .in_full()
+            .in_contexts(mask),
+        db,
+    )
+    .await
+}
+
 /// [`valid_record`] in the contexts of `mask` (0: the update context).
 #[doc(hidden)]
 pub fn valid_record_in<M: Model>(
@@ -733,6 +750,20 @@ fn protected_encryption_rule<M: Model>(
     }
 }
 
+/// `Ok` for no errors, else the (strict) validation failure.
+fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
+    if errors.is_empty() {
+        Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
+    } else {
+        Err(Error::Validation(errors))
+    }
+}
+
 /// Run a model's `#[validate]` rules (and its chain's `validate` callbacks) over what a write
 /// sets: those that need no query.
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
@@ -753,16 +784,7 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
         };
         chain.validate_all(draft, op, &mut errors);
     }
-    if errors.is_empty() {
-        Ok(())
-    } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation {
-            message,
-            errors: Box::new(errors),
-        })
-    } else {
-        Err(Error::Validation(errors))
-    }
+    validation_result(errors)
 }
 
 /// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
@@ -871,16 +893,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
             errors.push_named(name, crate::error::ErrorKind::Required);
         }
     }
-    if errors.is_empty() {
-        Ok(())
-    } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation {
-            message,
-            errors: Box::new(errors),
-        })
-    } else {
-        Err(Error::Validation(errors))
-    }
+    validation_result(errors)
 }
 
 /// `unique`: whether another row holds the value (and the scope). An update that sets
@@ -1760,7 +1773,7 @@ where
         Dependent::Delete => {
             // The owner's delete takes the children out through the remove callbacks as Rails
             // does (D209): every `before_remove`, then each delete, then every `after_remove`.
-            let children = query.all(db).await?;
+            let children = query.__in_all(db).await?;
             for child in &children {
                 graph::before_remove::<R>(source, Member::Stored(child))?;
             }
@@ -1783,7 +1796,7 @@ where
             Ok(())
         }
         Dependent::Restrict => {
-            if query.exists(db).await? {
+            if query.__in_exists(db).await? {
                 return Err(Error::ForeignKeyViolation(crate::error::Violation {
                     constraint: None,
                     table: Some(<R::Target as Model>::TABLE.to_owned()),
@@ -1801,13 +1814,13 @@ where
             "`dependent: :destroy_async` runs through `run_dependent_async`".to_owned(),
         )),
         Dependent::RestrictWithException => {
-            if query.exists(db).await? {
+            if query.__in_exists(db).await? {
                 return Err(Error::DeleteRestricted { relation: R::NAME });
             }
             Ok(())
         }
         Dependent::RestrictWithError => {
-            if query.exists(db).await? {
+            if query.__in_exists(db).await? {
                 let kind = crate::error::ErrorKind::Restricted {
                     relation: R::NAME,
                     many: R::KIND != "has_one",
@@ -1821,7 +1834,7 @@ where
         Dependent::DeleteAll | Dependent::Nullify => {
             // A `has_one` loads its row and acts on it only when there is one (Rails `HasOneAssociation#delete`);
             // a `has_many` sends its one statement whatever is there.
-            if R::KIND == "has_one" && !query.exists(db).await? {
+            if R::KIND == "has_one" && !query.__in_exists(db).await? {
                 return Ok(());
             }
             let hops = R::hops();
@@ -1980,7 +1993,7 @@ where
         Dependent::Delete => {
             let rows = crate::query::related_query::<T>(&key)
                 .filter_node(reached)
-                .all(db)
+                .__in_all(db)
                 .await?;
             for row in rows {
                 delete_record::<T::Target, E>(&row, db).await?;
@@ -2553,7 +2566,7 @@ pub(crate) fn plan_statements<M: Model>(
 /// A bulk insert, from `Post::insert_all(rows)`: the rows go out in as few
 /// statements as the bind limit allows, which is why it runs only inside a
 /// transaction. Managed timestamps are set; hooks do not run (SPEC §6.2).
-#[must_use = "an insert does nothing until `.run(tx)` or `.returning(tx)` is awaited"]
+#[must_use = "an insert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct InsertMany<M> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     ignore_conflicts: bool,
@@ -2571,6 +2584,7 @@ impl<M> InsertMany<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable> InsertMany<M> {
     /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
     /// whole records). `Post::insert_all` is this with the model fixed.
@@ -2650,9 +2664,6 @@ impl<M: Writable> InsertMany<M> {
     ///
     /// On a pool, a run of more than one statement (rows beyond the bind limit) opens a
     /// transaction of its own and is all or nothing; inside a transaction it joins it.
-    ///
-    /// # Errors
-    /// Any database error.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<MultiStatement>,
@@ -2665,9 +2676,6 @@ impl<M: Writable> InsertMany<M> {
 
     /// Insert the rows and return them as the database stored them, in input order
     /// (rows skipped by `on_conflict_ignore` are absent).
-    ///
-    /// # Errors
-    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
     where
         E: Executor + Suits<MultiStatement>,
@@ -2680,13 +2688,11 @@ impl<M: Writable> InsertMany<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable> InsertMany<M> {
     /// Insert the rows and return expressions over what was stored, in input order
     /// (`INSERT … RETURNING UPPER("name")`; Rails `returning: Arel.sql("UPPER(name) as name")`).
     /// `projection` is one expression or a tuple of them, as in `Query::select`.
-    ///
-    /// # Errors
-    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
         P: Projection<M, I>,
@@ -2704,13 +2710,11 @@ impl<M: Writable> InsertMany<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable + Keyed> InsertMany<M> {
     /// Insert the rows and return their keys, in input order (rows skipped by
     /// `on_conflict_ignore` are absent): `INSERT … RETURNING "id"` and nothing else
     /// (Rails `insert_all` answers the primary key by default).
-    ///
-    /// # Errors
-    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning_keys<E>(self, db: &E) -> Result<Vec<M::Key>>
     where
         E: Executor + Suits<MultiStatement>,
@@ -2978,6 +2982,7 @@ impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable>
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// The stored record this changeset is for.
     pub(crate) fn __record(&self) -> Option<&M> {
@@ -2997,7 +3002,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             feature: "touch of a changeset over many rows",
             dialect: db.dialect(),
         })?;
-        crate::model::Record::touch_saved(record, db).await
+        crate::model::Record::__in_touch_saved(record, db).await
     }
 
     /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
@@ -3025,9 +3030,6 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 
     /// Whether the write passes the model's `#[validate]` rules, without writing
     /// (Rails `valid?`).
-    ///
-    /// # Errors
-    /// The rules that failed.
     pub fn validate(&self) -> Result<(), crate::error::ValidationErrors> {
         let Target::Record(record) = &self.target else {
             return Ok(());
@@ -3810,6 +3812,7 @@ pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Writable> Changes<M, ManyRows> {
     /// `SET key = <expr>` on every row the query names (Rails `update_all("id = id + 1")`):
     /// The expression is built from the key column and an `Id` of the same model (a typed `Id`
@@ -4131,7 +4134,7 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 /// `destroyed_by_association` (Rails `belongs_to polymorphic dependent: :destroy`). A target already gone is skipped.
 #[doc(hidden)]
 pub async fn delete_target<M: Keyed, E: Executor>(key: M::Key, db: &E) -> Result<()> {
-    match M::find(key, db).await {
+    match M::__in_find(key, db).await {
         Ok(row) => delete_mode::<M, E>(&row, db, false, Some(false)).await,
         Err(Error::NotFound { .. }) => Ok(()),
         Err(other) => Err(other),
@@ -4875,9 +4878,6 @@ type UpdateFuture<'a, M> = std::pin::Pin<
 /// `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed
 /// in its transaction; a [`DestroyJob`](crate::exec::DestroyJob) naming them goes to the pool's destroyer
 /// once that transaction commits (D1859d).
-///
-/// # Errors
-/// A failing read of the children, or a destroyer that refuses the job.
 pub async fn run_dependent_async<R, E>(source: &R::Source, db: &E) -> Result<()>
 where
     R: crate::load::Relation,
@@ -4885,30 +4885,36 @@ where
     crate::exec::Db: Suits<<R::Target as Model>::Write>,
     E: Executor,
 {
-    let Some(key) = R::source_key(source) else {
+    let keys = dependent_keys::<R, E>(source, db).await?;
+    if keys.is_empty() {
         return Ok(());
+    }
+    crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
+}
+
+/// The keys of the owner's children a `destroy_async` job destroys.
+async fn dependent_keys<R, E>(source: &R::Source, db: &E) -> Result<Vec<<R::Target as Keyed>::Key>>
+where
+    R: crate::load::Relation,
+    R::Target: crate::model::Record + Keyed + Writable,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(Vec::new());
     };
     if soft_deleting::<R::Source, E>(db) && <R::Target as Model>::SOFT_DELETE.is_none() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mut query = crate::query::related_query::<R>(&key);
     if forcing(db) {
         query = query.lifted();
     }
-    let children = query.all(db).await?;
-    if children.is_empty() {
-        return Ok(());
-    }
-    let keys = children.iter().map(Keyed::key).collect();
-    crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
+    Ok(query.__in_all(db).await?.iter().map(Keyed::key).collect())
 }
 
 /// `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job
 /// first looks the owner up again, and destroys the children only when the owner is gone or `ensuring`
 /// answers true for it (Rails `DestroyAssociationAsyncJob#ensuring_owner_was`).
-///
-/// # Errors
-/// A failing read of the children, or a destroyer that refuses the job.
 pub async fn run_dependent_async_ensuring<R, E>(
     source: &R::Source,
     db: &E,
@@ -4922,25 +4928,14 @@ where
     <R::Source as Keyed>::Key: Send + 'static,
     E: Executor,
 {
-    let Some(key) = R::source_key(source) else {
-        return Ok(());
-    };
-    if soft_deleting::<R::Source, E>(db) && <R::Target as Model>::SOFT_DELETE.is_none() {
+    let keys = dependent_keys::<R, E>(source, db).await?;
+    if keys.is_empty() {
         return Ok(());
     }
-    let mut query = crate::query::related_query::<R>(&key);
-    if forcing(db) {
-        query = query.lifted();
-    }
-    let children = query.all(db).await?;
-    if children.is_empty() {
-        return Ok(());
-    }
-    let keys = children.iter().map(Keyed::key).collect();
     let owner_key = source.key();
     let check: OwnerCheck = Box::new(move |db| {
         Box::pin(async move {
-            match <R::Source>::find(owner_key, db).await {
+            match <R::Source>::__in_find(owner_key, db).await {
                 Ok(owner) => Ok(ensuring(&owner)),
                 Err(Error::NotFound { .. }) => Ok(true),
                 Err(other) => Err(other),
@@ -4989,9 +4984,9 @@ where
 
                 let mut destroyed = 0;
                 for key in keys {
-                    match T::find(key, db).await {
+                    match T::__in_find(key, db).await {
                         Ok(row) => {
-                            crate::model::Record::destroy(row, db).await?;
+                            crate::model::Record::__in_destroy(row, db).await?;
                             destroyed += 1;
                         }
                         Err(Error::NotFound { .. }) => {}
@@ -5261,7 +5256,8 @@ mod tests {
         crate::raw::execute(
             "CREATE TABLE write_vaults (id INTEGER PRIMARY KEY, secret TEXT, note TEXT NOT NULL)",
         )
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
         // Statements carry their transaction's id while a transaction hook is set.
         db.on_transaction(|_| {});

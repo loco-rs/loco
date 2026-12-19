@@ -1,7 +1,7 @@
 error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it or use a relation condition
  --> tests/ui/g1_change_column_of_other_table.rs:5:31
   |
-5 |     let _ = post.change().set(Post::title, User::name).update(db).await;
+5 |     let _ = post.change().set(Post::title, User::name).update().on(db).await;
   |                               ^^^^^^^^^^^ this condition or expression reads `(Post, User)`, which the query does not
   |
   = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`

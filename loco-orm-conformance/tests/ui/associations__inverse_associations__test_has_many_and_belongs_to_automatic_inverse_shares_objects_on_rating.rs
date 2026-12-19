@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::i1::*;
 
 async fn shared(db: &Db) -> Result<()> {
-    let child = Rating::query().includes(Rating::comment).first(db).await?.unwrap();
+    let child = Rating::query().includes(Rating::comment).first().on(db).await?.unwrap();
     child.comment().unwrap().body = String::new();
     Ok(())
 }

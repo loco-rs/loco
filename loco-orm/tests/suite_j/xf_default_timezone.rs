@@ -43,11 +43,13 @@ async fn sessions(name: &str, build: impl Fn(ConnectOptions) -> ConnectOptions) 
     if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {name}"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         admin.close().await;
@@ -69,7 +71,8 @@ async fn sessions(name: &str, build: impl Fn(ConnectOptions) -> ConnectOptions) 
         raw::execute(&format!(
             "CREATE TABLE xfz_events (id {pk}, at {ts} NOT NULL)"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -82,7 +85,8 @@ async fn stored_text(db: &Db) -> Vec<String> {
         _ => "SELECT to_char(at AT TIME ZONE 'America/New_York', 'YYYY-MM-DD HH24:MI:SS') FROM xfz_events ORDER BY id",
     };
     raw::query::<(String,)>(sql)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -96,7 +100,8 @@ async fn the_default_is_utc_and_the_option_reads_back() {
         assert_eq!(db.default_timezone(), DefaultTimezone::Utc);
         Ev::new()
             .set(Ev::at, at("2026-01-15T12:00:00Z"))
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         if db.dialect() == Dialect::Sqlite {
@@ -119,19 +124,22 @@ async fn sqlite_writes_and_reads_local_wall_time() {
     for db in sessions("xf_tz_bind", |o| o.default_timezone(DefaultTimezone::Local)).await {
         let winter = Ev::new()
             .set(Ev::at, at("2026-01-15T12:00:00Z"))
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let summer = Ev::new()
             .set(Ev::at, at("2026-07-15T12:00:00.250000Z"))
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let in_tx = db
             .transaction(async |tx| {
                 Ev::new()
                     .set(Ev::at, at("2026-01-15T18:30:00Z"))
-                    .create(tx)
+                    .create()
+                    .on(tx)
                     .await
             })
             .await
@@ -151,7 +159,7 @@ async fn sqlite_writes_and_reads_local_wall_time() {
             (summer, "2026-07-15T12:00:00.250000Z"),
             (in_tx, "2026-01-15T18:30:00Z"),
         ] {
-            assert_eq!(Ev::find(written.id, &db).await.unwrap().at, at(id));
+            assert_eq!(Ev::find(written.id).on(&db).await.unwrap().at, at(id));
         }
     }
 }
@@ -176,11 +184,12 @@ async fn sqlite_decodes_wall_time_with_dst_edges() {
             "2026-01-15T07:00:00-05:00",
         ] {
             raw::execute(&format!("INSERT INTO xfz_events (at) VALUES ('{text}')"))
-                .run(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
         }
-        let rows = Ev::query().order(Ev::id).all(&db).await.unwrap();
+        let rows = Ev::query().order(Ev::id).all().on(&db).await.unwrap();
         let got: Vec<Timestamp> = rows.iter().map(|r| r.at).collect();
         assert_eq!(
             got,
@@ -213,7 +222,8 @@ async fn an_inlined_literal_is_local_wall_time() {
             let sink = Arc::clone(&seen);
             db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
             let _ = Ev::filter(Ev::at.eq(at("2026-01-15T12:00:00Z")))
-                .all(&db)
+                .all()
+                .on(&db)
                 .await
                 .unwrap();
             let ran = seen.lock().unwrap().last().cloned().unwrap();
@@ -234,18 +244,20 @@ async fn postgres_session_zone_follows_the_option() {
                 continue;
             }
             let (zone,): (String,) = raw::query("VALUES ((SELECT current_setting('TimeZone')))")
-                .one(&db)
+                .one()
+                .on(&db)
                 .await
                 .unwrap();
             assert_eq!(zone, expected, "{zone_opt:?}");
             // The instants are the same either way: a timestamptz round trip.
             let made = Ev::new()
                 .set(Ev::at, at("2026-07-15T12:00:00Z"))
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             assert_eq!(
-                Ev::find(made.id, &db).await.unwrap().at,
+                Ev::find(made.id).on(&db).await.unwrap().at,
                 at("2026-07-15T12:00:00Z")
             );
         }

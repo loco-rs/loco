@@ -208,7 +208,8 @@ mod named {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let rows = Topic::filter(Topic::approved.eq(true))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let pick = rows.first().map(|_| Topic::NAME);
@@ -224,17 +225,17 @@ mod named {
         check_held(
             "L73",
             &["assert_respond_to"],
-            approved().limit(1).all(&tx).await.is_ok(),
+            approved().limit(1).all().on(&tx).await.is_ok(),
         );
         check_held(
             "L74",
             &["assert_respond_to"],
-            approved().count(&tx).await.is_ok(),
+            approved().count().on(&tx).await.is_ok(),
         );
         check_held(
             "L75",
             &["assert_respond_to"],
-            approved().all(&tx).await.map(|r| r.len()).is_ok(),
+            approved().all().on(&tx).await.map(|r| r.len()).is_ok(),
         );
     }
 

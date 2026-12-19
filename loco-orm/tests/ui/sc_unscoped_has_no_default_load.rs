@@ -15,7 +15,7 @@ pub struct Comment {
 // `Post::query()` carries `comments`; `unscoped()` and `unscope_loads()` read the rows alone, so
 // the accessor does not exist on what they return.
 async fn read(db: &Db) -> Result<usize> {
-    let posts = Post::unscoped().all(db).await?;
+    let posts = Post::unscoped().all().on(db).await?;
     Ok(posts[0].comments().len())
 }
 

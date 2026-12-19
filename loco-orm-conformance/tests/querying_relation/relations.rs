@@ -12,7 +12,7 @@ async fn relations__test_finding_with_assoc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(id: :desc)`.
-    let (topics, sql) = capture(Topic::query().order(Topic::id.desc()).all(&tx)).await;
+    let (topics, sql) = capture(Topic::query().order(Topic::id.desc()).all().on(&tx)).await;
     check("L287", &topics.as_ref().ok().map(Vec::len));
     check_sql("L287", &sql);
     // The next assertion reads `topics.first.title` (the relation is already loaded in Rails).
@@ -25,7 +25,7 @@ async fn relations__test_finding_with_reversed_assoc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(id: :asc).reverse_order` is the direction written flipped (SPEC 4.3).
-    let (topics, sql) = capture(Topic::query().order(Topic::id.desc()).all(&tx)).await;
+    let (topics, sql) = capture(Topic::query().order(Topic::id.desc()).all().on(&tx)).await;
     check("L299", &topics.as_ref().ok().map(Vec::len));
     check_sql("L299", &sql);
     let first = topics.map(|rows| rows.into_iter().next().map(|t| t.title));
@@ -40,13 +40,14 @@ async fn relations__test_find_all_using_where_with_relation_with_joins() {
     // relation is a subquery. `authors(:david)` is read before the counted block, but its
     // statement is in the recorded window, so both are captured.
     let (_, sql) = capture(async {
-        let david = assoc::Author::query().find(1, &tx).await?;
+        let david = assoc::Author::query().find(1).on(&tx).await?;
         let inner = assoc::Author::query()
             .joins(assoc::Author::posts)
             .filter(assoc::Author::id.eq(david.id))
             .select(assoc::Author::id);
         assoc::Author::filter(assoc::Author::id.in_query(inner))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
     })
     .await;
@@ -60,11 +61,12 @@ async fn relations__test_find_all_using_where_with_relation_with_select_to_build
     let tx = cx.tx().await;
     // `Author.where(name: Author.where(id: david.id).select(:name))`.
     let (_, sql) = capture(async {
-        let david = assoc::Author::query().find(1, &tx).await?;
+        let david = assoc::Author::query().find(1).on(&tx).await?;
         let inner =
             assoc::Author::filter(assoc::Author::id.eq(david.id)).select(assoc::Author::name);
         assoc::Author::filter(assoc::Author::name.in_query(inner))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
     })
     .await;
@@ -78,19 +80,19 @@ async fn relations__test_count_with_distinct() {
     let tx = cx.tx().await;
     // `posts.distinct(true).count(:comments_count)`; the column is `legacy_comments_count`.
     let distinct = Post::query().select(count_distinct(Post::legacy_comments_count));
-    let (n, sql) = capture(distinct.one(&tx)).await;
+    let (n, sql) = capture(distinct.one().on(&tx)).await;
     check("L1070", &n);
     check_sql("L1070", &sql);
     let plain = Post::query().select(count_of(Post::legacy_comments_count));
-    let (n, sql) = capture(plain.one(&tx)).await;
+    let (n, sql) = capture(plain.one().on(&tx)).await;
     check("L1071", &n);
     check_sql("L1071", &sql);
     let by_select = Post::query().select(Post::legacy_comments_count).distinct();
-    let (n, sql) = capture(by_select.count_values(&tx)).await;
+    let (n, sql) = capture(by_select.count_values().on(&tx)).await;
     check("L1073", &n);
     check_sql("L1073", &sql);
     let by_select = Post::query().select(Post::legacy_comments_count);
-    let (n, sql) = capture(by_select.count_values(&tx)).await;
+    let (n, sql) = capture(by_select.count_values().on(&tx)).await;
     check("L1074", &n);
     check_sql("L1074", &sql);
 }
@@ -103,19 +105,22 @@ async fn relations__test_preloading_with_associations_and_merges() {
     let post = MpPost::new()
         .set(MpPost::title, "Uhuu")
         .set(MpPost::body, "body")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let _reader = MpReader::new()
         .set(MpReader::post_id, i32::try_from(*post.id.get()).unwrap())
         .set(MpReader::person_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let comment = MpComment::new()
         .set(MpComment::post_id, post.id)
         .set(MpComment::body, "body")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Post.preload(:readers).joins(:readers).where(title: "Uhuu")` merged into `Comment.joins(:post)`:
@@ -127,7 +132,8 @@ async fn relations__test_preloading_with_associations_and_merges() {
     let found = MpComment::query()
         .joins(MpComment::post)
         .merge_joined_loading(MpComment::post, post_rel)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let result = found.first().unwrap();
@@ -147,14 +153,14 @@ async fn relations__test_skip_query_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let all = || assoc::q2::Post::query().all(&cache);
+    let all = || assoc::q2::Post::query().all().on(&cache);
     let (_, sql) = capture(async {
         let _ = all().await;
         all().await
     })
     .await;
     check("L2457", &sql.statements.len());
-    let skip = || assoc::q2::Post::query().skip_query_cache().all(&cache);
+    let skip = || assoc::q2::Post::query().skip_query_cache().all().on(&cache);
     let (_, sql) = capture(async {
         let _ = skip().await;
         skip().await
@@ -174,14 +180,14 @@ async fn relations__test_skip_query_cache_with_an_eager_load() {
         q.select(assoc::q2::Post::id)
     };
     let (_, sql) = capture(async {
-        let _ = eager(false).all(&cache).await;
-        eager(false).all(&cache).await
+        let _ = eager(false).all().on(&cache).await;
+        eager(false).all().on(&cache).await
     })
     .await;
     check("L2471", &sql.statements.len());
     let (_, sql) = capture(async {
-        let _ = eager(true).all(&cache).await;
-        eager(true).all(&cache).await
+        let _ = eager(true).all().on(&cache).await;
+        eager(true).all().on(&cache).await
     })
     .await;
     check("L2476", &sql.statements.len());
@@ -195,14 +201,14 @@ async fn relations__test_skip_query_cache_with_a_preload() {
     // The preload is one more statement, and it skips the cache with its parent.
     let preload = || assoc::q2::Post::query().includes(assoc::q2::Post::comments);
     let (_, sql) = capture(async {
-        let _ = preload().all(&cache).await;
-        preload().all(&cache).await
+        let _ = preload().all().on(&cache).await;
+        preload().all().on(&cache).await
     })
     .await;
     check("L2485", &sql.statements.len());
     let (_, sql) = capture(async {
-        let _ = preload().skip_query_cache().all(&cache).await;
-        preload().skip_query_cache().all(&cache).await
+        let _ = preload().skip_query_cache().all().on(&cache).await;
+        preload().skip_query_cache().all().on(&cache).await
     })
     .await;
     check("L2490", &sql.statements.len());
@@ -251,7 +257,8 @@ mod sti {
                 ),
             )
             .filter(Author::id.eq(Id::<Author>::new(1)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();

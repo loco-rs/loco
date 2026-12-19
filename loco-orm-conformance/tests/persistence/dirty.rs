@@ -33,7 +33,7 @@ fn catchphrase_changes(changes: &[AttributeChange<Pirate>]) -> serde_json::Value
 async fn dirty__test_attribute_changes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().create(&tx).await.unwrap();
+    let pirate = Pirate::new().create().on(&tx).await.unwrap();
     // New record: no changes.
     let change = pirate.clone().change();
     check("L26", &change.will_save_change_to(Pirate::catchphrase));
@@ -47,7 +47,7 @@ async fn dirty__test_attribute_changes() {
     check("L32", &change.attribute_was(Pirate::catchphrase));
     check("L33", &change.attribute_change(Pirate::catchphrase));
     // Saved: no changes.
-    let saved = change.update(&tx).await.unwrap();
+    let saved = change.update().on(&tx).await.unwrap();
     let change = saved.clone().change();
     check("L37", &!change.will_save_change_to(Pirate::catchphrase));
     check("L38", &change.attribute_change(Pirate::catchphrase));
@@ -63,7 +63,8 @@ async fn dirty__test_restore_attribute() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "Yar!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = pirate.change().set(Pirate::catchphrase, "Ahoy!");
@@ -84,7 +85,8 @@ async fn dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "shiver me timbers")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let pirate_dup = pirate.clone().change().restore(Pirate::catchphrase);
@@ -103,7 +105,8 @@ async fn dirty__test_integer_zero_to_integer_zero_not_marked_as_changed() {
     let pirate = Pirate::new()
         .set(Pirate::parrot_id, 0)
         .set(Pirate::catchphrase, "arrr")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L245", &pirate.is_ok());
     let pirate = pirate.unwrap();
@@ -121,7 +124,7 @@ async fn dirty__test_integer_zero_to_integer_zero_not_marked_as_changed() {
 async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().create(&tx).await.unwrap();
+    let pirate = Pirate::new().create().on(&tx).await.unwrap();
     let change = pirate.clone().change();
     check("L298", &!change.has_changes_to_save());
     check(
@@ -145,7 +148,7 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
             .collect::<Vec<_>>(),
     );
     check("L306", &catchphrase_changes(&change.changes()));
-    let saved = change.update(&tx).await.unwrap().change();
+    let saved = change.update().on(&tx).await.unwrap().change();
     check("L309", &!saved.has_changes_to_save());
     check(
         "L310",
@@ -160,7 +163,8 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "shiver me timbers")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -174,7 +178,8 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
     // `reload` is a fresh find of the row.
     let reloaded = Pirate::query()
         .filter(Pirate::id.eq(pirate.id))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     check("L414", &!reloaded.change().has_changes_to_save());
@@ -202,7 +207,8 @@ async fn dirty__test_saved_change_to_attribute_returns_whether_a_change_occurred
     let tx = cx.tx().await;
     let person = Person::new()
         .set(Person::first_name, "Sean")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -228,7 +234,8 @@ async fn dirty__test_saved_change_to_attribute_returns_the_change_that_occurred_
     let person = Person::new()
         .set(Person::first_name, "Sean")
         .set(Person::gender, "M")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     // `first_name` is NOT NULL here, so the first value Rails calls `nil` is a missing one.
@@ -238,7 +245,8 @@ async fn dirty__test_saved_change_to_attribute_returns_the_change_that_occurred_
         .into_record()
         .change()
         .set(Person::first_name, "Jim")
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L860", &person.saved_change_to(Person::first_name));
@@ -252,7 +260,8 @@ async fn dirty__test_attribute_before_last_save_returns_the_original_value_befor
     let created = Person::new()
         .set(Person::first_name, "Sean")
         .set(Person::gender, "M")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -267,7 +276,7 @@ async fn dirty__test_attribute_before_last_save_returns_the_original_value_befor
         &created.attribute_before_last_save(Person::first_name),
     );
     check("L873", &created.attribute_before_last_save(Person::gender));
-    let saved = pending.update_saved(&tx).await.unwrap();
+    let saved = pending.update_saved().on(&tx).await.unwrap();
     check(
         "L877",
         &saved.attribute_before_last_save(Person::first_name),
@@ -281,14 +290,16 @@ async fn dirty__test_saved_changes_returns_whether_the_last_call_to_save_changed
     let tx = cx.tx().await;
     let person = Person::new()
         .set(Person::first_name, "Sean")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L884", &person.has_saved_changes());
     let again = person
         .into_record()
         .change()
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L888", &!again.has_saved_changes());
@@ -301,7 +312,8 @@ async fn dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurr
     let person = Person::new()
         .set(Person::first_name, "Sean")
         .set(Person::gender, "M")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L894", &person.saved_change_to(Person::first_name));
@@ -317,7 +329,8 @@ async fn dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurr
         .into_record()
         .change()
         .set(Person::first_name, "Jim")
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L902", &person.saved_change_to(Person::first_name));
@@ -345,7 +358,8 @@ async fn created_on_changes(keys: [&str; 6], restored: Option<&str>, delta: chro
     let tx = cx.tx().await;
     let pirate = StampedPirate::new()
         .set(StampedPirate::catchphrase, "arrrr, time zone!!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // A row nobody touched: nothing changes.
@@ -408,7 +422,7 @@ async fn dirty__test_setting_time_attributes_with_time_zone_field_to_itself_shou
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = StampedPirate::new().create(&tx).await.unwrap();
+    let pirate = StampedPirate::new().create().on(&tx).await.unwrap();
     let same = pirate.created_on.unwrap();
     check(
         "L80",
@@ -429,7 +443,8 @@ async fn dirty__test_datetime_attribute_can_be_updated_with_fractional_seconds()
         .unwrap();
     let topic = D2Topic::new()
         .set(D2Topic::written_on, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let later = at + chrono::Duration::milliseconds(300);
@@ -448,7 +463,7 @@ async fn dirty__test_aliased_attribute_changes() {
     // is also what `title` reads and writes.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let parrot = Parrot::new().create(&tx).await.unwrap();
+    let parrot = Parrot::new().create().on(&tx).await.unwrap();
     let change = parrot.clone().change();
     check("L144", &!change.will_save_change_to(Parrot::name));
     check("L145", &change.attribute_change(Parrot::name));
@@ -464,7 +479,8 @@ async fn dirty__test_clear_attribute_change() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "Yar!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = pirate.change().set(Pirate::catchphrase, "Ahoy!");
@@ -483,7 +499,8 @@ async fn dirty__test_attribute_will_change() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "arr")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -511,12 +528,14 @@ async fn dirty__test_association_assignment_changes_foreign_key() {
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "jarl")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let parrot = Parrot::new()
         .set(Parrot::name, "Lorre")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `pirate.parrot = parrot` assigns the foreign key.
@@ -562,7 +581,8 @@ async fn dirty__test_previous_changes() {
     check("L519", &none(&[]));
     let saved = StampedPirate::new()
         .set(StampedPirate::catchphrase, "arrr")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L523", &saved.saved_changes().len());
@@ -586,7 +606,8 @@ async fn dirty__test_previous_changes() {
     check("L536", &none(&[]));
     let saved = StampedPirate::new()
         .set(StampedPirate::catchphrase, "arrr")
-        .create_saved(&tx)
+        .create_saved()
+        .on(&tx)
         .await
         .unwrap();
     check("L540", &saved.saved_changes().len());
@@ -630,14 +651,16 @@ async fn dirty__test_previous_changes() {
         let found = StampedPirate::query()
             .filter(StampedPirate::catchphrase.eq(from))
             .order(StampedPirate::id.desc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
         let saved = found
             .change()
             .set(StampedPirate::catchphrase, to)
-            .update_saved(&tx)
+            .update_saved()
+            .on(&tx)
             .await
             .unwrap();
         let (size, was, now) = stamps(&saved);
@@ -670,7 +693,8 @@ async fn dirty__test_partial_insert() {
     let (jon, sql) = capture(
         CountedPerson::new()
             .set(CountedPerson::first_name, "Jon")
-            .create(&tx),
+            .create()
+            .on(&tx),
     )
     .await;
     let jon = jon.unwrap();
@@ -680,7 +704,7 @@ async fn dirty__test_partial_insert() {
             .is_some_and(|cols| cols.contains("followers_count"))
     });
     check("L645", &wrote_followers.then_some(true));
-    let jon = CountedPerson::find(jon.id, &tx).await.unwrap();
+    let jon = CountedPerson::find(jon.id).on(&tx).await.unwrap();
     check("L652", &jon.first_name);
     check("L653", &jon.followers_count);
     // L654 is the new id, a sequence value.
@@ -693,7 +717,8 @@ async fn dirty__test_changed_in_after_callbacks_returns_false() {
     // The row an after-callback and the caller get back is the stored one: nothing to save.
     let person = CountedPerson::new()
         .set(CountedPerson::first_name, "Sean")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L919", &!person.change().has_changes_to_save());
@@ -709,7 +734,8 @@ async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
     let parrot = CdLiveParrot::new()
         .set(CdLiveParrot::name, "Scipio")
         .set(CdLiveParrot::breed, Some(ZdBreed::African))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = parrot
@@ -754,7 +780,8 @@ async fn dirty__test_save_should_store_serialized_attributes_even_with_partial_w
     let topic = CdTopic::new()
         .set(CdTopic::author_email_address, "test@test.com")
         .set(CdTopic::content, doc(&[("a", "a")]))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L465", &!topic.clone().change().has_changes_to_save());
@@ -762,10 +789,10 @@ async fn dirty__test_save_should_store_serialized_attributes_even_with_partial_w
         .change()
         .set(CdTopic::content, doc(&[("a", "a"), ("b", "b")]));
     check("L469", &change.has_changes_to_save());
-    let saved = change.update(&tx).await.unwrap();
+    let saved = change.update().on(&tx).await.unwrap();
     check("L473", &!saved.clone().change().has_changes_to_save());
     check("L474", &content_key(&saved, "b"));
-    let reloaded = CdTopic::find(saved.id, &tx).await.unwrap();
+    let reloaded = CdTopic::find(saved.id).on(&tx).await.unwrap();
     check("L478", &content_key(&reloaded, "b"));
 }
 
@@ -778,25 +805,28 @@ async fn dirty__test_save_always_should_update_timestamps_when_serialized_attrib
     let topic = CdTopic::new()
         .set(CdTopic::author_email_address, "test@test.com")
         .set(CdTopic::content, doc(&[("a", "a")]))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `topic.save!` with nothing changed.
-    let topic = topic.change().update(&tx).await.unwrap();
+    let topic = topic.change().update().on(&tx).await.unwrap();
     let updated_at = topic.updated_at.unwrap();
     // `travel(1.second)`: the stamp the first write left is backdated a second.
     let earlier = updated_at - chrono::Duration::seconds(1);
     CdTopic::filter(CdTopic::id.eq(topic.id))
         .change()
         .set(CdTopic::updated_at, Some(earlier))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let topic = CdTopic::find(topic.id, &tx).await.unwrap();
+    let topic = CdTopic::find(topic.id).on(&tx).await.unwrap();
     let saved = topic
         .change()
         .set(CdTopic::content, doc(&[("a", "a"), ("hello", "world")]))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check_instants(
@@ -821,16 +851,18 @@ async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writ
         .set(CdTopic::author_name, "Bill")
         .set(CdTopic::author_email_address, "test@test.com")
         .set(CdTopic::content, doc(&[("a", "a")]))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     CdTopic::filter(CdTopic::id.eq(topic.id))
         .change()
         .set(CdTopic::author_name, Some("John".to_owned()))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = CdTopic::find(topic.id, &tx).await.unwrap();
+    let reloaded = CdTopic::find(topic.id).on(&tx).await.unwrap();
     let content: serde_json::Value =
         serde_json::from_str(reloaded.content.as_deref().unwrap()).unwrap();
     check("L503", &content);
@@ -841,8 +873,8 @@ async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writ
 async fn dirty__test_partial_insert_with_empty_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let aircraft = CdAircraft::new().create(&tx).await.unwrap();
-    let reloaded = CdAircraft::find(aircraft.id, &tx).await.unwrap();
+    let aircraft = CdAircraft::new().create().on(&tx).await.unwrap();
+    let reloaded = CdAircraft::find(aircraft.id).on(&tx).await.unwrap();
     check("L662", &reloaded.id);
 }
 
@@ -859,7 +891,8 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
     // `klass.create!(another_id: 10)`: `id` is an identity the database fills in.
     let record = CrIdentity::new()
         .set(CrIdentity::another_id, 10)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L978", &record.another_id);
@@ -877,12 +910,13 @@ async fn dirty__test_partial_update() {
     let tx = cx.tx().await;
     let pirate = StampedPirate::new()
         .set(StampedPirate::catchphrase, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async {
-        let once = pirate.clone().change().update(&tx).await?;
-        once.change().update(&tx).await
+        let once = pirate.clone().change().update().on(&tx).await?;
+        once.change().update().on(&tx).await
     })
     .await;
     check("L370", &sql.statements.len());
@@ -894,12 +928,13 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     let tx = cx.tx().await;
     let person = CountedPerson::new()
         .set(CountedPerson::first_name, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async {
-        let once = person.change().update(&tx).await?;
-        once.change().update(&tx).await
+        let once = person.change().update().on(&tx).await?;
+        once.change().update().on(&tx).await
     })
     .await;
     // L390 reads a lock version that the partial-writes-off saves before it moved.
@@ -914,7 +949,8 @@ async fn dirty__test_reverted_changes_are_not_dirty() {
     let phrase = "shiver me timbers";
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, phrase)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = pirate.change().set(Pirate::catchphrase, "*hic*");
@@ -930,7 +966,8 @@ async fn dirty__test_reverted_changes_are_not_dirty_after_multiple_changes() {
     let phrase = "shiver me timbers";
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, phrase)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut change = pirate.change();
@@ -950,7 +987,8 @@ async fn dirty__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "Yar!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = pirate.change().set(Pirate::parrot_id, Some(1));

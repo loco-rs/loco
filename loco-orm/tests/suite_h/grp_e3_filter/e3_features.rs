@@ -112,27 +112,35 @@ const POSTGRES_DDL: [&str; 12] = [
 /// statement; a plain `belongs_to` leaves the owner alone.
 async fn guide_dependent_page(db: &Db) -> Result<()> {
     let make = |name: &'static str| async move {
-        let owner = Owner::new().set(Owner::name, name).create(db).await?;
-        let part = Part::new().set(Part::owner_id, owner.id).create(db).await?;
+        let owner = Owner::new().set(Owner::name, name).create().on(db).await?;
+        let part = Part::new()
+            .set(Part::owner_id, owner.id)
+            .create()
+            .on(db)
+            .await?;
         Ok::<_, Error>((owner, part))
     };
     let (_, plain) = make("plain").await?;
-    plain.destroy(db).await?;
-    assert_eq!(Owner::query().count(db).await?, 1);
+    plain.destroy().on(db).await?;
+    assert_eq!(Owner::query().count().on(db).await?, 1);
 
     let (_, part) = make("destroyed").await?;
-    DestroyingPart::find(Id::new(*part.id.get()), db)
+    DestroyingPart::find(Id::new(*part.id.get()))
+        .on(db)
         .await?
-        .destroy(db)
+        .destroy()
+        .on(db)
         .await?;
-    assert_eq!(Owner::query().count(db).await?, 1);
+    assert_eq!(Owner::query().count().on(db).await?, 1);
 
     let (_, part) = make("deleted").await?;
-    DeletingPart::find(Id::new(*part.id.get()), db)
+    DeletingPart::find(Id::new(*part.id.get()))
+        .on(db)
         .await?
-        .destroy(db)
+        .destroy()
+        .on(db)
         .await?;
-    assert_eq!(Owner::query().count(db).await?, 1);
+    assert_eq!(Owner::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -141,40 +149,46 @@ async fn guide_dependent_page(db: &Db) -> Result<()> {
 async fn guide_primary_key_page(db: &Db) -> Result<()> {
     let books = Category::new()
         .set(Category::name, "books")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let music = Category::new()
         .set(Category::name, "music")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let item = Item::new()
         .set(Item::category_name, "books")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    assert_eq!(Category::find(books.id, db).await?.items_count, 1);
+    assert_eq!(Category::find(books.id).on(db).await?.items_count, 1);
 
     let found = Item::query()
         .includes(Item::category)
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(found.category().unwrap().id, books.id);
     let owned = Category::query()
         .includes(Category::items)
         .filter(Category::id.eq(books.id))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(owned.items().len(), 1);
 
-    let moved = item.assoc(Item::category).set(&music, db).await?;
+    let moved = item.assoc(Item::category).set(&music).on(db).await?;
     assert_eq!(moved.category_name.as_deref(), Some("music"));
-    assert_eq!(Category::find(books.id, db).await?.items_count, 0);
-    assert_eq!(Category::find(music.id, db).await?.items_count, 1);
+    assert_eq!(Category::find(books.id).on(db).await?.items_count, 0);
+    assert_eq!(Category::find(music.id).on(db).await?.items_count, 1);
     assert_eq!(
         Item::query()
             .filter(Item::category.is(&music)?)
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
@@ -182,7 +196,8 @@ async fn guide_primary_key_page(db: &Db) -> Result<()> {
         Item::query()
             .joins(Item::category)
             .filter(Category::name.eq("music"))
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
@@ -198,11 +213,13 @@ fn stamp(text: &str) -> NaiveDateTime {
 async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()> {
     let saved = loco_orm::Graph::create(Club::new().set(Club::name, "oaks"))
         .has_one(Club::member, Member::new())
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     let member = Member::query()
         .order(Member::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .pop()
         .unwrap();
@@ -217,17 +234,19 @@ async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()
 async fn guide_touch_page(db: &Db) -> Result<()> {
     let old = "2000-01-01 00:00:00";
     let clubs = [
-        Club::new().set(Club::name, "a").create(db).await?,
-        Club::new().set(Club::name, "b").create(db).await?,
+        Club::new().set(Club::name, "a").create().on(db).await?,
+        Club::new().set(Club::name, "b").create().on(db).await?,
     ];
     for club in &clubs {
         Member::new()
             .set(Member::club_id, *club.id.get())
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'"))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let now = stamp("2026-01-01T00:00:00");
 
@@ -235,11 +254,13 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
         .clone()
         .change()
         .set(Club::name, "renamed")
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     let after: Vec<_> = Member::query()
         .order(Member::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .iter()
         .map(|m| m.updated_at)
@@ -247,12 +268,14 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
     assert_eq!(after, vec![Some(now), Some(stamp("2000-01-01T00:00:00"))]);
 
     raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'"))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    clubs[1].touch(db).await?;
+    clubs[1].touch().on(db).await?;
     let after: Vec<_> = Member::query()
         .order(Member::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .iter()
         .map(|m| m.updated_at)
@@ -262,26 +285,38 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
     // The item links by name `"2"`; the category whose *id* is 2 is the wrong row.
     let by_id = Category::new()
         .set(Category::name, "by-id")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let by_id_two = if *by_id.id.get() == 2 {
         by_id
     } else {
-        Category::find(Id::new(2), db).await?
+        Category::find(Id::new(2)).on(db).await?
     };
-    let named = Category::new().set(Category::name, "2").create(db).await?;
-    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
-        .run(db)
+    let named = Category::new()
+        .set(Category::name, "2")
+        .create()
+        .on(db)
         .await?;
-    let item = Item::new().set(Item::category_name, "2").create(db).await?;
     raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    item.change().set(Item::label, "x").update(db).await?;
+    let item = Item::new()
+        .set(Item::category_name, "2")
+        .create()
+        .on(db)
+        .await?;
+    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
+        .run()
+        .on(db)
+        .await?;
+    item.change().set(Item::label, "x").update().on(db).await?;
     let stamps: Vec<_> = Category::query()
         .filter(Category::id.in_list([by_id_two.id, named.id]))
         .order(Category::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .iter()
         .map(|c| (c.name.clone(), c.updated_at))
@@ -298,11 +333,12 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
 
 /// More keys than `BIND_CHUNK`: every parent still gets its target.
 async fn chunked_preload(db: &Db, many: &str) -> Result<()> {
-    raw::execute(many).run(db).await?;
+    raw::execute(many).run().on(db).await?;
     raw::execute("INSERT INTO e3_parts (owner_id) SELECT id FROM e3_owners WHERE name = 'many'")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    let parts = Part::query().includes(Part::owner).all(db).await?;
+    let parts = Part::query().includes(Part::owner).all().on(db).await?;
     let many_rows = parts.iter().filter(|p| p.owner().name == "many").count();
     assert_eq!(many_rows, 10_050);
     Ok(())
@@ -334,7 +370,7 @@ fn primary_key_join_sql() {
 async fn sqlite() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_dependent_page(&db).await?;
     guide_primary_key_page(&db).await?;
@@ -356,7 +392,7 @@ async fn postgres() -> Result<()> {
     };
     let db = connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_dependent_page(&db).await?;
     touch_reaches_the_child_inserted_by_the_same_save(&db).await?;
@@ -371,7 +407,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE e3_items",
         "DROP TABLE e3_categories",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

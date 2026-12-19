@@ -12,11 +12,13 @@ async fn drop_roles(conn: &loco_orm::Connection) {
     conn.set_session_auth(None).await.unwrap();
     for u in USERS {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {u} CASCADE"))
-            .run(conn)
+            .run()
+            .on(conn)
             .await
             .unwrap();
         raw::execute(&format!("DROP USER IF EXISTS {u}"))
-            .run(conn)
+            .run()
+            .on(conn)
             .await
             .unwrap();
     }
@@ -26,27 +28,32 @@ async fn drop_roles(conn: &loco_orm::Connection) {
 async fn setup(conn: &loco_orm::Connection) {
     drop_roles(conn).await;
     raw::execute("SET search_path TO '$user',public")
-        .run(conn)
+        .run()
+        .on(conn)
         .await
         .unwrap();
     for u in USERS {
         raw::execute(&format!("CREATE USER {u}"))
-            .run(conn)
+            .run()
+            .on(conn)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA AUTHORIZATION {u}"))
-            .run(conn)
+            .run()
+            .on(conn)
             .await
             .unwrap();
         conn.set_session_auth(Some(u)).await.unwrap();
         raw::execute(
             "CREATE TABLE schema_things (id serial primary key, name character varying(50))",
         )
-        .run(conn)
+        .run()
+        .on(conn)
         .await
         .unwrap();
         raw::execute(&format!("INSERT INTO schema_things (name) VALUES ('{u}')"))
-            .run(conn)
+            .run()
+            .on(conn)
             .await
             .unwrap();
         conn.set_session_auth(None).await.unwrap();
@@ -55,15 +62,19 @@ async fn setup(conn: &loco_orm::Connection) {
 
 /// Rails' `teardown`.
 async fn teardown(conn: &loco_orm::Connection) {
-    raw::execute("RESET search_path").run(conn).await.unwrap();
+    raw::execute("RESET search_path")
+        .run()
+        .on(conn)
+        .await
+        .unwrap();
     drop_roles(conn).await;
 }
 
 async fn name_of(conn: &loco_orm::Connection, sql: &str, bind: Option<i64>) -> String {
     let q = raw::query::<(String,)>(sql);
     match bind {
-        Some(id) => q.bind(id).one(conn).await.unwrap().0,
-        None => q.one(conn).await.unwrap().0,
+        Some(id) => q.bind(id).one().on(conn).await.unwrap().0,
+        None => q.one().on(conn).await.unwrap().0,
     }
 }
 
@@ -76,7 +87,10 @@ async fn adapters__postgresql__schema_authorization__test_schema_invisible() {
     let conn = cx.db().acquire().await.unwrap();
     setup(&conn).await;
     conn.set_session_auth(None).await.unwrap();
-    let r = raw::execute("SELECT * FROM schema_things").run(&conn).await;
+    let r = raw::execute("SELECT * FROM schema_things")
+        .run()
+        .on(&conn)
+        .await;
     check_err("L42", &r);
     teardown(&conn).await;
 }
@@ -90,7 +104,10 @@ async fn adapters__postgresql__schema_authorization__test_session_auth() {
     let conn = cx.db().acquire().await.unwrap();
     setup(&conn).await;
     conn.set_session_auth(None).await.unwrap();
-    let r = raw::execute("SELECT * FROM schema_things").run(&conn).await;
+    let r = raw::execute("SELECT * FROM schema_things")
+        .run()
+        .on(&conn)
+        .await;
     check_err("L49", &r);
     teardown(&conn).await;
 }
@@ -149,11 +166,13 @@ async fn adapters__postgresql__schema_authorization__test_sequence_schema_cachin
     for u in USERS {
         conn.set_session_auth(Some(u)).await.unwrap();
         raw::execute("INSERT INTO schema_things (name) VALUES ('TEST1')")
-            .run(&conn)
+            .run()
+            .on(&conn)
             .await
             .unwrap();
         raw::execute("INSERT INTO schema_things (id, name) VALUES (5, 'TEST2')")
-            .run(&conn)
+            .run()
+            .on(&conn)
             .await
             .unwrap();
         conn.set_session_auth(None).await.unwrap();

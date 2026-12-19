@@ -1,7 +1,7 @@
 error[E0277]: column `__names::title` is `std::string::String`; it cannot be compared with `Object`
   --> tests/ui/misc_quoting__test_quoting_classes.rs:16:40
    |
-16 |     Topic::query().filter(Topic::title.eq(Object)).all(db).await
+16 |     Topic::query().filter(Topic::title.eq(Object)).all().on(db).await
    |                                        ^^ expected `std::string::String` or an expression of that type
    |
 help: the trait `loco_orm::col::ColOrdered<__names::title, std::string::String, loco_orm::col::Col<Topic, __names::title, 0, 1>, _, _>` is not implemented for `Object`

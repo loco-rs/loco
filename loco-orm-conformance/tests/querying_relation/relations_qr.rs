@@ -27,10 +27,11 @@ fn silent(values_hold: bool) -> usize {
 async fn relations__test_dynamic_find_by_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let found = Author::query()
         .includes(Author::taggings)
-        .find_by(Author::id.eq(david.id), &tx)
+        .find_by(Author::id.eq(david.id))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -48,10 +49,11 @@ async fn relations__test_dynamic_find_by_attributes() {
     );
     let both = || async {
         Author::query()
-            .find_by(
-                Cond::all_of([Author::id.eq(david.id), Author::name.eq(david.name.clone())]),
-                &tx,
-            )
+            .find_by(Cond::all_of([
+                Author::id.eq(david.id),
+                Author::name.eq(david.name.clone()),
+            ]))
+            .on(&tx)
             .await
             .map(|a| a.unwrap())
     };
@@ -65,16 +67,18 @@ async fn relations__test_dynamic_find_by_attributes_bang() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::query()
-        .find_by(Author::id.eq(Id::new(1)), &tx)
+        .find_by(Author::id.eq(Id::new(1)))
+        .on(&tx)
         .await
         .required()
         .map(|a| a.name);
     check("L807", &david.ok());
     let missing = Author::query()
-        .find_by(
-            Cond::all_of([Author::id.eq(Id::new(20)), Author::name.eq("invalid")]),
-            &tx,
-        )
+        .find_by(Cond::all_of([
+            Author::id.eq(Id::new(20)),
+            Author::name.eq("invalid"),
+        ]))
+        .on(&tx)
         .await
         .required();
     check_err("L809", &missing);
@@ -84,7 +88,7 @@ async fn relations__test_dynamic_find_by_attributes_bang() {
 async fn relations__test_find_by_id_with_list_of_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::query().first(&tx).await.unwrap().unwrap();
-    let found = Author::find_by(Author::id.eq(author.id), &tx).await;
+    let author = Author::query().first().on(&tx).await.unwrap().unwrap();
+    let found = Author::find_by(Author::id.eq(author.id)).on(&tx).await;
     check("L882", &found);
 }

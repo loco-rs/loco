@@ -44,7 +44,7 @@ async fn merges_and_round_trips() -> Result<()> {
         r#"CREATE TYPE be_wordrange AS RANGE (subtype = varchar, collation = "C", multirange_type_name = be_wordmultirange)"#,
         "CREATE TABLE be_word_ranges (id bigserial PRIMARY KEY, words be_wordmultirange, spans be_wordrange[])",
     ] {
-        raw::execute(sql).run(&db).await?;
+        raw::execute(sql).run().on(&db).await?;
     }
     // `[m,p) [a,c) [b,d)` is stored as `[a,d) [m,p)`.
     let made = Row::new()
@@ -52,9 +52,10 @@ async fn merges_and_round_trips() -> Result<()> {
             Row::words,
             PgMultirange::new(vec![span("m", "p"), span("a", "c"), span("b", "d")]),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let got = Row::find(made.id, &db).await?.words.unwrap();
+    let got = Row::find(made.id).on(&db).await?.words.unwrap();
     assert_eq!(got.ranges(), &[span("a", "d"), span("m", "p")]);
     // An array of the custom range type keeps its members, in order, empty ones included.
     let made = Row::new()
@@ -62,9 +63,10 @@ async fn merges_and_round_trips() -> Result<()> {
             Row::spans,
             vec![span("m", "p"), PgRange::empty(), span("a", "c")],
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let got = Row::find(made.id, &db).await?.spans.unwrap();
+    let got = Row::find(made.id).on(&db).await?.spans.unwrap();
     assert_eq!(got, vec![span("m", "p"), PgRange::empty(), span("a", "c")]);
     Ok(())
 }

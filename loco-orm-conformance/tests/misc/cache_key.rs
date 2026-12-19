@@ -52,12 +52,14 @@ async fn scratch() -> Mig {
 async fn cache_key__test_cache_key_format_is_not_too_precise() {
     let m = scratch().await;
     let record = CacheMe::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let key = record.cache_key();
     let reloaded = record
-        .reload(m.db())
+        .reload()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check_instants(
@@ -72,7 +74,8 @@ async fn cache_key__test_cache_key_format_is_not_too_precise() {
 async fn cache_key__test_cache_key_has_no_version_when_versioning_is_on() {
     let m = scratch().await;
     let record = CacheMeWithVersion::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L37", &record.cache_key());
@@ -82,12 +85,14 @@ async fn cache_key__test_cache_key_has_no_version_when_versioning_is_on() {
 async fn cache_key__test_cache_version_is_only_there_when_versioning_is_on() {
     let m = scratch().await;
     let versioned = CacheMeWithVersion::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L41", &versioned.cache_version().is_some());
     let plain = CacheMe::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L42", &plain.cache_version().is_none());
@@ -97,7 +102,8 @@ async fn cache_key__test_cache_version_is_only_there_when_versioning_is_on() {
 async fn cache_key__test_cache_key_with_version_always_has_both_key_and_version() {
     let m = scratch().await;
     let r1 = CacheMeWithVersion::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check_instants(
@@ -107,7 +113,8 @@ async fn cache_key__test_cache_key_with_version_always_has_both_key_and_version(
         r1.updated_at.naive_utc(),
     );
     let r2 = CacheMe::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check_instants(
@@ -125,10 +132,12 @@ async fn cache_key__test_cache_version_is_the_same_when_it_comes_from_the_db_or_
     }
     let m = scratch().await;
     let record = CacheMeWithVersion::new()
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let from_db = CacheMeWithVersion::find(record.id, m.db())
+    let from_db = CacheMeWithVersion::find(record.id)
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     // L58 (`assert_not_called(record_from_db, :updated_at)`) counts Ruby method calls: a record
@@ -154,14 +163,17 @@ async fn cache_key__test_cache_version_does_not_truncate_zeros_when_timestamp_en
         "CREATE TABLE cache_me_with_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",
     )
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap_or_else(|e| panic!("create table: {e}"));
     let record = CacheMeWithVersion::new()
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let from_db = CacheMeWithVersion::find(record.id, &tx)
+    let from_db = CacheMeWithVersion::find(record.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     // L71 (`assert_not_called(record_from_db, :updated_at)`) counts Ruby method calls (see above).
@@ -205,7 +217,8 @@ async fn collection_cache_key__test_collection_cache_key_on_model() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let key = Developer::query()
-        .cache_key(&tx)
+        .cache_key()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("cache_key: {e}"));
     check_match("L17", &key, KEY);
@@ -215,7 +228,8 @@ async fn collection_cache_key__test_collection_cache_key_on_model() {
 async fn relation_key(tx: &Transaction<'_>, query: Query<Developer>, keys: [&str; 4]) {
     let key = query
         .clone()
-        .cache_key(tx)
+        .cache_key()
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("cache_key: {e}"));
     relation_key_of(tx, query, key, keys).await;
@@ -233,7 +247,8 @@ async fn relation_key_of(
     check(keys[1], &digest);
     let count = query
         .clone()
-        .count(tx)
+        .count()
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("count: {e}"));
     // `assert_equal developers.count.to_s, $2`: the size in the key and the count each equal
@@ -242,7 +257,8 @@ async fn relation_key_of(
     check(&format!("{}#0", keys[2]), &count.to_string());
     let first = query
         .order(Developer::legacy_updated_at.desc())
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
         .and_then(|d| d.legacy_updated_at)
@@ -280,7 +296,8 @@ async fn collection_cache_key__test_cache_key_for_relation_with_custom_select_an
     let key = developers
         .clone()
         .select(loco_orm::sql::raw_expr::<String>("developers.*"))
-        .cache_key(&tx)
+        .cache_key()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("cache_key: {e}"));
     relation_key_of(&tx, developers, key, ["L51", "L55", "L56", "L57"]).await;
@@ -299,14 +316,14 @@ async fn collection_cache_key__test_cache_key_for_loaded_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let developers = rich().order(Developer::legacy_updated_at.desc()).limit(5);
-    let loaded = tx_err("load", developers.clone().load_keyed(&tx).await);
+    let loaded = tx_err("load", developers.clone().load_keyed().on(&tx).await);
     let key = loaded.cache_key();
     check_match("L64", &key, KEY);
     let (digest, _, stamp) = key_parts(&key);
     check("L68", &digest);
     check(
         "L69",
-        &tx_err("count", developers.clone().count(&tx).await).to_string(),
+        &tx_err("count", developers.clone().count().on(&tx).await).to_string(),
     );
     let first = loaded
         .rows()
@@ -325,14 +342,16 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
         "create",
         Topic::new()
             .set(Topic::title, "with timestamp")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await,
     );
     let without = tx_err(
         "create",
         Topic::new()
             .set(Topic::title, "without timestamp")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await,
     );
     tx_err(
@@ -342,12 +361,13 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
             .change()
             .set(Topic::updated_at, None::<NaiveDateTime>)
             .no_touch()
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await,
     );
     let relation = || Topic::query().filter(Topic::id.in_list([with.id, without.id]));
-    let unloaded = tx_err("cache_key", relation().cache_key(&tx).await);
-    let loaded = tx_err("load", relation().load_keyed(&tx).await).cache_key();
+    let unloaded = tx_err("cache_key", relation().cache_key().on(&tx).await);
+    let loaded = tx_err("load", relation().load_keyed().on(&tx).await).cache_key();
     check_instants("L80", Instants::Equal, instant(&unloaded), instant(&loaded));
 }
 
@@ -375,7 +395,7 @@ async fn collection_cache_key__test_cache_key_for_relation_with_includes() {
     let comments = Comment::query()
         .left_joins(Comment::post)
         .filter(Post::type_.eq("Post"));
-    let key = tx_err("cache_key", comments.cache_key(&tx).await);
+    let key = tx_err("cache_key", comments.cache_key().on(&tx).await);
     check_match("L101", &key, &re("comments"));
 }
 
@@ -386,7 +406,7 @@ async fn collection_cache_key__test_cache_key_for_loaded_relation_with_includes(
     let comments = Comment::query()
         .left_joins(Comment::post)
         .filter(Post::type_.eq("Post"));
-    let key = tx_err("load", comments.load_keyed(&tx).await).cache_key();
+    let key = tx_err("load", comments.load_keyed().on(&tx).await).cache_key();
     check_match("L106", &key, &re("comments"));
 }
 
@@ -394,17 +414,18 @@ async fn collection_cache_key__test_cache_key_for_loaded_relation_with_includes(
 async fn collection_cache_key__test_insert_all_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", Developer::query().cache_key(&tx).await);
+    let before = tx_err("cache_key", Developer::query().cache_key().on(&tx).await);
     tx_err(
         "insert_all",
         Developer::insert_all([
             Developer::new().set(Developer::name, "Alice"),
             Developer::new().set(Developer::name, "Bob"),
         ])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await,
     );
-    let after = tx_err("cache_key", Developer::query().cache_key(&tx).await);
+    let after = tx_err("cache_key", Developer::query().cache_key().on(&tx).await);
     check_instants(
         "L117",
         Instants::NotEqual,
@@ -417,7 +438,7 @@ async fn collection_cache_key__test_insert_all_will_update_cache_key() {
 async fn collection_cache_key__test_upsert_all_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", Developer::query().cache_key(&tx).await);
+    let before = tx_err("cache_key", Developer::query().cache_key().on(&tx).await);
     tx_err(
         "upsert_all",
         Developer::upsert_all([
@@ -430,10 +451,11 @@ async fn collection_cache_key__test_upsert_all_will_update_cache_key() {
         ])
         .on_conflict(Developer::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await,
     );
-    let after = tx_err("cache_key", Developer::query().cache_key(&tx).await);
+    let after = tx_err("cache_key", Developer::query().cache_key().on(&tx).await);
     check_instants(
         "L128",
         Instants::NotEqual,
@@ -456,7 +478,7 @@ fn active_record() -> Query<Developer, (Developer, Project)> {
 async fn collection_cache_key__test_update_all_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", david().cache_key(&tx).await);
+    let before = tx_err("cache_key", david().cache_key().on(&tx).await);
     let now = loco_orm::Timestamp::from_timestamp(1_900_000_000, 0)
         .unwrap_or_default()
         .naive_utc();
@@ -465,10 +487,11 @@ async fn collection_cache_key__test_update_all_will_update_cache_key() {
         david()
             .change()
             .set(Developer::legacy_updated_at, now)
-            .update_all(&tx)
+            .update_all()
+            .on(&tx)
             .await,
     );
-    let after = tx_err("cache_key", david().cache_key(&tx).await);
+    let after = tx_err("cache_key", david().cache_key().on(&tx).await);
     check_instants(
         "L137",
         Instants::NotEqual,
@@ -481,7 +504,7 @@ async fn collection_cache_key__test_update_all_will_update_cache_key() {
 async fn collection_cache_key__test_update_all_with_includes_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", active_record().cache_key(&tx).await);
+    let before = tx_err("cache_key", active_record().cache_key().on(&tx).await);
     let now = loco_orm::Timestamp::from_timestamp(1_900_000_000, 0)
         .unwrap_or_default()
         .naive_utc();
@@ -490,10 +513,11 @@ async fn collection_cache_key__test_update_all_with_includes_will_update_cache_k
         active_record()
             .change()
             .set(Developer::legacy_updated_at, now)
-            .update_all(&tx)
+            .update_all()
+            .on(&tx)
             .await,
     );
-    let after = tx_err("cache_key", active_record().cache_key(&tx).await);
+    let after = tx_err("cache_key", active_record().cache_key().on(&tx).await);
     check_instants(
         "L146",
         Instants::NotEqual,
@@ -506,9 +530,9 @@ async fn collection_cache_key__test_update_all_with_includes_will_update_cache_k
 async fn collection_cache_key__test_delete_all_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", david().cache_key(&tx).await);
-    tx_err("delete_all", david().delete_all(&tx).await);
-    let after = tx_err("cache_key", david().cache_key(&tx).await);
+    let before = tx_err("cache_key", david().cache_key().on(&tx).await);
+    tx_err("delete_all", david().delete_all().on(&tx).await);
+    let after = tx_err("cache_key", david().cache_key().on(&tx).await);
     check_instants(
         "L155",
         Instants::NotEqual,
@@ -521,9 +545,9 @@ async fn collection_cache_key__test_delete_all_will_update_cache_key() {
 async fn collection_cache_key__test_delete_all_with_includes_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", active_record().cache_key(&tx).await);
-    tx_err("delete_all", active_record().delete_all(&tx).await);
-    let after = tx_err("cache_key", active_record().cache_key(&tx).await);
+    let before = tx_err("cache_key", active_record().cache_key().on(&tx).await);
+    tx_err("delete_all", active_record().delete_all().on(&tx).await);
+    let after = tx_err("cache_key", active_record().cache_key().on(&tx).await);
     check_instants(
         "L164",
         Instants::NotEqual,
@@ -536,11 +560,11 @@ async fn collection_cache_key__test_delete_all_with_includes_will_update_cache_k
 async fn collection_cache_key__test_destroy_all_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", david().cache_key(&tx).await);
-    for developer in tx_err("all", david().all(&tx).await) {
-        tx_err("delete", developer.destroy(&tx).await);
+    let before = tx_err("cache_key", david().cache_key().on(&tx).await);
+    for developer in tx_err("all", david().all().on(&tx).await) {
+        tx_err("delete", developer.destroy().on(&tx).await);
     }
-    let after = tx_err("cache_key", david().cache_key(&tx).await);
+    let after = tx_err("cache_key", david().cache_key().on(&tx).await);
     check_instants(
         "L173",
         Instants::NotEqual,
@@ -554,13 +578,13 @@ async fn collection_cache_key__test_it_triggers_at_most_one_query() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let developers = david();
-    let (key, sql) = capture(developers.cache_key(&tx)).await;
+    let (key, sql) = capture(developers.cache_key().on(&tx)).await;
     tx_err("cache_key", key);
     check("L179", &sql.statements.len());
     // A key is a value: asking again for the same query's key is another statement (Rails
     // memoizes it on the relation, `assert_no_queries { developers.cache_key }`); the loaded
     // rows answer without one.
-    let loaded = tx_err("load", developers.load_keyed(&tx).await);
+    let loaded = tx_err("load", developers.load_keyed().on(&tx).await);
     let (key, sql) = capture(async { Ok::<_, loco_orm::Error>(loaded.cache_key()) }).await;
     tx_err("cache_key", key);
     check("L180", &sql.statements.len());
@@ -571,7 +595,7 @@ async fn collection_cache_key__test_it_doesn_t_trigger_any_query_if_the_relation
 {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let loaded = tx_err("load", david().load_keyed(&tx).await);
+    let loaded = tx_err("load", david().load_keyed().on(&tx).await);
     let (key, sql) = capture(async { Ok::<_, loco_orm::Error>(loaded.cache_key()) }).await;
     tx_err("cache_key", key);
     check("L185", &sql.statements.len());
@@ -584,7 +608,7 @@ async fn collection_cache_key__test_it_doesn_t_trigger_any_query_if_collection_c
     let tx = cx.tx().await;
     let developers = CollectionVersionedDeveloper::query()
         .filter(CollectionVersionedDeveloper::name.eq("David"));
-    let (key, sql) = capture(developers.cache_key(&tx)).await;
+    let (key, sql) = capture(developers.cache_key().on(&tx)).await;
     tx_err("cache_key", key);
     check("L191", &sql.statements.len());
 }
@@ -593,13 +617,14 @@ async fn collection_cache_key__test_it_doesn_t_trigger_any_query_if_collection_c
 async fn collection_cache_key__test_relation_cache_key_changes_when_the_sql_query_changes() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let developers = tx_err("cache_key", david().cache_key(&tx).await);
+    let developers = tx_err("cache_key", david().cache_key().on(&tx).await);
     // `.where("1 = 1")`: the same rows under another condition.
     let other = tx_err(
         "cache_key",
         david()
             .filter(Developer::id.gt(Id::new(0)))
-            .cache_key(&tx)
+            .cache_key()
+            .on(&tx)
             .await,
     );
     check_instants(
@@ -615,7 +640,7 @@ async fn collection_cache_key__test_cache_key_for_empty_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let developers = Developer::query().filter(Developer::name.eq("Non Existent Developer"));
-    let key = tx_err("cache_key", developers.cache_key(&tx).await);
+    let key = tx_err("cache_key", developers.cache_key().on(&tx).await);
     check_match("L204", &key, KEY_NO_TIME);
 }
 
@@ -624,10 +649,10 @@ async fn collection_cache_key__test_cache_key_with_custom_timestamp_column() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let topics = Topic::query().filter(Topic::title.like("%Topic%"));
-    let fifth = tx_err("find", Topic::find(Id::new(5), &tx).await);
+    let fifth = tx_err("find", Topic::find(Id::new(5)).on(&tx).await);
     let key = tx_err(
         "cache_key",
-        topics.cache_key_with(Topic::written_on, &tx).await,
+        topics.cache_key_with(Topic::written_on).on(&tx).await,
     );
     // `assert_match last_topic_timestamp, key`: the topic's `written_on` is in the key.
     let stamp = fifth
@@ -641,10 +666,14 @@ async fn collection_cache_key__test_cache_key_with_custom_timestamp_column() {
 async fn collection_cache_key__test_collection_proxy_provides_a_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let project = tx_err("find", Project::find(Id::new(1), &tx).await);
+    let project = tx_err("find", Project::find(Id::new(1)).on(&tx).await);
     let key = tx_err(
         "cache_key",
-        project.related(Project::developers).cache_key(&tx).await,
+        project
+            .related(Project::developers)
+            .cache_key()
+            .on(&tx)
+            .await,
     );
     check_match("L220", &key, KEY);
 }
@@ -655,10 +684,15 @@ async fn collection_cache_key__test_cache_key_for_loaded_collection_with_zero_si
     let tx = cx.tx().await;
     tx_err(
         "delete_all",
-        Comment::query().all_rows().delete_all(&tx).await,
+        Comment::query().all_rows().delete_all().on(&tx).await,
     );
-    let post = tx_err("first", Post::query().first(&tx).await).unwrap_or_else(|| panic!("no post"));
-    let key = tx_err("load", post.related(Post::comments).load_keyed(&tx).await).cache_key();
+    let post =
+        tx_err("first", Post::query().first().on(&tx).await).unwrap_or_else(|| panic!("no post"));
+    let key = tx_err(
+        "load",
+        post.related(Post::comments).load_keyed().on(&tx).await,
+    )
+    .cache_key();
     check_match("L228", &key, r"\Acomments/query-[0-9a-f]+-0\z");
 }
 
@@ -668,7 +702,7 @@ async fn collection_cache_key__test_cache_key_for_queries_with_offset_which_retu
     let tx = cx.tx().await;
     let key = tx_err(
         "cache_key",
-        Developer::query().offset(20).cache_key(&tx).await,
+        Developer::query().offset(20).cache_key().on(&tx).await,
     );
     check_match("L233", &key, KEY_NO_TIME);
 }
@@ -681,7 +715,8 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_selected_co
         "cache_key",
         Developer::query()
             .select(Developer::salary)
-            .cache_key(&tx)
+            .cache_key()
+            .on(&tx)
             .await,
     );
     check_match("L239", &key, KEY);
@@ -695,7 +730,7 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_distinct_an
         .distinct()
         .order(Developer::salary.asc())
         .limit(5);
-    let key = tx_err("cache_key", developers.cache_key(&tx).await);
+    let key = tx_err("cache_key", developers.cache_key().on(&tx).await);
     check_match("L245", &key, KEY);
     // The key reads through `&self`: the query still holds no rows.
     let rows: Option<KeyedRows<Developer>> = None;
@@ -711,7 +746,7 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_custom_sele
         .select(Developer::name)
         .order(Developer::name.desc())
         .limit(5);
-    let key = tx_err("cache_key", developers.cache_key(&tx).await);
+    let key = tx_err("cache_key", developers.cache_key().on(&tx).await);
     check_match("L252", &key, KEY);
 }
 
@@ -722,7 +757,7 @@ async fn collection_cache_key__test_cache_key_should_be_stable_when_using_collec
     let tx = cx.tx().await;
     let developers = CollectionVersionedDeveloper::query()
         .filter(CollectionVersionedDeveloper::salary.eq(100_000));
-    let key = tx_err("cache_key", developers.cache_key(&tx).await);
+    let key = tx_err("cache_key", developers.cache_key().on(&tx).await);
     check_match("L259", &key, r"\Adevelopers/query-[0-9a-f]+\z");
     check("L263", &key_digest(&key));
 }
@@ -739,11 +774,12 @@ async fn collection_cache_key__test_cache_version_for_relation() {
     let developers = CollectionVersionedDeveloper::query()
         .filter(CollectionVersionedDeveloper::salary.eq(100_000))
         .order(CollectionVersionedDeveloper::legacy_updated_at.desc());
-    let version = tx_err("cache_version", developers.cache_version(&tx).await).unwrap_or_default();
+    let version =
+        tx_err("cache_version", developers.cache_version().on(&tx).await).unwrap_or_default();
     check_match("L272", &version, r"\d+-\d+\z");
     let (size, stamp) = version.split_once('-').unwrap_or_default();
     check("L276", &size.to_owned());
-    let first = tx_err("first", developers.clone().first(&tx).await)
+    let first = tx_err("first", developers.clone().first().on(&tx).await)
         .and_then(|d| d.legacy_updated_at)
         .unwrap_or_default();
     check_instants(
@@ -760,11 +796,13 @@ async fn collection_cache_key__test_reset_will_reset_cache_version() {
     let tx = cx.tx().await;
     // A query holds no memo: its version is read afresh each time, which is what `reset` restores.
     let developers = CollectionVersionedDeveloper::query();
-    let first = tx_err("cache_version", developers.cache_version(&tx).await).unwrap_or_default();
+    let first =
+        tx_err("cache_version", developers.cache_version().on(&tx).await).unwrap_or_default();
     let again = tx_err(
         "cache_version",
         CollectionVersionedDeveloper::query()
-            .cache_version(&tx)
+            .cache_version()
+            .on(&tx)
             .await,
     )
     .unwrap_or_default();
@@ -781,14 +819,17 @@ async fn collection_cache_key__test_reset_will_reset_cache_version() {
             .all_rows()
             .change()
             .set(CollectionVersionedDeveloper::legacy_updated_at, later)
-            .update_all(&tx)
+            .update_all()
+            .on(&tx)
             .await,
     );
-    let after = tx_err("cache_version", developers.cache_version(&tx).await).unwrap_or_default();
+    let after =
+        tx_err("cache_version", developers.cache_version().on(&tx).await).unwrap_or_default();
     let reread = tx_err(
         "cache_version",
         CollectionVersionedDeveloper::query()
-            .cache_version(&tx)
+            .cache_version()
+            .on(&tx)
             .await,
     )
     .unwrap_or_default();
@@ -810,13 +851,14 @@ async fn collection_cache_key__test_cache_key_with_version_contains_key_and_vers
     let tx = cx.tx().await;
     let key_with_version_1 = tx_err(
         "key_with_version",
-        Developer::query().cache_key_with_version(&tx).await,
+        Developer::query().cache_key_with_version().on(&tx).await,
     );
     check_match("L296", &key_with_version_1, KEY);
     let key_with_version_2 = tx_err(
         "key_with_version",
         CollectionVersionedDeveloper::query()
-            .cache_key_with_version(&tx)
+            .cache_key_with_version()
+            .on(&tx)
             .await,
     );
     check_instants(
@@ -843,18 +885,19 @@ fn instant_number(key: &str) -> NaiveDateTime {
 }
 
 async fn first_developer(tx: &Transaction<'_>) -> Developer {
-    tx_err("first", Developer::query().first(tx).await).unwrap_or_else(|| panic!("no developer"))
+    tx_err("first", Developer::query().first().on(tx).await)
+        .unwrap_or_else(|| panic!("no developer"))
 }
 
 async fn first_versioned(tx: &Transaction<'_>) -> VersionedDeveloper {
-    tx_err("first", VersionedDeveloper::query().first(tx).await)
+    tx_err("first", VersionedDeveloper::query().first().on(tx).await)
         .unwrap_or_else(|| panic!("no developer"))
 }
 
 async fn firm(tx: &Transaction<'_>) -> Firm {
     tx_err(
         "find",
-        Firm::find(Id::new(companies::ANOTHER_FIRM), tx).await,
+        Firm::find(Id::new(companies::ANOTHER_FIRM)).on(tx).await,
     )
 }
 
@@ -878,8 +921,8 @@ fn class_of<T>(value: &T) -> loco_orm_conformance::ar::assoc::hb::Class {
 async fn integration__test_to_param_should_return_string() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let client =
-        tx_err("first", Client::query().first(&tx).await).unwrap_or_else(|| panic!("no client"));
+    let client = tx_err("first", Client::query().first().on(&tx).await)
+        .unwrap_or_else(|| panic!("no client"));
     let param = client.to_param();
     check("L15", &class_of(&param));
 }
@@ -1086,7 +1129,7 @@ async fn integration__test_cache_key_format_for_existing_record_with_updated_at_
 ) {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = tx_err("first", CachedDeveloper::query().first(&tx).await)
+    let dev = tx_err("first", CachedDeveloper::query().first().on(&tx).await)
         .unwrap_or_else(|| panic!("none"));
     let seconds = dev
         .legacy_updated_at
@@ -1105,15 +1148,20 @@ async fn integration__test_cache_key_format_for_existing_record_with_updated_at_
 async fn integration__test_cache_key_changes_when_child_touched() {
     let cx = Cx::travelling(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let owner = tx_err("find", Owner::find(Id::new(owners::BLACKBEARD), &tx).await);
-    let pet = tx_err("find", Pet::find(Id::new(pets::PARROT), &tx).await);
+    let owner = tx_err(
+        "find",
+        Owner::find(Id::new(owners::BLACKBEARD)).on(&tx).await,
+    );
+    let pet = tx_err("find", Pet::find(Id::new(pets::PARROT)).on(&tx).await);
     // `owner.update_column :updated_at, Time.current`.
-    let owner = tx_err("touch", owner.touch(&tx).await);
+    let owner = tx_err("touch", owner.touch().on(&tx).await);
     let key = owner.cache_key();
     cx.travel(chrono::Duration::seconds(1));
-    let touched = tx_err("touch", pet.touch(&tx).await).cache_key().is_empty();
+    let touched = tx_err("touch", pet.touch().on(&tx).await)
+        .cache_key()
+        .is_empty();
     check("L147", &!touched);
-    let after = tx_err("reload", owner.reload(&tx).await).cache_key();
+    let after = tx_err("reload", owner.reload().on(&tx).await).cache_key();
     check_instants("L149", Instants::NotEqual, instant(&key), instant(&after));
 }
 
@@ -1129,7 +1177,8 @@ async fn integration__test_cache_key_format_for_existing_record_with_nil_updated
             .set(Developer::legacy_updated_at, None::<NaiveDateTime>)
             .set(Developer::legacy_updated_on, None::<NaiveDateTime>)
             .no_touch()
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await,
     );
     check_match("L155", &dev.cache_key(), &format!("/{}$", dev.id.get()));
@@ -1189,7 +1238,7 @@ async fn integration__test_cache_key_format_is_precise_enough() {
     let key = dev.cache_key();
     // `travel_to dev.updated_at + 0.000001 { dev.touch }`: a write one microsecond later.
     cx.travel(chrono::Duration::milliseconds(1));
-    let touched = tx_err("touch", dev.touch(&tx).await);
+    let touched = tx_err("touch", dev.touch().on(&tx).await);
     check_instants(
         "L182",
         Instants::NotEqual,
@@ -1202,9 +1251,9 @@ async fn integration__test_cache_key_format_is_precise_enough() {
 async fn integration__test_cache_key_format_is_not_too_precise() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = tx_err("touch", first_developer(&tx).await.touch(&tx).await);
+    let dev = tx_err("touch", first_developer(&tx).await.touch().on(&tx).await);
     let key = dev.cache_key();
-    let reloaded = tx_err("reload", dev.reload(&tx).await).cache_key();
+    let reloaded = tx_err("reload", dev.reload().on(&tx).await).cache_key();
     check_instants("L189", Instants::Equal, instant(&key), instant(&reloaded));
 }
 
@@ -1215,7 +1264,7 @@ async fn integration__test_cache_version_format_is_precise_enough() {
     let dev = first_versioned(&tx).await;
     let version = dev.cache_version().unwrap_or_default();
     cx.travel(chrono::Duration::milliseconds(1));
-    let touched = tx_err("touch", dev.touch(&tx).await);
+    let touched = tx_err("touch", dev.touch().on(&tx).await);
     check_instants(
         "L199",
         Instants::NotEqual,
@@ -1228,9 +1277,9 @@ async fn integration__test_cache_version_format_is_precise_enough() {
 async fn integration__test_cache_version_format_is_not_too_precise() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = tx_err("touch", first_versioned(&tx).await.touch(&tx).await);
+    let dev = tx_err("touch", first_versioned(&tx).await.touch().on(&tx).await);
     let key = dev.cache_version().unwrap_or_default();
-    let reloaded = tx_err("reload", dev.reload(&tx).await)
+    let reloaded = tx_err("reload", dev.reload().on(&tx).await)
         .cache_version()
         .unwrap_or_default();
     check_instants(
@@ -1247,7 +1296,7 @@ async fn integration__test_cache_key_is_stable_with_versioning_on() {
     let tx = cx.tx().await;
     let developer = first_versioned(&tx).await;
     let first_key = developer.cache_key();
-    let developer = tx_err("touch", developer.touch(&tx).await);
+    let developer = tx_err("touch", developer.touch().on(&tx).await);
     // `assert_equal key, developer.cache_key`: the key before the touch, then the one after.
     check("L220", &first_key);
     check("L220#0", &developer.cache_key());
@@ -1260,7 +1309,7 @@ async fn integration__test_cache_version_changes_with_versioning_on() {
     let developer = first_versioned(&tx).await;
     let first_version = developer.cache_version().unwrap_or_default();
     cx.travel(chrono::Duration::seconds(10));
-    let developer = tx_err("touch", developer.touch(&tx).await);
+    let developer = tx_err("touch", developer.touch().on(&tx).await);
     check_instants(
         "L235",
         Instants::NotEqual,
@@ -1279,7 +1328,7 @@ async fn integration__test_cache_key_retains_version_when_custom_timestamp_is_us
     let developer = first_versioned(&tx).await;
     let first_key = developer.cache_key_with_version();
     cx.travel(chrono::Duration::seconds(10));
-    let developer = tx_err("touch", developer.touch(&tx).await);
+    let developer = tx_err("touch", developer.touch().on(&tx).await);
     check_instants(
         "L250",
         Instants::NotEqual,
@@ -1307,7 +1356,8 @@ async fn secure_user(tx: &Transaction<'_>) -> User {
                     .digest("123abc")
                     .unwrap_or_else(|e| panic!("digest: {e:?}")),
             )
-            .create(tx)
+            .create()
+            .on(tx)
             .await,
     )
 }
@@ -1322,11 +1372,8 @@ async fn secure_password__test_authenticate_by_authenticates_when_password_is_co
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
     let found = User::query()
-        .authenticate_by(
-            by_token(&user),
-            password(User::password_digest, "abc123"),
-            &tx,
-        )
+        .authenticate_by(by_token(&user), password(User::password_digest, "abc123"))
+        .on(&tx)
         .await;
     check("L20", &tx_err("authenticate_by", found));
 }
@@ -1337,11 +1384,8 @@ async fn secure_password__test_authenticate_by_does_not_authenticate_when_passwo
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
     let found = User::query()
-        .authenticate_by(
-            by_token(&user),
-            password(User::password_digest, "wrong"),
-            &tx,
-        )
+        .authenticate_by(by_token(&user), password(User::password_digest, "wrong"))
+        .on(&tx)
         .await;
     check("L24", &tx_err("authenticate_by", found));
 }
@@ -1351,11 +1395,14 @@ async fn secure_password__test_authenticate_by_short_circuits_when_password_is_n
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
-    let (found, sql) = capture(User::query().authenticate_by(
-        by_token(&user),
-        password(User::password_digest, None::<&str>),
-        &tx,
-    ))
+    let (found, sql) = capture(
+        User::query()
+            .authenticate_by(
+                by_token(&user),
+                password(User::password_digest, None::<&str>),
+            )
+            .on(&tx),
+    )
     .await;
     check("L52/0:assert_nil", &tx_err("authenticate_by", found));
     check("L52", &sql.statements.len());
@@ -1366,11 +1413,11 @@ async fn secure_password__test_authenticate_by_short_circuits_when_password_is_a
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
-    let (found, sql) = capture(User::query().authenticate_by(
-        by_token(&user),
-        password(User::password_digest, ""),
-        &tx,
-    ))
+    let (found, sql) = capture(
+        User::query()
+            .authenticate_by(by_token(&user), password(User::password_digest, ""))
+            .on(&tx),
+    )
     .await;
     check("L58/0:assert_nil", &tx_err("authenticate_by", found));
     check("L58", &sql.statements.len());
@@ -1383,15 +1430,16 @@ async fn secure_password__test_authenticate_by_finds_record_using_multiple_attri
     let user = secure_user(&tx).await;
     let both = || User::token.eq(user.token.clone()) & User::auth_token.eq(user.auth_token.clone());
     let found = User::query()
-        .authenticate_by(both(), password(User::password_digest, "abc123"), &tx)
+        .authenticate_by(both(), password(User::password_digest, "abc123"))
+        .on(&tx)
         .await;
     check("L64", &tx_err("authenticate_by", found));
     let wrong = User::query()
         .authenticate_by(
             User::token.eq(user.token.clone()) & User::auth_token.eq("wrong"),
             password(User::password_digest, "abc123"),
-            &tx,
         )
+        .on(&tx)
         .await;
     check("L65", &tx_err("authenticate_by", wrong));
 }
@@ -1404,13 +1452,15 @@ async fn secure_password__test_authenticate_by_authenticates_using_multiple_pass
     let both =
         password(User::password_digest, "abc123").and(User::recovery_password_digest, "123abc");
     let found = User::query()
-        .authenticate_by(by_token(&user), both, &tx)
+        .authenticate_by(by_token(&user), both)
+        .on(&tx)
         .await;
     check("L69", &tx_err("authenticate_by", found));
     let wrong =
         password(User::password_digest, "abc123").and(User::recovery_password_digest, "wrong");
     let found = User::query()
-        .authenticate_by(by_token(&user), wrong, &tx)
+        .authenticate_by(by_token(&user), wrong)
+        .on(&tx)
         .await;
     check("L70", &tx_err("authenticate_by", found));
 }
@@ -1433,8 +1483,8 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
                 .authenticate_by(
                     User::token.eq(token),
                     password(User::password_digest, "wrong"),
-                    tx,
                 )
+                .on(tx)
                 .await;
             started.elapsed().as_secs_f64()
         }

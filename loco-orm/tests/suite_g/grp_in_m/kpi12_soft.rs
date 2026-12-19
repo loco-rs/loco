@@ -93,7 +93,7 @@ const PG_DDL: [&str; 2] = [
 
 async fn setup(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
 }
 
@@ -128,44 +128,46 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let gone = format!("{stem}-gone");
     let live = Note::new()
         .set(Note::title, keep.as_str())
-        .create(ex)
+        .create()
+        .on(ex)
         .await?;
     let doomed = Note::new()
         .set(Note::title, gone.as_str())
-        .create(ex)
+        .create()
+        .on(ex)
         .await?;
     let mine = |q: Query<Note>| q.filter(Note::title.starts_with(stem.as_str()));
 
     // soft.delete: the row is marked, not removed, and reads leave it out.
-    doomed.clone().destroy(ex).await?;
+    doomed.clone().destroy().on(ex).await?;
     assert!(matches!(
-        Note::find(doomed.id, ex).await,
+        Note::find(doomed.id).on(ex).await,
         Err(Error::NotFound { .. })
     ));
-    assert_eq!(mine(Note::query()).count(ex).await?, 1);
+    assert_eq!(mine(Note::query()).count().on(ex).await?, 1);
     // soft.with_deleted: marked rows are back.
-    assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 2);
+    assert_eq!(mine(Note::query().with_deleted()).count().on(ex).await?, 2);
     // soft.only_deleted: only the marked ones.
-    let marked = mine(Note::query().only_deleted()).all(ex).await?;
+    let marked = mine(Note::query().only_deleted()).all().on(ex).await?;
     assert_eq!(marked.len(), 1);
     assert_eq!(marked[0].id, doomed.id);
     assert!(marked[0].deleted_at.is_some());
 
     // soft.restore: the marker is cleared, the row is live again.
-    let back = marked.into_iter().next().unwrap().restore(ex).await?;
+    let back = marked.into_iter().next().unwrap().restore().on(ex).await?;
     assert_eq!(back.deleted_at, None);
-    assert_eq!(Note::find(doomed.id, ex).await?.title, gone);
-    assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 0);
+    assert_eq!(Note::find(doomed.id).on(ex).await?.title, gone);
+    assert_eq!(mine(Note::query().only_deleted()).count().on(ex).await?, 0);
 
     // soft.force_delete: a real DELETE of a live row ...
-    back.force_destroy(ex).await?;
-    assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 1);
+    back.force_destroy().on(ex).await?;
+    assert_eq!(mine(Note::query().with_deleted()).count().on(ex).await?, 1);
     // ... and of a row that is already marked.
-    live.destroy(ex).await?;
-    assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 1);
-    let marked = mine(Note::query().only_deleted()).sole(ex).await?;
-    marked.force_destroy(ex).await?;
-    assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 0);
+    live.destroy().on(ex).await?;
+    assert_eq!(mine(Note::query().only_deleted()).count().on(ex).await?, 1);
+    let marked = mine(Note::query().only_deleted()).sole().on(ex).await?;
+    marked.force_destroy().on(ex).await?;
+    assert_eq!(mine(Note::query().with_deleted()).count().on(ex).await?, 0);
     Ok(())
 }
 
@@ -178,8 +180,16 @@ async fn hook_battery(
 ) -> Result<()> {
     let keep = unique(&format!("{kind}keep"));
     let gone = unique(&format!("{kind}gone"));
-    let live = Doc::new().set(Doc::title, keep.as_str()).create(tx).await?;
-    let doomed = Doc::new().set(Doc::title, gone.as_str()).create(tx).await?;
+    let live = Doc::new()
+        .set(Doc::title, keep.as_str())
+        .create()
+        .on(tx)
+        .await?;
+    let doomed = Doc::new()
+        .set(Doc::title, gone.as_str())
+        .create()
+        .on(tx)
+        .await?;
     assert_eq!(
         hooks(&keep),
         [("before_write", Op::Create), ("after_write", Op::Create)]
@@ -190,7 +200,8 @@ async fn hook_battery(
     let live = live
         .change()
         .set(Doc::title, renamed.as_str())
-        .update(tx)
+        .update()
+        .on(tx)
         .await?;
     assert_eq!(live.title, renamed);
     assert_eq!(
@@ -202,7 +213,8 @@ async fn hook_battery(
     let halted = unique("halt");
     let err = Doc::new()
         .set(Doc::title, halted.as_str())
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err:?}");
@@ -210,13 +222,14 @@ async fn hook_battery(
     assert_eq!(
         Doc::query()
             .filter(Doc::title.eq(halted.as_str()))
-            .count(tx)
+            .count()
+            .on(tx)
             .await?,
         0
     );
 
     // A soft delete runs after_write(Delete); the row is marked and restore brings it back.
-    doomed.clone().destroy(tx).await?;
+    doomed.clone().destroy().on(tx).await?;
     assert_eq!(
         hooks(&gone),
         [
@@ -228,17 +241,19 @@ async fn hook_battery(
     let marked = Doc::query()
         .only_deleted()
         .filter(Doc::title.eq(gone.as_str()))
-        .sole(tx)
+        .sole()
+        .on(tx)
         .await?;
     assert!(marked.deleted_at.is_some());
-    let back = marked.restore(tx).await?;
+    let back = marked.restore().on(tx).await?;
     assert_eq!(back.deleted_at, None);
-    back.force_destroy(tx).await?;
+    back.force_destroy().on(tx).await?;
     assert_eq!(
         Doc::query()
             .with_deleted()
             .filter(Doc::title.eq(gone.as_str()))
-            .count(tx)
+            .count()
+            .on(tx)
             .await?,
         0
     );
@@ -256,7 +271,8 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
             hook_battery(t, "rb").await?;
             Doc::new()
                 .set(Doc::title, rolled.as_str())
-                .create(t)
+                .create()
+                .on(t)
                 .await?;
             Err(Error::aborted::<Doc>(Op::Create))
         })
@@ -265,7 +281,8 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
     assert_eq!(
         Doc::query()
             .filter(Doc::title.eq(rolled.as_str()))
-            .count(ex)
+            .count()
+            .on(ex)
             .await?,
         0
     );
@@ -338,7 +355,7 @@ async fn each_db(
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
         ] {
-            raw::execute(&sql).run(&admin).await.unwrap();
+            raw::execute(&sql).run().on(&admin).await.unwrap();
         }
         let o = opts(
             ConnectOptions::new(&pg_url)
@@ -484,7 +501,8 @@ async fn s_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -533,7 +551,8 @@ async fn s_stmt_cache_evict() {
     for (_, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
         for i in 0..200i64 {
             let (n,) = raw::query::<(i64,)>(&format!("SELECT {i}"))
-                .first(&db)
+                .first()
+                .on(&db)
                 .await
                 .unwrap()
                 .unwrap();
@@ -554,7 +573,8 @@ async fn s_tx_failed() {
             let inner: Result<()> = tx
                 .transaction(async |sp| {
                     raw::execute("SELECT * FROM ks_no_such_table")
-                        .run(sp)
+                        .run()
+                        .on(sp)
                         .await?;
                     Ok(())
                 })
@@ -577,7 +597,8 @@ async fn s_cancel() {
             let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
                 battery(tx).await?;
                 raw::execute("SELECT * FROM ks_no_such_table")
-                    .run(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 Ok(())
             }));

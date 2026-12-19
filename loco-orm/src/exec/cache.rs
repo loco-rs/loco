@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::{
-    sealed, Db, Deferred, Dialect, Executor, InTransaction, Primary, Savepoint, Transact,
+    sealed, By, Db, Deferred, Dialect, Executor, InTransaction, Primary, Savepoint, Transact,
     Transaction,
 };
 use crate::ast::Statement;
@@ -195,7 +195,7 @@ impl State {
 /// # }
 /// ```
 pub struct Cached<'a, E> {
-    inner: &'a E,
+    inner: By<'a, E>,
     state: Arc<State>,
     /// Reads are cached.
     enabled: bool,
@@ -230,7 +230,7 @@ impl<'a, E: Executor> Cached<'a, E> {
             state.set_group(h.caches.clone());
         }
         Self {
-            inner,
+            inner: By::Ref(inner),
             state,
             enabled: true,
             dirties: true,
@@ -270,8 +270,8 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// The wrapped executor. Statements sent on it directly bypass the cache and do
     /// not clear it; call [`Cached::clear`] after such a write.
     #[must_use]
-    pub const fn inner(&self) -> &'a E {
-        self.inner
+    pub fn inner(&self) -> &E {
+        &self.inner
     }
 
     /// Call `hook` for every read this cache answers without sending it, from every view
@@ -352,7 +352,7 @@ impl<'a, E: Executor> Cached<'a, E> {
 
     fn view(&self, enabled: bool, dirties: bool) -> Cached<'a, E> {
         Cached {
-            inner: self.inner,
+            inner: self.inner.clone(),
             state: Arc::clone(&self.state),
             enabled,
             dirties,
@@ -367,7 +367,8 @@ impl<'a, E: Executor> Cached<'a, E> {
         F: AsyncFnOnce(&Cached<'a, E>) -> T,
     {
         let turned_on = !self.enabled;
-        let out = f(&self.view(true, true)).await;
+        let view = self.view(true, true);
+        let out = crate::exec::scoped(&view, f(&view)).await;
         if turned_on {
             self.state.clear();
         }
@@ -381,7 +382,8 @@ impl<'a, E: Executor> Cached<'a, E> {
     where
         F: AsyncFnOnce(&Cached<'a, E>) -> T,
     {
-        f(&self.view(false, true)).await
+        let view = self.view(false, true);
+        crate::exec::scoped(&view, f(&view)).await
     }
 
     /// [`uncached`](Self::uncached) whose writes leave the cache alone (Rails'
@@ -391,7 +393,8 @@ impl<'a, E: Executor> Cached<'a, E> {
     where
         F: AsyncFnOnce(&Cached<'a, E>) -> T,
     {
-        f(&self.view(false, false)).await
+        let view = self.view(false, false);
+        crate::exec::scoped(&view, f(&view)).await
     }
 
     /// A write is about to go out.
@@ -496,6 +499,14 @@ fn key_of(statement: &Statement) -> String {
 impl<E: Executor> sealed::Sealed for Cached<'_, E> {}
 
 impl<E: Executor> Executor for Cached<'_, E> {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(Cached {
+            inner: self.inner.shared(),
+            state: Arc::clone(&self.state),
+            enabled: self.enabled,
+            dirties: self.dirties,
+        })
+    }
     fn dialect(&self) -> Dialect {
         self.inner.dialect()
     }
@@ -638,8 +649,8 @@ macro_rules! cached_transact {
                     let out = self
                         .inner
                         .transaction(async |tx| {
-                            let view = Cached { inner: tx, state, enabled, dirties };
-                            f(&view).await
+                            let view = Cached { inner: By::Ref(tx), state, enabled, dirties };
+                            crate::exec::scoped(&view, f(&view)).await
                         })
                         .await;
                     if out.is_err() {
@@ -657,11 +668,14 @@ cached_transact!(Db => Transaction, Transaction<'_> => Savepoint, Savepoint<'_> 
 /// Marks every read it runs as one the query cache must not answer or remember. What
 /// `Query::skip_query_cache` hands the relations it loads. Not an API.
 #[doc(hidden)]
-pub struct Skipping<'a, E>(pub &'a E);
+pub struct Skipping<'a, E>(pub(crate) By<'a, E>);
 
 impl<E: Executor> sealed::Sealed for Skipping<'_, E> {}
 
 impl<E: Executor> Executor for Skipping<'_, E> {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(Skipping(self.0.shared()))
+    }
     fn dialect(&self) -> Dialect {
         self.0.dialect()
     }

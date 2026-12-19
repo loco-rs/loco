@@ -165,7 +165,8 @@ fn is_statement(op: &Operation) -> bool {
 async fn make_book(db: &loco_orm::Transaction<'_>, name: &str) -> Book {
     Book::new()
         .set(Book::name, name)
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"))
 }
@@ -176,7 +177,8 @@ async fn instrumentation__test_payload_name_on_load() {
     let tx = cx.tx().await;
     make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    Book::first(&tx)
+    Book::first()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -202,13 +204,15 @@ async fn instrumentation__test_payload_name_on_update() {
     let book = Book::new()
         .set(Book::name, "test book")
         .set(Book::format, "paperback")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let log = subscribe(cx.db());
     book.change()
         .set(Book::format, "ebook")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -225,7 +229,8 @@ async fn instrumentation__test_payload_name_on_update_all() {
         .all_rows()
         .change()
         .set(Book::format, "ebook")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -244,7 +249,8 @@ async fn instrumentation__test_payload_name_on_eager_load() {
     let log = subscribe(cx.db());
     HyBook::query()
         .eager_load(HyBook::author)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -261,7 +267,8 @@ async fn instrumentation__test_payload_name_on_destroy() {
     let tx = cx.tx().await;
     let book = make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    book.destroy(&tx)
+    book.destroy()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -276,7 +283,8 @@ async fn instrumentation__test_payload_name_on_delete_all() {
     let log = subscribe(cx.db());
     Book::query()
         .all_rows()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -293,7 +301,8 @@ async fn instrumentation__test_payload_name_on_pluck() {
     let log = subscribe(cx.db());
     Book::query()
         .select(Book::name)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -309,7 +318,8 @@ async fn instrumentation__test_payload_name_on_count() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     Book::query()
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -327,7 +337,8 @@ async fn instrumentation__test_payload_name_on_grouped_count() {
     Book::query()
         .group(Book::status)
         .select((Book::status, loco_orm::expr::count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -347,7 +358,8 @@ async fn instrumentation__test_payload_row_count_on_select_all() {
     let log = subscribe(cx.db());
     Book::query()
         .filter(Book::name.eq("row count book 1"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -368,7 +380,8 @@ async fn instrumentation__test_payload_row_count_on_pluck() {
     Book::query()
         .filter(Book::name.eq("row count book 2"))
         .select(Book::name)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -387,7 +400,8 @@ async fn instrumentation__test_payload_row_count_on_raw_sql() {
     }
     let log = subscribe(cx.db());
     loco_orm::raw::query::<(i64,)>("SELECT id FROM books WHERE name='row count book 3'")
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -404,10 +418,12 @@ async fn instrumentation__test_payload_row_count_on_cache() {
     make_book(&tx, "row count book").await;
     let log = subscribe(cx.db());
     let cache = Cached::new(&tx);
-    Book::first(&cache)
+    Book::first()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    Book::first(&cache)
+    Book::first()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen: Vec<Seen> = drain(&log)
@@ -425,7 +441,8 @@ async fn instrumentation__test_payload_row_count_on_cache() {
 async fn instrumentation__test_payload_connection_with_query_cache_disabled() {
     let cx = Cx::new(&[]).await;
     let log = subscribe(cx.db());
-    Book::first(cx.db())
+    Book::first()
+        .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     // `assert_notification("sql.active_record", connection: ClothingItem.lease_connection)`: an event
@@ -442,10 +459,12 @@ async fn instrumentation__test_payload_connection_with_query_cache_enabled() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     let cache = Cached::new(&tx);
-    Book::first(&cache)
+    Book::first()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
-    Book::first(&cache)
+    Book::first()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let pool = cx.db().pool_id(loco_orm::Role::Writing);
@@ -473,26 +492,30 @@ async fn instrumentation__test_payload_affected_rows() {
     let log = subscribe(cx.db());
     let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().set(Book::name, n));
     Book::insert_all(rows)
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .select(Book::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .change()
         .set(Book::status, Some(2))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     for _ in 0..2 {
         Book::query()
             .filter(Book::name.in_list(["Three", "Four"]))
-            .delete_all(&tx)
+            .delete_all()
+            .on(&tx)
             .await
             .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     }
@@ -517,17 +540,20 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
     let log = subscribe(cx.db());
     let lesson = HbLesson::new()
         .set(HbLesson::name, "Algebra")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     lesson
         .assoc(HbLesson::students)
-        .create(HbStudent::new().set(HbStudent::name, "Jim"), &tx)
+        .create(HbStudent::new().set(HbStudent::name, "Jim"))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     HbStudent::query()
         .all_rows()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen: Vec<Seen> = drain(&log)
@@ -545,7 +571,8 @@ async fn instrumentation__test_no_instantiation_notification_when_no_records() {
     let tx = cx.tx().await;
     let author = AsAuthor::new()
         .set(AsAuthor::name, "David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let seen: Arc<Mutex<Vec<usize>>> = Arc::default();
@@ -557,10 +584,11 @@ async fn instrumentation__test_no_instantiation_notification_when_no_records() {
     });
     let none = AsAuthor::query()
         .filter(AsAuthor::id.eq(Id::new(0)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let books = author.related(AsAuthor::books).all(&tx).await.unwrap();
+    let books = author.related(AsAuthor::books).all().on(&tx).await.unwrap();
     drop((none, books));
     let events = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
     check("L210", &events);
@@ -586,7 +614,8 @@ async fn instrumentation__test_payload_without_an_open_transaction() {
     let cx = Cx::isolated(&[]).await;
     let counted = count_transactions(cx.db());
     Book::query()
-        .count(cx.db())
+        .count()
+        .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let counted = counted
@@ -614,7 +643,7 @@ async fn instrumentation__test_payload_with_an_open_transaction() {
         }
     });
     cx.db()
-        .transaction::<_, _, loco_orm::Error>(async |tx| Book::query().count(tx).await)
+        .transaction::<_, _, loco_orm::Error>(async |tx| Book::query().count().on(tx).await)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let counted = counted
@@ -665,7 +694,8 @@ async fn structured_event_subscriber__test_explain_statements_are_ignored() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     DevH1::query()
-        .explain(&tx)
+        .explain()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -694,7 +724,7 @@ async fn structured_event_subscriber__test_basic_query_logging() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    let (_, sql) = capture(DevH1::query().all(&tx)).await;
+    let (_, sql) = capture(DevH1::query().all().on(&tx)).await;
     let seen = drain(&log);
     check("L56", &reported(&seen, Operation::Select, DevH1::TABLE));
     check_sql("L56", &sql);
@@ -709,7 +739,7 @@ async fn structured_event_subscriber__test_async_query() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran.
-    let mut loading = DevH1::query().load_async(&tx);
+    let mut loading = DevH1::query().load_async().on(&tx).await.unwrap();
     loading
         .get()
         .await
@@ -729,7 +759,8 @@ async fn structured_event_subscriber__test_exists_query_logging() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     DevH1::filter(DevH1::id.eq(Id::new(1)))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -748,11 +779,13 @@ async fn structured_event_subscriber__test_cached_queries() {
     let log = subscribe(cx.db());
     let cache = Cached::new(&tx);
     DevH1::query()
-        .all(&cache)
+        .all()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     DevH1::query()
-        .all(&cache)
+        .all()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -773,7 +806,8 @@ async fn structured_event_subscriber__test_where_in_binds_logging_include_attrib
     let (_, sql) = capture(
         DevH1::query()
             .filter(DevH1::id.in_list(ids.map(Id::new)))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let seen = drain(&log);
@@ -796,7 +830,8 @@ async fn structured_event_subscriber__test_binary_data_is_not_logged() {
     let log = subscribe(cx.db());
     Binary::new()
         .set(Binary::data, b"some binary data".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -817,7 +852,8 @@ async fn structured_event_subscriber__test_binary_data_hash() {
     // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
     Binary::new()
         .set(Binary::data, b"{:a=>1}".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);
@@ -848,7 +884,8 @@ async fn log_subscriber__test_basic_query_logging() {
     let tx = cx.tx().await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     DevH1::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let logged = debugs(&lines);
@@ -864,7 +901,8 @@ async fn log_subscriber__test_exists_query_logging() {
     let tx = cx.tx().await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     DevH1::filter(DevH1::id.eq(Id::new(1)))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let logged = debugs(&lines);
@@ -881,11 +919,13 @@ async fn log_subscriber__test_cached_queries() {
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     let cache = Cached::new(&tx);
     DevH1::query()
-        .all(&cache)
+        .all()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     DevH1::query()
-        .all(&cache)
+        .all()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let logged = debugs(&lines);
@@ -901,7 +941,8 @@ async fn log_subscriber__test_basic_query_doesnt_log_when_level_is_not_debug() {
     let tx = cx.tx().await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::INFO);
     DevH1::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     check("L237", &debugs(&lines).len());
@@ -914,11 +955,13 @@ async fn log_subscriber__test_cached_queries_doesnt_log_when_level_is_not_debug(
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::INFO);
     let cache = Cached::new(&tx);
     DevH1::query()
-        .all(&cache)
+        .all()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     DevH1::query()
-        .all(&cache)
+        .all()
+        .on(&cache)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     check("L247", &debugs(&lines).len());
@@ -932,7 +975,8 @@ async fn log_subscriber__test_where_in_binds_logging_include_attribute_names() {
     let ids = [1_i64, 2, 3, 4, 5].map(Id::new);
     DevH1::query()
         .filter(DevH1::id.in_list(ids))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let last = debugs(&lines).last().cloned().unwrap_or_default();
@@ -951,7 +995,8 @@ async fn log_subscriber__test_binary_data_is_not_logged() {
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     Binary::new()
         .set(Binary::data, b"some binary data".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     check_match(
@@ -970,7 +1015,8 @@ async fn log_subscriber__test_binary_data_hash() {
     // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
     Binary::new()
         .set(Binary::data, b"{:a=>1}".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     check_match(
@@ -993,13 +1039,15 @@ async fn log_subscriber__test_schema_statements_are_ignored() {
     check("L64", &debugs(&lines).len());
 
     loco_orm::raw::query::<(i64,)>("SELECT 1")
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     check("L67", &debugs(&lines).len());
 
     DevH1::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     check("L70", &debugs(&lines).len());
@@ -1019,7 +1067,8 @@ async fn log_subscriber__test_sql_statements_are_not_squeezed() {
     let tx = cx.tx().await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     loco_orm::raw::query::<(i64,)>("SELECT   1   AS  ruby   ")
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let first = debugs(&lines).first().cloned().unwrap_or_default();

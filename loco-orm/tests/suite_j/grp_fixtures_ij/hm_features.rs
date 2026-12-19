@@ -123,30 +123,34 @@ const POSTGRES_DDL: [&str; 4] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let car = Car::new().create(db).await?;
+    let car = Car::new().create().on(db).await?;
     let one = Bulb::new()
         .set(Bulb::car_id, car.id)
         .set(Bulb::name, "defaulty")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let two = Bulb::new()
         .set(Bulb::car_id, car.id)
         .set(Bulb::name, "other")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let three = Bulb::new()
         .set(Bulb::car_id, car.id)
         .set(Bulb::name, "old")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let ids = |rows: Vec<Bulb>| rows.into_iter().map(|l| l.id).collect::<Vec<_>>();
     assert_eq!(
         ids(car
             .related(Car::bulbs)
             .order(Bulb::id.asc())
-            .all(db)
+            .all()
+            .on(db)
             .await?),
         [one.id]
     );
@@ -154,17 +158,25 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ids(car
             .related(Car::all_bulbs)
             .order(Bulb::id.asc())
-            .all(db)
+            .all()
+            .on(db)
             .await?),
         [one.id, two.id, three.id]
     );
-    assert_eq!(ids(car.related(Car::other_bulbs).all(db).await?), [two.id]);
-    assert_eq!(ids(car.related(Car::old_bulbs).all(db).await?), [three.id]);
+    assert_eq!(
+        ids(car.related(Car::other_bulbs).all().on(db).await?),
+        [two.id]
+    );
+    assert_eq!(
+        ids(car.related(Car::old_bulbs).all().on(db).await?),
+        [three.id]
+    );
     assert_eq!(
         ids(car
             .related(Car::bare_bulbs)
             .order(Bulb::id.asc())
-            .all(db)
+            .all()
+            .on(db)
             .await?),
         [one.id, two.id, three.id]
     );
@@ -172,7 +184,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let loaded = Car::query()
         .includes(Car::all_bulbs)
         .filter(Car::id.eq(car.id))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(loaded.all_bulbs().len(), 3);
@@ -181,9 +194,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// The guide's §104 example.
 async fn guide_unscope_relation_page(db: &Db) -> Result<()> {
-    let car = Car::query().first(db).await?.unwrap();
+    let car = Car::query().first().on(db).await?.unwrap();
     // `-> { unscope(where: :name) }` reads every bulb, past the model's default scope.
-    let all = car.related(Car::all_bulbs).count(db).await?;
+    let all = car.related(Car::all_bulbs).count().on(db).await?;
     assert_eq!(all, 3);
     Ok(())
 }
@@ -203,7 +216,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE hm_bulbs", "DROP TABLE hm_cars"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

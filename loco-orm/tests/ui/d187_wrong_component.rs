@@ -9,7 +9,7 @@ pub struct Book {
 
 // Each component has its field's type.
 async fn run(db: &Db) -> Result<()> {
-    let _ = Book::find((1, "two"), db).await?;
+    let _ = Book::find((1, "two")).on(db).await?;
     Ok(())
 }
 

@@ -44,7 +44,7 @@ impl Change for Create {
 }
 
 async fn sql_type(db: &Db, sql: &str) -> Result<String> {
-    let (v,): (String,) = raw::query(sql).one(db).await?;
+    let (v,): (String,) = raw::query(sql).one().on(db).await?;
     Ok(v)
 }
 
@@ -56,10 +56,12 @@ async fn pg_bits() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS sr_bits")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DELETE FROM schema_migrations WHERE version = '20240302000001'")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(
@@ -80,8 +82,8 @@ async fn pg_bits() -> Result<()> {
     assert_eq!(sql_type(&db, &ty("a_bit_varying")).await?, "bit varying(4)");
 
     // defaults
-    let d = Bits::new().create(&db).await?;
-    let d = Bits::find(d.id, &db).await?;
+    let d = Bits::new().create().on(&db).await?;
+    let d = Bits::find(d.id).on(&db).await?;
     assert_eq!(d.a_bit.unwrap().to_string(), "00000011");
     assert_eq!(d.a_bit_varying.unwrap().to_string(), "0011");
     assert!(d.another_bit.is_none() && d.another_bit_varying.is_none());
@@ -101,30 +103,34 @@ async fn pg_bits() -> Result<()> {
     let mut r = Bits::new()
         .set(Bits::a_bit, "00001010".parse::<BitString>().unwrap())
         .set(Bits::a_bit_varying, "0101".parse::<BitString>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(r.a_bit.as_ref().unwrap().to_string(), "00001010");
-    r = Bits::find(r.id, &db).await?;
+    r = Bits::find(r.id).on(&db).await?;
     assert_eq!(r.a_bit_varying.as_ref().unwrap().to_string(), "0101");
     let r = r
         .change()
         .set(Bits::a_bit, "11111111".parse::<BitString>().unwrap())
         .set(Bits::a_bit_varying, "0xF".parse::<BitString>().unwrap())
-        .update(&db)
+        .update()
+        .on(&db)
         .await?;
-    let r = Bits::find(r.id, &db).await?;
+    let r = Bits::find(r.id).on(&db).await?;
     assert_eq!(r.a_bit.unwrap().to_string(), "11111111");
     assert_eq!(r.a_bit_varying.unwrap().to_string(), "1111");
 
     // a value of the wrong length is the server's error, not a silent cut
     assert!(Bits::new()
         .set(Bits::a_bit, "1111".parse::<BitString>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     assert!(Bits::new()
         .set(Bits::a_bit_varying, "11111".parse::<BitString>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     Ok(())
@@ -134,11 +140,12 @@ async fn pg_bits() -> Result<()> {
 async fn sqlite_refuses() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE sr_bits (id INTEGER PRIMARY KEY AUTOINCREMENT, a_bit TEXT, a_bit_varying TEXT, another_bit TEXT, another_bit_varying TEXT)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let err = Bits::new()
         .set(Bits::a_bit, "1".parse::<BitString>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");

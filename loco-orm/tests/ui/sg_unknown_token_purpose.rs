@@ -16,7 +16,7 @@ pub struct Slug {
 token_for!(pub Lookup for User = "lookup");
 
 async fn find(db: &Db, token: &str) -> Result<()> {
-    Slug::find_by_token_for::<Lookup, _>(token, db).await?;
+    Slug::find_by_token_for::<Lookup>(token).on(db).await?;
     Ok(())
 }
 

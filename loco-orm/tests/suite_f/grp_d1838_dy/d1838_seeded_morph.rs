@@ -38,14 +38,20 @@ async fn owner_is_set_without_a_statement() {
         "CREATE TABLE d1838_sm_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
         "CREATE TABLE d1838_sm_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER NOT NULL, subject_type TEXT NOT NULL, body TEXT NOT NULL)",
     ] {
-        raw::execute(ddl).run(&db).await.unwrap();
+        raw::execute(ddl).run().on(&db).await.unwrap();
     }
-    let post = Post::new().set(Post::title, "P").create(&db).await.unwrap();
+    let post = Post::new()
+        .set(Post::title, "P")
+        .create()
+        .on(&db)
+        .await
+        .unwrap();
     for body in ["a", "b"] {
         Note::new()
             .set(Note::subject, post.id)
             .set(Note::body, body)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -58,7 +64,8 @@ async fn owner_is_set_without_a_statement() {
         .related(Post::notes)
         .with_seeded(Note::subject.seeded(SubjectRecord::Post(post.clone())))
         .order(Note::id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(

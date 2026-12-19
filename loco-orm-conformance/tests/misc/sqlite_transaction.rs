@@ -26,7 +26,8 @@ async fn open(path: &std::path::Path, shared: bool) -> Db {
 
 async fn read_uncommitted(on: &impl Executor) -> bool {
     raw::query::<(i64,)>("PRAGMA read_uncommitted")
-        .one(on)
+        .one()
+        .on(on)
         .await
         .unwrap()
         .0
@@ -105,7 +106,8 @@ async fn adapters__sqlite3__transaction__test_opens_a_read_uncommitted_transacti
     let path = scratch("ru").join("db.sqlite3");
     let conn1 = open(&path, true).await;
     raw::execute("CREATE TABLE zines (id INTEGER PRIMARY KEY AUTOINCREMENT, title varchar)")
-        .run(&conn1)
+        .run()
+        .on(&conn1)
         .await
         .unwrap();
     let conn2 = open(&path, true).await;
@@ -115,13 +117,15 @@ async fn adapters__sqlite3__transaction__test_opens_a_read_uncommitted_transacti
     let _ = conn1
         .transaction(async |tx1| {
             raw::execute("INSERT INTO zines (title) VALUES ('foo')")
-                .run(tx1)
+                .run()
+                .on(tx1)
                 .await?;
             let rows = conn2
                 .transaction_with(ru(), async |tx2| {
                     Ok::<_, Error>(
                         raw::select_all("SELECT * FROM zines WHERE title = 'foo'")
-                            .run(tx2)
+                            .run()
+                            .on(tx2)
                             .await?
                             .to_a(),
                     )

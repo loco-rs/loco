@@ -39,7 +39,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let authors = Author::query()
         .includes(Author::posts.includes(Post::comments))
         .order(Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L22", &authors.len());
@@ -67,7 +68,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
                 .includes(Post::author),
         )
         .order(Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L101", &authors.len());
@@ -91,7 +93,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .includes(Author::posts.includes(Post::comments))
         .filter(Author::id.eq(Id::<Author>::new(1)))
         .order(Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L109", &authors.len());
@@ -107,7 +110,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .includes(F1Author::posts.includes(F1Post::comments))
         .includes(F1Author::categorizations)
         .order(F1Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L30", &authors.len());
@@ -136,7 +140,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .eager_load(ij::Author::comments)
         .filter(ij::Post::tags_count.eq(1))
         .order(ij::Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L40#1", &authors.len());
@@ -151,14 +156,18 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let categories = || Category::query().joins(Category::categorizations);
-    check("L51", &categories().count(&tx).await.unwrap());
+    check("L51", &categories().count().on(&tx).await.unwrap());
     let loaded = categories()
         .includes(Category::authors)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L52", &loaded.len());
-    check("L53", &categories().distinct().count(&tx).await.unwrap());
+    check(
+        "L53",
+        &categories().distinct().count().on(&tx).await.unwrap(),
+    );
     let mut ids: Vec<i64> = loaded.iter().map(|c| c.id.into_inner()).collect();
     ids.sort();
     ids.dedup();
@@ -178,8 +187,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
             .includes(T3Author::posts)
             .includes(T3Author::categorizations)
     };
-    check("L76", &authors().count(&tx).await.unwrap());
-    let (rows, sql) = capture(authors().all(&tx)).await;
+    check("L76", &authors().count().on(&tx).await.unwrap());
+    let (rows, sql) = capture(authors().all().on(&tx)).await;
     rows.unwrap();
     check("L77/1:assert_equal", &sql.statements.len());
 }
@@ -196,7 +205,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
                 .includes(F1Post::categorizations),
         )
         .order(F1Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L93", &authors.len());
@@ -221,7 +231,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let firms = ij::Firm::query()
         .includes(ij::Firm::account.includes(ij::Account::firm.includes(ij::Firm::account)))
         .order(ij::Firm::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L115", &firms.len());
@@ -243,7 +254,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wh
     let authors = ij::Author::query()
         .includes(ij::Author::post_about_thinking.includes(ij::Post::comments))
         .order(ij::Author::id.desc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let plain: Vec<&ij::Author> = authors.iter().map(|a| &**a).collect();
@@ -257,7 +269,8 @@ async fn associations__cascaded_eager_loading__test_preload_through_missing_reco
     let post = F1Post::query()
         .filter(F1Post::author_id.not_in_query(F1Author::query().select(F1Author::id)))
         .includes(F1Post::author.includes(F1Author::comments.includes(F1Comment::post)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("first!");
@@ -275,7 +288,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let posts = F1Post::query()
         .filter(F1Post::id.eq(Id::<F1Post>::new(3)))
         .includes(F1Post::author.includes(F1Author::comments.includes(F1Comment::post)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L181", &posts.len());
@@ -291,7 +305,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
             Vertex::sinks.includes(Vertex::sinks.includes(Vertex::sinks.includes(Vertex::sinks))),
         )
         .order(Vertex::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -312,7 +327,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
             ij::Vertex::sources.includes(ij::Vertex::sources.includes(ij::Vertex::sources)),
         ))
         .order(ij::Vertex::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -334,7 +350,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .includes(F1Author::comments)
         .includes(F1Author::posts.includes(F1Post::categorizations))
         .order(F1Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L197", &authors.len());
@@ -359,7 +376,8 @@ async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_du
     let tx = cx.tx().await;
     let author = ij::Author::query()
         .order(ij::Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -367,7 +385,8 @@ async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_du
         .related(ij::Author::posts)
         .includes(ij::Post::author.includes(ij::Author::first_posts))
         .order(ij::Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let sizes: Vec<usize> = posts
@@ -383,14 +402,15 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ij::HookedAuthor::find(Id::new(1), &tx).await.unwrap();
-    let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
-    let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
+    let david = ij::HookedAuthor::find(Id::new(1)).on(&tx).await.unwrap();
+    let mary = ij::HookedAuthor::find(Id::new(2)).on(&tx).await.unwrap();
+    let bob = ij::HookedAuthor::find(Id::new(3)).on(&tx).await.unwrap();
     let old_post = ij::HookedPost::new()
         .set(ij::HookedPost::author_id, david.id)
         .set(ij::HookedPost::title, "first post")
         .set(ij::HookedPost::body, "test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
@@ -400,14 +420,16 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(mary.id),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let recent_post = ij::HookedPost::new()
         .set(ij::HookedPost::author_id, david.id)
         .set(ij::HookedPost::title, "first post")
         .set(ij::HookedPost::body, "test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
@@ -417,14 +439,16 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(bob.id),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ij::reset_recorded();
     ij::HookedAuthor::query()
         .filter(ij::HookedAuthor::id.eq(david.id))
         .includes(ij::HookedAuthor::recent_post.includes(ij::HookedPost::comments))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let retrieved = ij::recorded_comments();
@@ -438,14 +462,15 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ij::HookedAuthor::find(Id::new(1), &tx).await.unwrap();
-    let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
-    let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
+    let david = ij::HookedAuthor::find(Id::new(1)).on(&tx).await.unwrap();
+    let mary = ij::HookedAuthor::find(Id::new(2)).on(&tx).await.unwrap();
+    let bob = ij::HookedAuthor::find(Id::new(3)).on(&tx).await.unwrap();
     let old_post = ij::HookedPost::new()
         .set(ij::HookedPost::author_id, david.id)
         .set(ij::HookedPost::title, "first post")
         .set(ij::HookedPost::body, "test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
@@ -455,14 +480,16 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(mary.id),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let recent_post = ij::HookedPost::new()
         .set(ij::HookedPost::author_id, david.id)
         .set(ij::HookedPost::title, "first post")
         .set(ij::HookedPost::body, "test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
@@ -472,14 +499,16 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(bob.id),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     ij::reset_recorded();
     ij::HookedAuthor::query()
         .filter(ij::HookedAuthor::id.eq(david.id))
         .includes(ij::HookedAuthor::recent_response.includes(ij::HookedComment::author))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let retrieved = ij::recorded_authors();
@@ -519,23 +548,28 @@ mod sti {
         let topics = Topic::query()
             .includes(Topic::replies)
             .order(Topic::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         // `assert_queries_count(0)`: the loaded accessors read memory. The sizes Rails compares
         // are those of `topics(:first).replies`, a query of its own.
-        let first = Topic::find(Id::new(1), &tx)
+        let first = Topic::find(Id::new(1))
+            .on(&tx)
             .await
             .unwrap()
             .related(Topic::replies)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
-        let second = Topic::find(Id::new(2), &tx)
+        let second = Topic::find(Id::new(2))
+            .on(&tx)
             .await
             .unwrap()
             .related(Topic::replies)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         let (sizes, sql) = capture(async {
@@ -561,13 +595,15 @@ mod sti {
             .set(Reply::title, "gaga")
             .set(Reply::content, "boo-boo")
             .set(Reply::parent_id, Id::<Topic>::new(1))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await;
         check("L132", &saved.is_ok());
         let topics = Topic::query()
             .includes(Topic::replies)
             .order(Topic::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let (sizes, sql) =
@@ -586,7 +622,8 @@ mod sti {
         let replies = Reply::query()
             .includes(Reply::topic)
             .order(Reply::parent_id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Reply> = replies.iter().map(|r| &**r).collect();
@@ -608,7 +645,8 @@ mod sti {
                     .includes(Post::very_special_comment),
             )
             .filter(Author::id.eq(Id::<Author>::new(1)))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
@@ -644,7 +682,8 @@ mod sti {
                 ),
             )
             .filter(Author::id.eq(Id::<Author>::new(1)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
@@ -682,11 +721,11 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     };
     check(
         "L59/0:assert_equal",
-        &categories().count(&tx).await.unwrap(),
+        &categories().count().on(&tx).await.unwrap(),
     );
     check(
         "L59/2:assert_equal",
-        &categories().all(&tx).await.unwrap().len(),
+        &categories().all().on(&tx).await.unwrap().len(),
     );
 }
 
@@ -708,10 +747,10 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     };
     check(
         "L67/0:assert_equal",
-        &categories().count(&tx).await.unwrap(),
+        &categories().count().on(&tx).await.unwrap(),
     );
     check(
         "L67/2:assert_equal",
-        &categories().all(&tx).await.unwrap().len(),
+        &categories().all().on(&tx).await.unwrap().len(),
     );
 }

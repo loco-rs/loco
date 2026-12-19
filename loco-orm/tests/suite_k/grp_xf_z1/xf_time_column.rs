@@ -35,7 +35,8 @@ fn t(s: &str) -> Time {
 
 async fn names(db: &Db, q: Query<Slot, Slot>) -> Vec<String> {
     q.order((Slot::at.asc(), Slot::id.asc()))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -45,7 +46,7 @@ async fn names(db: &Db, q: Query<Slot, Slot>) -> Vec<String> {
 
 async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (n, at) in [
         ("late", "23:59:59"),
@@ -56,11 +57,12 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         Slot::new()
             .set(Slot::name, n)
             .set(Slot::at, Some(t(at)))
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     // Round trip and order: the same on both dialects.
-    let rows = Slot::query().order(Slot::id).all(db).await?;
+    let rows = Slot::query().order(Slot::id).all().on(db).await?;
     assert_eq!(
         rows.iter()
             .map(|s| s.at.unwrap().to_string())
@@ -81,24 +83,28 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     );
     if sqlite {
         // The stored text is Rails' spelling: the fraction only when the microseconds are not zero (recorded traces).
-        let stored = Stored::query().order(Stored::id).all(db).await?;
+        let stored = Stored::query().order(Stored::id).all().on(db).await?;
         assert_eq!(stored[0].at.as_deref(), Some("2000-01-01 23:59:59"));
         // A row Rails wrote, and a bare time written by hand, read and sort with ours.
         raw::execute(
             "INSERT INTO xf_times (name, at) VALUES ('rails', '2000-01-01 09:15:00.500000')",
         )
-        .run(db)
+        .run()
+        .on(db)
         .await?;
         raw::execute("INSERT INTO xf_times (name, at) VALUES ('bare', '10:00:00')")
-            .run(db)
+            .run()
+            .on(db)
             .await?;
         let rails = Slot::filter(Slot::name.eq("rails"))
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .unwrap();
         assert_eq!(rails.at.unwrap(), t("09:15:00.5"));
         let bare = Slot::filter(Slot::name.eq("bare"))
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .unwrap();
         assert_eq!(bare.at.unwrap(), t("10:00:00"));

@@ -47,7 +47,8 @@ async fn every_check(db: &Db) -> Result<()> {
             .set(Book::title, title)
             .set(Book::year, year)
             .set(Book::note, note.map(str::to_owned))
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
 
@@ -57,7 +58,8 @@ async fn every_check(db: &Db) -> Result<()> {
         ph(db, 1)
     ))
     .bind(1966_i32)
-    .all(db)
+    .all()
+    .on(db)
     .await?;
     assert_eq!(
         old.iter().map(|b| b.title.as_str()).collect::<Vec<_>>(),
@@ -68,7 +70,8 @@ async fn every_check(db: &Db) -> Result<()> {
     // Rows decode into a tuple of the column types; NULL is `Option`.
     let rows: Vec<(String, Option<String>)> =
         raw::query("SELECT title, note FROM frs_books ORDER BY year")
-            .all(db)
+            .all()
+            .on(db)
             .await?;
     assert_eq!(
         rows,
@@ -87,12 +90,14 @@ async fn every_check(db: &Db) -> Result<()> {
     ))
     .bind(1900_i32)
     .bind("sf".to_owned())
-    .one(db)
+    .one()
+    .on(db)
     .await?;
     assert_eq!(n, 2);
     let first: Option<(String, i32)> =
         raw::query("SELECT title, year FROM frs_books WHERE year > 3000")
-            .first(db)
+            .first()
+            .on(db)
             .await?;
     assert_eq!(first, None);
 
@@ -104,14 +109,22 @@ async fn every_check(db: &Db) -> Result<()> {
     ))
     .bind("classic".to_owned())
     .bind(1970_i32)
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(touched, 3);
-    assert_eq!(Book::filter(Book::note.eq("classic")).count(db).await?, 3);
+    assert_eq!(
+        Book::filter(Book::note.eq("classic"))
+            .count()
+            .on(db)
+            .await?,
+        3
+    );
 
     // A mistake in the SQL is an `Error`, not a panic.
     assert!(raw::query::<(i64,)>("SELECT nope FROM frs_books")
-        .all(db)
+        .all()
+        .on(db)
         .await
         .is_err());
     // Portable text: one `?` spelling on both dialects, a NULL bind, a `?` in a literal.
@@ -119,7 +132,8 @@ async fn every_check(db: &Db) -> Result<()> {
         .portable()
         .bind("Solaris".to_owned())
         .bind(1961_i32)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(n, 1);
     let found: Vec<(String, Option<String>)> = raw::query(
@@ -128,7 +142,8 @@ async fn every_check(db: &Db) -> Result<()> {
     .portable()
     .bind(1900_i32)
     .bind("Solaris".to_owned())
-    .all(db)
+    .all()
+    .on(db)
     .await?;
     assert_eq!(found, vec![("Solaris".to_owned(), Some("new?".to_owned()))]);
     Ok(())
@@ -138,16 +153,16 @@ async fn every_check(db: &Db) -> Result<()> {
 async fn raw_queries_bind_and_decode_typed() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     every_check(&db).await?;
     if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db).await?;
-        raw::execute("DROP TABLE frs_books").run(&db).await?;
+        raw::execute("DROP TABLE frs_books").run().on(&db).await?;
     }
     Ok(())
 }

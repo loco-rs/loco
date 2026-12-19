@@ -56,7 +56,8 @@ async fn adapter__test_exec_query_queries_with_no_result_set_return_an_empty_act
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let r = raw::exec_query("INSERT INTO subscribers(nick) VALUES('me')")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check("L144", &ResultClass);
@@ -69,7 +70,8 @@ async fn adapter__test_exec_query_queries_with_an_empty_result_set_still_return_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let r = raw::exec_query("SELECT * FROM subscribers WHERE 1=0")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check("L151", &ResultClass);
@@ -83,7 +85,7 @@ async fn adapter__test_exec_query_queries_return_an_activerecord_result_with_aff
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let db = &tx;
-    let rows = |sql: &'static str| async move { raw::exec_query(sql).run(db).await.unwrap() };
+    let rows = |sql: &'static str| async move { raw::exec_query(sql).run().on(db).await.unwrap() };
     let affected =
         |r: &loco_orm::raw::ResultSet| r.affected_rows().map_or(-1, |n| i64::try_from(n).unwrap());
     let r = rows("INSERT INTO subscribers(nick, name) VALUES('me', 'me'), ('you', 'you')").await;
@@ -107,7 +109,7 @@ async fn adapter__test_exec_query_queries_return_an_activerecord_result_with_aff
 async fn adapter__test_select_all_always_return_activerecord_result() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let r = raw::select_all("SELECT * FROM posts").run(&tx).await;
+    let r = raw::select_all("SELECT * FROM posts").run().on(&tx).await;
     check("L298", &r.is_ok());
 }
 
@@ -115,7 +117,7 @@ async fn adapter__test_select_all_always_return_activerecord_result() {
 async fn adapter__test_database_related_exceptions_are_translated_to_statement_invalid() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let r = raw::execute("This is a syntax error").run(&tx).await;
+    let r = raw::execute("This is a syntax error").run().on(&tx).await;
     check_err("L288", &r);
     // `assert_instance_of StatementInvalid, error` and `assert_kind_of Exception, error.cause`: the driver's error is the cause.
     check("L292", &Class("ActiveRecord::StatementInvalid"));
@@ -138,18 +140,20 @@ async fn adapter__test_update_prepared_statement() {
     let tx = cx.tx().await;
     let b = Book::new()
         .set(Book::name, "my \0 book")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let b = Book::find(b.id, &tx).await.unwrap();
+    let b = Book::find(b.id).on(&tx).await.unwrap();
     check("L35", &b.name);
     let b = b
         .change()
         .set(Book::name, "my other \0 book")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let b = Book::find(b.id, &tx).await.unwrap();
+    let b = Book::find(b.id).on(&tx).await.unwrap();
     check("L38", &b.name);
 }
 
@@ -160,13 +164,14 @@ async fn adapter__test_create_record_with_pk_as_zero() {
     let tx = cx.tx().await;
     Book::new()
         .set(Book::id, loco_orm::Id::new(0))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = Book::find(loco_orm::Id::new(0), &tx).await.unwrap();
+    let found = Book::find(loco_orm::Id::new(0)).on(&tx).await.unwrap();
     check("L44", &i64::from(*found.id.get()));
     // `assert_nothing_raised { Book.destroy(0) }` records the destroyed record.
-    let destroyed = found.clone().destroy(&tx).await;
+    let destroyed = found.clone().destroy().on(&tx).await;
     destroyed.unwrap();
     check("L45", &found);
 }
@@ -198,7 +203,7 @@ async fn select_methods(
     relation: loco_orm::Query<Post>,
     keys: [&str; 4],
 ) {
-    let titles = relation.select(Post::title).all(tx).await;
+    let titles = relation.select(Post::title).all().on(tx).await;
     let titles = titles.unwrap();
     check(keys[0], &json!({ "title": titles.first().cloned() }));
     check(keys[1], &!titles.is_empty());
@@ -213,7 +218,8 @@ async fn adapter__test_select_methods_passing_a_relation() {
     Post::new()
         .set(Post::title, "foo")
         .set(Post::body, "bar")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     select_methods(
@@ -230,14 +236,16 @@ async fn adapter__test_select_methods_passing_a_association_relation() {
     let tx = cx.tx().await;
     let author = Author::new()
         .set(Author::name, "john")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Post::new()
         .set(Post::author_id, *author.id.get())
         .set(Post::title, "foo")
         .set(Post::body, "bar")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     select_methods(
@@ -255,11 +263,13 @@ async fn adapter__test_uniqueness_violations_are_translated_to_specific_exceptio
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     raw::execute("INSERT INTO subscribers(nick) VALUES('me')")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let r = raw::execute("INSERT INTO subscribers(nick) VALUES('me')")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L242", &r);
     check("L246", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
@@ -271,7 +281,8 @@ async fn adapter__test_not_null_violations_are_translated_to_specific_exception(
     let tx = cx.tx().await;
     // `Post.create`: no title, and the column is NOT NULL.
     let r = raw::execute("INSERT INTO posts DEFAULT VALUES")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L250", &r);
     check("L254", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
@@ -285,7 +296,8 @@ async fn adapter__test_foreign_key_violations_are_translated_to_specific_excepti
     use loco_orm_conformance::models::FkTestHasFk;
     let r = FkTestHasFk::new()
         .set(FkTestHasFk::fk_id, 1_231_231_231)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_err("L394", &r);
     check("L400", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
@@ -296,7 +308,8 @@ async fn adapter__test_foreign_key_violations_on_insert_are_translated_to_specif
     let cx = Cx::new(&["fk_test_has_pk"]).await;
     let tx = cx.tx().await;
     let r = raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (0)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L404", &r);
     check("L408", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
@@ -307,11 +320,13 @@ async fn adapter__test_foreign_key_violations_on_delete_are_translated_to_specif
     let cx = Cx::new(&["fk_test_has_pk"]).await;
     let tx = cx.tx().await;
     raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (1)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let r = raw::execute("DELETE FROM fk_test_has_pk WHERE pk_id = 1")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L414", &r);
     check("L418", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
@@ -323,19 +338,22 @@ async fn insert_update_select_delete(db: &impl loco_orm::Primary, keys: [&str; 5
     let id = raw::insert(&p("INSERT INTO events(id) VALUES (?)"))
         .bind(1_i64)
         .returning("id")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     check(keys[0], &id.unwrap());
     let updated = raw::execute(&p("UPDATE events SET title = 'foo' WHERE id = ?"))
         .bind(1_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     check(keys[1], &i64::try_from(updated).unwrap());
     let result = raw::select_all(&p("SELECT * FROM events WHERE id = ?"))
         .bind(1_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let first = result.first().map(|r| {
@@ -349,13 +367,15 @@ async fn insert_update_select_delete(db: &impl loco_orm::Primary, keys: [&str; 5
     check(keys[2], &first.unwrap());
     let deleted = raw::execute(&p("DELETE FROM events WHERE id = ?"))
         .bind(1_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     check(keys[3], &i64::try_from(deleted).unwrap());
     let result = raw::select_all(&p("SELECT * FROM events WHERE id = ?"))
         .bind(1_i64)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     check(keys[4], &result.first().map(|_| 1_i64));
@@ -383,7 +403,11 @@ async fn adapter__test_value_limit_violations_are_translated_to_specific_excepti
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     use loco_orm_conformance::models::Event;
-    let r = Event::new().set(Event::title, "abcdefgh").create(&tx).await;
+    let r = Event::new()
+        .set(Event::title, "abcdefgh")
+        .create()
+        .on(&tx)
+        .await;
     check_err("L259", &r);
     check(
         "L263",
@@ -399,7 +423,8 @@ async fn adapter__test_numeric_value_out_of_ranges_are_translated_to_specific_ex
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let r = raw::execute("INSERT INTO books(author_id) VALUES (9223372036854775808)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L267", &r);
     check(
@@ -429,7 +454,8 @@ async fn adapter__test_queries_containing_sql_functions_do_not_allow_retries() {
     let db = cx.db();
     let flags = retry_flags(db, async {
         Post::filter(loco_orm::sql::abs(Post::tags_count).eq(2))
-            .first(db)
+            .first()
+            .on(db)
             .await
             .unwrap();
     })
@@ -541,33 +567,38 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
         }
     });
     let a = loco_orm_conformance::models::Author::query()
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L741", &a.clone().unwrap());
     let p = Post::filter(Post::id.in_list([loco_orm::Id::new(1), loco_orm::Id::new(2)]))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L742", &p.unwrap());
     let p = Post::filter(raw::condition("id IN (1,2)").retryable())
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L743", &p.unwrap());
-    let p = Post::find(loco_orm::Id::new(1), db).await.unwrap();
+    let p = Post::find(loco_orm::Id::new(1)).on(db).await.unwrap();
     check("L744", &p);
     let p = Post::filter(Post::title.eq("Welcome to the weblog"))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L745", &p.unwrap());
-    check("L746", &Post::query().exists(db).await.unwrap());
+    check("L746", &Post::query().exists().on(db).await.unwrap());
     let author = a.unwrap();
     let books = AuthorBook::filter(
         AuthorBook::author_id.eq(loco_orm::Id::<AuthorWithBooks>::new(*author.id.get())),
     )
-    .all(db)
+    .all()
+    .on(db)
     .await
     .unwrap();
     let _ = books;
@@ -575,7 +606,8 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
         .joins(AuthorWithBooks::books)
         .group(loco_orm::sql::unqualified_column::<String>("status"))
         .select(loco_orm::sql::unqualified_column::<String>("status"))
-        .all(db)
+        .all()
+        .on(db)
         .await;
     let _ = loco_orm_conformance::models::Author::query()
         .group(loco_orm_conformance::models::Author::name)
@@ -583,7 +615,8 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
             loco_orm_conformance::models::Author::name,
             loco_orm::sql::count(),
         ))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     let flags = seen.lock().unwrap().clone();
@@ -609,40 +642,46 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
         }
     });
     let a = loco_orm_conformance::models::Author::query()
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L763", &a.clone().unwrap());
     let p = Post::filter(Post::id.in_list([loco_orm::Id::new(1), loco_orm::Id::new(2)]))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L764", &p.unwrap());
     let p = Post::filter(raw::condition("id IN (1,2)").retryable())
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L765", &p.unwrap());
-    let p = Post::find(loco_orm::Id::new(1), db).await.unwrap();
+    let p = Post::find(loco_orm::Id::new(1)).on(db).await.unwrap();
     check("L766", &p);
     let p = Post::filter(Post::title.eq("Welcome to the weblog"))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L767", &p.unwrap());
-    check("L768", &Post::query().exists(db).await.unwrap());
+    check("L768", &Post::query().exists().on(db).await.unwrap());
     let author = a.unwrap();
     AuthorBook::filter(
         AuthorBook::author_id.eq(loco_orm::Id::<AuthorWithBooks>::new(*author.id.get())),
     )
-    .all(db)
+    .all()
+    .on(db)
     .await
     .unwrap();
     let _ = AuthorWithBooks::query()
         .joins(AuthorWithBooks::books)
         .group(loco_orm::sql::unqualified_column::<String>("status"))
         .select(loco_orm::sql::unqualified_column::<String>("status"))
-        .all(db)
+        .all()
+        .on(db)
         .await;
     loco_orm_conformance::models::Author::query()
         .group(loco_orm_conformance::models::Author::name)
@@ -650,7 +689,8 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
             loco_orm_conformance::models::Author::name,
             loco_orm::sql::count(),
         ))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     let flags = seen.lock().unwrap().clone();
@@ -674,16 +714,22 @@ async fn adapter__test_queries_containing_sql_fragments_do_not_allow_retries() {
             log.lock().unwrap().push(e.allow_retry());
         }
     });
-    Post::filter(raw::condition("1 = 1")).all(db).await.unwrap();
+    Post::filter(raw::condition("1 = 1"))
+        .all()
+        .on(db)
+        .await
+        .unwrap();
     Post::query()
         .select(loco_orm::sql::raw_expr::<String>("title AS custom_title"))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     loco_orm_conformance::models::Book::filter(
         raw::condition("updated_at < ?").bind(chrono::Utc::now()),
     )
-    .first(db)
+    .first()
+    .on(db)
     .await
     .unwrap();
     let flags = seen.lock().unwrap().clone();
@@ -696,13 +742,15 @@ async fn adapter__test_queries_containing_sql_fragments_do_not_allow_retries() {
 /// Rails `remote_disconnect`: end the server backend of `conn` from another connection.
 async fn remote_disconnect(db: &loco_orm::Db, conn: &loco_orm::Connection) {
     let pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one(conn)
+        .one()
+        .on(conn)
         .await
         .unwrap()
         .0;
     raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
         .bind(pid)
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -716,13 +764,14 @@ async fn adapter__test_querying_after_a_failed_non_retryable_query_restores_and_
     let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
-    Post::query().first(&conn).await.unwrap();
+    Post::query().first().on(&conn).await.unwrap();
     remote_disconnect(db, &conn).await;
     let r = raw::execute("INSERT INTO posts(title, body) VALUES ('foo', 'bar')")
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await;
     check_err("L731", &r);
-    let post = Post::query().first(db).await.unwrap();
+    let post = Post::query().first().on(db).await.unwrap();
     check("L735", &post.unwrap());
     check("L736", &db.ping().await.is_ok());
 }
@@ -737,7 +786,8 @@ async fn adapter__test_execute_is_retryable() {
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
     let initial = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap()
         .0;
@@ -745,7 +795,8 @@ async fn adapter__test_execute_is_retryable() {
     let retried = db
         .with_raw_connection(Some(Retry::times(1)), || async {
             raw::query::<(i32,)>("SELECT pg_backend_pid()")
-                .one(db)
+                .one()
+                .on(db)
                 .await
                 .map(|r| r.0)
         })
@@ -773,7 +824,7 @@ async fn adapter__test_exceptions_from_notifications_are_not_translated() {
     let original = "This StandardError shouldn't get translated";
     cx.db()
         .on_statement_fallible(move |_| Err(Error::Configuration(original.to_owned())));
-    let result = raw::execute("SELECT 1").run(cx.db()).await;
+    let result = raw::execute("SELECT 1").run().on(cx.db()).await;
     check_err("L278", &result);
     check_err("L281", &result);
 }

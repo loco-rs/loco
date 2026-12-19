@@ -21,7 +21,7 @@
 //! `autosave` as `ship.name` (`birds[1].name` with `index_errors`), otherwise as the
 //! relation's own `is invalid`. A record queued for destruction is not validated.
 
-use std::future::Future;
+use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
 
 use super::assoc::{
@@ -34,7 +34,7 @@ use super::{
 };
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
-use crate::exec::{Executor, MultiStatement, Suits};
+use crate::exec::{Executor, MultiStatement, PrimaryOnly, Run, Suits};
 use crate::load::{Many, OptionalOne, Relation};
 use crate::model::{Column, Keyed};
 use crate::types::{Bind, SqlType};
@@ -969,12 +969,10 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
     /// need a query (`unique`) run when the records are written.
-    ///
-    /// # Errors
-    /// The failures, the associated ones filed under their relation.
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         self.check(true)
     }
@@ -1224,9 +1222,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// then the records built and not saved, which a load never drops. An owner that is not saved
     /// reads nothing, and a `belongs_to` with a parent attached is already loaded: neither sends a
     /// statement.
-    ///
-    /// # Errors
-    /// The failure of the read.
     pub async fn load_target<R, E>(
         &self,
         relation: R,
@@ -1247,7 +1242,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::New(_) => None,
         };
         let stored = match (&owner_key, already) {
-            (Some(key), false) => crate::query::related_query::<R>(key).all(db).await?,
+            (Some(key), false) => crate::query::related_query::<R>(key).__in_all(db).await?,
             _ => Vec::new(),
         };
         let mut rows = Vec::with_capacity(stored.len());
@@ -1333,11 +1328,44 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
-    pub async fn save<E>(self, db: &E) -> Result<M>
+    pub fn save(
+        self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
+        PrimaryOnly<MultiStatement>,
+    > {
+        Run::__lazy(move || async move { self.in_scope().await.map(Saved::into_record) })
+    }
+
+    #[doc(hidden)]
+    pub async fn __in_save<E>(self, db: &E) -> Result<M>
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
-        self.save_saved(db).await.map(Saved::into_record)
+        self.__in_save_saved(db).await.map(Saved::into_record)
+    }
+
+    /// The executor in scope: a pool opens a transaction, an open transaction a savepoint.
+    async fn in_scope(self) -> Result<Saved<M>> {
+        let cur = crate::exec::Current::get()?;
+        if let Some(db) = cur.__as_db() {
+            return self.__in_save_saved(db).await;
+        }
+        if let Some(sp) = cur.__savepoint().await? {
+            let saved = self.__in_save_saved(&sp).await;
+            if saved.is_ok() {
+                sp.commit().await?;
+            } else {
+                sp.rollback().await.ok();
+            }
+            return saved;
+        }
+        match cur.__bulk_pool() {
+            Some(db) => self.__in_save_saved(db).await,
+            None => Err(Error::Configuration(
+                "saving a graph needs a database or a transaction".into(),
+            )),
+        }
     }
 
     /// [`save`](Self::save) that leaves the graph intact: a failed save keeps what was built, so
@@ -1346,20 +1374,31 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     ///
     /// # Errors
     /// As [`save`](Self::save).
-    pub async fn save_ref<E>(&self, db: &E) -> Result<M>
+    pub fn save_ref(
+        &self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
+        PrimaryOnly<MultiStatement>,
+    >
     where
-        Self: Clone + Sync,
-        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
+        Self: Clone,
     {
-        self.clone().save(db).await
+        self.clone().save()
     }
 
     /// [`save`](Self::save), and the result also says what the write changed
     /// (Rails `saved_change_to_name` after `car.save`).
-    ///
-    /// # Errors
-    /// As [`save`](Self::save).
-    pub async fn save_saved<E>(self, db: &E) -> Result<Saved<M>>
+    pub fn save_saved(
+        self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<Saved<M>>, IntoFuture = impl Future<Output = Result<Saved<M>>>>,
+        PrimaryOnly<MultiStatement>,
+    > {
+        Run::__lazy(move || self.in_scope())
+    }
+
+    #[doc(hidden)]
+    pub async fn __in_save_saved<E>(self, db: &E) -> Result<Saved<M>>
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
@@ -2216,7 +2255,9 @@ where
         let Some(key) = R::source_key(owner) else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key).count(db).await?;
+        let total = crate::query::related_query::<R>(&key)
+            .__in_count(db)
+            .await?;
         let named = usize::from(self.child.as_ref().is_some_and(|c| c.__stored().is_some()));
         out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
         Ok(())

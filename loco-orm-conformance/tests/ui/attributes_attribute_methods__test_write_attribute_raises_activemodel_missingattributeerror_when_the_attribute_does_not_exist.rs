@@ -12,7 +12,7 @@ pub struct Topic {
 }
 
 async fn write(topic: Topic, db: &Db) -> Result<Topic> {
-    topic.change().set(Topic::no_column_exists, "Hello!").update(db).await
+    topic.change().set(Topic::no_column_exists, "Hello!").update().on(db).await
 }
 
 fn main() {}

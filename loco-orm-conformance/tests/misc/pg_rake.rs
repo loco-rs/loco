@@ -41,7 +41,8 @@ async fn seeded(tag: &str) -> String {
     let db = Db::connect(&u).await.unwrap();
     for t in ["foo", "bar", "prefix_foo", "ignored_foo"] {
         raw::execute(&format!("CREATE TABLE {t} (id integer PRIMARY KEY)"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -233,12 +234,17 @@ async fn adapters__postgresql__postgresql_rake__test_when_database_dropped_succe
 async fn purged(tag: &str) -> (bool, bool) {
     let u = seeded(tag).await;
     let held = Db::connect(&u).await.unwrap();
-    raw::query::<(i64,)>("SELECT 1").one(&held).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&held)
+        .await
+        .unwrap();
     let existed = structure::purge(&u).await.unwrap();
     let fresh = Db::connect(&u).await.unwrap();
     let tables: Vec<(String,)> =
         raw::query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-            .all(&fresh)
+            .all()
+            .on(&fresh)
             .await
             .unwrap();
     fresh.close().await;
@@ -505,7 +511,7 @@ async fn schemas(tag: &str) -> String {
         "CREATE TABLE bar.b (id integer)",
         "CREATE TABLE public.c (id integer)",
     ] {
-        raw::execute(ddl).run(&db).await.unwrap();
+        raw::execute(ddl).run().on(&db).await.unwrap();
     }
     db.close().await;
     u
@@ -582,7 +588,8 @@ async fn loaded(tag: &str, file_name: &str, options: &StructureLoad) -> bool {
     let made = if ok {
         let db = Db::connect(&u).await.unwrap();
         let n = raw::query::<(i64,)>("SELECT count(*) FROM loaded_t")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .is_ok();
         db.close().await;

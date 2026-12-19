@@ -10,7 +10,8 @@ async fn type__string__test_string_mutations_are_detected() {
     // `klass.create!(name: "Sean")`
     let created = Author::new()
         .set(Author::name, "Sean")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut author = Tracked::new(created);
@@ -24,10 +25,11 @@ async fn type__string__test_string_mutations_are_detected() {
         .clone()
         .change()
         .set(Author::name, author.name.clone())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = Tracked::new(Author::find(saved.id, &tx).await.unwrap());
+    let reloaded = Tracked::new(Author::find(saved.id).on(&tx).await.unwrap());
     check("L20", &reloaded.name);
     check("L21", &!reloaded.changed());
 }

@@ -316,11 +316,13 @@ async fn fresh(db: &Db, pg: bool) {
     };
     for t in ["er_queries_authors", "er_queries_books"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(&format!("CREATE TABLE {t} (id {id}, name TEXT)"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -342,11 +344,13 @@ macro_rules! both {
             fresh(&db, true).await;
             $body(&db).await;
             raw::execute("DROP TABLE er_queries_authors")
-                .run(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
             raw::execute("DROP TABLE er_queries_books")
-                .run(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
         }
@@ -355,7 +359,8 @@ macro_rules! both {
 
 /// What the author's `name` column holds on disk.
 async fn stored(db: &Db, id: i64) -> String {
-    RawAuthor::find(Id::new(id), db)
+    RawAuthor::find(Id::new(id))
+        .on(db)
         .await
         .unwrap()
         .name
@@ -366,7 +371,8 @@ async fn stored(db: &Db, id: i64) -> String {
 async fn can_decrypt_with_a_different_scheme(db: &Db) {
     let author = PlainAuthor::new()
         .set(PlainAuthor::name, Some(Encrypted::new("david")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let id = *author.id.get();
@@ -376,13 +382,14 @@ async fn can_decrypt_with_a_different_scheme(db: &Db) {
         author
             .change()
             .set(PlainAuthor::name, Some(Encrypted::new(old.clone())))
-            .update(db)
+            .update()
+            .on(db)
             .await
             .unwrap();
     })
     .await;
     assert_eq!(stored(db, id).await, old);
-    let reloaded = PlainAuthor::find(Id::new(id), db).await.unwrap();
+    let reloaded = PlainAuthor::find(Id::new(id)).on(db).await.unwrap();
     assert_eq!(reloaded.name.unwrap().0, "dhh");
     assert!(Encrypted::<Plain>::encrypted(&stored(db, id).await));
 }
@@ -398,12 +405,14 @@ async fn invalid_clear_values_still_fail(db: &Db) {
                 PlainAuthor::name,
                 Some(Encrypted::new("unencrypted author")),
             )
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap()
     })
     .await;
-    assert!(PlainAuthor::find(Id::new(*author.id.get()), db)
+    assert!(PlainAuthor::find(Id::new(*author.id.get()))
+        .on(db)
         .await
         .is_err());
     let err = Encrypted::<Plain>::decrypt_text("unencrypted author").unwrap_err();
@@ -417,12 +426,14 @@ both!(
 async fn custom_encryptor(db: &Db) {
     let author = Author1::new()
         .set(Author1::name, Some(Encrypted::new("1")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let id = *author.id.get();
     assert_eq!(
-        Author1::find(Id::new(id), db)
+        Author1::find(Id::new(id))
+            .on(db)
             .await
             .unwrap()
             .name
@@ -440,19 +451,22 @@ both!(
 
 async fn find_by_2(db: &Db, plain: &str) -> Option<Author2> {
     Author2::filter(Author2::name.in_list(Encrypted::<Custom2>::candidates(plain)))
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
 }
 async fn previous_contexts(db: &Db) {
     let author = Author2::new()
         .set(Author2::name, Some(Encrypted::new("2")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let id = *author.id.get();
     assert_eq!(
-        Author2::find(Id::new(id), db)
+        Author2::find(Id::new(id))
+            .on(db)
             .await
             .unwrap()
             .name
@@ -463,15 +477,17 @@ async fn previous_contexts(db: &Db) {
     assert_eq!(*find_by_2(db, "2").await.unwrap().id.get(), id);
     assert!(Encrypted::<Custom2>::encrypted(&stored(db, id).await));
 
-    let raw_author = RawAuthor::find(Id::new(id), db).await.unwrap();
+    let raw_author = RawAuthor::find(Id::new(id)).on(db).await.unwrap();
     raw_author
         .change()
         .set(RawAuthor::name, Some("1".to_owned()))
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(
-        Author2::find(Id::new(id), db)
+        Author2::find(Id::new(id))
+            .on(db)
             .await
             .unwrap()
             .name
@@ -492,7 +508,8 @@ async fn store_plain(db: &Db, text: &str) -> i64 {
     let made = without_encryption(async {
         StrictAuthor::new()
             .set(StrictAuthor::name, Some(Encrypted::new(text)))
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap()
     })
@@ -503,7 +520,8 @@ async fn global_previous(db: &Db) {
     assert_eq!(Encrypted::<GlobalStrict>::previous_scheme_count(), 2);
     let id = store_plain(db, &M01.encrypt("1").unwrap()).await;
     assert_eq!(
-        StrictAuthor::find(Id::new(id), db)
+        StrictAuthor::find(Id::new(id))
+            .on(db)
             .await
             .unwrap()
             .name
@@ -513,7 +531,8 @@ async fn global_previous(db: &Db) {
     );
     let id = store_plain(db, &M12.encrypt("2").unwrap()).await;
     assert_eq!(
-        StrictAuthor::find(Id::new(id), db)
+        StrictAuthor::find(Id::new(id))
+            .on(db)
             .await
             .unwrap()
             .name
@@ -536,12 +555,14 @@ async fn global_previous_with_unencrypted(db: &Db) {
         let made = without_encryption(async {
             LenientAuthor::new()
                 .set(LenientAuthor::name, Some(Encrypted::new(text)))
-                .create(db)
+                .create()
+                .on(db)
                 .await
                 .unwrap()
         })
         .await;
-        let read = LenientAuthor::find(Id::new(*made.id.get()), db)
+        let read = LenientAuthor::find(Id::new(*made.id.get()))
+            .on(db)
             .await
             .unwrap();
         assert_eq!(read.name.unwrap().0, want);
@@ -556,12 +577,14 @@ async fn ciphertext_when_all_fail_and_unencrypted_is_on(db: &Db) {
     let made = without_encryption(async {
         LenientAuthor::new()
             .set(LenientAuthor::name, Some(Encrypted::new("some ciphertext")))
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap()
     })
     .await;
-    let read = LenientAuthor::find(Id::new(*made.id.get()), db)
+    let read = LenientAuthor::find(Id::new(*made.id.get()))
+        .on(db)
         .await
         .unwrap();
     assert_eq!(read.name.unwrap().0, "some ciphertext");
@@ -573,7 +596,7 @@ both!(
 
 async fn error_when_all_fail(db: &Db) {
     let id = store_plain(db, "some invalid ciphertext").await;
-    assert!(StrictAuthor::find(Id::new(id), db).await.is_err());
+    assert!(StrictAuthor::find(Id::new(id)).on(db).await.is_err());
     let err = Encrypted::<GlobalStrict>::decrypt_text("some invalid ciphertext").unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Decryption);
 }
@@ -585,10 +608,12 @@ both!(
 async fn fixed_uses_the_oldest(db: &Db) {
     let made = FixedAuthor::new()
         .set(FixedAuthor::name, Some(Encrypted::new("STEPHEN KING")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let read = FixedAuthor::find(Id::new(*made.id.get()), db)
+    let read = FixedAuthor::find(Id::new(*made.id.get()))
+        .on(db)
         .await
         .unwrap();
     assert_eq!(read.name.unwrap().0, "stephen king");
@@ -601,10 +626,12 @@ both!(
 async fn different_nature_is_ignored(db: &Db) {
     let made = MixedAuthor::new()
         .set(MixedAuthor::name, Some(Encrypted::new("STEPHEN KING")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let read = MixedAuthor::find(Id::new(*made.id.get()), db)
+    let read = MixedAuthor::find(Id::new(*made.id.get()))
+        .on(db)
         .await
         .unwrap();
     assert_eq!(read.name.unwrap().0, "STEPHEN KING");
@@ -617,10 +644,12 @@ both!(
 async fn floating_uses_the_newest(db: &Db) {
     let made = FloatingAuthor::new()
         .set(FloatingAuthor::name, Some(Encrypted::new("STEPHEN KING")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let read = FloatingAuthor::find(Id::new(*made.id.get()), db)
+    let read = FloatingAuthor::find(Id::new(*made.id.get()))
+        .on(db)
         .await
         .unwrap();
     assert_eq!(read.name.unwrap().0, "STEPHEN KING");
@@ -633,13 +662,15 @@ both!(
 async fn previous_schemes_in_queries(db: &Db) {
     let made = FixedAuthor::new()
         .set(FixedAuthor::name, Some(Encrypted::new("STEPHEN KING")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     for q in ["STEPHEN KING", "stephen king"] {
         let found =
             FixedAuthor::filter(FixedAuthor::name.in_list(Encrypted::<Fixed>::candidates(q)))
-                .first(db)
+                .first()
+                .on(db)
                 .await
                 .unwrap();
         assert_eq!(found.map(|a| *a.id.get()), Some(*made.id.get()), "{q}");
@@ -653,12 +684,14 @@ both!(
 async fn different_nature_in_queries(db: &Db) {
     let made = MixedAuthor::new()
         .set(MixedAuthor::name, Some(Encrypted::new("STEPHEN KING")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let find = |q: &'static str| async move {
         MixedAuthor::filter(MixedAuthor::name.in_list(Encrypted::<Mixed>::candidates(q)))
-            .first(db)
+            .first()
+            .on(db)
             .await
             .unwrap()
     };
@@ -679,10 +712,11 @@ both!(
 macro_rules! finds {
     ($model:ident, $scheme:ty, $db:expr, $name:expr) => {{
         let cands = || $model::name.in_list(Encrypted::<$scheme>::candidates($name));
-        let core = $model::filter(cands()).first($db).await.unwrap();
+        let core = $model::filter(cands()).first().on($db).await.unwrap();
         let relation = $model::filter($model::id.gt(Id::new(0)))
             .filter(cands())
-            .first($db)
+            .first()
+            .on($db)
             .await
             .unwrap();
         (core.is_some(), relation.is_some())
@@ -692,14 +726,16 @@ macro_rules! finds {
 async fn unencrypted_book(db: &Db, name: &str) {
     UnencryptedBook::new()
         .set(UnencryptedBook::name, Some(name.to_owned()))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 }
 async fn encrypted_book(db: &Db, name: &str) {
     EncryptedBook::new()
         .set(EncryptedBook::name, Some(Encrypted::new(name)))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 }
@@ -728,12 +764,14 @@ async fn string_attribute_names(db: &Db) {
     encrypted_book(db, "Dune").await;
     let name = EncryptedBook::column_named("name").expect("a column called name");
     let found = EncryptedBook::filter(name.eq_text("Dune"))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(found.len(), 2);
     assert!(EncryptedBook::column_named("nope").is_none());
-    assert!(EncryptedBook::find_by(name.eq_text("Other"), db)
+    assert!(EncryptedBook::find_by(name.eq_text("Other"))
+        .on(db)
         .await
         .unwrap()
         .is_none());
@@ -746,7 +784,8 @@ both!(
 async fn downcased(db: &Db) {
     DowncaseBook::new()
         .set(DowncaseBook::name, Some(Encrypted::new("Dune")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     assert!(finds!(DowncaseBook, BookDown, db, "DUNE").0);
@@ -776,13 +815,13 @@ async fn find_or_create(db: &Db) {
             .find_or_create_by(
                 cond,
                 EncryptedBook::new().set(EncryptedBook::name, Some(Encrypted::new("Dune"))),
-                db,
             )
+            .on(db)
             .await
             .unwrap();
         assert!(finds!(EncryptedBook, BookDet, db, "Dune").0);
     }
-    assert_eq!(EncryptedBook::all(db).await.unwrap().len(), 1);
+    assert_eq!(EncryptedBook::all().on(db).await.unwrap().len(), 1);
 }
 both!(
     encryption__extended_deterministic_queries__test_find_or_create_by_works,
@@ -796,8 +835,8 @@ async fn does_not_mutate(db: &Db) {
         .find_or_initialize_by(
             EncryptedBook::name.in_list(cands.clone()),
             EncryptedBook::new().set(EncryptedBook::name, Some(Encrypted::new("Dune"))),
-            db,
         )
+        .on(db)
         .await
         .unwrap();
     assert!(matches!(built, OrNew::New(_)));
@@ -812,13 +851,15 @@ both!(
 
 async fn first_or_create(db: &Db) {
     EncryptedBook::filter(EncryptedBook::name.eq(Encrypted::new("Dune")))
-        .first_or_create(EncryptedBook::new(), db)
+        .first_or_create(EncryptedBook::new())
+        .on(db)
         .await
         .unwrap();
     let exists = EncryptedBook::filter(
         EncryptedBook::name.in_list(Encrypted::<BookDet>::candidates("Dune")),
     )
-    .exists(db)
+    .exists()
+    .on(db)
     .await
     .unwrap();
     assert!(exists);
@@ -833,7 +874,7 @@ async fn exists_works(db: &Db) {
     let q = EncryptedBook::filter(
         EncryptedBook::name.in_list(Encrypted::<BookDet>::candidates("Dune")),
     );
-    assert!(q.exists(db).await.unwrap());
+    assert!(q.exists().on(db).await.unwrap());
 }
 both!(
     encryption__extended_deterministic_queries__test_exists_works,
@@ -935,20 +976,23 @@ async fn string_attribute_names_where(db: &Db) {
     unencrypted_book(db, "Dune").await;
     let cond = EncryptedBook::where_attribute("name", "Dune").unwrap();
     assert!(EncryptedBook::filter(cond)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .is_some());
     encrypted_book(db, "Arrakis").await;
     let cond = EncryptedBook::where_attribute("name", "Arrakis").unwrap();
     assert!(EncryptedBook::filter(cond)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .is_some());
     let cond = EncryptedBook::where_attribute("name", "Absent").unwrap();
     assert!(EncryptedBook::filter(cond)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .is_none());
@@ -974,15 +1018,20 @@ async fn string_attribute_name_errors(db: &Db) {
     assert!(matches!(e, Error::Configuration(_)));
     unencrypted_book(db, "Dune").await;
     let cond = UnencryptedBook::where_attribute("name", "Dune").unwrap();
-    assert_eq!(UnencryptedBook::filter(cond).count(db).await.unwrap(), 1);
+    assert_eq!(
+        UnencryptedBook::filter(cond).count().on(db).await.unwrap(),
+        1
+    );
     DowncaseBook::new()
         .set(DowncaseBook::name, Some(Encrypted::new("Frank")))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let cond = DowncaseBook::where_attribute("name", "FRANK").unwrap();
     assert!(DowncaseBook::filter(cond)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .is_some());

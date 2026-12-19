@@ -1,7 +1,7 @@
 error[E0277]: column `loco_orm::col::Col<PostgresqlRange, __names::int4_range, 0, 1>` is `PgRange<i32>` and NOT NULL; it cannot take `&str`
   --> tests/ui/adapters__postgresql__range__test_empty_string_range_values.rs:14:32
    |
-14 |     PostgresqlRange::new().set(PostgresqlRange::int4_range, "").create(db).await
+14 |     PostgresqlRange::new().set(PostgresqlRange::int4_range, "").create().on(db).await
    |                            --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a `PgRange<i32>` value
    |                            |
    |                            required by a bound introduced by this call

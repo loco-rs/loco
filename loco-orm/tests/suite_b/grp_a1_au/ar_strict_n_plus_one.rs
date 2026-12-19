@@ -44,54 +44,75 @@ fn is_violation(error: &Error, model: &str, association: &str) -> bool {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     let one = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "Two")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Book::new()
         .set(Book::author_id, bob.id)
         .set(Book::title, "Three")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Review::new()
         .set(Review::book_id, one.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let seen = capture(db);
 
     // Rails `author.strict_loading!(mode: :n_plus_one_only)`: the record may lazy-load anything ...
-    let author = Author::find(ann.id, db).await?.strict_loading_n_plus_one();
+    let author = Author::find(ann.id)
+        .on(db)
+        .await?
+        .strict_loading_n_plus_one();
     assert!(author.is_strict_loading());
     seen.lock().unwrap().clear();
-    let books = author.related(Author::books).all(db).await?;
+    let books = author.related(Author::books).all().on(db).await?;
     assert_eq!(books.len(), 2);
     assert_eq!(seen.lock().unwrap().len(), 1);
     // ... and the rows a lazily read has_many returns are strict: the N+1 one level down.
     assert!(books.iter().all(|b| b.is_strict_loading()));
     seen.lock().unwrap().clear();
-    let error = books[0].related(Book::reviews).all(db).await.unwrap_err();
+    let error = books[0]
+        .related(Book::reviews)
+        .all()
+        .on(db)
+        .await
+        .unwrap_err();
     assert!(is_violation(&error, "Book", "reviews"), "{error:?}");
     assert!(seen.lock().unwrap().is_empty());
     // A belongs_to read is as ever (Rails marks only a has_many's rows).
-    let book = Book::find(one.id, db).await?.strict_loading_n_plus_one();
-    assert_eq!(book.related(Book::author).sole(db).await?.name, "Ann");
-    assert_eq!(book.related(Book::reviews).all(db).await?.len(), 1);
+    let book = Book::find(one.id).on(db).await?.strict_loading_n_plus_one();
+    assert_eq!(book.related(Book::author).sole().on(db).await?.name, "Ann");
+    assert_eq!(book.related(Book::reviews).all().on(db).await?.len(), 1);
 
     // The always-strict form is unchanged: a lazy read fails.
     let strict = Author::query()
         .strict_loading()
         .filter(Author::name.eq("Bob"))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert!(strict[0].is_strict_loading());
 
@@ -100,23 +121,30 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .includes(Author::books.includes(Book::reviews))
         .strict_loading()
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert!(authors[0].is_strict_loading());
     let book = &authors[0].books()[0];
     assert!(book.is_strict_loading(), "the child is strict too");
-    let error = book.related(Book::author).sole(db).await.unwrap_err();
+    let error = book.related(Book::author).sole().on(db).await.unwrap_err();
     assert!(is_violation(&error, "Book", "author"), "{error:?}");
     let review = &book.reviews()[0];
     assert!(review.is_strict_loading(), "and the grandchildren");
-    let error = review.related(Review::book).sole(db).await.unwrap_err();
+    let error = review
+        .related(Review::book)
+        .sole()
+        .on(db)
+        .await
+        .unwrap_err();
     assert!(is_violation(&error, "Review", "book"), "{error:?}");
 
     // The mark called before the `includes` reaches it too (D1346: call order no longer matters).
     let authors = Author::query()
         .strict_loading()
         .includes(Author::books)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert!(authors[0].is_strict_loading());
     assert!(authors[0].books()[0].is_strict_loading());
@@ -158,7 +186,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["np_reviews", "np_books", "np_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

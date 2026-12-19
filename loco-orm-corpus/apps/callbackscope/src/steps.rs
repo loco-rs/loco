@@ -195,7 +195,7 @@ async fn c11(db: &Db) -> Value {
     let l1 = take_history();
     let stored = widget(2, db).await;
     take_history();
-    let b = stored.valid().is_ok();
+    let b = stored.valid_without_queries().is_ok();
     let l2 = take_history();
     json!({"new": [a, l1], "stored": [b, l2]})
 }

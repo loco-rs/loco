@@ -15,7 +15,7 @@ async fn core__test_inspect_instance() {
     let _lock = crate::xq_inspect::INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check_equals_recorded_expected_masked("L22", &topic.inspect(), STAMPS);
 }
 
@@ -25,7 +25,7 @@ async fn core__test_inspect_with_attributes_for_inspect_all_lists_all_attributes
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.attributes_for_inspect = :all`
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check_equals_recorded_expected_masked("L74", &topic.inspect(), STAMPS);
 }
 
@@ -34,7 +34,7 @@ async fn core__test_full_inspect_lists_all_attributes() {
     let _lock = crate::xq_inspect::INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check_equals_recorded_expected_masked("L104", &topic.full_inspect(), STAMPS);
 }
 

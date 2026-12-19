@@ -110,7 +110,7 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
     }
     let db = Db::connect_with(options).await?;
     if let Some(run_on_start) = &config.run_on_start {
-        loco_orm::raw::execute(run_on_start).run(&db).await?;
+        loco_orm::raw::execute(run_on_start).run().on(&db).await?;
     }
     Ok(db)
 }
@@ -294,13 +294,14 @@ pub async fn dump_schema(db: &Db) -> Result<String> {
 pub async fn truncate<M: Writable>(db: &Db) -> Result<u64>
 where
     Db: loco_orm::Writes<M>,
+    loco_orm::Current: loco_orm::Writes<M>,
 {
-    Ok(M::query().all_rows().delete_all(db).await?)
+    Ok(M::query().all_rows().delete_all().on(db).await?)
 }
 
 /// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
-/// `M::insert_all(rows).run(db)`, then the key sequence moves past the largest key on
+/// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
 /// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
 ///
 /// # Errors
@@ -312,13 +313,14 @@ where
     M::Key: loco_orm::expr::KeyType,
     <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
     Db: loco_orm::Writes<M>,
+    loco_orm::Current: loco_orm::Writes<M>,
 {
     let text = std::fs::read_to_string(path)?;
     let rows: Vec<M> = serde_yaml::from_str(&text)?;
     if rows.is_empty() {
         return Ok(());
     }
-    loco_orm::InsertMany::<M>::new(rows).run(db).await?;
+    loco_orm::InsertMany::<M>::new(rows).run().on(db).await?;
     db.reset_key_sequence::<M>().await?;
     Ok(())
 }
