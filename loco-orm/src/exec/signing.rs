@@ -1,5 +1,6 @@
 //! Signed messages (D241): Rails' `ActiveSupport::MessageVerifier`, the `purpose!` markers
-//! signed ids use and the pool-held [`MessageVerifiers`] registry.
+//! signed ids use and the [`MessageVerifiers`] registry: process-wide, set once at boot
+//! ([`MessageVerifiers::install`]), with an optional per-pool override.
 //!
 //! A token is `base64url(envelope) "--" hex(HMAC-SHA256(secret, base64url(envelope)))` where the
 //! envelope is `{"_rails":{"message": <JSON>, "exp": <RFC 3339 or null>, "pur": <text or null>}}`.
@@ -8,7 +9,7 @@
 //! over is behaviour: round trip, rejection by reason, expiry, purpose.
 
 use std::any::TypeId;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use hmac::{Hmac, KeyInit, Mac};
@@ -343,15 +344,21 @@ fn hex_decode(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// The verifiers a pool signs with (Rails' `ActiveRecord.message_verifiers`, which holds one
-/// verifier per name). Built from one root secret passed in explicitly, never read from the
-/// environment; the Loco seam builds it from `ctx.config` (D241).
+/// The verifiers signed ids and generated tokens use (Rails' `ActiveRecord.message_verifiers`,
+/// which holds one verifier per name). Built from one root secret passed in explicitly, never read
+/// from the environment. The process-wide set is [`install`](Self::install)ed at boot (Loco does it
+/// from `auth.session.secret`, its `secret_key_base`), so signing needs no database; a pool given
+/// its own ([`ConnectOptions::message_verifiers`](crate::ConnectOptions::message_verifiers))
+/// uses those instead while it is in scope (D241).
 #[derive(Clone, Debug, Default)]
 pub struct MessageVerifiers {
     signed_id: Option<Arc<MessageVerifier>>,
     token: Option<Arc<MessageVerifier>>,
     per_model: Vec<PerModel>,
 }
+
+/// The process-wide verifiers; empty until [`MessageVerifiers::install`].
+static PROCESS: RwLock<Option<Arc<MessageVerifiers>>> = RwLock::new(None);
 
 /// What a verifier registry needs to know about a model: its name, whether it is a base model, and
 /// the name of its family's base. Implemented for every model by the model layer.
@@ -392,10 +399,32 @@ impl MessageVerifiers {
         })
     }
 
-    /// No verifiers: `signed_id` and `generate_token_for` answer `Error::Configuration`.
+    /// No verifiers. Given to a pool, it defers to the process-wide set; with none installed
+    /// either, `signed_id` and `generate_token_for` answer `Error::Configuration`.
     #[must_use]
     pub fn none() -> Self {
         Self::default()
+    }
+
+    /// `ActiveRecord.message_verifiers = ..`: make these the verifiers of the whole process, used
+    /// wherever no pool in scope has its own. Replaces the previous set; a test may call it at any
+    /// time (tests of one binary share it, so give them one secret).
+    pub fn install(self) {
+        *PROCESS.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(self));
+    }
+
+    /// The process-wide verifiers ([`install`](Self::install)).
+    pub(crate) fn installed() -> Arc<Self> {
+        PROCESS
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .unwrap_or_default()
+    }
+
+    /// Whether any verifier is set (`none()` has none).
+    pub(crate) fn is_empty(&self) -> bool {
+        self.signed_id.is_none() && self.token.is_none() && self.per_model.is_empty()
     }
 
     /// `ActiveRecord::Base.signed_id_verifier = v`: the verifier signed ids use.
@@ -449,14 +478,14 @@ impl MessageVerifiers {
             .map(|entry| entry.verifier.clone())
             .or_else(|| self.signed_id.clone())
             .ok_or_else(|| {
-                Error::Configuration("You must set message verifiers to use signed IDs".to_owned())
+                Error::Configuration("You must set message verifiers to use signed IDs (MessageVerifiers::install; in a Loco app, auth.session.secret)".to_owned())
             })
     }
 
     pub(crate) fn token_for(&self) -> Result<Arc<MessageVerifier>> {
         self.token.clone().ok_or_else(|| {
             Error::Configuration(
-                "You must set message verifiers to use generated tokens".to_owned(),
+                "You must set message verifiers to use generated tokens (MessageVerifiers::install; in a Loco app, auth.session.secret)".to_owned(),
             )
         })
     }
