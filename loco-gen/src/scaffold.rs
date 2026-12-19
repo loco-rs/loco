@@ -37,6 +37,17 @@ pub fn generate(
     // - scaffold is never a link table
     // - never run with migration_only, because the controllers will refer to the
     //   models. the models only arrive after migration and entities sync.
+    if let Some((field, _)) = fields.iter().find(|(n, s)| {
+        matches!(
+            column::parse_column(n, s).map(|c| c.kind),
+            Ok(ColumnKind::Morph { .. })
+        )
+    }) {
+        return Err(crate::Error::Message(format!(
+            "`{field}` is a polymorphic reference, which a scaffold cannot edit as a form field: \
+             generate the model (`generate model`) and write the controller by hand"
+        )));
+    }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
     ensure_dtos_module(rrgen, appinfo)?;
     ensure_requests_module(rrgen, appinfo)?;
@@ -108,12 +119,28 @@ fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
 }
 
 /// The request test is injected into `tests/requests/mod.rs`; an app written
-/// before request tests existed gets the (empty) file here.
+/// before request tests existed gets the (empty) file here, and its
+/// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
 fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     if !rrgen.exists("tests/requests/mod.rs") {
         let dir = appinfo.working_dir.join("tests/requests");
         std::fs::create_dir_all(&dir)?;
         std::fs::write(dir.join("mod.rs"), "")?;
+    }
+    let tests_mod = appinfo.working_dir.join("tests/mod.rs");
+    if let Ok(content) = std::fs::read_to_string(&tests_mod) {
+        let declared = content.lines().any(|l| {
+            let l = l.split("//").next().unwrap_or_default().trim();
+            l.strip_prefix("pub ").unwrap_or(l) == "mod requests;"
+        });
+        if !declared {
+            let sep = if content.is_empty() || content.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            std::fs::write(&tests_mod, format!("{content}{sep}mod requests;\n"))?;
+        }
     }
     Ok(())
 }
@@ -122,7 +149,7 @@ fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
 /// needs imported, or `None` when it maps to a primitive/`String`/enum type.
 const fn prelude_import_for(col: &Column) -> Option<&'static str> {
     let scalar = match &col.kind {
-        ColumnKind::Reference { .. } => return None,
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => return None,
         ColumnKind::Array(scalar) | ColumnKind::Scalar(scalar) => scalar,
     };
     match scalar {
@@ -156,7 +183,7 @@ fn humanize_label(field_name: &str) -> String {
 /// from true numeric types.
 const fn frontend_input_kind(col: &Column) -> &'static str {
     match &col.kind {
-        ColumnKind::Reference { .. } => "number",
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => "number",
         ColumnKind::Array(_) => "textarea",
         ColumnKind::Scalar(scalar) => match scalar {
             ScalarType::Enum { .. } => "select",
@@ -299,7 +326,7 @@ fn build_field(
             format!("m.{field_name}.map(Id::into_inner)"),
             format!("params.{field_name}.map(Id::new)"),
         ),
-        ColumnKind::Reference { .. } => (
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => (
             format!("m.{field_name}.into_inner()"),
             format!("Id::new(params.{field_name})"),
         ),
@@ -486,6 +513,10 @@ fn build_api_context(
         .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
         "has_owner": has_owner,
+        // rustfmt sorts `use` trees alphabetically, so the template has to
+        // emit them in that order or `cargo fmt --check` fails.
+        "dtos_before_common": snake_plural.as_str() < "common",
+        "model_after_users": snake_plural.as_str() > "users",
         "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,
