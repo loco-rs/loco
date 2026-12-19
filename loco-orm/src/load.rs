@@ -90,26 +90,40 @@ struct PlanEntry {
     tag: String,
     shape: SelectAst,
     keys: Vec<Bind>,
-    seen: crate::error::fx::FxHashSet<BindKey>,
+    /// The keys held, for merging; built when a second ask merges in (`None` before).
+    seen: Option<crate::error::fx::FxHashSet<BindKey>>,
     build: BuildFn,
     /// Sent already: a later ask for the same shape is a new statement.
     ran: bool,
 }
 
 impl Plan {
-    /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
-    /// makes the statement for a chunk of keys.
-    pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
-        self.add_tagged(shape, keys, build, "");
+    /// Ask for the rows of `keys` (already distinct) read by the statement `shape` (its key
+    /// list empty); `build` makes the statement for a chunk of keys. A new entry takes the keys
+    /// without hashing each one.
+    pub(crate) fn add_distinct(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
+        self.add_inner(shape, keys, build, "", true);
     }
 
-    /// As [`Plan::add`], for a statement that only merges with one of the same `tag`.
+    /// As [`Plan::add_distinct`], for any `keys`, and a statement that only merges with one of
+    /// the same `tag`.
     pub(crate) fn add_tagged(
         &mut self,
         shape: SelectAst,
         keys: Vec<Bind>,
         build: BuildFn,
         tag: &str,
+    ) {
+        self.add_inner(shape, keys, build, tag, false);
+    }
+
+    fn add_inner(
+        &mut self,
+        shape: SelectAst,
+        keys: Vec<Bind>,
+        build: BuildFn,
+        tag: &str,
+        distinct: bool,
     ) {
         let at = match self.entries.iter().position(|entry| {
             !entry.ran
@@ -127,20 +141,33 @@ impl Plan {
                 at
             }
             None => {
-                self.entries.push(PlanEntry {
+                let mut entry = PlanEntry {
                     tag: tag.to_owned(),
                     shape,
-                    keys: Vec::with_capacity(keys.len()),
-                    seen: FxHashSet::with_capacity_and_hasher(keys.len(), <_>::default()),
+                    keys: Vec::new(),
+                    seen: None,
                     build,
                     ran: false,
-                });
+                };
+                if distinct {
+                    entry.keys = keys;
+                    self.entries.push(entry);
+                    return;
+                }
+                self.entries.push(entry);
                 self.entries.len() - 1
             }
         };
         let entry = &mut self.entries[at];
+        let seen = entry.seen.get_or_insert_with(|| {
+            let mut set =
+                FxHashSet::with_capacity_and_hasher(entry.keys.len() + keys.len(), <_>::default());
+            set.extend(entry.keys.iter().map(bkey));
+            set
+        });
+        entry.keys.reserve(keys.len());
         for key in keys {
-            if entry.seen.insert(bkey(&key)) {
+            if seen.insert(bkey(&key)) {
                 entry.keys.push(key);
             }
         }
@@ -247,7 +274,7 @@ impl Fetched {
 
     pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
         // The statement itself; only when none ran, the twin that reads the same rows with
-        // named columns (see `Plan::add`).
+        // named columns (see `Plan::add_tagged`).
         let exact = self.entries.iter().any(|(known, _)| known == shape);
         self.entries
             .iter()
@@ -5191,7 +5218,7 @@ where
                 }
                 stage.store(k + 1, Ordering::SeqCst);
                 let build_hops = hops.clone();
-                plan.add(
+                plan.add_distinct(
                     stage_select(TargetMeta::of::<R::Target>(), &hops, k, None),
                     keys,
                     Box::new(move |chunk| {
