@@ -49,7 +49,8 @@ async fn options_follow_rails() {
     assert_eq!(
         codes(
             one("ok", Some(0), None, None, Some("m"))
-                .validate_with().on(&db)
+                .validate_with()
+                .on(&db)
                 .await
         ),
         [
@@ -60,13 +61,15 @@ async fn options_follow_rails() {
     assert_eq!(
         codes(
             one("ok", None, Some(6), None, Some("m"))
-                .validate_with().on(&db)
+                .validate_with()
+                .on(&db)
                 .await
         ),
         [("rating".to_owned(), "in".to_owned())]
     );
     let err = one("ok", None, Some(0), None, Some("m"))
-        .validate_with().on(&db)
+        .validate_with()
+        .on(&db)
         .await
         .unwrap_err();
     let Error::Validation(e) = err else { panic!() };
@@ -75,13 +78,19 @@ async fn options_follow_rails() {
     assert_eq!(
         codes(
             one("refund", None, None, None, None)
-                .validate_with().on(&db)
+                .validate_with()
+                .on(&db)
                 .await
         ),
         [("reason".to_owned(), "blank".to_owned())]
     );
     assert_eq!(
-        codes(one("ok", None, None, None, None).validate_with().on(&db).await),
+        codes(
+            one("ok", None, None, None, None)
+                .validate_with()
+                .on(&db)
+                .await
+        ),
         [("memo".to_owned(), "blank".to_owned())]
     );
 }

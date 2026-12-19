@@ -54,7 +54,8 @@ async fn setup() -> Db {
     raw::execute(
         "CREATE TABLE d972_people (id INTEGER PRIMARY KEY, name TEXT, original_name TEXT)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -65,7 +66,8 @@ async fn insert(db: &Db, plain: &str) {
     Person::new()
         .set(Person::name, Some(name))
         .set(Person::original_name, Some(original_name))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 }
@@ -76,7 +78,8 @@ async fn queries_ignore_case_and_reading_keeps_it() {
     insert(&db, "Alice Smith").await;
     for q in ["alice smith", "ALICE SMITH", "Alice Smith"] {
         let found = Person::filter(Person::name.eq(Name::query(q)))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1, "{q}");
@@ -87,7 +90,8 @@ async fn queries_ignore_case_and_reading_keeps_it() {
         );
     }
     assert!(Person::filter(Person::name.eq(Name::query("bob")))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap()
         .is_empty());
@@ -115,11 +119,13 @@ async fn update_rewrites_both_columns() {
     p.change()
         .set(Person::name, Some(name))
         .set(Person::original_name, Some(original_name))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let p = Person::filter(Person::name.eq(Name::query("bob jones")))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -135,7 +141,8 @@ async fn row_without_original_returns_the_stored_value() {
     // The folded column holds downcased text, and Rails' clean-text candidate downcases too
     // (D985), so unencrypted legacy data is found only in its folded form.
     raw::execute("INSERT INTO d972_people (id, name) VALUES (1, 'plain value')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let p = Person::all().on(&db).await.unwrap().remove(0);
@@ -146,7 +153,8 @@ async fn row_without_original_returns_the_stored_value() {
     );
     // queries also reach unencrypted data when the encryptor supports it
     let hits = Person::filter(Person::name.in_list(Name::queries("Plain VALUE")))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(hits.len(), 1);

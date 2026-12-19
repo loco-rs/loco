@@ -16,7 +16,8 @@ fn url() -> Option<String> {
 
 async fn show(db: &Db, name: &str) -> String {
     raw::query::<(String,)>(&format!("SHOW {name}"))
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -74,7 +75,8 @@ const KEY: i64 = 5_295_901_941_911_233_559;
 
 async fn lock(conn: &loco_orm::Connection) -> bool {
     let (b,) = select((pg::try_advisory_lock(val(KEY)),))
-        .one().on(conn)
+        .one()
+        .on(conn)
         .await
         .unwrap();
     b
@@ -82,7 +84,8 @@ async fn lock(conn: &loco_orm::Connection) -> bool {
 
 async fn unlock(conn: &loco_orm::Connection) -> bool {
     let (b,) = select((pg::advisory_unlock(val(KEY)),))
-        .one().on(conn)
+        .one()
+        .on(conn)
         .await
         .unwrap();
     b
@@ -142,7 +145,8 @@ async fn create_author(tx: &loco_orm::Transaction<'_>) -> Result<()> {
     Author::new()
         .set(Author::name, "John Doe".to_owned())
         .set(Author::author_address_id, -1)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
         .map(|_| ())
 }

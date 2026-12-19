@@ -45,7 +45,7 @@ pub trait ChangeSet: Sized + Send + Sync {
 }
 
 /// The changeset of one stored record (`PostChangeset<OneRow>`).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     /// Skip the `#[validate]` rules for this write (`save(validate: false)`).
     #[must_use]
@@ -254,7 +254,7 @@ impl<C> ChangeSetOne for C where C: ChangeSet<Rows = OneRow, Model: Keyed + Writ
 pub trait RekeyNeedsOneRow {}
 
 /// The changeset of every row a query matches (`PostChangeset<ManyRows>`).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     /// Not available on many rows: it exists to say so.
     #[doc(hidden)]
@@ -318,7 +318,11 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
         E: Executor + Suits<<Self::Model as Model>::Write>,
         C: StampColumns<Self::Model> + Send,
     {
-        async move { self.__unwrap().__in_touch_all_columns(columns, time, db).await }
+        async move {
+            self.__unwrap()
+                .__in_touch_all_columns(columns, time, db)
+                .await
+        }
     }
 }
 

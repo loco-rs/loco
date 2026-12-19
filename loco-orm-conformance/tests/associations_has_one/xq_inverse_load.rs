@@ -14,11 +14,12 @@ async fn associations__inverse_associations__test_that_we_can_load_associations_
     let tx = cx.tx().await;
     let interest = HsInterest::query()
         .order(HsInterest::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let zine = interest.related(HsInterest::zine).first(&tx).await;
-    let human = interest.related(HsInterest::human).first(&tx).await;
+    let zine = interest.related(HsInterest::zine).first().on(&tx).await;
+    let human = interest.related(HsInterest::human).first().on(&tx).await;
     check_holds("L1063", zine.is_ok() && human.is_ok_and(|h| h.is_some()));
 }

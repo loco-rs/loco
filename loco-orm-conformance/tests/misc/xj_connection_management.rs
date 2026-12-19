@@ -155,7 +155,7 @@ async fn connection_management__test_cancel_asynchronous_queries_if_an_exception
     let result: Result<(), App> = db
         .with_executor(async || {
             // `select_all("SELECT * FROM does_not_exists", async: true)`, then the app raises.
-            future = Some(Missing::query().load_async(&db));
+            future = Some(Missing::query().load_async().on(&db).await.unwrap());
             Err(App::NotImplemented)
         })
         .await;
@@ -170,7 +170,7 @@ async fn connection_management__test_cancel_asynchronous_queries_if_an_exception
         .await
         .map(|_| ());
     check_err("L107", &rows);
-    let _ = raw::execute("SELECT 1").run(&db).await;
+    let _ = raw::execute("SELECT 1").run().on(&db).await;
 }
 
 #[tokio::test]

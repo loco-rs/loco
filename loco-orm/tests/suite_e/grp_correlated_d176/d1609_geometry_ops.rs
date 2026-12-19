@@ -84,13 +84,15 @@ async fn geometry_ops() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1609_shapes")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d1609_shapes (id bigserial PRIMARY KEY, name text NOT NULL, seg lseg, \
          trail path, area_poly polygon, disc circle, fence box, axis line)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     Shape::new()
         .set(Shape::name, "a")
@@ -136,64 +138,93 @@ async fn geometry_ops() -> Result<()> {
                 c: -2.0,
             },
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let one = Shape::query();
 
     let r: (Option<f64>,) = one
         .clone()
         .select((Shape::seg.shape_length(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(5.0));
     let r: (Option<f64>,) = one
         .clone()
         .select((Shape::trail.shape_length(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(9.0));
     let r: (Option<i32>,) = one
         .clone()
         .select((Shape::trail.npoints(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(3));
     let r: (Option<i32>,) = one
         .clone()
         .select((Shape::area_poly.npoints(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(4));
-    let r: (Option<f64>,) = one.clone().select((Shape::fence.area(),)).one().on(&db).await?;
+    let r: (Option<f64>,) = one
+        .clone()
+        .select((Shape::fence.area(),))
+        .one()
+        .on(&db)
+        .await?;
     assert_eq!(r.0, Some(12.0));
-    let r: (Option<f64>,) = one.clone().select((Shape::disc.radius(),)).one().on(&db).await?;
+    let r: (Option<f64>,) = one
+        .clone()
+        .select((Shape::disc.radius(),))
+        .one()
+        .on(&db)
+        .await?;
     assert_eq!(r.0, Some(2.0));
     let r: (Option<f64>,) = one
         .clone()
         .select((Shape::disc.diameter(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(4.0));
-    let r: (Option<f64>,) = one.clone().select((Shape::fence.width(),)).one().on(&db).await?;
+    let r: (Option<f64>,) = one
+        .clone()
+        .select((Shape::fence.width(),))
+        .one()
+        .on(&db)
+        .await?;
     assert_eq!(r.0, Some(4.0));
     let r: (Option<f64>,) = one
         .clone()
         .select((Shape::fence.height(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(3.0));
-    let r: (Option<Point>,) = one.clone().select((Shape::disc.center(),)).one().on(&db).await?;
+    let r: (Option<Point>,) = one
+        .clone()
+        .select((Shape::disc.center(),))
+        .one()
+        .on(&db)
+        .await?;
     assert_eq!(r.0, Some(p(1.0, 1.0)));
     let r: (Option<Point>,) = one
         .clone()
         .select((Shape::fence.center(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(r.0, Some(p(2.0, 1.5)));
     let r: (Option<Circle>,) = one
         .clone()
         .select((Shape::disc.translated_by(p(1.0, 2.0)),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(
         r.0,
@@ -229,12 +260,14 @@ async fn geometry_ops() -> Result<()> {
             lower_left: p(0.0, 0.0),
         }))
         .filter(Shape::disc.area().gt(12.0f64))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await?;
     assert_eq!(n, 1);
     let none = Shape::query()
         .filter(Shape::trail.is_closed())
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await?;
     assert_eq!(none, 0);
     Ok(())

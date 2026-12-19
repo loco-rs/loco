@@ -94,7 +94,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Thing::flag, Attr::<BooleanAttr>::cast("t").unwrap())
         .set(Thing::born, Attr::<DateAttr>::cast("2026-06-07").unwrap())
         .set(Thing::cfg, Attr::<JsonAttr>::cast(json!([1, 2])).unwrap())
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let r = Thing::find(t.id).on(db).await?;
     assert_eq!(r.price.map(|a| a.0), Some(dec("1.24")));
@@ -125,6 +126,9 @@ async fn postgres() -> Result<()> {
         &["DROP TABLE IF EXISTS xi_attr_things", "CREATE TABLE xi_attr_things (id bigserial PRIMARY KEY, price numeric(5,2), flag boolean, born date, cfg text)"],
     )
     .await?;
-    raw::execute("DROP TABLE xi_attr_things").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_attr_things")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

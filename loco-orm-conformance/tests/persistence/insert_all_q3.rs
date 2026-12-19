@@ -15,7 +15,8 @@ async fn insert_all__test_insert_all_returns_nothing_if_returning_is_empty() {
     let inserted = Book::insert_all([Book::new()
         .set(Book::name, "Rework")
         .set(Book::author_id, 1)])
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await;
     // One row went in and nothing came back: no column is listed.
     let columns = inserted.map(|count| vec![String::from("unexpected"); usize::from(count != 1)]);
@@ -30,7 +31,8 @@ async fn insert_all__test_insert_all_returns_requested_fields() {
     let rows = Book::insert_all([Book::new()
         .set(Book::name, "Rework")
         .set(Book::author_id, 1)])
-    .returning(&tx)
+    .returning()
+    .on(&tx)
     .await;
     check(
         "L126",
@@ -51,7 +53,8 @@ async fn insert_all__test_insert_all_will_raise_if_duplicates_are_skipped_only_f
     let inserted = Book::upsert(row)
         .on_conflict((Book::author_id, Book::name))
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L213", &inserted);
 }
@@ -73,7 +76,8 @@ async fn insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_ind
     )
     .on_conflict(Book::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     // `unique_by: :index_books_on_isbn` is the partial index `WHERE published_on IS NOT NULL`:
@@ -87,14 +91,16 @@ async fn insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_ind
     .on_conflict(Book::isbn)
     .target_where(Book::published_on.is_not_null())
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let names = Book::query()
         .filter(Book::isbn.eq("1974522598"))
         .order(Book::name.asc())
         .select(Book::name)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L549", &names);
 }
@@ -124,7 +130,8 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
     ])
     .on_conflict((Measurement::logdate, Measurement::city_id))
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let by_city = |city: &'static str| {
@@ -135,7 +142,8 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
                 Measurement::peaktemp,
                 Measurement::unitsales,
             ))
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     check("L775", &by_city("1").await);
     check("L777", &by_city("2").await);

@@ -14,10 +14,12 @@ async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_track
     let eight = Time::from_hms_opt(8, 0, 0).expect("08:00");
     let topic = crate::models::AtTopic::new()
         .set(crate::models::AtTopic::bonus_time, eight)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap()
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap();
     let pending = topic

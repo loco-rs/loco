@@ -248,55 +248,71 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     let p1 = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "p1")
         .set(Post::live, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let p2 = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "p2")
         .set(Post::live, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let p3 = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "p3")
         .set(Post::live, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::author_id, bob.id)
         .set(Post::title, "p4")
         .set(Post::live, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, p1.id)
         .set(Comment::body, "c1")
         .set(Comment::flagged, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, p1.id)
         .set(Comment::body, "c2")
         .set(Comment::flagged, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, p2.id)
         .set(Comment::body, "c3")
         .set(Comment::flagged, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, p3.id)
         .set(Comment::body, "c4")
         .set(Comment::flagged, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Ok(Seed { ann, bob })
 }
@@ -324,7 +340,8 @@ async fn scope_checks(db: &Db, dialect: Dialect) -> Result<()> {
             s.ann
                 .related(Author::live_posts)
                 .order(Post::id)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
         ),
         ["p1", "p3"]
@@ -348,7 +365,8 @@ async fn scope_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .includes(Author::live_posts)
         .includes(Author::flagged_comments)
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let loaded: Vec<&str> = authors[0]
         .recent_posts()
@@ -367,14 +385,16 @@ async fn scope_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .joins(Author::live_posts)
         .select(Post::title)
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(joined, ["p1", "p3"]);
     let left: Vec<(String, Option<String>)> = Author::query()
         .left_joins(Author::live_posts)
         .select((Author::name, Post::title))
         .order((Author::id, Post::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         left,
@@ -389,7 +409,11 @@ async fn scope_checks(db: &Db, dialect: Dialect) -> Result<()> {
     let who = |authors: Vec<Author>| authors.into_iter().map(|a| a.name).collect::<Vec<_>>();
     let by = |cond| Author::query().filter(cond).order(Author::id);
     assert_eq!(
-        who(by(Author::live_posts.exists()).distinct().all().on(db).await?),
+        who(by(Author::live_posts.exists())
+            .distinct()
+            .all()
+            .on(db)
+            .await?),
         ["Ann"]
     );
     assert_eq!(
@@ -398,13 +422,15 @@ async fn scope_checks(db: &Db, dialect: Dialect) -> Result<()> {
     );
     assert_eq!(
         who(by(Author::flagged_comments.any(Comment::body.eq("c3")))
-            .all().on(db)
+            .all()
+            .on(db)
             .await?),
         ["Ann"]
     );
     assert_eq!(
         who(by(Author::live_comments.any(Comment::body.eq("c3")))
-            .all().on(db)
+            .all()
+            .on(db)
             .await?),
         Vec::<String>::new()
     );
@@ -416,10 +442,26 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run().on(db).await?;
     }
-    let ann = Student::new().set(Student::name, "Ann").create().on(db).await?;
-    let zed = Student::new().set(Student::name, "Zed").create().on(db).await?;
-    let math = Course::new().set(Course::title, "Math").create().on(db).await?;
-    let art = Course::new().set(Course::title, "Art").create().on(db).await?;
+    let ann = Student::new()
+        .set(Student::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let zed = Student::new()
+        .set(Student::name, "Zed")
+        .create()
+        .on(db)
+        .await?;
+    let math = Course::new()
+        .set(Course::title, "Math")
+        .create()
+        .on(db)
+        .await?;
+    let art = Course::new()
+        .set(Course::title, "Art")
+        .create()
+        .on(db)
+        .await?;
     // Link through either side; the join table has no model.
     ann.assoc(Student::courses).push(&math).on(db).await?;
     ann.assoc(Student::courses).push(&art).on(db).await?;
@@ -431,7 +473,8 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
         titles(
             ann.related(Student::courses)
                 .order(Course::id)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
         ),
         ["Math", "Art"]
@@ -440,7 +483,8 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
         names(
             math.related(Course::students)
                 .order(Student::id)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
         ),
         ["Ann", "Zed"]
@@ -454,7 +498,8 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     let students = Student::query()
         .includes(Student::courses)
         .order(Student::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(students[0].courses().len(), 2);
     assert_eq!(students[1].courses().len(), 1);
@@ -462,7 +507,8 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .joins(Student::courses)
         .select((Student::name, Course::title))
         .order((Student::id, Course::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         joined,
@@ -476,13 +522,22 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         titles(
             by(Course::students.any(Student::name.eq("Zed")))
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
         ),
         ["Math"]
     );
-    assert!(by(Course::students.missing()).all().on(db).await?.is_empty());
-    Course::new().set(Course::title, "Empty").create().on(db).await?;
+    assert!(by(Course::students.missing())
+        .all()
+        .on(db)
+        .await?
+        .is_empty());
+    Course::new()
+        .set(Course::title, "Empty")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(
         titles(by(Course::students.missing()).all().on(db).await?),
         ["Empty"]
@@ -490,7 +545,8 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(by(Course::students.missing()).count().on(db).await?, 1);
     Course::query()
         .filter(Course::title.eq("Empty"))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
 
     // Detach removes the link, not the rows.
@@ -515,29 +571,41 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run().on(db).await?;
     }
-    let pat = Patient::new().set(Patient::name, "Pat").create().on(db).await?;
-    let sam = Patient::new().set(Patient::name, "Sam").create().on(db).await?;
+    let pat = Patient::new()
+        .set(Patient::name, "Pat")
+        .create()
+        .on(db)
+        .await?;
+    let sam = Patient::new()
+        .set(Patient::name, "Sam")
+        .create()
+        .on(db)
+        .await?;
 
     // delete_all: the join rows of the owner go, the targets stay, other owners keep theirs.
     let doc = Physician::new()
         .set(Physician::name, "doc")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let other = Physician::new()
         .set(Physician::name, "other")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for patient in [&pat, &sam] {
         Appointment::new()
             .set(Appointment::physician_id, doc.id)
             .set(Appointment::patient_id, patient.id)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Appointment::new()
         .set(Appointment::physician_id, other.id)
         .set(Appointment::patient_id, pat.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(Appointment::query().count().on(db).await?, 3);
     doc.destroy().on(db).await?;
@@ -547,12 +615,14 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     // delete: each join row is destroyed through its own delete.
     let surgeon = Surgeon::new()
         .set(Surgeon::name, "surgeon")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Appointment::new()
         .set(Appointment::physician_id, Id::new(*surgeon.id.get()))
         .set(Appointment::patient_id, pat.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(Appointment::query().count().on(db).await?, 2);
     surgeon.destroy().on(db).await?;
@@ -564,7 +634,8 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     Appointment::new()
         .set(Appointment::physician_id, Id::new(*vet.id.get()))
         .set(Appointment::patient_id, sam.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // restrict: refused while a patient is reached through the join rows.
     assert!(vet.destroy().on(db).await.is_err());
@@ -575,7 +646,13 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
 async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
     let s = seed(db, dialect).await?;
     let (p1, p2, p3) = {
-        let posts = s.ann.related(Author::posts).order(Post::id).all().on(db).await?;
+        let posts = s
+            .ann
+            .related(Author::posts)
+            .order(Post::id)
+            .all()
+            .on(db)
+            .await?;
         (posts[0].id, posts[1].id, posts[2].id)
     };
     let general = Tag::new().set(Tag::name, "general").create().on(db).await?;
@@ -586,23 +663,33 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
         Tagging::new()
             .set(Tagging::tag_id, tag.id)
             .set(Tagging::taggable, Taggable::from(post))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let comment = Comment::query()
         .order(Comment::id)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     Tagging::new()
         .set(Tagging::tag_id, cooking.id)
         .set(Tagging::taggable, Taggable::from(comment.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     let names = |tags: Vec<Tag>| tags.into_iter().map(|t| t.name).collect::<Vec<_>>();
     assert_eq!(
-        names(s.ann.related(Author::tags).order(Tag::id).all().on(db).await?),
+        names(
+            s.ann
+                .related(Author::tags)
+                .order(Tag::id)
+                .all()
+                .on(db)
+                .await?
+        ),
         ["general", "general", "cooking"]
     );
     assert_eq!(s.ann.related(Author::taggings).count().on(db).await?, 3);
@@ -611,7 +698,8 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
             s.ann
                 .related(Author::tagging_tags)
                 .order(Tag::id)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
         ),
         ["general", "general", "cooking"]
@@ -622,7 +710,8 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
             s.ann
                 .related(Author::live_tags)
                 .order(Tag::id)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
         ),
         ["general", "cooking"]
@@ -632,7 +721,8 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .includes(Author::tags)
         .includes(Author::tagging_tags)
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors[0].tags().len(), 3);
     assert_eq!(authors[0].tagging_tags().len(), 3);
@@ -642,14 +732,16 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .joins(Author::tags)
         .filter(Tag::name.eq("cooking"))
         .select(Author::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(owners, ["Ann"]);
     assert_eq!(
         Author::query()
             .joins(Author::tagging_tags)
             .filter(Tag::name.eq("nothing"))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
@@ -657,7 +749,8 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         who(Author::filter(Author::tags.exists())
             .distinct()
-            .all().on(db)
+            .all()
+            .on(db)
             .await?),
         ["Ann"]
     );
@@ -691,7 +784,8 @@ async fn behaviour_postgres() -> Result<()> {
     all_checks(&db, Dialect::Postgres).await?;
     for table in TABLES.iter().chain(&EXTRA_TABLES) {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())
@@ -746,20 +840,23 @@ mod guide43_0 {
         let live = ann.related(Author::live_posts).all().on(db).await?;
         let authors = Author::query()
             .includes(Author::recent_posts)
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
         // A left join keeps authors with no live post: the scope is in the `ON`.
         let any_live: Vec<String> = Author::query()
             .left_joins(Author::live_posts)
             .select(Author::name)
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
         // A `through` over a `through` over a polymorphic `as`: one statement.
         let tags = ann.related(Author::tags).all().on(db).await?;
         let cooking = Author::query()
             .joins(Author::tags)
             .filter(Tag::name.eq("cooking"))
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
         let _ = (live, authors, any_live, tags, cooking);
         Ok(())
@@ -786,7 +883,8 @@ mod guide43_1 {
         let taking: Vec<String> = Student::query()
             .joins(Student::courses)
             .select(Course::title)
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
         ann.assoc(Student::courses).delete(math).on(db).await?;
         let _ = (courses, taking);

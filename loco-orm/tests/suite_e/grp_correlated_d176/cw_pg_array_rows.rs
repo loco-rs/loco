@@ -37,7 +37,8 @@ async fn postgres_array_rows() {
         .set(Rows::grid, vec![vec![s("a"), s("b")], vec![s("c"), s("d")]])
         .set(Rows::nums, vec![vec![1, 2], vec![3, 4]])
         .set(Rows::holes, vec![])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Rows::find(row.id).on(&db).await.unwrap();
@@ -49,7 +50,8 @@ async fn postgres_array_rows() {
         .set(Rows::grid, vec![vec![s(""), s("")], vec![s(""), s("x")]])
         .set(Rows::nums, vec![])
         .set(Rows::holes, vec![])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Rows::find(row.id).on(&db).await.unwrap();
@@ -61,7 +63,8 @@ async fn postgres_array_rows() {
     let (joined,) = raw::query::<(String,)>(
         "SELECT array_to_string(grid, '|') FROM cw_arr_rows ORDER BY id DESC LIMIT 1",
     )
-    .one().on(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(joined, "|||x");
@@ -71,13 +74,15 @@ async fn postgres_array_rows() {
         .set(Rows::grid, vec![])
         .set(Rows::nums, vec![])
         .set(Rows::holes, vec![Some(s("a")), None, Some(s("")), None])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Rows::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.holes, vec![Some(s("a")), None, Some(s("")), None]);
     raw::execute("DROP TABLE cw_arr_rows")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

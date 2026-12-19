@@ -41,7 +41,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO srt_groups (code, parent, label) VALUES ('{code}', {}, 'L-{code}')",
             parent.map_or("NULL".to_owned(), |p| format!("'{p}'"))
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     Ok(())
@@ -52,31 +53,36 @@ async fn guide_tree(db: &Db) -> Result<()> {
     let below: Vec<String> = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "HW")
         .order(Grp::code)
         .select(Grp::code)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(below, ["BOLT", "HW", "M6", "NUT"]);
     let up: Vec<String> = Query::<Grp>::ancestors_of(Grp::code, Grp::parent, "M6")
         .order(Grp::code)
         .select(Grp::code)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(up, ["ALL", "BOLT", "HW", "M6"]);
     // Composes: a filter on the rows, and a count.
     let nuts = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "ALL")
         .filter(Grp::label.like("L-N%"))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(nuts, 1);
     // A leaf walks down to itself; a missing root walks to nothing.
     assert_eq!(
         Query::<Grp>::descendants_of(Grp::code, Grp::parent, "M6")
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
     assert_eq!(
         Query::<Grp>::descendants_of(Grp::code, Grp::parent, "NOPE")
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
@@ -86,10 +92,12 @@ async fn guide_tree(db: &Db) -> Result<()> {
 /// A cycle ends (the walk is a `UNION`).
 async fn cycle_ends(db: &Db) -> Result<()> {
     raw::execute("UPDATE srt_groups SET parent = 'M6' WHERE code = 'ALL'")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let all = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "ALL")
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(all, 6);
     Ok(())

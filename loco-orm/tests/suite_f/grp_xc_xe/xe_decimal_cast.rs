@@ -27,7 +27,8 @@ fn d(s: &str) -> Decimal {
 async fn amounts(db: &Db) -> Result<Vec<(Decimal, Option<Decimal>, Decimal)>> {
     Ok(Item::query()
         .order(Item::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|i| (i.amount, i.maybe, i.plain))
@@ -62,7 +63,8 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS xe_dc_items")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE xe_dc_items (id bigserial PRIMARY KEY, amount numeric(12,2) NOT NULL, maybe numeric(12,2), plain numeric NOT NULL)")
         .run().on(&db)

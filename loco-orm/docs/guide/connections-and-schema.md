@@ -407,7 +407,7 @@ habtm_join_table("catalog_categories", "catalog_products");  // "catalog_categor
 two table names (`habtm_join_table`: lexical order, a shared `prefix_` or `prefix.` written once);
 `join_table = ".."` names it. `foreign_key` and `association_foreign_key` of a reflection are
 `RelColumn` values (`.table()`, `.name()`), `counter_cache` on a `has_many` defaults to
-`<assoc>_count`, and `post.assoc(Post::comments).size(db)` reads that counter column when it holds
+`<assoc>_count`, and `post.assoc(Post::comments).size().on(db)` reads that counter column when it holds
 a number. `RelationInfo::nested` is a `through` over more than two links, a habtm counting two. A row that builds a
 reflection from a hash of options (`Reflection.create(:has_many, :x, nil, { class_name: .. })`),
 passes a class where a string belongs, or asks a model without a key for its primary key has no
@@ -590,7 +590,7 @@ A context built with `with_connection(id)` keeps that id.
 known gap `query-log-control-statements`).
 
 **annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
-the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all(db)` ends `/* foo */`).
+the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all().on(db)` ends `/* foo */`).
 `*/` and `/*` inside a note are spaced apart; a note's own delimiters are stripped; repeats drop.
 
 **The statement cache** renders a query once. `StatementCache::<Book, (String,)>::new(|(name,)|
@@ -684,7 +684,7 @@ run only the migrations the closure accepts.
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
 or in the `Saved` a write answers. These are the remaining readers.
 
-**Assigning a key.** `person.id = 42; person.save!` is `person.change().rekey(Id::new(42)).update(db)`:
+**Assigning a key.** `person.id = 42; person.save!` is `person.change().rekey(Id::new(42)).update().on(db)`:
 `UPDATE people SET id = 42 .. WHERE id = <stored>`, still guarded by the lock version. A composite key
 takes its tuple (`book.change().rekey((42, 42))`). Before the write `attribute_was(Person::id)` answers
 the stored key and `attribute(Person::id)` the assigned one. Another row's key is `Error::UniqueViolation`.
@@ -733,8 +733,8 @@ let retried = dirty.update_saved().on(&db).await?;          // topic.save; topic
 
 **A belongs_to's changes.** `change.association_changed(Book::order)` is `book.order_changed?` (its foreign key
 columns, and a polymorphic one's type, differ); `saved.association_previously_changed(Book::order)` is
-`order_previously_changed?`. `book.assoc(Book::order).set_saved(&order, db)` assigns and saves, answering the `Saved`.
-`record.touch_saved(db)` is `touch` with `saved_changes` (the stamps and a bumped lock version).
+`order_previously_changed?`. `book.assoc(Book::order).set_saved(&order).on(db)` assigns and saves, answering the `Saved`.
+`record.touch_saved().on(db)` is `touch` with `saved_changes` (the stamps and a bumped lock version).
 
 **Raw connection.** `db.raw_connection()` takes the connection: lazy transactions are switched off for the pool
 (`disable_lazy_transactions!`), so an empty `transaction` block sends `BEGIN` and `COMMIT`; `db.enable_lazy_transactions()`
@@ -827,7 +827,7 @@ Addendum to §153: query-cache answers reach only hooks registered with `Db::on_
 ### Composite keys from strings, readonly relations, module table names (D400)
 
 A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
-`author.assoc(CrAuthor::books).set_ids(parsed, &tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
+`author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
@@ -1189,7 +1189,7 @@ db.close().await;                             // waits for borrowed connections,
 - **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
   run ahead of the caller. A larger buffer measured no faster, so there is little reason to
   change it.
-- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_all(..).run(tx)` of that many
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_all(..).run().on(tx)` of that many
   rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
   1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
   by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
@@ -1317,7 +1317,7 @@ Maturity-round notes (a library workload found it; `loco-orm-corpus/apps/clinic`
 one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` stamps `updated_at` from the database clock
 unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
 primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
-`Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.
+`Model::find(key).on(db)` answers `NotFound` as an error, so use `Model::filter(..).first().on(db)` when absence is expected.
 
 ## 303. Data steps in migrations: `run` and `run_with_down` (ST, D1407)
 

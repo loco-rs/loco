@@ -34,19 +34,22 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     let a = Counter::new()
         .set(Counter::name, "a")
         .set(Counter::hits, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Counter::new()
         .set(Counter::name, "b")
         .set(Counter::hits, 10)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     // `hits = hits + 1` on one row: the version moves up by one.
     let n = Counter::filter(Counter::name.eq("a"))
         .change()
         .set(Counter::hits, Counter::hits + 1)
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(n, 1);
     let row = Counter::find(a.id).on(db).await?;
@@ -61,7 +64,8 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         .change()
         .set(Counter::hits, Counter::hits + 5)
         .keep_version()
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(n, 1);
     let b = Counter::filter(Counter::name.eq("b")).sole().on(db).await?;

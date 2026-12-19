@@ -45,7 +45,8 @@ async fn guide_create_or_find_by_scope(db: &Db) -> Result<()> {
     Sub::new().set(Sub::nick, "bob").create().on(db).await?;
     let scoped = Sub::query().filter(Sub::nick.eq("alice"));
     let (found, created) = scoped
-        .create_or_find_by(Sub::nick.eq("bob"), Sub::new()).on(db)
+        .create_or_find_by(Sub::nick.eq("bob"), Sub::new())
+        .on(db)
         .await?;
     assert_eq!(found.nick, "bob");
     assert!(!created);
@@ -63,16 +64,25 @@ async fn guide_select_state(db: &Db) -> Result<()> {
         Thing::query()
             .distinct()
             .select(Thing::kind)
-            .size().on(db)
+            .size()
+            .on(db)
             .await?,
         2
     );
-    assert!(!Thing::query().limit(1).select(Thing::name).many().on(db).await?);
+    assert!(
+        !Thing::query()
+            .limit(1)
+            .select(Thing::name)
+            .many()
+            .on(db)
+            .await?
+    );
     assert!(
         Thing::query()
             .limit(0)
             .select(Thing::name)
-            .is_empty().on(db)
+            .is_empty()
+            .on(db)
             .await?
     );
     Ok(())
@@ -104,7 +114,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Thing::new()
             .set(Thing::name, name)
             .set(Thing::kind, kind)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     guide_select_state(db).await?;

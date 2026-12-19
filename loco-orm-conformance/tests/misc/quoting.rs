@@ -257,8 +257,8 @@ fn stamp(at: Option<NaiveDateTime>) -> NaiveDateTime {
 async fn mixin__test_update() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create(&tx)).await;
-    let stamped = Mixin::find(created.unwrap().id, &tx).await.unwrap();
+    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
     check_instants("L22", Instants::Equal, time_now, stamp(stamped.created_at));
@@ -269,8 +269,8 @@ async fn mixin__test_update() {
 async fn mixin__test_create() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create(&tx)).await;
-    let obj = Mixin::find(created.unwrap().id, &tx).await.unwrap();
+    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let obj = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L27", Instants::Equal, time_now, stamp(obj.updated_at));
     check_instants("L28", Instants::Equal, time_now, stamp(obj.created_at));
@@ -284,8 +284,8 @@ async fn mixin__test_many_updates() {
     let cx = Cx::frozen_travelling(MIXIN_FIXTURES).await;
     let tx = cx.tx().await;
     let start = cx.db().now().naive_utc();
-    let (created, sql) = capture(Mixin::new().create(&tx)).await;
-    let stamped = Mixin::find(created.unwrap().id, &tx).await.unwrap();
+    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
     check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
     check_sql("L37", &sql);
@@ -295,10 +295,11 @@ async fn mixin__test_many_updates() {
     let saved = stamped
         .change()
         .will_change(Mixin::lft)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let after = Mixin::find(saved.id, &tx).await.unwrap();
+    let after = Mixin::find(saved.id).on(&tx).await.unwrap();
     check_instants(
         "L46",
         Instants::Equal,
@@ -318,8 +319,9 @@ async fn mixin__test_create_turned_off() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `Mixin.record_timestamps = false`: the model that leaves its stamps alone.
-    let created = UnstampedMixin::new().create(&tx).await;
-    let mixin = UnstampedMixin::find(created.unwrap().id, &tx)
+    let created = UnstampedMixin::new().create().on(&tx).await;
+    let mixin = UnstampedMixin::find(created.unwrap().id)
+        .on(&tx)
         .await
         .unwrap();
     // The statement is Rails' `INSERT .. DEFAULT VALUES RETURNING "id"` followed by loco-orm's
@@ -470,23 +472,26 @@ async fn reserved_word__test_activerecord_model() {
     let db = m.db();
     let x = RwGroup::new()
         .set(RwGroup::order_, "x")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let x = x
         .change()
         .set(RwGroup::order_, "y")
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     let by_order = RwGroup::query()
         .filter(RwGroup::order_.eq("y"))
         .order(RwGroup::id)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap();
     check("L87", &by_order);
-    let by_id = RwGroup::find(x.id, db).await.unwrap();
+    let by_id = RwGroup::find(x.id).on(db).await.unwrap();
     check("L88", &by_id);
 }
 
@@ -499,11 +504,12 @@ async fn reserved_word__test_delete_all_with_subselect() {
         .order(RwValues::as_)
         .limit(1)
         .offset(1)
-        .delete_all(db)
+        .delete_all()
+        .on(db)
         .await;
     check("L93", &deleted);
-    check_err("L94", &RwValues::find(2, db).await);
-    check("L95", &RwValues::find(1, db).await.ok());
+    check_err("L94", &RwValues::find(2).on(db).await);
+    check("L95", &RwValues::find(1).on(db).await.ok());
 }
 
 #[tokio::test]
@@ -511,8 +517,13 @@ async fn reserved_word__test_has_one_associations() {
     let m = reserved().await;
     reserved_fixtures(&m, &["group", "values"]).await;
     let db = m.db();
-    let group = RwGroup::find(Id::new(1), db).await.unwrap();
-    let v = group.related(RwGroup::values_row).first(db).await.unwrap();
+    let group = RwGroup::find(Id::new(1)).on(db).await.unwrap();
+    let v = group
+        .related(RwGroup::values_row)
+        .first()
+        .on(db)
+        .await
+        .unwrap();
     check("L101", &v.map(|v| v.as_));
 }
 
@@ -521,11 +532,12 @@ async fn reserved_word__test_belongs_to_associations() {
     let m = reserved().await;
     reserved_fixtures(&m, &["select", "group"]).await;
     let db = m.db();
-    let select = RwSelect::find(Id::new(2), db).await.unwrap();
+    let select = RwSelect::find(Id::new(2)).on(db).await.unwrap();
     let gs = select
         .related(RwSelect::groups)
         .order(RwGroup::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     check("L107", &gs.len());
@@ -538,11 +550,12 @@ async fn reserved_word__test_has_and_belongs_to_many() {
     let m = reserved().await;
     reserved_fixtures(&m, &["select", "distinct", "distinct_select"]).await;
     let db = m.db();
-    let distinct = RwDistinct::find(Id::new(1), db).await.unwrap();
+    let distinct = RwDistinct::find(Id::new(1)).on(db).await.unwrap();
     let s = distinct
         .related(RwDistinct::selects)
         .order(RwSelect::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     check("L114", &s.len());
@@ -554,7 +567,7 @@ async fn reserved_word__test_has_and_belongs_to_many() {
 async fn reserved_word__test_calculations_work_with_reserved_words() {
     let m = reserved().await;
     reserved_fixtures(&m, &["group"]).await;
-    let count = RwGroup::query().count(m.db()).await;
+    let count = RwGroup::query().count().on(m.db()).await;
     check("L125", &count);
 }
 
@@ -566,7 +579,8 @@ async fn reserved_word__test_associations_work_with_reserved_words() {
     let selects = RwSelect::query()
         .includes(RwSelect::groups)
         .order(RwSelect::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     // `assert_no_queries { selects.each { |select| select.groups } }`
@@ -603,7 +617,8 @@ async fn statement_invalid__test_message_contains_no_sql() {
     let failed = loco_orm::raw::query::<(i64,)>(
         "SELECT id FROM books_that_do_not_exist WHERE author_id = 96 AND cover = 'hard'",
     )
-    .all(&tx)
+    .all()
+    .on(&tx)
     .await;
     check_err("L22", &failed);
     let message = failed.err().map(|e| e.to_string()).unwrap_or_default();
@@ -618,14 +633,16 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
     // Rails raises `StatementInvalid` from inside `log(sql, ...)` and reads `error.sql` back: the
     // statement here fails at the database (the table is gone), after the same `Book` select.
     loco_orm::raw::execute("DROP TABLE books")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .ok();
     let (failed, sent) = loco_orm_conformance::sql::capture(
         Book::query()
             .filter(Book::author_id.eq(96))
             .filter(Book::cover.eq("hard"))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_err("L35", &failed);
@@ -661,11 +678,17 @@ async fn modules__test_module_spanning_associations() {
     let tx = cx.tx().await;
     let firm = ModFirm::query()
         .order(ModFirm::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let clients = firm.related(ModFirm::clients).count(&tx).await.unwrap();
+    let clients = firm
+        .related(ModFirm::clients)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L35", &(clients == 0));
     check("L36", &ModFirm::TABLE.find("::"));
 }
@@ -676,24 +699,28 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
     let tx = cx.tx().await;
     let project = ModProject::query()
         .order(ModProject::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let john = ModDeveloper::new()
         .set(ModDeveloper::name, "John")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     project
         .assoc(ModProject::developers)
-        .push(&john, &tx)
+        .push(&john)
+        .on(&tx)
         .await
         .unwrap();
     let last = project
         .related(ModProject::developers)
         .order(ModDeveloper::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L42", &last.and_then(|d| d.name));
@@ -706,7 +733,8 @@ async fn modules__test_find_account_and_include_company() {
     let account = ModAccount::query()
         .includes(ModAccount::firm)
         .filter(ModAccount::id.eq(Id::new(1)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -735,19 +763,22 @@ async fn modules__test_assign_ids() {
     let tx = cx.tx().await;
     let firm = ModFirm::query()
         .order(ModFirm::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let first_client = ModClient::query()
         .order(ModClient::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let ids = [first_client.id];
     firm.assoc(ModFirm::clients)
-        .set_ids(ids, &tx)
+        .set_ids(ids)
+        .on(&tx)
         .await
         .unwrap();
     check("L68", &ids);
@@ -763,13 +794,15 @@ async fn modules__test_eager_loading_in_modules() {
     let joined = ModClient::query()
         .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let preloaded = ModClient::query()
         .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_nothing_raised` returns both clients.
@@ -865,18 +898,20 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_delet
     // `Shop::Collection.first` and its `has_many :products, dependent: :nullify`.
     let collection = ShopCollection::query()
         .order(ShopCollection::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let products = collection
         .related(ShopCollection::products)
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L158", &(products == 0));
     let shown = collection.clone();
-    let destroyed = collection.destroy(&tx).await.map(|()| shown);
+    let destroyed = collection.destroy().on(&tx).await.map(|()| shown);
     check("L159", &destroyed);
 }
 
@@ -887,18 +922,20 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_nulli
     let tx = cx.tx().await;
     let product = ShopProduct::query()
         .order(ShopProduct::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let variants = product
         .related(ShopProduct::variants)
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L169", &(variants == 0));
     let shown = product.clone();
-    let destroyed = product.destroy(&tx).await.map(|()| shown);
+    let destroyed = product.destroy().on(&tx).await.map(|()| shown);
     check("L170", &destroyed);
 }
 

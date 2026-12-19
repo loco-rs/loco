@@ -6,7 +6,8 @@ use loco_orm::{raw, Current, Db, Error};
 
 async fn tag() -> loco_orm::Result<String> {
     let (t,): (String,) = raw::query("SELECT tag FROM def_t")
-        .one().on(&Current::get()?)
+        .one()
+        .on(&Current::get()?)
         .await?;
     Ok(t)
 }
@@ -14,11 +15,13 @@ async fn tag() -> loco_orm::Result<String> {
 async fn tagged(t: &str) -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE def_t (tag TEXT NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(&format!("INSERT INTO def_t VALUES ('{t}')"))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db
@@ -30,10 +33,18 @@ async fn default_is_weak_and_a_scope_overrides_it() {
     assert!(matches!(Current::get(), Err(Error::Configuration(_))));
     assert!(matches!(loco_orm::now(), Err(Error::Configuration(_))));
 
-    // The first pool opened is the default; a later one is not.
+    // The one pool open is the default.
     let first = tagged("first").await;
-    let second = tagged("second").await;
     assert_eq!(tag().await.unwrap(), "first");
+
+    // Two open and none set: no default, the same error as none at all.
+    let second = tagged("second").await;
+    let none = Current::get().err().unwrap().to_string();
+    assert!(none.contains("no database in scope"), "{none}");
+    drop(second);
+    assert_eq!(tag().await.unwrap(), "first");
+    let second = tagged("second").await;
+    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
 
     // An explicit scope always wins over the default, nested scopes included.
     second

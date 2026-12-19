@@ -112,11 +112,13 @@ async fn adapters__postgresql__network__test_network_types() {
             PostgresqlNetworkAddress::mac_address,
             Some(mac("01:23:45:67:89:0a")),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let a = PostgresqlNetworkAddress::query()
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -137,11 +139,13 @@ async fn adapters__postgresql__network__test_network_types() {
             PostgresqlNetworkAddress::mac_address,
             Some(mac("bc:de:f0:12:34:56")),
         )
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let a = PostgresqlNetworkAddress::query()
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -164,9 +168,14 @@ async fn adapters__postgresql__network__test_invalid_network_address() {
     );
     assert!("zz:zz".parse::<MacAddr>().is_err());
     // the row without them stores NULL and reads back NULL
-    PostgresqlNetworkAddress::new().create().on(&db).await.unwrap();
+    PostgresqlNetworkAddress::new()
+        .create()
+        .on(&db)
+        .await
+        .unwrap();
     let a = PostgresqlNetworkAddress::query()
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -184,7 +193,8 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
             PostgresqlNetworkAddress::cidr_address,
             Some(cidr("192.168.1.0/24")),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(!m
@@ -223,7 +233,8 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
             PostgresqlNetworkAddress::mac_address,
             Some(mac("Ab:Cd:Ef:01:02:03")),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let swapped = m.mac_address.unwrap().to_string().to_uppercase();
@@ -250,7 +261,11 @@ async fn adapters__postgresql__cidr__test_changed_with_nil_values() {
     let Some(db) = setup("hp_net_nil").await else {
         return;
     };
-    let none = PostgresqlNetworkAddress::new().create().on(&db).await.unwrap();
+    let none = PostgresqlNetworkAddress::new()
+        .create()
+        .on(&db)
+        .await
+        .unwrap();
     assert!(!none
         .clone()
         .change()
@@ -270,7 +285,8 @@ async fn adapters__postgresql__cidr__test_changed_with_nil_values() {
             PostgresqlNetworkAddress::cidr_address,
             Some(cidr("192.168.0.0/24")),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(some

@@ -50,7 +50,8 @@ fn cleanup(path: &std::path::Path) {
 
 async fn text(db: &Db, pragma: &str) -> String {
     let (v,): (String,) = raw::query(&format!("PRAGMA {pragma}"))
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     v
@@ -58,7 +59,8 @@ async fn text(db: &Db, pragma: &str) -> String {
 
 async fn number(db: &Db, pragma: &str) -> i64 {
     let (v,): (i64,) = raw::query(&format!("PRAGMA {pragma}"))
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     v
@@ -123,17 +125,20 @@ async fn pool_options_are_accepted() {
         .row_buffer_size(4);
     let db = Db::connect_with(options).await.unwrap();
     raw::execute("CREATE TABLE t (n INTEGER)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO t VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     // More rows than the row buffer, more distinct statements than the cache.
     for k in 0..20 {
         let rows: Vec<(i64,)> = raw::query(&format!("SELECT n FROM t WHERE n > {k} ORDER BY n"))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows.len(), 9usize.saturating_sub(k));
@@ -163,21 +168,24 @@ macro_rules! items {
 
 async fn items_table(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS d145_items")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE d145_items (id bigserial PRIMARY KEY, name text NOT NULL UNIQUE, \
          note text, qty integer NOT NULL CHECK (qty < 100000))",
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
 }
 
 async fn stored(db: &Db) -> Vec<(String, Option<String>, i32)> {
     raw::query("SELECT name, note, qty FROM d145_items ORDER BY id")
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
 }
@@ -245,7 +253,8 @@ async fn copy_stores_what_insert_stores() {
         .transaction(async |tx| {
             Item::insert_all(items!(1200))
                 .on_conflict_ignore()
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await
         })
         .await
@@ -264,7 +273,8 @@ async fn copy_runs_only_above_the_threshold() {
     };
     items_table(&db).await;
     raw::execute("CREATE RULE swallow AS ON INSERT TO d145_items DO INSTEAD NOTHING")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let small = db
@@ -290,7 +300,11 @@ async fn copy_types_are_cached_until_the_schema_cache_is_cleared() {
     };
     items_table(&db).await;
     let run = || async {
-        raw::execute("TRUNCATE d145_items").run().on(&db).await.unwrap();
+        raw::execute("TRUNCATE d145_items")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
         Item::insert_all(items!(5000)).run().on(&db).await.unwrap()
     };
     assert_eq!(run().await, 5000);
@@ -406,7 +420,8 @@ async fn dump(db: &Db, table: &str) -> Vec<String> {
     let rows: Vec<(String,)> = raw::query(&format!(
         "SELECT to_jsonb(t)::text FROM {table} t ORDER BY id"
     ))
-    .all().on(db)
+    .all()
+    .on(db)
     .await
     .unwrap();
     rows.into_iter().map(|(t,)| t).collect()
@@ -428,18 +443,21 @@ async fn copy_carries_every_logical_type() {
         .unwrap();
     for table in ["t_pool", "t_tx", "t_plain"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute(&format!("CREATE TABLE {table} {ALL_DDL}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         if table != "t_plain" {
             raw::execute(&format!(
                 "CREATE RULE swallow AS ON INSERT TO {table} DO INSTEAD NOTHING"
             ))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         }
@@ -447,7 +465,11 @@ async fn copy_carries_every_logical_type() {
 
     // The pool path.
     assert_eq!(
-        all_types_insert("t_pool", 1100).run().on(&db).await.unwrap(),
+        all_types_insert("t_pool", 1100)
+            .run()
+            .on(&db)
+            .await
+            .unwrap(),
         1100
     );
     // A transaction.
@@ -459,7 +481,8 @@ async fn copy_carries_every_logical_type() {
     // The INSERT path, same rows.
     assert_eq!(
         all_types_insert("t_plain", 1100)
-            .run().on(&inserting)
+            .run()
+            .on(&inserting)
             .await
             .unwrap(),
         1100
@@ -500,19 +523,22 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
                 .join(", ")
         );
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute(&format!(
             "CREATE TABLE {table} (id bigserial PRIMARY KEY, v {column} NOT NULL)"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         raw::execute(&format!(
             "CREATE RULE swallow AS ON INSERT TO {table} DO INSTEAD NOTHING"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         let mut q = raw::execute(&sql);
@@ -556,7 +582,8 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
     let mut seen = Vec::new();
     for db in [&copying, &inserting] {
         raw::execute("DROP TABLE IF EXISTS d145_mix")
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(
@@ -577,7 +604,8 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
         assert_eq!(n, 1200);
         let stored: Vec<(String, String)> =
             raw::query("SELECT n::text, k::text FROM d145_mix ORDER BY id")
-                .all().on(db)
+                .all()
+                .on(db)
                 .await
                 .unwrap();
         seen.push(stored);
@@ -626,12 +654,14 @@ async fn a_terminated_backend_is_replaced_not_fatal() {
     let admin = Db::connect(&url).await.unwrap();
     for idle in [0, 1300] {
         let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()")
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap();
         let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
             .bind(pid)
-            .one().on(&admin)
+            .one()
+            .on(&admin)
             .await
             .unwrap();
         assert!(gone);

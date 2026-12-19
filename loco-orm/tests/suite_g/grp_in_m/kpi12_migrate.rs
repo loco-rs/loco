@@ -155,12 +155,14 @@ async fn battery(db: &Db) -> loco_orm::Result<()> {
         raw::execute(&format!(
             "INSERT INTO km_authors (name, email) VALUES ('{n}', '{n}@x')"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     for t in ["p1", "p2"] {
         raw::execute(&format!("INSERT INTO km_posts (title) VALUES ('{t}')"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     let rows = |sql: &'static str| async move { raw::query::<(i64,)>(sql).first().on(db).await };
@@ -213,7 +215,8 @@ async fn battery(db: &Db) -> loco_orm::Result<()> {
     // runner.reset: drop everything, migrate from zero
     m.up().await?;
     raw::execute("INSERT INTO km_authors (name) VALUES ('late')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(m.reset().await?.len(), N);
     assert_eq!(rows("SELECT count(*) FROM km_authors").await?, Some((0,)));
@@ -330,7 +333,8 @@ async fn migrate_lock_held_pg() {
                      WHERE state = 'active' AND pid <> pg_backend_pid() AND query LIKE $1",
                 )
                 .bind(format!("%pg_sleep(1.5) /* {marker} */%"))
-                .one().on(&db)
+                .one()
+                .on(&db)
                 .await
                 .unwrap();
                 if n > 0 {
@@ -413,12 +417,14 @@ async fn migrate_violations() {
         Migrator::new(&db, base.clone()).up().await.unwrap();
         for _ in 0..2 {
             raw::execute("INSERT INTO km_parents (name) VALUES ('dup')")
-                .run().on(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
         }
         raw::execute("INSERT INTO km_kids (parent_id) VALUES (1)")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let before = snapshot(&db).await;

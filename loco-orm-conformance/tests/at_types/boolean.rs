@@ -8,27 +8,33 @@ async fn boolean__test_boolean() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let b_nil = Boolean::new()
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let b_false = Boolean::new()
         .set(Boolean::value, false)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let b_true = Boolean::new()
         .set(Boolean::value, true)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
 
-    let nil = Boolean::find(b_nil.id, &tx)
+    let nil = Boolean::find(b_nil.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let falsy = Boolean::find(b_false.id, &tx)
+    let falsy = Boolean::find(b_false.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let truthy = Boolean::find(b_true.id, &tx)
+    let truthy = Boolean::find(b_true.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L12", &nil.value);

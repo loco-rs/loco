@@ -74,23 +74,27 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let ann = Author::new()
         .set(Author::name, "ann")
         .set(Author::active, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let bob = Author::new()
         .set(Author::name, "bob")
         .set(Author::active, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Author::new()
         .set(Author::name, "cy")
         .set(Author::active, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for (author, title) in [(&ann, "one"), (&ann, "two"), (&bob, "three")] {
         Post::new()
             .set(Post::author_id, author.id)
             .set(Post::title, title)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let seen = capture(db);
@@ -129,7 +133,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(found.author().name, "bob");
     assert_eq!(take(&seen).len(), 1);
     let one = Post::filter(Post::title.eq("two"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(one.author().name, "ann");
@@ -153,7 +158,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         [("ann".into(), 2), ("bob".into(), 1), ("cy".into(), 0)]
     );
     // A window over a joined has_many cuts parents, not joined rows.
-    let two = Author::query().order(Author::id).limit(2).all().on(db).await?;
+    let two = Author::query()
+        .order(Author::id)
+        .limit(2)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         two.iter().map(|a| a.posts().len()).collect::<Vec<_>>(),
         [2, 1]
@@ -170,7 +180,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let both = Post::query()
         .includes(Post::author)
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both.len(), 3);
 
@@ -194,7 +205,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Writes through the query: the join is rewritten out of the statement, not sent to `DELETE`.
     take(&seen);
     assert_eq!(
-        Post::filter(Post::title.eq("three")).delete_all().on(db).await?,
+        Post::filter(Post::title.eq("three"))
+            .delete_all()
+            .on(db)
+            .await?,
         1
     );
     let sql = last(&seen);

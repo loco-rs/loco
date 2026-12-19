@@ -11,21 +11,22 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     // rolled-back `save!`; the second `save!` writes it. The graph is the in-memory author (D264).
     let cx = Cx::new(&["authors", "author_addresses", "books"]).await;
     let tx = cx.tx().await;
-    let book = NqOwnedBook::new().create(&tx).await.unwrap();
+    let book = NqOwnedBook::new().create().on(&tx).await.unwrap();
     let graph = Graph::create(NqFullAuthor::new().set(NqFullAuthor::name, "DHH"))
         .has_many(NqFullAuthor::books, Graph::of(&book));
     tx.transaction(async |sp| {
-        graph.save_ref(sp).await?;
+        graph.save_ref().on(sp).await?;
         sp.set_rollback_only();
         Ok::<_, Error>(())
     })
     .await
     .unwrap();
-    graph.save_ref(&tx).await.unwrap();
-    let reloaded = book.reload(&tx).await.unwrap();
+    graph.save_ref().on(&tx).await.unwrap();
+    let reloaded = book.reload().on(&tx).await.unwrap();
     let author = reloaded
         .related(NqOwnedBook::author)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L396", &author);

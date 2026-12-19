@@ -97,11 +97,15 @@ async fn drop_all(db: &Db) -> Result<()> {
         "schema_migrations",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     if db.dialect() == Dialect::Postgres {
-        raw::execute("DROP TYPE IF EXISTS b7s_mood").run().on(db).await?;
+        raw::execute("DROP TYPE IF EXISTS b7s_mood")
+            .run()
+            .on(db)
+            .await?;
     }
     Ok(())
 }
@@ -340,10 +344,12 @@ async fn five_tables(db: &Db) -> Result<()> {
             "CREATE TABLE b7s_t{n} (id INTEGER PRIMARY KEY, \
              label TEXT NOT NULL CHECK (length(label) > 0){prev})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
         raw::execute(&format!("CREATE INDEX b7s_t{n}_label ON b7s_t{n} (label)"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     Ok(())

@@ -94,37 +94,44 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let ann = Author::new()
         .set(Author::name, "ann")
         .set(Author::active, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let bob = Author::new()
         .set(Author::name, "bob")
         .set(Author::active, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let one = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "one")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "two")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let three = Post::new()
         .set(Post::author_id, bob.id)
         .set(Post::title, "three")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, one.id)
         .set(Comment::body, "a")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, three.id)
         .set(Comment::body, "b")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let seen = capture(db);
     // Each dialect spells placeholders its own way; the expectations below are written with `?`.
@@ -167,7 +174,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     )));
     let titles: Vec<String> = Post::query()
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.title)
@@ -196,7 +204,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .change()
             .set(Post::title, "x")
-            .update_all().on(&tx)
+            .update_all()
+            .on(&tx)
             .await?,
         2
     );
@@ -252,7 +261,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .clone()
             .change()
             .set(Entry::title, "z")
-            .update().on(db)
+            .update()
+            .on(db)
             .await,
         Err(Error::NotFound { .. })
     ));
@@ -269,7 +279,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         shown
             .change()
             .set(Entry::title, "one!")
-            .update().on(db)
+            .update()
+            .on(db)
             .await?
             .title,
         "one!"
@@ -279,7 +290,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "three"
     );
     raw::execute("UPDATE sj_posts SET title = 'one' WHERE id = 1")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     take(&seen);
 
@@ -287,7 +299,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     const COMMENT: &str = r#""sj_comments"."id" AS "t0_r0", "sj_comments"."post_id" AS "t0_r1", "sj_comments"."body" AS "t0_r2""#;
     const POST_JOIN: &str = r#""sj_posts" ON "sj_posts"."id" = "sj_comments"."post_id""#;
     const SCOPE_ON: &str = r#"INNER JOIN "sj_authors" ON "sj_authors"."id" = "sj_posts"."author_id" AND "sj_authors"."active" = ?"#;
-    assert_eq!(Comment::query().joins(Comment::post).count().on(db).await?, 1);
+    assert_eq!(
+        Comment::query().joins(Comment::post).count().on(db).await?,
+        1
+    );
     assert_eq!(
         last(&seen),
         fit(&format!(
@@ -295,7 +310,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ))
     );
     assert_eq!(
-        Comment::query().left_joins(Comment::post).count().on(db).await?,
+        Comment::query()
+            .left_joins(Comment::post)
+            .count()
+            .on(db)
+            .await?,
         1
     );
     assert_eq!(
@@ -304,7 +323,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"SELECT COUNT(*) FROM "sj_comments" LEFT OUTER JOIN {POST_JOIN} {SCOPE_ON}"#
         ))
     );
-    let eager = Comment::query().eager_load(Comment::post).all().on(db).await?;
+    let eager = Comment::query()
+        .eager_load(Comment::post)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         eager
             .iter()
@@ -322,7 +345,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Comment::query()
             .join_unscoped(Comment::post)
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         2
     );
@@ -333,7 +357,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Comment::query()
             .left_join_unscoped(Comment::post)
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         2
     );
@@ -365,12 +390,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A scope that joins the table the statement already reads: the scope's join is aliased and its
     // condition keeps naming the outer table (Rails does the same; see the guide).
-    assert_eq!(Author::query().joins(Author::posts).count().on(db).await?, 2);
+    assert_eq!(
+        Author::query().joins(Author::posts).count().on(db).await?,
+        2
+    );
     assert!(last(&seen).contains(r#"INNER JOIN "sj_authors" AS "authors_sj_posts""#));
     let with = Author::query()
         .includes(Author::posts)
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         with.iter().map(|a| a.posts().len()).collect::<Vec<_>>(),

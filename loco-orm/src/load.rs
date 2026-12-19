@@ -5794,6 +5794,7 @@ where
 }
 
 /// Methods on a relation constant.
+#[loco_orm_macros::terminals]
 pub trait RelationOps: Relation {
     /// Load the relation together with a relation of its target.
     fn includes<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
@@ -5834,7 +5835,7 @@ pub trait RelationOps: Relation {
 
     /// The number of related rows of each of `parents`, in one grouped statement per chunk of
     /// parents and aligned to `parents` (`counts[i]` is `parents[i]`'s count; a parent with none, or
-    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts, db)` is the same call
+    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts)` is the same call
     /// from the model (D1341).
     fn count_for<E: Executor>(
         self,
@@ -6264,7 +6265,11 @@ pub trait Counted: Relation {
         key: &Self::Key,
         db: &E,
     ) -> impl Future<Output = Result<i64>> + Send {
-        async move { crate::query::related_query::<Self>(key).__in_count(db).await }
+        async move {
+            crate::query::related_query::<Self>(key)
+                .__in_count(db)
+                .await
+        }
     }
 }
 
@@ -6742,7 +6747,7 @@ impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
 // ---------------------------------------------------------------------------
 // A preloader over rows already in hand (Rails `Preloader`, D207).
 //
-// `Preloader::on(rows).includes(Post::author).run(&db)` loads the relations for rows the caller
+// `Preloader::on(rows).includes(Post::author).run()` loads the relations for rows the caller
 // holds with the statements `Query::includes(..).preload_onto(rows, db)` sends (D185); a relation can be
 // given target rows that are reused instead of read ([`Include::available`]). Rows of several
 // models load together with `also`: includes of different preloaders that read the same target,
@@ -6770,6 +6775,7 @@ impl<M: Model> Preloader<M, ()> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     /// Load a relation: a relation constant or an [`Include`]
     /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
@@ -6903,6 +6909,7 @@ impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Extending<M, Old, L> {
     /// Load the new relations; the old ones come back as they were, with no statement for them.
     ///
@@ -7005,6 +7012,7 @@ pub struct OverRows<M: Model, L: LoadSet<M>> {
     loads: L,
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, L: LoadSet<M>> OverRows<M, L> {
     /// Load the plain rows; the loaded rows are returned untouched.
     ///
@@ -7073,6 +7081,7 @@ pub struct Group<A, B> {
     second: B,
 }
 
+#[loco_orm_macros::terminals]
 impl<A: Participant, B: Participant> Group<A, B> {
     /// Load every member; includes with an equal statement shape send one statement.
     ///

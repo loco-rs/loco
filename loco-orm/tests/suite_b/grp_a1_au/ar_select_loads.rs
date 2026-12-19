@@ -46,18 +46,21 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     let north = Shop::new()
         .set(Shop::name, "North")
         .set(Shop::rank, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let south = Shop::new()
         .set(Shop::name, "South")
         .set(Shop::rank, 2)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -69,7 +72,8 @@ async fn guide_page(db: &Db) -> Result<()> {
     let rows = Shop::query()
         .eager_load(Shop::items)
         .order(Shop::id.asc())
-        .all_with(Shop::rank * 10_i64).on(db)
+        .all_with(Shop::rank * 10_i64)
+        .on(db)
         .await?;
     let seen: Vec<(String, usize, i64)> = rows
         .iter()
@@ -90,7 +94,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .eager_load(Shop::items)
         .order(Shop::id.asc())
         .limit(1)
-        .all_with(Shop::rank * 10_i64).on(db)
+        .all_with(Shop::rank * 10_i64)
+        .on(db)
         .await?;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0.items().len(), 2);

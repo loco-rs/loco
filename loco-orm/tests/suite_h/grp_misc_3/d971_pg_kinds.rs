@@ -89,7 +89,8 @@ async fn box_lseg_line_path_operators() -> Result<()> {
                 points: vec![p(0.0, 0.0), p(1.0, 1.0)],
             },
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let n = |c: Cond<Kind>| {
         let db = &db;
@@ -167,7 +168,8 @@ async fn null_in_every_type() -> Result<()> {
         .set(Kind::bx, bx(0.0, 0.0, 1.0, 1.0))
         .set(Kind::ip, Inet::host(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1))))
         .set(Kind::r4, PgRange::from(1..5))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let nulls = |c: Cond<Kind>| {
         let db = &db;
@@ -201,15 +203,18 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
     let _g = LOCK.lock().await;
     let db = Db::connect(&url).await?;
     raw::execute("CREATE EXTENSION IF NOT EXISTS citext")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     raw::execute("DROP TABLE IF EXISTS d971_reflect")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let kinds: [(&str, PgKind); 22] = [
         ("point", PgKind::Point),
@@ -267,7 +272,10 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
             a.sql_type
         );
     }
-    raw::execute("DROP TABLE d971_reflect").run().on(&db).await?;
+    raw::execute("DROP TABLE d971_reflect")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }
 
@@ -280,12 +288,14 @@ async fn point_lies_in_box() -> Result<()> {
     Kind::new()
         .set(Kind::name, "in")
         .set(Kind::pt, p(2.0, 2.0))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Kind::new()
         .set(Kind::name, "out")
         .set(Kind::pt, p(9.0, 9.0))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let n = |c: Cond<Kind>| {
         let db = &db;

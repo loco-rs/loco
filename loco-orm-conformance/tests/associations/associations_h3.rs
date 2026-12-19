@@ -23,21 +23,23 @@ async fn associations__test_belongs_to_with_annotation_includes_a_query_comment(
     let (pirate, _) = capture(async {
         SpacePirate::query()
             .filter(SpacePirate::parrot_id.is_not_null())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
     let pirate = pirate.unwrap();
     check("L1676", &pirate);
-    let (_, plain) = capture(pirate.related(SpacePirate::parrot).limit(1).all(&tx)).await;
+    let (_, plain) = capture(pirate.related(SpacePirate::parrot).limit(1).all().on(&tx)).await;
     check("L1681", &!plain.statements.is_empty());
     check("L1682", &comment_free(&plain));
     let (_, noted) = capture(
         pirate
             .related(SpacePirate::parrot_with_annotation)
             .limit(1)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_sql("L1684", &noted);
@@ -47,16 +49,17 @@ async fn associations__test_belongs_to_with_annotation_includes_a_query_comment(
 async fn associations__test_has_and_belongs_to_many_with_annotation_includes_a_query_comment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
+    let (pirate, _) = capture(SpacePirate::query().first().on(&tx)).await;
     let pirate = pirate.unwrap().unwrap();
     check("L1691", &pirate);
-    let (_, plain) = capture(pirate.related(SpacePirate::parrots).first(&tx)).await;
+    let (_, plain) = capture(pirate.related(SpacePirate::parrots).first().on(&tx)).await;
     check("L1696", &!plain.statements.is_empty());
     check("L1697", &comment_free(&plain));
     let (_, noted) = capture(
         pirate
             .related(SpacePirate::parrots_with_annotation)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L1699", &noted);
@@ -66,17 +69,18 @@ async fn associations__test_has_and_belongs_to_many_with_annotation_includes_a_q
 async fn associations__test_has_one_with_annotation_includes_a_query_comment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
+    let (pirate, _) = capture(SpacePirate::query().first().on(&tx)).await;
     let pirate = pirate.unwrap().unwrap();
     check("L1706", &pirate);
-    let (_, plain) = capture(pirate.related(SpacePirate::ship).limit(1).all(&tx)).await;
+    let (_, plain) = capture(pirate.related(SpacePirate::ship).limit(1).all().on(&tx)).await;
     check("L1711", &!plain.statements.is_empty());
     check("L1712", &comment_free(&plain));
     let (_, noted) = capture(
         pirate
             .related(SpacePirate::ship_with_annotation)
             .limit(1)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_sql("L1714", &noted);
@@ -86,16 +90,17 @@ async fn associations__test_has_one_with_annotation_includes_a_query_comment() {
 async fn associations__test_has_many_with_annotation_includes_a_query_comment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
+    let (pirate, _) = capture(SpacePirate::query().first().on(&tx)).await;
     let pirate = pirate.unwrap().unwrap();
     check("L1721", &pirate);
-    let (_, plain) = capture(pirate.related(SpacePirate::birds).first(&tx)).await;
+    let (_, plain) = capture(pirate.related(SpacePirate::birds).first().on(&tx)).await;
     check("L1726", &!plain.statements.is_empty());
     check("L1727", &comment_free(&plain));
     let (_, noted) = capture(
         pirate
             .related(SpacePirate::birds_with_annotation)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L1729", &noted);
@@ -105,16 +110,23 @@ async fn associations__test_has_many_with_annotation_includes_a_query_comment() 
 async fn associations__test_has_many_through_with_annotation_includes_a_query_comment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
+    let (pirate, _) = capture(SpacePirate::query().first().on(&tx)).await;
     let pirate = pirate.unwrap().unwrap();
     check("L1736", &pirate);
-    let (_, plain) = capture(pirate.related(SpacePirate::treasure_estimates).first(&tx)).await;
+    let (_, plain) = capture(
+        pirate
+            .related(SpacePirate::treasure_estimates)
+            .first()
+            .on(&tx),
+    )
+    .await;
     check("L1741", &!plain.statements.is_empty());
     check("L1742", &comment_free(&plain));
     let (_, noted) = capture(
         pirate
             .related(SpacePirate::treasure_estimates_with_annotation)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L1744", &noted);
@@ -127,17 +139,24 @@ async fn associations__test_has_many_through_with_annotation_includes_a_query_co
     // no `price_estimates` read when there are no treasures (D542).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;
+    let (pirate, _) = capture(SpacePirate::query().first().on(&tx)).await;
     let pirate = pirate.unwrap().unwrap();
     check("L1751", &pirate);
-    let (_, plain) = capture(pirate.related(SpacePirate::treasure_estimates).first(&tx)).await;
+    let (_, plain) = capture(
+        pirate
+            .related(SpacePirate::treasure_estimates)
+            .first()
+            .on(&tx),
+    )
+    .await;
     check("L1756", &!plain.statements.is_empty());
     check("L1757", &comment_free(&plain));
     let (_, loaded) = capture(
         SpacePirate::query()
             .includes(SpacePirate::treasure_estimates_with_annotation)
             .includes(SpacePirate::treasures)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L1759", &loaded);

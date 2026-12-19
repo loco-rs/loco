@@ -12,7 +12,8 @@ use serde_json::json;
 
 async fn run(cx: &Cx, sql: &str) {
     raw::execute(sql)
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
@@ -99,7 +100,7 @@ async fn adapters__postgresql__geometric__test_default() {
     let cx = points().await;
     // `column_defaults` and `PostgresqlPoint.new` both carry what a row takes when the column is left out.
     run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
-    let row = PgPoint::query().sole(cx.db()).await.unwrap();
+    let row = PgPoint::query().sole().on(cx.db()).await.unwrap();
     for line in ["L49", "L50"] {
         check_held(
             line,
@@ -148,10 +149,11 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
             PgPoint::x,
             Point::cast(&json!([10, 25.2])).unwrap().unwrap(),
         )
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let record = PgPoint::query().sole(db).await.unwrap();
+    let record = PgPoint::query().sole().on(db).await.unwrap();
     check_held(
         "L66",
         &["assert_equal"],
@@ -160,10 +162,11 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
     let saved = record
         .change()
         .set(PgPoint::x, Point::new(1.1, 2.2))
-        .update(db)
+        .update()
+        .on(db)
         .await;
     check_held("L70", &["assert"], saved.is_ok());
-    let again = PgPoint::find(saved.unwrap().id, db).await.unwrap();
+    let again = PgPoint::find(saved.unwrap().id).on(db).await.unwrap();
     check_held(
         "L71",
         &["assert_equal"],
@@ -180,7 +183,8 @@ async fn adapters__postgresql__geometric__test_mutation() {
     let db = cx.db();
     let p = PgPoint::new()
         .set(PgPoint::x, Point::new(10.0, 20.0))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     // `p.x.y = 25; p.save!; p.reload`
@@ -188,8 +192,14 @@ async fn adapters__postgresql__geometric__test_mutation() {
         y: 25.0,
         ..p.x.unwrap_or_default()
     };
-    let p = p.change().set(PgPoint::x, moved).update(db).await.unwrap();
-    let p = PgPoint::find(p.id, db).await.unwrap();
+    let p = p
+        .change()
+        .set(PgPoint::x, moved)
+        .update()
+        .on(db)
+        .await
+        .unwrap();
+    let p = PgPoint::find(p.id).on(db).await.unwrap();
     check_held(
         "L81",
         &["assert_equal"],
@@ -260,7 +270,8 @@ async fn adapters__postgresql__geometric__test_array_of_points_round_trip() {
     ];
     let p = PgPoint::new()
         .set(PgPoint::array_of_points, expected.clone())
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     check_held(
@@ -268,7 +279,7 @@ async fn adapters__postgresql__geometric__test_array_of_points_round_trip() {
         &["assert_equal"],
         p.array_of_points.as_ref() == Some(&expected),
     );
-    let p = PgPoint::find(p.id, db).await.unwrap();
+    let p = PgPoint::find(p.id).on(db).await.unwrap();
     check_held(
         "L120",
         &["assert_equal"],
@@ -302,7 +313,7 @@ async fn adapters__postgresql__geometric__test_legacy_default() {
     }
     let cx = points().await;
     run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
-    let row = PgPoint::query().sole(cx.db()).await.unwrap();
+    let row = PgPoint::query().sole().on(cx.db()).await.unwrap();
     // The legacy type reads a point as `[x, y]`.
     for line in ["L134", "L135"] {
         check(line, &pair(row.legacy_y));
@@ -344,10 +355,11 @@ async fn adapters__postgresql__geometric__test_legacy_roundtrip() {
             PgPoint::legacy_x,
             Point::cast(&json!([10, 25.2])).unwrap().unwrap(),
         )
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let record = PgPoint::query().sole(db).await.unwrap();
+    let record = PgPoint::query().sole().on(db).await.unwrap();
     check("L151", &pair(record.legacy_x));
     let saved = record
         .change()
@@ -355,10 +367,11 @@ async fn adapters__postgresql__geometric__test_legacy_roundtrip() {
             PgPoint::legacy_x,
             Point::cast(&json!([1.1, 2.2])).unwrap().unwrap(),
         )
-        .update(db)
+        .update()
+        .on(db)
         .await;
     check_held("L155", &["assert"], saved.is_ok());
-    let again = PgPoint::find(saved.unwrap().id, db).await.unwrap();
+    let again = PgPoint::find(saved.unwrap().id).on(db).await.unwrap();
     check("L156", &pair(again.legacy_x));
 }
 
@@ -371,7 +384,8 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
     let db = cx.db();
     let p = PgPoint::new()
         .set(PgPoint::legacy_x, Point::new(10.0, 20.0))
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     // `p.legacy_x[1] = 25; p.save!; p.reload`
@@ -382,10 +396,11 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
     let p = p
         .change()
         .set(PgPoint::legacy_x, moved)
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
-    let p = PgPoint::find(p.id, db).await.unwrap();
+    let p = PgPoint::find(p.id).on(db).await.unwrap();
     check("L166", &pair(p.legacy_x));
     check_held(
         "L167",
@@ -436,10 +451,11 @@ async fn geometric_row(
         .set(PgGeometric::a_path, path.parse::<Path>().unwrap())
         .set(PgGeometric::a_polygon, polygon.parse::<Polygon>().unwrap())
         .set(PgGeometric::a_circle, circle.parse::<Circle>().unwrap())
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    PgGeometric::find(g.id, db).await.unwrap()
+    PgGeometric::find(g.id).on(db).await.unwrap()
 }
 
 fn shown<T: std::fmt::Display>(value: &Option<T>) -> Option<String> {
@@ -505,25 +521,29 @@ async fn adapters__postgresql__geometric__test_geometric_function() {
     ] {
         PgGeometric::new()
             .set(PgGeometric::a_path, text.parse::<Path>().unwrap())
-            .create(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
     }
     // `SELECT isopen(a_path) ... ORDER BY id`, then `isclosed`: each row's answer from the function over the row.
     let all = PgGeometric::query()
         .order(PgGeometric::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     let open_ids: Vec<i64> = PgGeometric::filter(PgGeometric::a_path.is_open())
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .iter()
         .map(|r| *r.id.get())
         .collect();
     let closed_ids: Vec<i64> = PgGeometric::filter(PgGeometric::a_path.is_closed())
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .iter()
@@ -578,10 +598,11 @@ async fn adapters__postgresql__geometric__test_geometric_line_type() {
     let cx = lines().await;
     let g = PgLine::new()
         .set(PgLine::a_line, "{2.0, 3, 5.5}".parse::<Line>().unwrap())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let h = PgLine::find(g.id, cx.db()).await.unwrap();
+    let h = PgLine::find(g.id).on(cx.db()).await.unwrap();
     check("L279", &shown(&h.a_line));
 }
 
@@ -596,10 +617,11 @@ async fn adapters__postgresql__geometric__test_alternative_format_line_type() {
             PgLine::a_line,
             "(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap(),
         )
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let h = PgLine::find(g.id, cx.db()).await.unwrap();
+    let h = PgLine::find(g.id).on(cx.db()).await.unwrap();
     check("L289", &shown(&h.a_line));
 }
 

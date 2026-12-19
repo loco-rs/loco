@@ -91,10 +91,15 @@ const POSTGRES_DDL: [&str; 4] = [
 /// same; one that succeeds takes both rows; a nested transaction block takes back only its own.
 async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
-        let author = Author::new().set(Author::name, "Test").create().on(tx).await?;
+        let author = Author::new()
+            .set(Author::name, "Test")
+            .create()
+            .on(tx)
+            .await?;
         let book = Book::new()
             .set(Book::author_id, author.id)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         let halted = book.destroy().on(tx).await.unwrap_err();
         assert_eq!(halted.label(), "aborted");
@@ -104,11 +109,13 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
         // Not a halt: any error from a dependent takes the owner's delete back.
         let broken = BrokenAuthor::new()
             .set(BrokenAuthor::name, "Broken")
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         let book = BrokenBook::new()
             .set(BrokenBook::author_id, broken.id)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         let failed = book.destroy().on(tx).await.unwrap_err();
         assert_eq!(failed.label(), "not_found");
@@ -117,11 +124,13 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
         // The success path: both rows go.
         let plain = PlainAuthor::new()
             .set(PlainAuthor::name, "Plain")
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         let book = PlainBook::new()
             .set(PlainBook::author_id, plain.id)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         book.destroy().on(tx).await?;
         assert_eq!(PlainBook::query().count().on(tx).await?, 2);
@@ -132,10 +141,15 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
 
     // A nested block: the inner delete halts inside its own savepoint, the outer rows stay.
     db.transaction(async |tx| {
-        let author = Author::new().set(Author::name, "Nested").create().on(tx).await?;
+        let author = Author::new()
+            .set(Author::name, "Nested")
+            .create()
+            .on(tx)
+            .await?;
         let book = Book::new()
             .set(Book::author_id, author.id)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         let before = Book::query().count().on(tx).await?;
         tx.transaction(async |inner| {

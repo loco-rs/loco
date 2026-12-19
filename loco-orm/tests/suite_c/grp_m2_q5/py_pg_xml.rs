@@ -18,11 +18,13 @@ pub struct XmlDataType {
 
 async fn setup(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS xml_data_type")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("DELETE FROM schema_migrations WHERE version = '20240101000000'")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .ok();
     Migrator::new(
@@ -56,7 +58,8 @@ async fn xml_round_trips_on_postgres() {
         "SELECT format_type(atttypid, atttypmod) FROM pg_attribute \
          WHERE attrelid = 'xml_data_type'::regclass AND attname = 'payload'",
     )
-    .one().on(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap()
     .0;
@@ -64,12 +67,14 @@ async fn xml_round_trips_on_postgres() {
 
     // test_null_xml
     raw::execute("INSERT INTO xml_data_type (payload) VALUES (NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
         XmlDataType::query()
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap()
@@ -80,7 +85,8 @@ async fn xml_round_trips_on_postgres() {
     // test_round_trip
     let row = XmlDataType::new()
         .set(XmlDataType::payload, Some(Xml("<foo>bar</foo>".to_owned())))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.payload, Some(Xml("<foo>bar</foo>".to_owned())));
@@ -93,7 +99,8 @@ async fn xml_round_trips_on_postgres() {
         .all_rows()
         .change()
         .set(XmlDataType::payload, Some(Xml("<bar>baz</bar>".to_owned())))
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -104,12 +111,14 @@ async fn xml_round_trips_on_postgres() {
     // The server validates the document.
     let bad = XmlDataType::new()
         .set(XmlDataType::payload, Some(Xml("<foo>".to_owned())))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await;
     assert!(bad.is_err());
 
     raw::execute("DROP TABLE xml_data_type")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

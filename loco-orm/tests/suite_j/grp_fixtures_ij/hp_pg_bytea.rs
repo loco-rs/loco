@@ -107,7 +107,8 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
     let data = "\u{1F}\u{8B}";
     let rec = ByteaDataType::new()
         .set(ByteaDataType::payload, data.as_bytes().to_vec())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let back = ByteaDataType::find(rec.id).on(&db).await.unwrap();
@@ -122,7 +123,8 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_value() {
     let data = vec![0x1F_u8, 0x8B];
     let rec = ByteaDataType::new()
         .set(ByteaDataType::payload, data.clone())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -149,10 +151,16 @@ async fn adapters__postgresql__bytea__test_read_value() {
         return;
     };
     raw::execute("INSERT INTO bytea_data_type (payload) VALUES ('\\x1f')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let rec = ByteaDataType::query().first().on(&db).await.unwrap().unwrap();
+    let rec = ByteaDataType::query()
+        .first()
+        .on(&db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(rec.payload.as_deref(), Some(&[0x1F_u8][..]));
     rec.destroy().on(&db).await.unwrap();
 }
@@ -163,10 +171,16 @@ async fn adapters__postgresql__bytea__test_read_nil_value() {
         return;
     };
     raw::execute("INSERT INTO bytea_data_type (payload) VALUES (null)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let rec = ByteaDataType::query().first().on(&db).await.unwrap().unwrap();
+    let rec = ByteaDataType::query()
+        .first()
+        .on(&db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(rec.payload, None);
     rec.destroy().on(&db).await.unwrap();
 }
@@ -178,7 +192,8 @@ async fn adapters__postgresql__bytea__test_write_value() {
     };
     let rec = ByteaDataType::new()
         .set(ByteaDataType::payload, vec![0x1F_u8])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rec.payload.as_deref(), Some(&[0x1F_u8][..]));
@@ -194,12 +209,14 @@ async fn adapters__postgresql__bytea__test_write_binary() {
     assert!(data.len() > 1);
     let rec = ByteaDataType::new()
         .set(ByteaDataType::payload, data.clone())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rec.payload.as_ref(), Some(&data));
     let again = ByteaDataType::filter(ByteaDataType::id.eq(rec.id))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -213,12 +230,14 @@ async fn adapters__postgresql__bytea__test_write_nil() {
     };
     let rec = ByteaDataType::new()
         .set(ByteaDataType::payload, None::<Vec<u8>>)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rec.payload, None);
     let again = ByteaDataType::filter(ByteaDataType::id.eq(rec.id))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();

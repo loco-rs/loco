@@ -1173,7 +1173,7 @@ impl Callbacks for UpdateCallbackTopic {
 
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if matches!(op, Op::Update) {
-            let n = Self::query().count(db).await?;
+            let n = Self::query().count().on(db).await?;
             UPDATE_CALLBACK_TOPIC_COUNT.store(n, std::sync::atomic::Ordering::SeqCst);
         }
         Ok(())

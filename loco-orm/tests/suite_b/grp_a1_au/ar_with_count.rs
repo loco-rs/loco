@@ -46,31 +46,47 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create().on(db).await?;
-    let _cy = Author::new().set(Author::name, "Cy").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
+    let _cy = Author::new()
+        .set(Author::name, "Cy")
+        .create()
+        .on(db)
+        .await?;
     let one = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
         .set(Book::kind, "novel")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let _two = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "Two")
         .set(Book::kind, "memo")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let _three = Book::new()
         .set(Book::author_id, bob.id)
         .set(Book::title, "Three")
         .set(Book::kind, "memo")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for _ in 0..3 {
         Review::new()
             .set(Review::book_id, one.id)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
 
@@ -81,7 +97,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .with_count(Author::books)
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let counts: Vec<i64> = authors.iter().map(|a| a.books_count()).collect();
     assert_eq!(counts, [2, 1, 0]);
@@ -95,7 +112,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .with_count(Author::reviews)
         .with_count(Author::memos)
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let reviews: Vec<i64> = authors.iter().map(|a| a.reviews_count()).collect();
     let memos: Vec<i64> = authors.iter().map(|a| a.memos_count()).collect();
@@ -107,7 +125,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .includes(Author::books)
         .with_count(Author::reviews)
         .filter(Author::name.eq("Ann"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors.len(), 1);
     assert_eq!(authors[0].books().len(), 2);
@@ -117,7 +136,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let (author, (count, ())) = Author::query()
         .with_count(Author::books)
         .filter(Author::name.eq("Bob"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .expect("bob")
         .into_parts();
@@ -129,7 +149,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Author::query()
             .with_count(Author::books)
             .filter(Author::name.eq("Ann"))
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .expect("ann"),
     )
@@ -142,7 +163,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let none = Author::query()
         .with_count(Author::books)
         .filter(Author::name.eq("Nobody"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(none.is_empty());
     assert_eq!(seen.lock().unwrap().len(), 1);
@@ -184,7 +206,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["wc_reviews", "wc_books", "wc_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

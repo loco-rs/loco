@@ -17,12 +17,14 @@ const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
 async fn pirate_with_ship(tx: &Transaction<'_>) -> (Pirate, Ship) {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let ship = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"), tx)
+        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"))
+        .on(tx)
         .await
         .unwrap();
     (pirate, ship)
@@ -32,16 +34,19 @@ async fn pirate_with_ship(tx: &Transaction<'_>) -> (Pirate, Ship) {
 async fn ship_with_pirate(tx: &Transaction<'_>) -> (Ship, Pirate) {
     let ship = Ship::new()
         .set(Ship::name, "Nights Dirty Lightning")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let ship = Graph::update(ship.clone().change().set(Ship::pirate_id, pirate.id))
-        .save(tx)
+        .save()
+        .on(tx)
         .await
         .unwrap();
     (ship, pirate)
@@ -51,7 +56,8 @@ async fn bird_names(pirate: &Pirate, tx: &Transaction<'_>) -> Vec<String> {
     pirate
         .related(Pirate::birds)
         .order(Bird::id)
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap()
         .into_iter()
@@ -69,21 +75,24 @@ async fn autosave_association__test_should_save_parent_but_not_invalid_child() {
         .has_one(Firm::plain_account, Account::new());
     check("L194", &graph.validate().is_ok());
     check("L197", &Graph::create(Account::new()).validate().is_err());
-    check("L199", &graph.save(&tx).await.is_ok());
+    check("L199", &graph.save().on(&tx).await.is_ok());
     // `account_using_primary_key` stays unsaved: the invalid record is left out.
-    check("L200", &(Account::query().count(&tx).await.unwrap() == 6));
+    check(
+        "L200",
+        &(Account::query().count().on(&tx).await.unwrap() == 6),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_save_fails_for_invalid_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     check("L205", &Graph::of(&firm).validate().is_ok());
     let graph = || Graph::of(&firm).has_one(Firm::account, Account::new());
     check("L209", &Graph::create(Account::new()).validate().is_err());
     check("L210", &graph().validate().is_err());
-    check("L211", &graph().save(&tx).await.is_ok());
+    check("L211", &graph().save().on(&tx).await.is_ok());
     let errors = graph().validate().unwrap_err();
     check(
         "L212",
@@ -98,31 +107,32 @@ async fn autosave_association__test_save_fails_for_invalid_has_one() {
 async fn autosave_association__test_save_succeeds_for_invalid_has_one_with_validate_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     check("L217", &Graph::of(&firm).validate().is_ok());
     let graph = || Graph::of(&firm).has_one(Firm::unvalidated_account, Account::new());
     check("L221", &Graph::create(Account::new()).validate().is_err());
     check("L222", &graph().validate().is_ok());
-    check("L223", &graph().save(&tx).await.is_ok());
+    check("L223", &graph().save().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
 async fn autosave_association__test_build_before_child_saved() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
+    let firm = Firm::find(1).on(&tx).await.unwrap();
     let built = || Account::query().filter(Account::credit_limit.eq(1000));
     // Not stored before the save (the old account of the firm is left as it is here).
-    check("L231", &(built().count(&tx).await.unwrap() == 0));
+    check("L231", &(built().count().on(&tx).await.unwrap() == 0));
     let saved = Graph::of(&firm)
         .has_one(
             Firm::account,
             Account::new().set(Account::credit_limit, 1000),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L232", &saved.is_ok());
-    check("L234", &(built().count(&tx).await.unwrap() == 1));
+    check("L234", &(built().count().on(&tx).await.unwrap() == 1));
 }
 
 #[tokio::test]
@@ -137,17 +147,19 @@ async fn autosave_association__test_build_before_either_saved() {
         "L242",
         &(Account::query()
             .filter(Account::credit_limit.eq(1000))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()
             == 0),
     );
-    check("L243", &graph.save(&tx).await.is_ok());
+    check("L243", &graph.save().on(&tx).await.is_ok());
     check(
         "L245",
         &(Account::query()
             .filter(Account::credit_limit.eq(1000))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()
             == 1),
@@ -164,19 +176,24 @@ async fn autosave_association__test_should_destroy_a_child_association_as_part_o
     let (pirate, ship) = pirate_with_ship(&tx).await;
     Graph::of(&pirate)
         .has_one(Pirate::ship, Destroy(ship.clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1222",
         &pirate
             .related(Pirate::ship)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(|_| 1_i64),
     );
-    check("L1223", &Ship::find(ship.id, &tx).await.ok().map(|_| 1_i64));
+    check(
+        "L1223",
+        &Ship::find(ship.id).on(&tx).await.ok().map(|_| 1_i64),
+    );
 }
 
 #[tokio::test]
@@ -194,13 +211,17 @@ async fn autosave_association__test_should_skip_validation_on_a_child_associatio
             .is_err(),
     );
     // A destroyed record is not validated: the save goes through and the ship is gone.
-    let before = Ship::query().count(&tx).await.unwrap();
+    let before = Ship::query().count().on(&tx).await.unwrap();
     Graph::of(&pirate)
         .has_one(Pirate::ship, Destroy(ship.clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L1232", &(Ship::query().count(&tx).await.unwrap() - before));
+    check(
+        "L1232",
+        &(Ship::query().count().on(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
@@ -209,9 +230,9 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
     let destroy = || Graph::of(&pirate).has_one(Pirate::ship, Destroy(ship.clone()));
-    check("L1238", &destroy().save(&tx).await.is_ok());
+    check("L1238", &destroy().save().on(&tx).await.is_ok());
     // The second save has nothing attached again: the destroyed row is not touched twice.
-    check("L1242", &Graph::of(&pirate).save(&tx).await.is_ok());
+    check("L1242", &Graph::of(&pirate).save().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -224,10 +245,11 @@ async fn autosave_association__test_should_save_changed_has_one_changed_object_i
             Pirate::ship,
             Graph::update(ship.clone().change().set(Ship::name, "NewName")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1264", &saved.is_ok());
-    check("L1265", &Ship::find(ship.id, &tx).await.unwrap().name);
+    check("L1265", &Ship::find(ship.id).on(&tx).await.unwrap().name);
 }
 
 #[tokio::test]
@@ -236,7 +258,7 @@ async fn autosave_association__test_should_not_save_changed_has_one_unchanged_ob
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, _ship) = pirate_with_ship(&tx).await;
-    let (saved, sql) = capture(Graph::of(&pirate).save(&tx)).await;
+    let (saved, sql) = capture(Graph::of(&pirate).save().on(&tx)).await;
     check("L1270", &saved.is_ok());
     // No change, no attachment: no statement on ships.
     check(
@@ -257,12 +279,14 @@ async fn autosave_association__test_should_destroy_a_parent_association_as_part_
     let (ship, pirate) = ship_with_pirate(&tx).await;
     Graph::of(&ship)
         .belongs_to(Ship::pirate, Destroy(pirate.clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1285",
-        &Ship::find(ship.id, &tx)
+        &Ship::find(ship.id)
+            .on(&tx)
             .await
             .unwrap()
             .pirate_id
@@ -270,7 +294,7 @@ async fn autosave_association__test_should_destroy_a_parent_association_as_part_
     );
     check(
         "L1286",
-        &Pirate::find(pirate.id, &tx).await.ok().map(|_| 1_i64),
+        &Pirate::find(pirate.id).on(&tx).await.ok().map(|_| 1_i64),
     );
 }
 
@@ -290,15 +314,16 @@ async fn autosave_association__test_should_skip_validation_on_a_parent_associati
             .validate()
             .is_err(),
     );
-    let before = Pirate::query().count(&tx).await.unwrap();
+    let before = Pirate::query().count().on(&tx).await.unwrap();
     Graph::of(&ship)
         .belongs_to(Ship::pirate, Destroy(pirate.clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1307",
-        &(Pirate::query().count(&tx).await.unwrap() - before),
+        &(Pirate::query().count().on(&tx).await.unwrap() - before),
     );
 }
 
@@ -309,8 +334,8 @@ async fn autosave_association__test_a_parent_marked_for_destruction_should_not_b
     let tx = cx.tx().await;
     let (ship, pirate) = ship_with_pirate(&tx).await;
     let destroy = || Graph::of(&ship).belongs_to(Ship::pirate, Destroy(pirate.clone()));
-    check("L1313", &destroy().save(&tx).await.is_ok());
-    check("L1317", &Graph::of(&ship).save(&tx).await.is_ok());
+    check("L1313", &destroy().save().on(&tx).await.is_ok());
+    check("L1317", &Graph::of(&ship).save().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -325,28 +350,31 @@ async fn autosave_association__test_should_destroy_has_many_as_part_of_the_save_
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(Bird::new().set(Bird::name, name.as_str()), &tx)
+                .create(Bird::new().set(Bird::name, name.as_str()))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
     }
     check(
         "L1354",
-        &(Bird::find(birds[0].id, &tx).await.is_ok() && Bird::find(birds[1].id, &tx).await.is_ok()),
+        &(Bird::find(birds[0].id).on(&tx).await.is_ok()
+            && Bird::find(birds[1].id).on(&tx).await.is_ok()),
     );
     Graph::of(&pirate)
         .has_many(Pirate::birds, Destroy(birds[0].clone()))
         .has_many(Pirate::birds, Destroy(birds[1].clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1359#0",
-        &Bird::find(birds[0].id, &tx).await.ok().map(|_| 1_i64),
+        &Bird::find(birds[0].id).on(&tx).await.ok().map(|_| 1_i64),
     );
     check(
         "L1359#1",
-        &Bird::find(birds[1].id, &tx).await.ok().map(|_| 1_i64),
+        &Bird::find(birds[1].id).on(&tx).await.ok().map(|_| 1_i64),
     );
 }
 
@@ -361,7 +389,8 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_marked
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(Bird::new().set(Bird::name, name.as_str()), &tx)
+                .create(Bird::new().set(Bird::name, name.as_str()))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -375,14 +404,18 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_marked
             .validate()
             .is_err(),
     );
-    let before = Bird::query().count(&tx).await.unwrap();
+    let before = Bird::query().count().on(&tx).await.unwrap();
     Graph::of(&pirate)
         .has_many(Pirate::birds, Destroy(birds[0].clone()))
         .has_many(Pirate::birds, Destroy(birds[1].clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L1379", &(Bird::query().count(&tx).await.unwrap() - before));
+    check(
+        "L1379",
+        &(Bird::query().count().on(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
@@ -391,7 +424,12 @@ async fn autosave_association__test_when_new_record_a_child_marked_for_destructi
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `@ship.build_pirate` (new), with three built birds, the middle one marked.
-    let ship = Ship::new().set(Ship::name, "s").create(&tx).await.unwrap();
+    let ship = Ship::new()
+        .set(Ship::name, "s")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     // Three built birds, the middle one marked for destruction: a new record is simply not
     // attached.
     let graph = Graph::create(Pirate::new().set(
@@ -401,10 +439,10 @@ async fn autosave_association__test_when_new_record_a_child_marked_for_destructi
     .has_many(Pirate::birds, Bird::new().set(Bird::name, "birds_0"))
     .has_many(Pirate::birds, Bird::new().set(Bird::name, "birds_2"));
     let _ = ship;
-    let pirate = graph.save(&tx).await.unwrap();
+    let pirate = graph.save().on(&tx).await.unwrap();
     check(
         "L1430",
-        &pirate.related(Pirate::birds).count(&tx).await.unwrap(),
+        &pirate.related(Pirate::birds).count().on(&tx).await.unwrap(),
     );
 }
 
@@ -415,14 +453,15 @@ async fn autosave_association__test_should_still_work_without_an_associated_mode
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
-    ship.destroy(&tx).await.unwrap();
+    ship.destroy().on(&tx).await.unwrap();
     let pirate = Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1680",
-        &Pirate::find(pirate.id, &tx).await.unwrap().catchphrase,
+        &Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
     );
 }
 
@@ -436,14 +475,16 @@ async fn autosave_association__test_should_automatically_save_the_associated_mod
             Pirate::ship,
             Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1686",
         &pirate
             .related(Pirate::ship)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap()
@@ -461,14 +502,16 @@ async fn autosave_association__test_should_automatically_save_bang_the_associate
             Pirate::ship,
             Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1702",
         &pirate
             .related(Pirate::ship)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap()
@@ -484,14 +527,16 @@ async fn autosave_association__test_should_automatically_save_bang_the_associate
     // `ship.pirate = pirate` (both new) then `pirate.save!`: the ship hangs off the pirate.
     let pirate = Graph::create(Pirate::new().set(Pirate::catchphrase, "Savvy?"))
         .has_one(Pirate::ship, Ship::new().set(Ship::name, "Black Pearl"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1710",
         &pirate
             .related(Pirate::ship)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap()
@@ -553,16 +598,19 @@ async fn autosave_association__test_should_still_allow_to_bypass_validations_on_
             Graph::update(ship.clone().change().set(Ship::name, "")),
         )
         .skip_validation()
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let pair = vec![
-        Pirate::find(pirate.id, &tx)
+        Pirate::find(pirate.id)
+            .on(&tx)
             .await
             .unwrap()
             .catchphrase
             .unwrap_or_default(),
-        Ship::find(ship.id, &tx)
+        Ship::find(ship.id)
+            .on(&tx)
             .await
             .unwrap()
             .name
@@ -582,7 +630,8 @@ async fn autosave_association__test_should_still_raise_an_activerecordrecord_inv
             Pirate::ship,
             Graph::update(ship.clone().change().set(Ship::name, "")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_err("L1761", &saved);
 }
@@ -605,13 +654,14 @@ async fn autosave_association__test_should_still_work_without_an_associated_mode
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (ship, pirate) = ship_with_pirate(&tx).await;
-    pirate.destroy(&tx).await.unwrap();
-    let ship = Ship::find(ship.id, &tx).await.unwrap();
+    pirate.destroy().on(&tx).await.unwrap();
+    let ship = Ship::find(ship.id).on(&tx).await.unwrap();
     Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L1925", &Ship::find(ship.id, &tx).await.unwrap().name);
+    check("L1925", &Ship::find(ship.id).on(&tx).await.unwrap().name);
 }
 
 #[tokio::test]
@@ -624,12 +674,13 @@ async fn autosave_association__test_should_automatically_save_the_associated_mod
             Ship::pirate,
             Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1931",
-        &Pirate::find(pirate.id, &tx).await.unwrap().catchphrase,
+        &Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
     );
 }
 
@@ -643,12 +694,13 @@ async fn autosave_association__test_should_automatically_save_bang_the_associate
             Ship::pirate,
             Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1937",
-        &Pirate::find(pirate.id, &tx).await.unwrap().catchphrase,
+        &Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
     );
 }
 
@@ -705,16 +757,19 @@ async fn autosave_association__test_should_still_allow_to_bypass_validations_on_
             Graph::update(pirate.clone().change().set(Pirate::catchphrase, "")),
         )
         .skip_validation()
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let pair = vec![
-        Ship::find(ship.id, &tx)
+        Ship::find(ship.id)
+            .on(&tx)
             .await
             .unwrap()
             .name
             .unwrap_or_default(),
-        Pirate::find(pirate.id, &tx)
+        Pirate::find(pirate.id)
+            .on(&tx)
             .await
             .unwrap()
             .catchphrase
@@ -734,7 +789,8 @@ async fn autosave_association__test_should_still_raise_an_activerecordrecord_inv
             Ship::pirate,
             Graph::update(pirate.clone().change().set(Pirate::catchphrase, "")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_err("L1963", &saved);
 }
@@ -748,18 +804,21 @@ async fn autosave_association__test_should_save_if_previously_saved() {
             Ship::pirate,
             Pirate::new().set(Pirate::catchphrase, "Arrrr"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     // `ship.create_pirate(..)`: a second pirate replaces the first.
     let (ship, _) = ship
         .assoc(Ship::pirate)
-        .create(Pirate::new().set(Pirate::catchphrase, "Savvy?"), &tx)
+        .create(Pirate::new().set(Pirate::catchphrase, "Savvy?"))
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L2012",
-        &Pirate::find(ship.pirate_id.unwrap(), &tx)
+        &Pirate::find(ship.pirate_id.unwrap())
+            .on(&tx)
             .await
             .unwrap()
             .catchphrase
@@ -772,7 +831,8 @@ async fn autosave_association__test_should_save_if_previously_saved() {
 async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Vec<Bird>) {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let mut birds = Vec::new();
@@ -780,7 +840,8 @@ async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Vec<Bird>) {
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(Bird::new().set(Bird::name, name), tx)
+                .create(Bird::new().set(Bird::name, name))
+                .on(tx)
                 .await
                 .unwrap(),
         );
@@ -808,7 +869,8 @@ async fn autosave_association__test_should_automatically_save_the_associated_mod
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_birds(&tx).await;
     renamed!(&pirate, birds, ["Grace OMalley", "Privateers Greed"])
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let mut names = bird_names(&pirate, &tx).await;
@@ -822,7 +884,8 @@ async fn autosave_association__test_should_automatically_save_bang_the_associate
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_birds(&tx).await;
     renamed!(&pirate, birds, ["Grace OMalley", "Privateers Greed"])
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let mut names = bird_names(&pirate, &tx).await;
@@ -900,14 +963,16 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_the_as
             Graph::update(birds[1].clone().change().set(Bird::name, "")),
         )
         .skip_validation()
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L2095", &saved.is_ok());
     let names = bird_names(&pirate, &tx).await;
     check(
         "L2096",
         &[
-            Pirate::find(pirate.id, &tx)
+            Pirate::find(pirate.id)
+                .on(&tx)
                 .await
                 .unwrap()
                 .catchphrase
@@ -923,14 +988,18 @@ async fn autosave_association__test_should_validation_the_associated_models_on_c
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, _) = pirate_with_birds(&tx).await;
-    let before = Bird::query().count(&tx).await.unwrap();
+    let before = Bird::query().count().on(&tx).await.unwrap();
     let saved = Graph::of(&pirate)
         .has_many(Pirate::birds, Bird::new())
         .has_many(Pirate::birds, Bird::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     let _ = saved;
-    check("L2104", &(Bird::query().count(&tx).await.unwrap() - before));
+    check(
+        "L2104",
+        &(Bird::query().count().on(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
@@ -939,15 +1008,19 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_the_as
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, _) = pirate_with_birds(&tx).await;
-    let before = Bird::query().count(&tx).await.unwrap();
+    let before = Bird::query().count().on(&tx).await.unwrap();
     Graph::of(&pirate)
         .has_many(Pirate::birds, Bird::new())
         .has_many(Pirate::birds, Bird::new())
         .skip_validation()
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    check("L2111", &(Bird::query().count(&tx).await.unwrap() - before));
+    check(
+        "L2111",
+        &(Bird::query().count().on(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
@@ -956,7 +1029,7 @@ async fn autosave_association__test_should_still_raise_an_activerecordrecord_inv
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_birds(&tx).await;
-    let saved = renamed!(&pirate, birds, ["", ""]).save(&tx).await;
+    let saved = renamed!(&pirate, birds, ["", ""]).save().on(&tx).await;
     check_err("L2158", &saved);
 }
 
@@ -971,7 +1044,8 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
     let (pirate, birds) = pirate_with_birds(&tx).await;
     let saved = Graph::of(&pirate)
         .has_many(Pirate::birds, Destroy(birds[0].clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1398", &saved.is_ok());
 }
@@ -987,7 +1061,8 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_associ
         let name = format!("part {i}");
         parts.push(
             ship.assoc(Ship::parts)
-                .create(ShipPart::new().set(ShipPart::name, name.as_str()), &tx)
+                .create(ShipPart::new().set(ShipPart::name, name.as_str()))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -1005,16 +1080,19 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_associ
     Graph::update(pirate.clone().change().set(Pirate::catchphrase, ""))
         .has_one(Pirate::ship, ship_graph)
         .skip_validation()
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let mut values = vec![
-        Pirate::find(pirate.id, &tx)
+        Pirate::find(pirate.id)
+            .on(&tx)
             .await
             .unwrap()
             .catchphrase
             .unwrap_or_default(),
-        Ship::find(ship.id, &tx)
+        Ship::find(ship.id)
+            .on(&tx)
             .await
             .unwrap()
             .name
@@ -1022,7 +1100,8 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_associ
     ];
     for part in &parts {
         values.push(
-            ShipPart::find(part.id, &tx)
+            ShipPart::find(part.id)
+                .on(&tx)
                 .await
                 .unwrap()
                 .name
@@ -1048,20 +1127,21 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = (
-        CancelPirate::query().count(&tx).await.unwrap(),
-        CancelShip::query().count(&tx).await.unwrap(),
+        CancelPirate::query().count().on(&tx).await.unwrap(),
+        CancelShip::query().count().on(&tx).await.unwrap(),
     );
     let saved = Graph::create(CancelPirate::new().set(CancelPirate::catchphrase, "Arr"))
         .has_one(
             CancelPirate::ship,
             CancelShip::new().set(CancelShip::name, CANCEL),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     saved.unwrap_err();
     let after = (
-        CancelPirate::query().count(&tx).await.unwrap(),
-        CancelShip::query().count(&tx).await.unwrap(),
+        CancelPirate::query().count().on(&tx).await.unwrap(),
+        CancelShip::query().count().on(&tx).await.unwrap(),
     );
     check("L1771", &(after.0 - before.0 + after.1 - before.1));
 }
@@ -1072,20 +1152,21 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = (
-        CancelPirate::query().count(&tx).await.unwrap(),
-        CancelShip::query().count(&tx).await.unwrap(),
+        CancelPirate::query().count().on(&tx).await.unwrap(),
+        CancelShip::query().count().on(&tx).await.unwrap(),
     );
     let saved = Graph::create(CancelShip::new().set(CancelShip::name, "The Vile Serpent"))
         .belongs_to(
             CancelShip::pirate,
             CancelPirate::new().set(CancelPirate::catchphrase, CANCEL),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     saved.unwrap_err();
     let after = (
-        CancelPirate::query().count(&tx).await.unwrap(),
-        CancelShip::query().count(&tx).await.unwrap(),
+        CancelPirate::query().count().on(&tx).await.unwrap(),
+        CancelShip::query().count().on(&tx).await.unwrap(),
     );
     check("L1973", &(after.0 - before.0 + after.1 - before.1));
 }
@@ -1097,15 +1178,14 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
     let tx = cx.tx().await;
     let pirate = CancelPirate::new()
         .set(CancelPirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let child = pirate
         .assoc(CancelPirate::birds)
-        .create(
-            CancelBird::new().set(CancelBird::name, "Posideons Killer"),
-            &tx,
-        )
+        .create(CancelBird::new().set(CancelBird::name, "Posideons Killer"))
+        .on(&tx)
         .await
         .unwrap();
     let saved = Graph::update(
@@ -1118,36 +1198,39 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
         CancelPirate::birds,
         Graph::update(child.clone().change().set(CancelBird::name, CANCEL)),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await;
     check("L2122", &saved.is_ok());
     check(
         "L2123",
-        &CancelPirate::find(pirate.id, &tx)
+        &CancelPirate::find(pirate.id)
+            .on(&tx)
             .await
             .unwrap()
             .catchphrase,
     );
     check(
         "L2124",
-        &CancelBird::find(child.id, &tx).await.unwrap().name,
+        &CancelBird::find(child.id).on(&tx).await.unwrap().name,
     );
 
     let before = (
-        CancelPirate::query().count(&tx).await.unwrap(),
-        CancelBird::query().count(&tx).await.unwrap(),
+        CancelPirate::query().count().on(&tx).await.unwrap(),
+        CancelBird::query().count().on(&tx).await.unwrap(),
     );
     let saved = Graph::create(CancelPirate::new().set(CancelPirate::catchphrase, "Arr"))
         .has_many(
             CancelPirate::birds,
             CancelBird::new().set(CancelBird::name, CANCEL),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     saved.unwrap_err();
     let after = (
-        CancelPirate::query().count(&tx).await.unwrap(),
-        CancelBird::query().count(&tx).await.unwrap(),
+        CancelPirate::query().count().on(&tx).await.unwrap(),
+        CancelBird::query().count().on(&tx).await.unwrap(),
     );
     check("L2130", &(after.0 - before.0 + after.1 - before.1));
 }
@@ -1159,7 +1242,8 @@ async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_chi
     take_iris();
     Graph::create(Eye::new())
         .has_one(Eye::iris, Iris::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let counters = take_iris();
@@ -1177,14 +1261,16 @@ async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_chi
     let tx = cx.tx().await;
     let eye = Graph::create(Eye::new())
         .has_one(Eye::iris, Iris::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     take_iris();
     // `eye.update!(iris: Iris.new)`: the new iris is the one `eye.iris` returns.
     Graph::of(&eye)
         .has_one(Eye::iris, Iris::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let counters = take_iris();
@@ -1203,7 +1289,8 @@ async fn autosave_association__test_callbacks_on_child_when_child_autosaves_pare
     take_iris();
     Graph::create(Iris::new())
         .belongs_to(Iris::eye, Eye::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let counters = take_iris();
@@ -1222,14 +1309,16 @@ async fn autosave_association__test_callbacks_on_child_when_child_autosaves_pare
     take_iris();
     let iris = Graph::create(Iris::new())
         .belongs_to(Iris::eye, Eye::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     // The counters live on the instance in Rails: both saves add to the same six.
     let created = take_iris();
     Graph::update(iris.clone().change())
         .belongs_to(Iris::eye, Eye::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let updated = take_iris();
@@ -1250,7 +1339,8 @@ async fn autosave_association__test_after_save_callback_with_autosave() {
     let tx = cx.tx().await;
     CountedComment::query()
         .all_rows()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap();
     POST_COMMENTS_COUNT.store(-1, Ordering::SeqCst);
@@ -1263,14 +1353,16 @@ async fn autosave_association__test_after_save_callback_with_autosave() {
         CountedPost::comments,
         CountedComment::new().set(CountedComment::body, "..."),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     check(
         "L2413",
         &post
             .related(CountedPost::comments)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1284,8 +1376,8 @@ async fn autosave_association__test_after_save_callback_with_autosave() {
 async fn saving_an_untouched_firm_sends_nothing(key: &str) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
-    let (saved, sql) = capture(Graph::of(&firm).save(&tx)).await;
+    let firm = Firm::find(1).on(&tx).await.unwrap();
+    let (saved, sql) = capture(Graph::of(&firm).save().on(&tx)).await;
     saved.unwrap();
     check(key, &sql.statements.len());
 }

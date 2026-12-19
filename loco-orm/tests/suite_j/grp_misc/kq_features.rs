@@ -138,7 +138,8 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     let shirt = Clothing::new()
         .set(Clothing::clothing_type, "shirt")
         .set(Clothing::color, "green")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         Clothing::query_constraints_list(),
@@ -169,7 +170,8 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
             .clone()
             .change()
             .set(Clothing::description, "Lovely green t-shirt")
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(
@@ -188,7 +190,8 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
             .clone()
             .change()
             .set(Clothing::color, "blue")
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(blue.color, "blue");
@@ -220,7 +223,8 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
     let comment = Comment::new()
         .set(Comment::blog_id, Some(7))
         .set(Comment::body, "Great")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(comment.blog_id, Some(7));
 
@@ -231,7 +235,8 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
             .clone()
             .change()
             .set(Comment::blog_id, None)
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(orphan.blog_id, None);
@@ -246,7 +251,11 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
     );
     let (renamed, update) = sent(
         &log,
-        orphan.change().set(Comment::body, "Still great").update().on(db),
+        orphan
+            .change()
+            .set(Comment::body, "Still great")
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(renamed.body.as_deref(), Some("Still great"));
@@ -400,7 +409,8 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
     let homed = Post::new()
         .set(Post::blog_id, Some(3))
         .set(Post::body, "Home")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(orphan.key().0, (None, orphan.id));
     assert_eq!(homed.key().0, (Some(3), homed.id));
@@ -413,7 +423,9 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
     );
     // A key that names the wrong half is no row, as no NULL component equals a value.
     assert!(Post::find((Some(3), orphan.id)).on(db).await.is_err());
-    let many = Post::find_many([(None, orphan.id), (Some(3), homed.id)]).on(db).await?;
+    let many = Post::find_many([(None, orphan.id), (Some(3), homed.id)])
+        .on(db)
+        .await?;
     assert_eq!(many, [orphan.clone(), homed.clone()]);
     assert!(Post::query().contains((None, orphan.id)).on(db).await?);
 
@@ -423,7 +435,8 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
             .clone()
             .change()
             .set(Post::body, "Still alone")
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(moved.body.as_deref(), Some("Still alone"));
@@ -441,16 +454,22 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
 /// saving anything; without the id it reaches nothing, and a note's draft reads its author by the
 /// foreign key it holds.
 async fn guide_draft_reads(db: &Db) -> Result<()> {
-    let author = Author::new().set(Author::name, "Ada").create().on(db).await?;
+    let author = Author::new()
+        .set(Author::name, "Ada")
+        .create()
+        .on(db)
+        .await?;
     let note = Note::new()
         .set(Note::author_id, author.id)
         .set(Note::body, "hello")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let by_key = Author::new()
         .set(Author::id, author.id)
         .related(Author::notes)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(by_key, std::slice::from_ref(&note));
     let none = Author::new().related(Author::notes).all().on(db).await?;
@@ -460,7 +479,8 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
     let owner = Note::new()
         .set(Note::author_id, author.id)
         .related(Note::author)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?;
     assert_eq!(owner, Some(author));
     Ok(())
@@ -473,97 +493,120 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
     let bare = Writer::new().create().on(db).await?;
     let article = Article::new()
         .set(Article::writer_id, writer.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let first = Remark::new()
         .set(Remark::article_id, article.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, article.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // A second article of the same writer: `newest_article` is one row and its remark is the
     // first of that article, so a plain read of every remark would answer another row.
     let newer = Article::new()
         .set(Article::writer_id, writer.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let newest_first = Remark::new()
         .set(Remark::article_id, newer.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, newer.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let read = writer.related(Writer::first_remark).first().on(db).await?;
     assert_eq!(read, Some(newest_first.clone()));
     assert_ne!(read, Some(first.clone()));
-    assert_eq!(bare.related(Writer::first_remark).first().on(db).await?, None);
+    assert_eq!(
+        bare.related(Writer::first_remark).first().on(db).await?,
+        None
+    );
     // Two more writers with two articles each. The first one's remarks are inserted newest article
     // first (key order agrees with `newest_article`), the second one's oldest article first (key order
     // disagrees), so neither a plain key-ordered read nor a read of every article's remarks answers both.
     let fwd = Writer::new().create().on(db).await?;
     let fwd_old = Article::new()
         .set(Article::writer_id, fwd.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let fwd_new = Article::new()
         .set(Article::writer_id, fwd.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let rev = Writer::new().create().on(db).await?;
     let rev_old = Article::new()
         .set(Article::writer_id, rev.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let rev_new = Article::new()
         .set(Article::writer_id, rev.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let fwd_first = Remark::new()
         .set(Remark::article_id, fwd_new.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, fwd_new.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, fwd_old.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, rev_old.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, rev_old.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let rev_first = Remark::new()
         .set(Remark::article_id, rev_new.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, rev_new.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // The newest article has no remark at all: a preload goes link by link (Rails' preloader), so the
     // older article's remarks are not an answer (a single read joins every article and does reach them).
     let hollow = Writer::new().create().on(db).await?;
     let hollow_old = Article::new()
         .set(Article::writer_id, hollow.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Article::new()
         .set(Article::writer_id, hollow.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Remark::new()
         .set(Remark::article_id, hollow_old.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         fwd.related(Writer::first_remark).first().on(db).await?,
@@ -575,15 +618,14 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
     );
     let loaded = Writer::query()
         .includes(Writer::first_remark)
-        .preload_onto(
-            vec![
-                writer.clone(),
-                bare.clone(),
-                fwd.clone(),
-                rev.clone(),
-                hollow.clone(),
-            ],
-        ).on(db)
+        .preload_onto(vec![
+            writer.clone(),
+            bare.clone(),
+            fwd.clone(),
+            rev.clone(),
+            hollow.clone(),
+        ])
+        .on(db)
         .await?;
     assert_eq!(loaded.len(), 5);
     assert_eq!(loaded[0].first_remark(), Some(&newest_first));
@@ -599,16 +641,19 @@ async fn guide_draft_disable_joins(db: &Db) -> Result<()> {
     let writer = Writer::new().create().on(db).await?;
     let article = Article::new()
         .set(Article::writer_id, writer.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let remark = Remark::new()
         .set(Remark::article_id, article.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let held = Writer::new()
         .set(Writer::id, writer.id)
         .related(Writer::remarks)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(held, [remark]);
     let none = Writer::new().related(Writer::remarks).all().on(db).await?;
@@ -622,22 +667,33 @@ async fn guide_derived_fk(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let thread = Thread::new().set(Thread::blog_id, 1).create().on(db).await?;
-    let other = Thread::new().set(Thread::blog_id, 2).create().on(db).await?;
+    let thread = Thread::new()
+        .set(Thread::blog_id, 1)
+        .create()
+        .on(db)
+        .await?;
+    let other = Thread::new()
+        .set(Thread::blog_id, 2)
+        .create()
+        .on(db)
+        .await?;
     let mine = Reply::new()
         .set(Reply::blog_id, 1)
         .set(Reply::thread_id, thread.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Reply::new()
         .set(Reply::blog_id, 2)
         .set(Reply::thread_id, thread.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let theirs = Reply::new()
         .set(Reply::blog_id, 2)
         .set(Reply::thread_id, other.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (held, sql) = sent(&log, thread.related(Thread::replies).all().on(db)).await?;
     assert_eq!(held, [mine]);
@@ -656,22 +712,33 @@ async fn guide_derived_fk_named_key(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let folder = Folder::new().set(Folder::shop_id, 1).create().on(db).await?;
-    let other = Folder::new().set(Folder::shop_id, 2).create().on(db).await?;
+    let folder = Folder::new()
+        .set(Folder::shop_id, 1)
+        .create()
+        .on(db)
+        .await?;
+    let other = Folder::new()
+        .set(Folder::shop_id, 2)
+        .create()
+        .on(db)
+        .await?;
     let mine = FolderItem::new()
         .set(FolderItem::shop_id, 1)
         .set(FolderItem::folder_id, folder.folder_no)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     FolderItem::new()
         .set(FolderItem::shop_id, 2)
         .set(FolderItem::folder_id, folder.folder_no)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let theirs = FolderItem::new()
         .set(FolderItem::shop_id, 2)
         .set(FolderItem::folder_id, other.folder_no)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (held, sql) = sent(&log, folder.related(Folder::items).all().on(db)).await?;
     assert_eq!(held, [mine]);
@@ -691,17 +758,27 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let folder = Folder::new().set(Folder::shop_id, 1).create().on(db).await?;
+    let folder = Folder::new()
+        .set(Folder::shop_id, 1)
+        .create()
+        .on(db)
+        .await?;
     let item = FolderItem::new()
         .set(FolderItem::shop_id, 1)
         .set(FolderItem::folder_id, folder.folder_no)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let other = Folder::new().set(Folder::shop_id, 1).create().on(db).await?;
+    let other = Folder::new()
+        .set(Folder::shop_id, 1)
+        .create()
+        .on(db)
+        .await?;
     let stranger = FolderItem::new()
         .set(FolderItem::shop_id, 1)
         .set(FolderItem::folder_id, other.folder_no)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // A column outside the link: no statement for the child.
     let (renamed, quiet) = sent(
@@ -711,7 +788,8 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
             .change()
             .set(Folder::shop_id, 1)
             .cascade(Folder::items)
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(quiet.len(), 0, "{quiet:?}");
@@ -722,7 +800,8 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
             .change()
             .set(Folder::shop_id, 3)
             .cascade(Folder::items)
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(moved.shop_id, 3);
@@ -758,7 +837,8 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
             .change()
             .set(Bin::code, "A")
             .cascade(Bin::parts)
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(sql.len(), 1, "{sql:?}");
@@ -768,12 +848,14 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
     let kept = Part::new()
         .set(Part::bin_code, "A")
         .set(Part::kind, "keep")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let dropped = Part::new()
         .set(Part::bin_code, "A")
         .set(Part::kind, "drop")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (moved, _) = sent(
         &log,
@@ -781,7 +863,8 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
             .change()
             .set(Bin::code, "B")
             .cascade(Bin::kept_parts)
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(moved.code, Some("B".to_owned()));
@@ -797,27 +880,34 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
     let bin = Bin::new().set(Bin::code, "P").create().on(db).await?;
     let pallet = Pallet::new()
         .set(Pallet::id, Id::new(*bin.id.get()))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(bin.id.get(), pallet.id.get());
     let own = Mark::new()
         .set(Mark::owner, Owner::from(bin.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let foreign = Mark::new()
         .set(Mark::owner, Owner::from(pallet.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (rekeyed, _) = sent(
         &log,
         bin.change()
             .rekey(Id::new(40))
             .cascade(Bin::marks)
-            .update().on(db),
+            .update()
+            .on(db),
     )
     .await?;
     assert_eq!(*rekeyed.id.get(), 40);
-    assert_eq!(Mark::find(own.id).on(db).await?.owner, Owner::from(rekeyed.id));
+    assert_eq!(
+        Mark::find(own.id).on(db).await?.owner,
+        Owner::from(rekeyed.id)
+    );
     assert_eq!(
         Mark::find(foreign.id).on(db).await?.owner,
         Owner::from(pallet.id)
@@ -830,16 +920,21 @@ async fn guide_draft_set(db: &Db) -> Result<()> {
     let post = Post2::new()
         .set(Post2::blog_id, 4)
         .set(Post2::id, 9)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let remark = Remark2::new()
         .set(Remark2::blog_id, Some(1))
         .set(Remark2::body, "x")
         .set(Remark2::post, &post)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!((remark.blog_id, remark.post_id), (Some(4), Some(9)));
-    assert_eq!(remark.related(Remark2::post).first().on(db).await?, Some(post));
+    assert_eq!(
+        remark.related(Remark2::post).first().on(db).await?,
+        Some(post)
+    );
     Ok(())
 }
 
@@ -880,16 +975,25 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE kq_posts").run().on(&db).await?;
     raw::execute("DROP TABLE kq_authors").run().on(&db).await?;
     for t in ["kq_threads", "kq_replies", "kq_posts2", "kq_remarks2"] {
-        raw::execute(&format!("DROP TABLE {t}")).run().on(&db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(&db)
+            .await?;
     }
     raw::execute("DROP TABLE kq_writers").run().on(&db).await?;
     raw::execute("DROP TABLE kq_articles").run().on(&db).await?;
     raw::execute("DROP TABLE kq_remarks").run().on(&db).await?;
     raw::execute("DROP TABLE kq_notes").run().on(&db).await?;
     raw::execute("DROP TABLE kq_folders").run().on(&db).await?;
-    raw::execute("DROP TABLE kq_folder_items").run().on(&db).await?;
+    raw::execute("DROP TABLE kq_folder_items")
+        .run()
+        .on(&db)
+        .await?;
     for t in ["kq_bins", "kq_parts", "kq_pallets", "kq_marks"] {
-        raw::execute(&format!("DROP TABLE {t}")).run().on(&db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(&db)
+            .await?;
     }
     Ok(())
 }

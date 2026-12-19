@@ -230,7 +230,8 @@ async fn guide_nested_habtm(db: &Db, crew: &Crew, body: &str) -> Result<Crew> {
     let form: Form = serde_json::from_str(body).expect("params");
     Graph::of(crew)
         .nested(Crew::members, form.members)
-        .save(db)
+        .save()
+        .on(db)
         .await
 }
 
@@ -238,7 +239,8 @@ async fn names(db: &Db, crew: &Crew) -> Result<Vec<String>> {
     Ok(crew
         .related(Crew::members)
         .order(Member::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|m| m.name.unwrap())
@@ -275,7 +277,8 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     let linked = crew
         .related(Crew::members)
         .order(Member::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let body = format!(
         r#"{{"members": [{{"id": {}, "name": "Anna"}}, {{"id": "{}", "_destroy": "1"}}]}}"#,
@@ -300,17 +303,23 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Member::query().count().on(db).await?, 2);
 
     // A member linked to another crew is not this crew's: a typed error, nothing written.
-    let other = Crew::new().set(Crew::name, "Galley").create().on(db).await?;
+    let other = Crew::new()
+        .set(Crew::name, "Galley")
+        .create()
+        .on(db)
+        .await?;
     let stranger = other
         .assoc(Crew::members)
-        .create(Member::new().set(Member::name, "Cy")).on(db)
+        .create(Member::new().set(Member::name, "Cy"))
+        .on(db)
         .await?;
     let missing = Graph::of(&crew)
         .nested(
             Crew::members,
             MemberParams::new().id(stranger.id).name("Stolen"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(matches!(missing, Err(Error::NestedNotFound { .. })));
     assert_eq!(
@@ -329,7 +338,8 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
                 MemberParams::new().name("c"),
             ]),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(matches!(
         three,
@@ -348,11 +358,13 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
             Crew::rookies,
             NestedMany(vec![MemberParams::new().name("Dee")]),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     let dee = Member::query()
         .filter(Member::name.eq("Dee"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .expect("the nested entry was created");
     assert_eq!(dee.rank.as_deref(), Some("rookie"));
@@ -369,14 +381,16 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     let seen = Seen::on(db);
     let david = HcAuthor::new()
         .set(HcAuthor::name, "David")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let mut posts = Vec::new();
     for title in ["Welcome", "So I was thinking"] {
         posts.push(
             david
                 .assoc(HcAuthor::posts)
-                .create(HcPost::new().set(HcPost::title, title)).on(db)
+                .create(HcPost::new().set(HcPost::title, title))
+                .on(db)
                 .await?,
         );
     }
@@ -384,7 +398,8 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     // The update fails its own validation: the collection is not touched.
     let refused = Graph::update(david.clone().change().set(HcAuthor::name, None::<String>))
         .set_ids(HcAuthor::posts, Vec::<Id<HcPost>>::new())
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(matches!(refused, Err(Error::Validation(_))));
     assert_eq!(post_count(&david, db).await?, 2);
@@ -392,7 +407,8 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     // A key with no row fails the collection after the row was written: both are undone.
     let unknown = Graph::update(david.clone().change().set(HcAuthor::name, "Dave"))
         .set_ids(HcAuthor::posts, [posts[0].id, Id::new(9_999)])
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(matches!(unknown, Err(Error::NotFound { .. })));
     assert_eq!(
@@ -405,7 +421,8 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     seen.take();
     let saved = Graph::update(david.clone().change().set(HcAuthor::name, "Dave"))
         .set_ids(HcAuthor::posts, [posts[0].id])
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(saved.name.as_deref(), Some("Dave"));
     assert_eq!(post_count(&david, db).await?, 1);

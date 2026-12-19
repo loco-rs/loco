@@ -36,11 +36,12 @@ async fn relations__test_using_a_custom_table_affects_the_wheres() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (post, sql) = capture(async {
-        let welcome = Post::find(Id::new(1), &tx).await?;
+        let welcome = Post::find(Id::new(1)).on(&tx).await?;
         Post::query()
             .from_alias::<OmgPosts>()
             .filter(Post::title.eq(welcome.title.clone()))
-            .take(&tx)
+            .take()
+            .on(&tx)
             .await
     })
     .await;
@@ -53,12 +54,13 @@ async fn relations__test_using_a_custom_table_with_joins_affects_the_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (post, sql) = capture(async {
-        let welcome = Post::find(Id::new(1), &tx).await?;
+        let welcome = Post::find(Id::new(1)).on(&tx).await?;
         Post::query()
             .from_alias::<OmgPosts>()
             .joins(Post::author)
             .filter(Post::title.eq(welcome.title.clone()))
-            .take(&tx)
+            .take()
+            .on(&tx)
             .await
     })
     .await;
@@ -82,7 +84,8 @@ async fn relations__test_order_with_reorder_nil_removes_the_order() {
         Post::query()
             .order(Post::title.asc())
             .unscope(Clause::Order)
-            .take(&tx),
+            .take()
+            .on(&tx),
     )
     .await;
     check("L2006", &left_an_order(&sql));
@@ -97,7 +100,8 @@ async fn relations__test_reverse_order_with_reorder_nil_removes_the_order() {
             .order(Post::title.asc())
             .reverse_order()
             .unscope(Clause::Order)
-            .take(&tx),
+            .take()
+            .on(&tx),
     )
     .await;
     check("L2012", &left_an_order(&sql));
@@ -109,11 +113,12 @@ async fn relations__test_alias_tracker_respects_a_custom_table() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (post, sql) = capture(async {
-        RPost::find(Id::new(1), &tx).await?;
+        RPost::find(Id::new(1)).on(&tx).await?;
         RPost::query()
             .from_alias::<CategoriesPosts>()
             .joins(RPost::categories)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
     })
     .await;
@@ -127,12 +132,13 @@ async fn relations__test_arel_table_respects_a_custom_table() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (posts, sql) = capture(async {
-        RPost::find(Id::new(4), &tx).await?;
+        RPost::find(Id::new(4)).on(&tx).await?;
         RPost::limit_by(
             RPost::ranked_by_comments(RPost::query().from_alias::<OmgRPosts>()),
             1,
         )
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
     })
     .await;

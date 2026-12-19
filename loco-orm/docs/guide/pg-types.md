@@ -661,7 +661,7 @@ numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
 column with `t.tsvector("text_vector")` and the field as `Option<Tsvector>`:
 
 ```text
-Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
+Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create().on(&db).await?;
 // reads back as Tsvector("'text' 'vector'"); positions and weights (`'cat':3A,5`) are kept and
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
@@ -996,7 +996,7 @@ let hits: Vec<(Id<Article>, f64)> = Article::query()
     .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
     .order(doc.rank(query).desc())
     .order(Article::id)
-    .all(&db).await?;
+    .all().on(&db).await?;
 ```
 
 Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
@@ -1383,9 +1383,9 @@ what that app needed, in the order a Rails developer asks for it.
 | `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | associations §2.6 |
 | `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | §115 |
 | `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | §3.1 |
-| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20, db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
-| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all(db)`; the default also stamps `updated_at` | basics §5.3 |
-| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update(db)` | associations §2.7 |
+| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20).on(db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
+| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all().on(db)`; the default also stamps `updated_at` | basics §5.3 |
+| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update().on(db)` | associations §2.7 |
 | `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | migrations §3.7 |
 
 State transitions are plain methods on the model (fat model, thin controller). The table of allowed moves

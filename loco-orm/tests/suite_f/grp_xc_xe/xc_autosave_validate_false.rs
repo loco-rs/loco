@@ -29,7 +29,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     Graph::create(Captain::new().set(Captain::name, "a"))
         .has_many(Captain::lax_birds, Bird::new().set(Bird::name, ""))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(
@@ -39,7 +40,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     Graph::create(Captain::new().set(Captain::name, "b"))
         .has_many(Captain::quiet_birds, Bird::new().set(Bird::name, ""))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(
@@ -79,7 +81,8 @@ async fn postgres_autosave_validate_false() {
     )
     .await;
     raw::execute("DROP TABLE xc_av_birds, xc_av_captains")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

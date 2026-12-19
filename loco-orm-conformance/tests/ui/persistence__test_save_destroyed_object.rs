@@ -10,8 +10,8 @@ pub struct Topic {
 }
 
 async fn save(topic: Topic, db: &Db) -> Result<Topic> {
-    topic.destroy(db).await?;
-    topic.change().set(Topic::title, "New Topic").update(db).await
+    topic.destroy().on(db).await?;
+    topic.change().set(Topic::title, "New Topic").update().on(db).await
 }
 
 fn main() {}

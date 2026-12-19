@@ -51,7 +51,8 @@ async fn guide_close_visits(db: &Db) -> Result<u64> {
             Vis::duration_s,
             seconds_between(last_event(), Vis::started_at),
         )
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await
 }
 
@@ -73,7 +74,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let rows: Vec<(i64, Option<String>, Option<i64>)> = Vis::query()
         .order(Vis::id)
         .select((Vis::id, Vis::ended_at, Vis::duration_s))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|(id, e, d): (Id<Vis>, Option<Timestamp>, Option<i64>)| {

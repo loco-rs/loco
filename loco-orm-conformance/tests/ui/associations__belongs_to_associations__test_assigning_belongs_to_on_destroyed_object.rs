@@ -24,7 +24,7 @@ pub struct Project {
 }
 
 async fn assign(mut client: Client, db: &Db) -> Result<()> {
-    client.destroy(db).await?;
+    client.destroy().on(db).await?;
     client.firm_id = None;
     Ok(())
 }

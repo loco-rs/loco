@@ -27,7 +27,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["jt_cats_posts", "jt_posts", "jt_cats"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     for sql in [
@@ -55,8 +56,12 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .join_target_ref(Post::cats, "cat")
         .join_source_ref(Post::cats, "post");
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 2 + 1 + 3, "model rows plus join rows");
-    let welcome: Post = fx.get("welcome", &tx).await?;
+    assert_eq!(
+        fx.load().on(&tx).await?,
+        2 + 1 + 3,
+        "model rows plus join rows"
+    );
+    let welcome: Post = fx.get("welcome").on(&tx).await?;
     let cats = welcome.related(Post::cats).all().on(&tx).await?;
     assert_eq!(cats.len(), 1);
     assert_eq!(cats[0].id.into_inner(), identify("general"));
@@ -71,15 +76,17 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "timestamp columns of the join table are filled"
     );
     let literal = raw::query::<(i64,)>("SELECT post_id FROM jt_cats_posts WHERE cat_id = 777")
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert_eq!(literal.0, 888);
 
     // `clear` empties the join table before the model tables.
-    fx.clear(&tx).await?;
+    fx.clear().on(&tx).await?;
     let left = raw::query::<(i64,)>("SELECT COUNT(*) FROM jt_cats_posts")
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert_eq!(left.0, 0);
@@ -98,11 +105,11 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     .unwrap();
     let fx = Fixtures::new().join_table_in(Post::cats, &dir)?;
     let tx = db.begin().await?;
-    assert_eq!(fx.load(&tx).await?, 1);
+    assert_eq!(fx.load().on(&tx).await?, 1);
     drop(tx);
     let bad = Fixtures::new().join_table(Post::cats, "x:\n  cat_id: [1]\n")?;
     let tx = db.begin().await?;
-    assert!(bad.load(&tx).await.is_err());
+    assert!(bad.load().on(&tx).await.is_err());
     Ok(())
 }
 

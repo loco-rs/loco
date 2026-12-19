@@ -26,7 +26,8 @@ async fn check(db: &Db) -> Result<()> {
     for v in VALUES {
         Amt::new()
             .set(Amt::v, v.parse::<Decimal>().unwrap())
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let modes = [
@@ -41,7 +42,8 @@ async fn check(db: &Db) -> Result<()> {
             let rows: Vec<(Decimal, Decimal)> = Amt::query()
                 .select((Amt::v, round_mode(Amt::v, digits, mode)))
                 .order(Amt::id)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?;
             assert_eq!(rows.len(), VALUES.len());
             for (v, got) in rows {
@@ -63,7 +65,8 @@ async fn sqlite_matches_rust_decimal() -> Result<()> {
     raw::execute(
         "CREATE TABLE d1551_amounts (id INTEGER PRIMARY KEY AUTOINCREMENT, v NUMERIC NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     check(&db).await
 }
@@ -75,12 +78,17 @@ async fn postgres_matches_rust_decimal() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1551_amounts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE d1551_amounts (id BIGSERIAL PRIMARY KEY, v NUMERIC(18,4) NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let r = check(&db).await;
-    raw::execute("DROP TABLE d1551_amounts").run().on(&db).await?;
+    raw::execute("DROP TABLE d1551_amounts")
+        .run()
+        .on(&db)
+        .await?;
     r
 }

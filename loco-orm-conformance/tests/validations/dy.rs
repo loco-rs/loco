@@ -13,14 +13,16 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_compo
     let first = DyReply::new()
         .set(DyReply::title, "r1")
         .set(DyReply::content, "hello world")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L239", &first.map(|_| true));
     // The same content under the same title is refused.
     let second = DyReply::new()
         .set(DyReply::title, "r1")
         .set(DyReply::content, "hello world")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L242", &second.is_ok_and(|_| true));
 }

@@ -131,17 +131,27 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
-    let dee = Author::new().set(Author::name, "Dee").create().on(db).await?;
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let dee = Author::new()
+        .set(Author::name, "Dee")
+        .create()
+        .on(db)
+        .await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     let books = dee.assoc(Author::books);
     for title in ["a", "b", "c", "d", "e"] {
         books
-            .create(Book::new().set(Book::title, title)).on(db)
+            .create(Book::new().set(Book::title, title))
+            .on(db)
             .await?;
     }
     let other = ann
         .assoc(Author::books)
-        .create(Book::new().set(Book::title, "z")).on(db)
+        .create(Book::new().set(Book::title, "z"))
+        .on(db)
         .await?;
     seen.take();
 
@@ -152,9 +162,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(dee.related(Author::books).count().on(db).await? > 1);
     assert!(dee.related(Author::books).count().on(db).await? != 1);
     assert_eq!(ann.related(Author::books).count().on(db).await?, 1);
-    assert!(!books.contains(&other, db).await?);
-    assert!(ann.assoc(Author::books).contains(&other, db).await?);
-    let mut ids = books.ids(db).await?;
+    assert!(!books.contains(&other).on(db).await?);
+    assert!(ann.assoc(Author::books).contains(&other).on(db).await?);
+    let mut ids = books.ids().on(db).await?;
     ids.sort_by_key(|id| *id.get());
     assert_eq!(ids.len(), 5);
     assert_eq!(dee.related(Author::books).first_n(2).on(db).await?.len(), 2);
@@ -162,7 +172,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
 
     // A loaded collection is a value: `size` answers from memory, `reload` reads again.
-    let mut loaded = books.load(db).await?;
+    let mut loaded = books.load().on(db).await?;
     assert!(loaded.loaded());
     assert_eq!(seen.take().len(), 1);
     assert_eq!(loaded.size().on(db).await?, 5);
@@ -172,13 +182,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         0,
         "a loaded collection answers without a statement"
     );
-    let fresh = books.create(Book::new().set(Book::title, "f")).on(db).await?;
+    let fresh = books
+        .create(Book::new().set(Book::title, "f"))
+        .on(db)
+        .await?;
     assert_eq!(loaded.len(), 5, "the value is a snapshot");
     loaded.append(fresh.clone());
     assert_eq!(loaded.len(), 6);
     loaded.reset();
     assert!(!loaded.loaded());
-    assert_eq!(loaded.size().on(db).await?, 6, "an unloaded collection counts");
+    assert_eq!(
+        loaded.size().on(db).await?,
+        6,
+        "an unloaded collection counts"
+    );
     assert_eq!(loaded.reload().on(db).await?.len(), 6);
     loaded.remove(&fresh);
     assert_eq!(loaded.len(), 5);
@@ -192,7 +209,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .find_in_batches(async |rows: Vec<Book>| {
             sizes.push(rows.len());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!((batches, sizes), (2, vec![4, 2]));
     let statements = plain(seen.take());
@@ -212,7 +230,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .find_each(async |book: Book| {
             seen_titles.push(book.title);
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!(
         (n, seen_titles),
@@ -226,23 +245,27 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `first_or_create` / `find_or_create_by` are scoped to the owner.
     let (found, created) = books
-        .first_or_create(Book::new().set(Book::title, "never"), db)
+        .first_or_create(Book::new().set(Book::title, "never"))
+        .on(db)
         .await?;
     assert_eq!((found.title.as_str(), created), ("a", false));
     let (made, created) = books
-        .find_or_create_by(Book::title.eq("g"), Book::new().set(Book::title, "g"), db)
+        .find_or_create_by(Book::title.eq("g"), Book::new().set(Book::title, "g"))
+        .on(db)
         .await?;
     assert_eq!(
         (made.title.as_str(), made.author_id, created),
         ("g", Some(dee.id), true)
     );
     let (again, created) = books
-        .find_or_create_by(Book::title.eq("g"), Book::new().set(Book::title, "g"), db)
+        .find_or_create_by(Book::title.eq("g"), Book::new().set(Book::title, "g"))
+        .on(db)
         .await?;
     assert_eq!((again.id, created), (made.id, false));
     let empty = ann
         .assoc(Author::books)
-        .delete_all(Dependent::Nullify).on(db)
+        .delete_all(Dependent::Nullify)
+        .on(db)
         .await?;
     assert_eq!(empty, 1);
     assert_eq!(
@@ -271,8 +294,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     tags.push(&red).on(db).await?;
     tags.push(&blue).on(db).await?;
     assert_eq!(other.related(Book::tags).count().on(db).await?, 2);
-    assert!(tags.contains(&red, db).await?);
-    assert_eq!(tags.load(db).await?.len(), 2);
+    assert!(tags.contains(&red).on(db).await?);
+    assert_eq!(tags.load().on(db).await?.len(), 2);
     let tag_names = {
         let mut names = Vec::new();
         other
@@ -281,13 +304,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .find_each(async |t: Tag| {
                 names.push(t.name);
                 Ok(())
-            }).on(db)
+            })
+            .on(db)
             .await?;
         names
     };
     assert_eq!(tag_names, ["red", "blue"]);
     let (through_first, created) = tags
-        .first_or_create(Tag::new().set(Tag::name, "never"), db)
+        .first_or_create(Tag::new().set(Tag::name, "never"))
+        .on(db)
         .await?;
     assert_eq!((through_first.name.as_str(), created), ("red", false));
     assert_eq!(tags.delete_all(Dependent::DeleteAll).on(db).await?, 2);
@@ -297,16 +322,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 }
 
 async fn guide_example(db: &Db) -> Result<()> {
-    let author = Author::new().set(Author::name, "Guide").create().on(db).await?;
+    let author = Author::new()
+        .set(Author::name, "Guide")
+        .create()
+        .on(db)
+        .await?;
     let books = author.assoc(Author::books);
     books
-        .create(Book::new().set(Book::title, "One")).on(db)
+        .create(Book::new().set(Book::title, "One"))
+        .on(db)
         .await?;
     // Nothing loads behind your back: read the collection into a value on purpose.
-    let mut loaded = books.load(db).await?;
+    let mut loaded = books.load().on(db).await?;
     assert_eq!(loaded.len(), 1);
     books
-        .create(Book::new().set(Book::title, "Two")).on(db)
+        .create(Book::new().set(Book::title, "Two"))
+        .on(db)
         .await?;
     assert_eq!(loaded.len(), 1); // a snapshot...
     loaded.reload().on(db).await?; // ...until you reload it
@@ -331,7 +362,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["taggings", "tags", "books", "authors"] {
         raw::execute(&format!("DROP TABLE c1f_{table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

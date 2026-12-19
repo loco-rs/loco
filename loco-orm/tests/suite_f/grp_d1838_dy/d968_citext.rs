@@ -21,7 +21,8 @@ async fn citext_features() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     if raw::execute("CREATE EXTENSION IF NOT EXISTS citext")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
     {
@@ -29,37 +30,43 @@ async fn citext_features() -> Result<()> {
         return Ok(());
     }
     raw::execute("DROP TABLE IF EXISTS d968_users")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d968_users (id bigserial PRIMARY KEY, email citext NOT NULL UNIQUE, \
          nick citext)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let u = User::new()
         .set(User::email, Citext::new("Ada@Example.com"))
         .set(User::nick, Citext::new("Ada"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     // The stored case is kept.
     assert_eq!(User::find(u.id).on(&db).await?.email.0, "Ada@Example.com");
     // Comparison ignores case.
     let found = User::query()
         .filter(User::email.eq(Citext::new("ADA@example.COM")))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(found.len(), 1);
     // So does the unique index.
     let dup = User::new()
         .set(User::email, Citext::new("ada@example.com"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await;
     assert!(dup.is_err(), "case-insensitive duplicate must be refused");
     raw::execute("DROP TABLE d968_users").run().on(&db).await?;
     // Leave the shared database as found: the schema-dump tests expect no extensions.
     raw::execute("DROP EXTENSION IF EXISTS citext")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

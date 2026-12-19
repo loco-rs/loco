@@ -223,7 +223,9 @@ async fn database_selector__test_write_to_primary_with_exception() {
             let routed = writing(reg, &scope);
             let called = is_writing(&routed);
             (
-                loco_orm_conformance::models::People::find(Id::new(999_999), &routed).await,
+                loco_orm_conformance::models::People::find(Id::new(999_999))
+                    .on(&routed)
+                    .await,
                 called,
             )
         })

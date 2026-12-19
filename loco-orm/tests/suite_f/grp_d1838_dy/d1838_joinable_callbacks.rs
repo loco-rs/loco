@@ -95,5 +95,9 @@ async fn postgres() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE d1838_jc").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE d1838_jc")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }

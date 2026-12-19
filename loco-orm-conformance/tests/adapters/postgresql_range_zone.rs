@@ -129,18 +129,20 @@ async fn round(m: &Mig, col: Col, v: ZonedRange) -> ZonedRange {
         Col::Ts => {
             ZoneRange::new()
                 .set(ZoneRange::ts_range, Attr(v))
-                .create(m.db())
+                .create()
+                .on(m.db())
                 .await
         }
         Col::Tstz => {
             ZoneRange::new()
                 .set(ZoneRange::tstz_range, Attr(v))
-                .create(m.db())
+                .create()
+                .on(m.db())
                 .await
         }
     }
     .unwrap();
-    let back = ZoneRange::find(saved.id, m.db()).await.unwrap();
+    let back = ZoneRange::find(saved.id).on(m.db()).await.unwrap();
     match col {
         Col::Ts => back.ts_range.unwrap().0,
         Col::Tstz => back.tstz_range.unwrap().0,
@@ -152,18 +154,20 @@ async fn round_all(m: &Mig, col: Col, v: Vec<ZonedRange>) -> Vec<ZonedRange> {
         Col::Ts => {
             ZoneRange::new()
                 .set(ZoneRange::ts_ranges, Attr(v))
-                .create(m.db())
+                .create()
+                .on(m.db())
                 .await
         }
         Col::Tstz => {
             ZoneRange::new()
                 .set(ZoneRange::tstz_ranges, Attr(v))
-                .create(m.db())
+                .create()
+                .on(m.db())
                 .await
         }
     }
     .unwrap();
-    let back = ZoneRange::find(saved.id, m.db()).await.unwrap();
+    let back = ZoneRange::find(saved.id).on(m.db()).await.unwrap();
     match col {
         Col::Ts => back.ts_ranges.unwrap().0,
         Col::Tstz => back.tstz_ranges.unwrap().0,

@@ -25,7 +25,8 @@ const POSTGRES_DDL: [&str; 2] = [
 /// `Ev.where("properties->>'plan' = ?", "pro").count`, typed.
 async fn guide_json_text(db: &Db, key: &str, value: &str) -> Result<i64> {
     let n: i64 = Ev::filter(json_text(Ev::props, key).eq(value))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     Ok(n)
 }
@@ -42,11 +43,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"{"other":1}"#,
     ] {
         raw::execute(&format!("INSERT INTO jt_events (props) VALUES ('{doc}')"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute("INSERT INTO jt_events (props) VALUES (NULL)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(guide_json_text(db, "plan", "pro").await?, 2);
     assert_eq!(guide_json_text(db, "plan", "free").await?, 1);
@@ -57,7 +60,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let got: Vec<Option<String>> = Ev::query()
         .select(json_text(Ev::props, "plan"))
         .order(Ev::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         got,
@@ -73,7 +77,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let n: Vec<i64> = Ev::query()
         .filter(json_text(Ev::props, "plan").eq("pro"))
         .select(count())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(n, vec![2]);
     Ok(())

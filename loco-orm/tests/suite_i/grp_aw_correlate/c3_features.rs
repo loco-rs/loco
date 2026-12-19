@@ -55,7 +55,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -67,12 +68,16 @@ async fn guide_eager_counts(db: &Db) -> Result<()> {
     assert_eq!(shops().count().on(db).await?, 2);
     assert_eq!(shops().ids().on(db).await?.len(), 2);
     // A distinct count is `COUNT(DISTINCT key)`; the joined rows are three.
-    assert_eq!(Shop::query().left_joins(Shop::items).count().on(db).await?, 3);
+    assert_eq!(
+        Shop::query().left_joins(Shop::items).count().on(db).await?,
+        3
+    );
     assert_eq!(
         Shop::query()
             .left_joins(Shop::items)
             .distinct()
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         2
     );

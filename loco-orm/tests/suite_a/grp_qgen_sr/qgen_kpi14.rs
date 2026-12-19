@@ -143,7 +143,8 @@ async fn ids(c: Cond<Item>, db: &Db) -> Vec<i64> {
     let mut v: Vec<i64> = Item::query()
         .filter(c)
         .order(Item::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -164,13 +165,15 @@ async fn seed(db: &Db, dialect: Dialect) {
         _ => ("bigserial PRIMARY KEY", "bigint", "text", "boolean"),
     };
     raw::execute("DROP TABLE IF EXISTS qg_items")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE qg_items (id {pk}, a {int} NOT NULL, b {int}, s {text}, f {boolean} NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
@@ -193,7 +196,8 @@ async fn seed(db: &Db, dialect: Dialect) {
         raw::execute(&format!(
             "INSERT INTO qg_items (a, b, s, f) VALUES ({a}, {b}, {s}, {f})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -212,7 +216,12 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
         // count = len, exists = count > 0
         let count = Item::query().filter(cond(&p)).count().on(db).await.unwrap();
         assert_eq!(count as usize, got.len(), "count != len; {tag}");
-        let exists = Item::query().filter(cond(&p)).exists().on(db).await.unwrap();
+        let exists = Item::query()
+            .filter(cond(&p))
+            .exists()
+            .on(db)
+            .await
+            .unwrap();
         assert_eq!(exists, !got.is_empty(), "exists != count > 0; {tag}");
         // p, not p, p is null partition the table
         let np = ids(!cond(&p), db).await;
@@ -231,7 +240,8 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
         let asc: Vec<i64> = q()
             .order(Item::a.asc())
             .order(Item::id.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .iter()
@@ -240,7 +250,8 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
         let mut desc: Vec<i64> = q()
             .order(Item::a.desc())
             .order(Item::id.desc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .iter()
@@ -257,7 +268,8 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
                 .order(Item::id.asc())
                 .limit(size)
                 .offset(offset)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await
                 .unwrap()
                 .iter()
@@ -319,7 +331,11 @@ async fn random_queries_agree() {
             ));
         }
     }
-    raw::execute("DROP TABLE qg_items").run().on(&pg).await.unwrap();
+    raw::execute("DROP TABLE qg_items")
+        .run()
+        .on(&pg)
+        .await
+        .unwrap();
     assert!(
         mismatches.is_empty(),
         "{} cross-dialect mismatches:\n{}",
@@ -346,7 +362,8 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
             .group(Item::a)
             .select((Item::a, count(), sum(Item::b), min(Item::b), max(Item::b)))
             .order(Item::a.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .into_iter()
@@ -388,7 +405,8 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
             .distinct()
             .order(Item::a.asc())
             .select(Item::a)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         let want: Vec<i64> = expect.iter().map(|g| g.0).collect();
@@ -400,7 +418,8 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
             .filter(cond(&p))
             .order(Item::b.asc().nulls_last())
             .order(Item::id.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .iter()
@@ -410,7 +429,8 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
             .filter(cond(&p))
             .order(Item::s.desc().nulls_first())
             .order(Item::id.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .iter()
@@ -451,7 +471,11 @@ async fn random_aggregates_agree() {
             ));
         }
     }
-    raw::execute("DROP TABLE qg_items").run().on(&pg).await.unwrap();
+    raw::execute("DROP TABLE qg_items")
+        .run()
+        .on(&pg)
+        .await
+        .unwrap();
     assert!(
         mismatches.is_empty(),
         "{} cross-dialect mismatches (first 3):\n{}",
@@ -501,7 +525,8 @@ async fn answers(db: &Db, p: &P) -> String {
         .filter(cond(p))
         .order(Item::a.asc())
         .order(Item::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .iter()
@@ -514,7 +539,8 @@ async fn answers(db: &Db, p: &P) -> String {
         .group(Item::a)
         .select((Item::a, count(), sum(Item::b), min(Item::b), max(Item::b)))
         .order(Item::a.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -529,7 +555,8 @@ async fn answers(db: &Db, p: &P) -> String {
         .filter(cond(p))
         .order(Item::b.asc().nulls_last())
         .order(Item::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .iter()
@@ -539,7 +566,8 @@ async fn answers(db: &Db, p: &P) -> String {
         .filter(cond(p))
         .order(Item::s.desc().nulls_first())
         .order(Item::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .iter()
@@ -574,7 +602,8 @@ async fn dump_trees_for_activerecord() {
     };
     let rows: Vec<String> = Item::query()
         .order(Item::id.asc())
-        .all().on(&sqlite)
+        .all()
+        .on(&sqlite)
         .await
         .unwrap()
         .iter()
@@ -603,7 +632,11 @@ async fn dump_trees_for_activerecord() {
         ));
     }
     if let Some(db) = &pg {
-        raw::execute("DROP TABLE qg_items").run().on(db).await.unwrap();
+        raw::execute("DROP TABLE qg_items")
+            .run()
+            .on(db)
+            .await
+            .unwrap();
     }
     std::fs::write(
         path,

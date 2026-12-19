@@ -37,7 +37,8 @@ async fn copy_edit_set_marks_dirty_and_persists() {
                 Hstore::from_iter([("b", "b")]),
             ]),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
 
@@ -58,7 +59,8 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let x = x
         .change()
         .set(ArrMut::tags, tags)
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let x = ArrMut::find(x.id).on(&db).await.unwrap();

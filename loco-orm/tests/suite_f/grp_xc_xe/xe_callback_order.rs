@@ -137,7 +137,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     take();
     let first = Graph::create(First::new().set(First::name, "a"))
         .nested(First::kids, kids(&["x", "y"]))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         take(),
@@ -154,7 +155,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // autosave last: after the callbacks registered before it, still before after_save.
     let last = Graph::create(Last::new().set(Last::name, "b"))
         .nested(Last::kids, kids(&["z"]))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(
         take(),
@@ -206,7 +208,8 @@ async fn callback_order() -> Result<()> {
     run(&db, &POSTGRES_DDL).await?;
     for table in ["xe_co_kids", "xe_co_parents"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

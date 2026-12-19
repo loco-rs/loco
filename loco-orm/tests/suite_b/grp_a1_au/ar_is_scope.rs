@@ -26,28 +26,33 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Person::new()
         .set(Person::name, "Ann")
         .set(Person::title, Some("Dr.".to_owned()))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Person::new()
         .set(Person::name, "Bob")
         .set(Person::title, None)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Person::new()
         .set(Person::name, "Cy")
         .set(Person::title, Some("Mr.".to_owned()))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     let wanted: Option<String> = None;
     let none = Person::filter(Person::title.is(wanted.as_deref()))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(none.len(), 1);
     assert_eq!(none[0].name, "Bob");
     let wanted = Some("Dr.".to_owned());
     let some = Person::filter(Person::title.is(wanted.as_deref()))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(some.len(), 1);
     assert_eq!(some[0].name, "Ann");
@@ -58,7 +63,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let names: Vec<String> = Person::query()
         .filter(Person::title.is_not_null())
         .scope(Person::by_name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.name)

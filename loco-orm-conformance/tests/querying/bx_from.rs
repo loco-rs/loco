@@ -22,7 +22,7 @@ async fn bind_parameter__test_bind_from_join_in_subquery() {
     let scope = Author::query()
         .from_query(subquery)
         .filter(Author::id.eq(Id::<Author>::new(1)));
-    let count = scope.count(&tx).await;
+    let count = scope.count().on(&tx).await;
     check("L134", &count.unwrap());
 }
 
@@ -34,13 +34,15 @@ async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from
     let tx = cx.tx().await;
     TestWithKeywordColumnName::new()
         .set(TestWithKeywordColumnName::desc, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let selected = TestWithKeywordColumnName::query()
         .from_query(TestWithKeywordColumnName::query())
         .select(TestWithKeywordColumnName::desc)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L325", &selected);
@@ -48,7 +50,8 @@ async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from
         .from_query(TestWithKeywordColumnName::query())
         .select(TestWithKeywordColumnName::id)
         .reselect(TestWithKeywordColumnName::desc)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L326", &reselected);

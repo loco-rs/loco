@@ -15,7 +15,7 @@ fn params() -> HashMap<String, String> {
 }
 
 async fn f(db: &Db) {
-    let _ = Person::query().filter(!params()).all(db).await;
+    let _ = Person::query().filter(!params()).all().on(db).await;
 }
 
 fn main() {}

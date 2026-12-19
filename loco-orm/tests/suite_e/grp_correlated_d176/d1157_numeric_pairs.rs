@@ -37,7 +37,8 @@ where
     Item::filter(filter)
         .order(Item::id)
         .select(Item::kind)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -63,7 +64,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO d1157_items (kind, qty, big, price, ratio) \
              VALUES ('{kind}', {qty}, {big}, {price}, {ratio})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     let (worth, same, above) = guide_pairs(db).await?;
@@ -84,19 +86,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // is a `f64`.
     let total: Option<Decimal> = Item::query()
         .select(sum(Item::qty * Item::price))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(total, Some(Decimal::new(7575, 2)));
     let wide: Option<Decimal> = Item::query()
         .select(sum(Item::big * Item::price))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(wide, Some(Decimal::new(8575, 2))); // 31.5 + 18.0 + 36.25
     let scaled: Option<f64> = Item::query()
         .select(sum(Item::price * Item::ratio))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(scaled, Some(160.75)); // 105 + 5 + 50.75

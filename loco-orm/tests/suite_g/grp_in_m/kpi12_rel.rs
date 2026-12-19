@@ -115,12 +115,14 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     let ann = Author::new()
         .set(Author::owner, owner)
         .set(Author::name, "ann")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let bob = Author::new()
         .set(Author::owner, owner)
         .set(Author::name, "bob")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     assert_eq!(ann.posts_count, 0);
 
@@ -128,24 +130,28 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     let p1 = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "p1")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let p2 = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "p2")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let p3 = Post::new()
         .set(Post::author_id, bob.id)
         .set(Post::title, "p3")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     assert_eq!(Author::find(ann.id).on(ex).await?.posts_count, 2);
     assert_eq!(Author::find(bob.id).on(ex).await?.posts_count, 1);
     assert_eq!(
         mine()
             .filter(Author::posts.related_count().eq(2))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         1
     );
@@ -162,7 +168,8 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
         Tagging::new()
             .set(Tagging::post_id, p)
             .set(Tagging::tag_id, t)
-            .create().on(ex)
+            .create()
+            .on(ex)
             .await?;
     }
 
@@ -170,12 +177,14 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     let profile = Profile::new()
         .set(Profile::author_id, Some(ann.id))
         .set(Profile::bio, "hi")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     Badge::new()
         .set(Badge::profile_id, profile.id)
         .set(Badge::label, "gold")
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
 
     // rel.has_many, rel.has_many_through, rel.has_one, rel.has_one_through preloads
@@ -186,7 +195,8 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
         .includes(Author::profile)
         .includes(Author::badge)
         .order(Author::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(authors.len(), 2);
     assert_eq!(
@@ -209,7 +219,8 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
         .includes(Post::author)
         .includes(Post::tags.order(Tag::name))
         .order(Post::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(posts[0].author().name, "ann");
     assert_eq!(posts[2].author().name, "bob");
@@ -226,7 +237,8 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     let mut red_authors = mine()
         .joins(Author::tags)
         .filter(Tag::name.eq("red"))
-        .ids().on(ex)
+        .ids()
+        .on(ex)
         .await?;
     red_authors.dedup();
     assert_eq!(red_authors, [ann.id]);
@@ -236,7 +248,8 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     assert_eq!(Author::find(ann.id).on(ex).await?.posts_count, 1);
     assert_eq!(
         Tagging::filter(Tagging::post_id.eq(p2.id))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         0
     );
@@ -244,10 +257,17 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     // rel.dependent_nullify: the profile survives its author, unlinked
     // rel.dependent_delete: the author's posts (and their taggings) go with it
     Author::find(ann.id).on(ex).await?.destroy().on(ex).await?;
-    assert_eq!(Post::filter(Post::author_id.eq(ann.id)).count().on(ex).await?, 0);
+    assert_eq!(
+        Post::filter(Post::author_id.eq(ann.id))
+            .count()
+            .on(ex)
+            .await?,
+        0
+    );
     assert_eq!(
         Tagging::filter(Tagging::post_id.eq(p1.id))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         0
     );
@@ -256,12 +276,14 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
 
     // clean up what the dependents did not
     Badge::filter(Badge::profile_id.eq(profile.id))
-        .delete_all().on(ex)
+        .delete_all()
+        .on(ex)
         .await?;
     profile.destroy().on(ex).await?;
     Author::find(bob.id).on(ex).await?.destroy().on(ex).await?;
     Tag::filter(Tag::id.in_list([red.id, blue.id]))
-        .delete_all().on(ex)
+        .delete_all()
+        .on(ex)
         .await?;
     assert_eq!(mine().count().on(ex).await?, 0);
     let _ = (p1, p3);
@@ -289,11 +311,13 @@ async fn each_db(
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kr_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         let o = opts(
@@ -414,7 +438,8 @@ async fn rel_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -442,7 +467,8 @@ async fn rel_pg_schema() {
         }
         battery(&db, d).await.unwrap();
         let (schema,) = raw::query::<(String,)>("SELECT current_schema()")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -475,7 +501,8 @@ async fn rel_stmt_cache_evict() {
                 "SELECT count(*) FROM kr_tags WHERE id > {}",
                 -i - 1
             ))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -528,7 +555,8 @@ async fn rel_tx_failed() {
             let inner: Result<()> = tx
                 .transaction(async |sp| {
                     raw::execute("SELECT * FROM kr_no_such_table")
-                        .run().on(sp)
+                        .run()
+                        .on(sp)
                         .await?;
                     Ok(())
                 })
@@ -545,10 +573,12 @@ async fn rel_tx_failed() {
                 Author::new()
                     .set(Author::owner, "kr-gone")
                     .set(Author::name, "x")
-                    .create().on(tx)
+                    .create()
+                    .on(tx)
                     .await?;
                 raw::execute("SELECT * FROM kr_no_such_table")
-                    .run().on(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 Ok(())
             })
@@ -565,7 +595,8 @@ async fn rel_cancel() {
             let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
                 battery(tx, &format!("{d}c")).await?;
                 raw::execute("SELECT * FROM kr_no_such_table")
-                    .run().on(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 Ok(())
             }));
@@ -589,7 +620,8 @@ async fn rel_cancel() {
             // the single connection is back and nothing half-written survives
             assert_eq!(
                 Author::filter(Author::owner.eq(format!("{d}c")))
-                    .count().on(&db)
+                    .count()
+                    .on(&db)
                     .await
                     .unwrap(),
                 0,

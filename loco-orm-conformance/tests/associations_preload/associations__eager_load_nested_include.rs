@@ -16,25 +16,27 @@ async fn associations__eager_load_nested_include__test_include_query() {
     let (mut circles, mut squares, mut triangles) = (vec![], vec![], vec![]);
     let (mut ones, mut twos) = (vec![], vec![]);
     for _ in 0..50 {
-        circles.push(MpCircle::new().create(&tx).await.unwrap());
-        squares.push(MpSquare::new().create(&tx).await.unwrap());
-        triangles.push(MpTriangle::new().create(&tx).await.unwrap());
-        ones.push(MpNonPolyOne::new().create(&tx).await.unwrap());
-        twos.push(MpNonPolyTwo::new().create(&tx).await.unwrap());
+        circles.push(MpCircle::new().create().on(&tx).await.unwrap());
+        squares.push(MpSquare::new().create().on(&tx).await.unwrap());
+        triangles.push(MpTriangle::new().create().on(&tx).await.unwrap());
+        ones.push(MpNonPolyOne::new().create().on(&tx).await.unwrap());
+        twos.push(MpNonPolyTwo::new().create().on(&tx).await.unwrap());
     }
     let (mut colors, mut textures) = (vec![], vec![]);
     for i in 0..50 {
         colors.push(
             MpPaintColor::new()
                 .set(MpPaintColor::non_poly_one_id, ones[i].id)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
         textures.push(
             MpPaintTexture::new()
                 .set(MpPaintTexture::non_poly_two_id, twos[i].id)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -50,7 +52,7 @@ async fn associations__eager_load_nested_include__test_include_query() {
         } else {
             shape.set(MpShapeExpression::paint, textures[i % 50].id)
         };
-        paint.create(&tx).await.unwrap();
+        paint.create().on(&tx).await.unwrap();
     }
     // `ShapeExpression.all.merge!(includes: [:shape, { paint: :non_poly }]).to_a`
     let (res, sql) = capture(async {
@@ -61,7 +63,8 @@ async fn associations__eager_load_nested_include__test_include_query() {
                     .under::<MpPaintColor, _>(MpPaintColor::non_poly)
                     .under::<MpPaintTexture, _>(MpPaintTexture::non_poly),
             )
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -108,32 +111,37 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
     // post by the author under the first category; the author has no `author_favorites`.
     let author = NiAuthor::new()
         .set(NiAuthor::name, "Davey McDave")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let post = NiPost::new()
         .set(NiPost::author_id, author.id)
         .set(NiPost::title, "Davey Speaks")
         .set(NiPost::body, "Expressive wordage")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     NiComment::new()
         .set(NiComment::post_id, post.id)
         .set(NiComment::body, "Inflammatory doublespeak")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let category = NiCategory::query()
         .order(NiCategory::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     NiCategorization::new()
         .set(NiCategorization::post_id, post.id)
         .set(NiCategorization::author_id, author.id)
         .set(NiCategorization::category_id, category.map(|c| c.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let authors = NiAuthor::query()
@@ -144,7 +152,8 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         // Rails orders by `categories.name`, a nested-include table; the query scope offers only
         // the top level, and the one author makes any order the same.
         .order(NiAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let plain: Vec<&NiAuthor> = authors.iter().map(|a| &**a).collect();

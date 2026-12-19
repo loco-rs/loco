@@ -12,7 +12,7 @@ use crate::model::{Column, Model};
 use crate::query::{count_rows, exists_rows, Query};
 use crate::types::Nullability;
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// How many rows the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
     /// limit and an offset respected.
@@ -151,7 +151,7 @@ impl<T> Loaded<T> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
     /// Rails `first_or_create([{..}, {..}])`: the first matching row alone when there is one,
     /// else every shape created through this query (`create_all`); the first error stops it.

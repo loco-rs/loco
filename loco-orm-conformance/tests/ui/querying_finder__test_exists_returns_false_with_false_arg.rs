@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn bad(db: &Db) -> Result<bool> {
-    Topic::filter(false).exists(db).await
+    Topic::filter(false).exists().on(db).await
 }
 
 fn main() {}

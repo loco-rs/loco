@@ -94,7 +94,8 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
     // New entries: before_add then after_add, entry by entry, in the order given.
     Graph::of(&owner)
         .nested(NbOwner::items, params(r#"[{"name": "a"}, {"name": "b"}]"#))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(take_log(), ["before a", "after a", "before b", "after b"]);
     assert_eq!(NbItem::query().count().on(db).await?, 2);
@@ -108,7 +109,8 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     Graph::of(&owner)
         .nested(NbOwner::items, params(&json))
-        .save(db)
+        .save()
+        .on(db)
         .await?;
     assert_eq!(take_log(), Vec::<String>::new());
     assert_eq!(NbItem::query().count().on(db).await?, 1);
@@ -119,7 +121,8 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
             NbOwner::items,
             params(r#"[{"name": "c"}, {"name": "veto"}]"#),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(err.is_err());
     assert_eq!(take_log(), ["before c", "after c", "before veto"]);
@@ -128,7 +131,8 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
     // So does an Err from after_add.
     let err = Graph::of(&owner)
         .nested(NbOwner::items, params(r#"[{"name": "late"}]"#))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     assert!(err.is_err());
     assert_eq!(take_log(), ["before late", "after late"]);

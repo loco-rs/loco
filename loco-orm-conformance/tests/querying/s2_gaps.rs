@@ -8,7 +8,8 @@ async fn column_alias__test_column_alias() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let records = raw::select_all("SELECT id AS pk FROM topics")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check("L11", &records.map(|r| r.columns().to_vec()));
 }

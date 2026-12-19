@@ -7,7 +7,8 @@ use loco_orm_conformance::prelude::*;
 async fn pirate_with_two_birds(tx: &Transaction<'_>) -> (AuPirate, Vec<AuBird>) {
     let pirate = AuPirate::new()
         .set(AuPirate::catchphrase, "Don't call me!")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let mut birds = Vec::new();
@@ -16,7 +17,8 @@ async fn pirate_with_two_birds(tx: &Transaction<'_>) -> (AuPirate, Vec<AuBird>) 
             AuBird::new()
                 .set(AuBird::name, name)
                 .set(AuBird::pirate_id, pirate.id)
-                .create(tx)
+                .create()
+                .on(tx)
                 .await
                 .unwrap(),
         );
@@ -33,7 +35,7 @@ async fn new_bird_with_callback_called(tx: &Transaction<'_>, pirate: &AuPirate) 
     let drafts: Vec<_> = targets.iter().filter(|t| t.new_record()).collect();
     check("L78", &drafts.len());
     let draft_birds: Vec<_> = drafts.iter().map(|d| d.get(AuBird::name)).collect();
-    graph.save(tx).await.unwrap();
+    graph.save().on(tx).await.unwrap();
     // One record per bird the callback saw (`before_add` logs one entry per new bird), so a callback that
     // never fires leaves the list short and L79 fails.
     let fired = take_ship_log().len();
@@ -63,12 +65,14 @@ async fn callbacks_not_called(
     let params: Vec<AuBirdParams> = serde_json::from_str(&params).unwrap();
     Graph::of(pirate)
         .nested(AuPirate::birds_with_add, params)
-        .save(tx)
+        .save()
+        .on(tx)
         .await
         .unwrap();
     let after = AuBird::filter(AuBird::pirate_id.eq(pirate.id))
         .order(AuBird::id)
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap();
     let new_birds: Vec<_> = after

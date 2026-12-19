@@ -64,18 +64,20 @@ fn expires_at<E: Executor>(
 
 /// `signed_id`, `find_signed` and `find_signed!` (Rails `ActiveRecord::SignedId`). Implemented for
 /// every keyed model whose key travels as JSON (numbers, strings, composite tuples).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait SignedId: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
 {
-    /// `record.signed_id`: a token for this record's key.
-    fn signed_id<E: Executor>(&self, db: &E) -> Result<String> {
-        self.signed_id_with(db, Signing::new())
+    /// `record.signed_id`: a token for this record's key, signed with the verifiers of the
+    /// database in scope ([`Current`](crate::Current)).
+    fn signed_id(&self) -> Result<String> {
+        self.signed_id_with(Signing::new())
     }
 
     /// `record.signed_id(purpose: .., expires_in: .., expires_at: ..)`.
-    fn signed_id_with<E: Executor>(&self, db: &E, options: Signing) -> Result<String> {
+    fn signed_id_with(&self, options: Signing) -> Result<String> {
+        let db = &crate::exec::Current::get()?;
         let verifier = verifiers_of(db).signed_id_for::<Self>()?;
         let key = serde_json::to_value(self.key()).map_err(|e| {
             Error::Configuration(format!("a key that is not JSON cannot be signed: {e}"))
@@ -138,7 +140,7 @@ impl<M: crate::model::Model> crate::exec::SignedFamily for M {
 
 impl<M: Keyed> SignedId for M where M::Key: Serialize + DeserializeOwned {}
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> Query<M, S, L>
 where
     M::Key: Serialize + DeserializeOwned,
@@ -276,13 +278,14 @@ where
 
 /// `generate_token_for`, `find_by_token_for` and `find_by_token_for!` (Rails
 /// `ActiveRecord::TokenFor`).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait GeneratesTokens: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
 {
     /// `record.generate_token_for(:purpose)`.
-    fn generate_token_for<P: TokenFor<Self>, E: Executor>(&self, db: &E) -> Result<String> {
+    fn generate_token_for<P: TokenFor<Self>>(&self) -> Result<String> {
+        let db = &crate::exec::Current::get()?;
         let verifier = verifiers_of(db).token_for()?;
         let expires = expires_at(db, P::EXPIRES_IN.map(Expiry::In))?;
         verifier.generate(
@@ -311,7 +314,7 @@ where
 
 impl<M: Keyed> GeneratesTokens for M where M::Key: Serialize + DeserializeOwned {}
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S> Query<M, S, ()>
 where
     M::Key: Serialize + DeserializeOwned,

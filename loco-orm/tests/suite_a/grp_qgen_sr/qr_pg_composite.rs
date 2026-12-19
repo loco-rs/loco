@@ -96,7 +96,8 @@ async fn sql_type(db: &Db) -> String {
         "SELECT udt_name FROM information_schema.columns WHERE table_name = \
          'postgresql_composites' AND column_name = 'address' AND table_schema = current_schema()",
     )
-    .one().on(db)
+    .one()
+    .on(db)
     .await
     .unwrap();
     ty
@@ -118,12 +119,14 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
     raw::execute(
         "INSERT INTO postgresql_composites (address) VALUES (ROW('Paris', 'Champs-Élysées'))",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let r = PlainAddress::query()
         .all_rows()
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -135,7 +138,8 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
             PlainAddress::address,
             Composite(String::from("(Paris,Rue Basse)")),
         )
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     let r = PlainAddress::find(Id::new(1)).on(&db).await.unwrap();
@@ -162,12 +166,14 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
     raw::execute(
         "INSERT INTO postgresql_composites (address) VALUES (ROW('Paris', 'Champs-Élysées'))",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let r = TypedAddress::query()
         .all_rows()
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -186,7 +192,8 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
                 street: "Rue Basse".into(),
             }),
         )
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     let r = TypedAddress::find(Id::new(1)).on(&db).await.unwrap();

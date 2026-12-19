@@ -117,7 +117,8 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
             .set(Cart::shop_id, 1)
             .set(Cart::title, "c"),
     ])
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     take(&log);
     let first = Cart::query().first().on(db).await?.unwrap();
@@ -145,27 +146,32 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     let post = Post::new()
         .set(Post::blog_id, 7)
         .set(Post::title, "p")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let other = Post::new()
         .set(Post::blog_id, 8)
         .set(Post::title, "q")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let rails = Tag::new()
         .set(Tag::blog_id, 7)
         .set(Tag::name, "rails")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let rust = Tag::new()
         .set(Tag::blog_id, 7)
         .set(Tag::name, "rust")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let foreign = Tag::new()
         .set(Tag::blog_id, 8)
         .set(Tag::name, "foreign")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     take(&log);
 
@@ -179,19 +185,21 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
             ph(3)
         )]
     );
-    assert!(post.assoc(Post::tags).contains(&rails, db).await?);
-    assert!(!post.assoc(Post::tags).contains(&rust, db).await?);
-    assert!(!other.assoc(Post::tags).contains(&rails, db).await?);
+    assert!(post.assoc(Post::tags).contains(&rails).on(db).await?);
+    assert!(!post.assoc(Post::tags).contains(&rust).on(db).await?);
+    assert!(!other.assoc(Post::tags).contains(&rails).on(db).await?);
     take(&log);
 
     let created = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::blog_id, 7).set(Tag::name, "new")).on(db)
+        .create(Tag::new().set(Tag::blog_id, 7).set(Tag::name, "new"))
+        .on(db)
         .await?;
     assert_eq!((created.blog_id, created.name.as_str()), (7, "new"));
     let mut names: Vec<String> = post
         .related(Post::tags)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -202,7 +210,8 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     // `tags = [rust]`: the others leave, `rust` joins.
     take(&log);
     post.assoc(Post::tags)
-        .replace(std::slice::from_ref(&rust)).on(db)
+        .replace(std::slice::from_ref(&rust))
+        .on(db)
         .await?;
     let ph3 = format!("{} AND \"ck_post_tags\".\"post_id\" = {}", ph(1), ph(2));
     let sent = take(&log);
@@ -232,7 +241,8 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     );
     let names: Vec<String> = post
         .related(Post::tags)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -273,16 +283,19 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
         .set(Tag::blog_id, 7)
         .set(Tag::id, 999)
         .set(Tag::name, "bad")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert!(post
         .assoc(Post::tags)
-        .replace(&[rust.clone(), bad]).on(db)
+        .replace(&[rust.clone(), bad])
+        .on(db)
         .await
         .is_err());
     let names: Vec<String> = post
         .related(Post::tags)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -294,7 +307,8 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     // Read from the tag's side too.
     let back: Vec<String> = foreign
         .related(Tag::posts)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.title)
@@ -319,7 +333,8 @@ async fn postgres() -> Result<()> {
     guide_composite_through(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
     for table in ["ck_carts", "ck_posts", "ck_post_tags", "ck_tags"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

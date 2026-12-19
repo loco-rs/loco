@@ -21,7 +21,11 @@ async fn explain__test_collecting_queries_for_explain() {
     cx.db().collect_explainable(&registry);
     let tx = cx.tx().await;
     registry.set_collect(true);
-    Car::filter(Car::name.eq("honda")).all(&tx).await.unwrap();
+    Car::filter(Car::name.eq("honda"))
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     registry.set_collect(false);
     let queries = registry.queries();
     let (sql, binds) = queries[0].clone();
@@ -58,7 +62,7 @@ use loco_orm_conformance::sql::capture;
 async fn explained<F, Fut>(cx: &Cx, tx: &Transaction<'_>, op: F) -> (String, String)
 where
     F: Fn() -> Fut,
-    Fut: Future,
+    Fut: IntoFuture,
 {
     let (_, sql) = capture(op()).await;
     let registry = Arc::new(ExplainRegistry::new());
@@ -66,7 +70,7 @@ where
     registry.set_collect(true);
     op().await;
     registry.set_collect(false);
-    let message = explain_collected(&registry, tx).await.unwrap();
+    let message = explain_collected(&registry).on(tx).await.unwrap();
     (sql.statements[0].clone(), message)
 }
 
@@ -83,7 +87,8 @@ async fn explain__test_relation_explain() {
     let tx = cx.tx().await;
     // `Car.where(name: "honda").explain.inspect`.
     let message = Car::filter(Car::name.eq("honda"))
-        .explain(&tx)
+        .explain()
+        .on(&tx)
         .await
         .unwrap();
     check_match("L20", &message, "^EXPLAIN");
@@ -94,7 +99,7 @@ async fn explain__test_relation_explain_with_average() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (expected, message) =
-        explained(&cx, &tx, || Car::query().average(Car::id.raw(), &tx)).await;
+        explained(&cx, &tx, || Car::query().average(Car::id.raw()).on(&tx)).await;
     check_explained("L43", "L44", &expected, &message);
 }
 
@@ -102,7 +107,7 @@ async fn explain__test_relation_explain_with_average() {
 async fn explain__test_relation_explain_with_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().count(&tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().count().on(&tx)).await;
     check_explained("L52", "L53", &expected, &message);
 }
 
@@ -111,8 +116,10 @@ async fn explain__test_relation_explain_with_count_and_argument() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Car.count(:id)`: the count of one column.
-    let (expected, message) =
-        explained(&cx, &tx, || Car::query().select(count_of(Car::id)).all(&tx)).await;
+    let (expected, message) = explained(&cx, &tx, || {
+        Car::query().select(count_of(Car::id)).all().on(&tx)
+    })
+    .await;
     check_explained("L61", "L62", &expected, &message);
 }
 
@@ -120,7 +127,7 @@ async fn explain__test_relation_explain_with_count_and_argument() {
 async fn explain__test_relation_explain_with_minimum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().minimum(Car::id, &tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().minimum(Car::id).on(&tx)).await;
     check_explained("L70", "L71", &expected, &message);
 }
 
@@ -128,7 +135,7 @@ async fn explain__test_relation_explain_with_minimum() {
 async fn explain__test_relation_explain_with_maximum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().maximum(Car::id, &tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().maximum(Car::id).on(&tx)).await;
     check_explained("L79", "L80", &expected, &message);
 }
 
@@ -136,7 +143,7 @@ async fn explain__test_relation_explain_with_maximum() {
 async fn explain__test_relation_explain_with_sum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().sum(Car::id.raw(), &tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().sum(Car::id.raw()).on(&tx)).await;
     check_explained("L88", "L89", &expected, &message);
 }
 
@@ -144,7 +151,7 @@ async fn explain__test_relation_explain_with_sum() {
 async fn explain__test_relation_explain_with_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().first(&tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().first().on(&tx)).await;
     check_explained("L97", "L98", &expected, &message);
 }
 
@@ -152,7 +159,7 @@ async fn explain__test_relation_explain_with_first() {
 async fn explain__test_relation_explain_with_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().last(&tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().last().on(&tx)).await;
     check_explained("L106", "L107", &expected, &message);
 }
 
@@ -161,7 +168,7 @@ async fn explain__test_relation_explain_with_pluck() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Car.pluck` with no column reads every column, in rows.
-    let (expected, message) = explained(&cx, &tx, || Car::query().all(&tx)).await;
+    let (expected, message) = explained(&cx, &tx, || Car::query().all().on(&tx)).await;
     check_explained("L115", "L116", &expected, &message);
 }
 
@@ -171,7 +178,7 @@ async fn explain__test_relation_explain_with_pluck_with_args() {
     let tx = cx.tx().await;
     // `Car.pluck(:id, :name)`.
     let (expected, message) = explained(&cx, &tx, || {
-        Car::query().select((Car::id, Car::name)).all(&tx)
+        Car::query().select((Car::id, Car::name)).all().on(&tx)
     })
     .await;
     check_explained("L124", "L125", &expected, &message);

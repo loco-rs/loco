@@ -72,13 +72,24 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     // A shape with no key reads nothing: the null relation.
     let shape = UoCompany::new();
     assert_eq!(
-        shape.clone().related(UoCompany::clients).count().on(db).await?,
+        shape
+            .clone()
+            .related(UoCompany::clients)
+            .count()
+            .on(db)
+            .await?,
         0
     );
-    assert!(shape.related(UoCompany::clients).all().on(db).await?.is_empty());
+    assert!(shape
+        .related(UoCompany::clients)
+        .all()
+        .on(db)
+        .await?
+        .is_empty());
     assert!(UoCompany::new()
         .related(UoCompany::contracts)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .is_none());
     assert_eq!(take(&sent), 0, "an unset key sends nothing");
@@ -86,7 +97,8 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     // A `belongs_to` of a shape whose foreign key is unset is nil, and sends nothing.
     assert!(UoClient::new()
         .related(UoClient::company)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .is_none());
     assert_eq!(take(&sent), 0);
@@ -126,11 +138,12 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // The save links the named contracts to the new company, and only those.
-    let company = graph.save(db).await?;
+    let company = graph.save().on(db).await?;
     let linked = company
         .related(UoCompany::contracts)
         .order(UoContract::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         linked.iter().map(|r| r.id).collect::<Vec<_>>(),
@@ -147,7 +160,8 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     let held = UoContract::new()
         .set(UoContract::company_id, company.id)
         .related(UoContract::company)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?;
     assert_eq!(held.map(|c| c.id), Some(company.id));
     assert_eq!(take(&sent), 1);

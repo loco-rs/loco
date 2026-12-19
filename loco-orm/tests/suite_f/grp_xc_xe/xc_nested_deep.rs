@@ -33,7 +33,8 @@ pub struct Part {
 async fn part_names(db: &Db) -> Vec<String> {
     Part::query()
         .order(Part::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -53,20 +54,23 @@ async fn run(db: &Db, ddl: &[&str]) {
     .unwrap();
     let captain = Graph::create(Captain::new().set(Captain::name, "Deep"))
         .nested(Captain::birds, form)
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(part_names(db).await, ["wing", "beak", "tail"]);
 
     // An update at both levels, `_destroy` at the inner one.
     let rio = Bird::filter(Bird::name.eq("Rio"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap();
     let parts = Part::filter(Part::bird_id.eq(rio.id))
         .order(Part::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     let form: NestedMany<BirdParams> = serde_json::from_value(serde_json::json!([{
@@ -80,7 +84,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     .unwrap();
     Graph::of(&captain)
         .nested(Captain::birds, form)
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(part_names(db).await, ["wing II", "tail", "claw"]);
@@ -93,7 +98,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     ]);
     let out = Graph::of(&captain)
         .nested(Captain::birds, vec![bad])
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let Err(Error::Validation(errors)) = out else {
         panic!("{out:?}");
@@ -103,7 +109,11 @@ async fn run(db: &Db, ddl: &[&str]) {
         [("birds[0].parts[1].name", "can't be blank")]
     );
     assert_eq!(Part::query().count().on(db).await.unwrap(), before);
-    assert!(!Bird::filter(Bird::name.eq("Bad")).exists().on(db).await.unwrap());
+    assert!(!Bird::filter(Bird::name.eq("Bad"))
+        .exists()
+        .on(db)
+        .await
+        .unwrap());
 }
 
 #[tokio::test]
@@ -138,7 +148,8 @@ async fn postgres_deep() {
     )
     .await;
     raw::execute("DROP TABLE xc_nd_parts, xc_nd_birds, xc_nd_captains")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

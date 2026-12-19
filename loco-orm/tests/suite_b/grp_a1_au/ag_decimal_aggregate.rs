@@ -22,7 +22,8 @@ async fn having_sum_compares_numerically() -> Result<()> {
         "CREATE TABLE ag_dec_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, grp INTEGER NOT NULL, \
          amount NUMERIC NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     for (grp, amount) in [
         (1, "682.48"),
@@ -34,7 +35,8 @@ async fn having_sum_compares_numerically() -> Result<()> {
         Line::new()
             .set(Line::grp, grp)
             .set(Line::amount, amount.parse::<Decimal>().unwrap())
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     let off: Vec<i64> = Line::query()
@@ -42,14 +44,16 @@ async fn having_sum_compares_numerically() -> Result<()> {
         .having(sum(Line::amount).ne(Decimal::ZERO))
         .select(Line::grp)
         .order(Line::grp)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(off, vec![2]);
     let equal: Vec<i64> = Line::query()
         .group(Line::grp)
         .having(sum(Line::amount).eq("15.5".parse::<Decimal>().unwrap()))
         .select(Line::grp)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(equal, vec![2]);
     Ok(())

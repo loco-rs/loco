@@ -42,13 +42,15 @@ async fn postgres_cursor_reads_pass_the_guard() {
                 "close be_d",
             ] {
                 raw::execute(sql)
-                    .run().on(&g)
+                    .run()
+                    .on(&g)
                     .await
                     .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
             }
             // The guard still refuses a write in the same block.
             let w = raw::execute("INSERT INTO be_pw_cursor(name) VALUES ('z')")
-                .run().on(&g)
+                .run()
+                .on(&g)
                 .await;
             assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
             Ok(())
@@ -57,7 +59,8 @@ async fn postgres_cursor_reads_pass_the_guard() {
     out.unwrap();
     assert_eq!(Row::query().count().on(&db).await.unwrap(), 3);
     raw::execute("DROP TABLE be_pw_cursor")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

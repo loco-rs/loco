@@ -46,7 +46,8 @@ async fn postgres_round_trip() {
         .set(Elems::zoned, zoned.clone())
         .set(Elems::prices, vec![dec("1.50"), dec("-0.25")])
         .set(Elems::maybe, Some(vec![dec("3")]))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Elems::find(row.id).on(&db).await.unwrap();
@@ -55,7 +56,8 @@ async fn postgres_round_trip() {
     assert_eq!(found.prices, vec![dec("1.50"), dec("-0.25")]);
     assert_eq!(found.maybe, Some(vec![dec("3")]));
     raw::execute("DROP TABLE in_arr_elems")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -74,7 +76,8 @@ async fn sqlite_has_no_arrays() {
         .set(Elems::zoned, vec![])
         .set(Elems::prices, vec![dec("1")])
         .set(Elems::maybe, None)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await;
     assert!(
         matches!(made, Err(loco_orm::error::Error::Unsupported { .. })),
@@ -108,7 +111,8 @@ async fn postgres_nullable_elements() {
         .set(Holes::ints, vec![Some(1), None, Some(3)])
         .set(Holes::words, vec![None, Some("a".into())])
         .set(Holes::prices, vec![Some(dec("2.5")), None])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Holes::find(row.id).on(&db).await.unwrap();
@@ -116,7 +120,8 @@ async fn postgres_nullable_elements() {
     assert_eq!(found.words, vec![None, Some("a".to_owned())]);
     assert_eq!(found.prices, vec![Some(dec("2.5")), None]);
     raw::execute("DROP TABLE in_arr_nulls")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

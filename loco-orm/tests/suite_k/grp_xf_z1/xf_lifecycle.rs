@@ -49,7 +49,8 @@ async fn schema(db: &Db) {
         _ => ("bigserial PRIMARY KEY", "timestamptz"),
     };
     raw::execute("DROP TABLE IF EXISTS xfl_items")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(&format!(
@@ -68,7 +69,8 @@ async fn update_columns_writes_only_the_assigned_columns() {
         let item = Item::new()
             .set(Item::title, "a")
             .set(Item::views, 1)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         LOG.lock().unwrap().clear();
@@ -81,7 +83,8 @@ async fn update_columns_writes_only_the_assigned_columns() {
             .change()
             .set(Item::title, "")
             .set(Item::views, 5)
-            .update_columns().on(&db)
+            .update_columns()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!((stored.title.as_str(), stored.views), ("", 5));
@@ -111,7 +114,8 @@ async fn update_columns_writes_only_the_assigned_columns() {
         // An unchanged value is still written (Rails sends the assigned attributes as given).
         item.change()
             .set(Item::views, 1)
-            .update_columns().on(&db)
+            .update_columns()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -138,11 +142,13 @@ async fn frozen(name: &str) -> Vec<Db> {
     if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {name}"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         admin.close().await;
@@ -169,7 +175,8 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
         let item = Item::new()
             .set(Item::title, "a")
             .set(Item::views, 1)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -177,7 +184,12 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
         // The clock has not moved since the create: the stamp equals the stored `updated_at`, which
         // Rails does not see as a change.
-        item.change().set(Item::views, 2).update().on(&db).await.unwrap();
+        item.change()
+            .set(Item::views, 2)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
         let updates: Vec<String> = seen
             .lock()
             .unwrap()
@@ -209,7 +221,8 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
                 let made = Item::new()
                     .set(Item::title, "ghost")
                     .set(Item::views, 1)
-                    .create().on(tx)
+                    .create()
+                    .on(tx)
                     .await?;
                 escaped = Some(made.clone());
                 // The closure ends in an error after producing an `Item`: the commit never happens.
@@ -236,7 +249,8 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
         let stays = Item::new()
             .set(Item::title, "stays")
             .set(Item::views, 1)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let tx = db.begin().await.unwrap();

@@ -16,7 +16,8 @@ const FIXTURES: &[&str] = &["humans", "faces", "interests"];
 async fn first_human(tx: &Transaction<'_>) -> Human {
     Human::query()
         .order(Human::id.asc())
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap()
@@ -32,11 +33,12 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let mut interests = human.assoc(Human::interests).collection();
     let held = interests.build(Interest::new()).get(Interest::human_id) == Some(human.id);
     check_held("L522", &["assert"], held);
-    interests.save_built(&tx).await.unwrap();
+    interests.save_built().on(&tx).await.unwrap();
     let created = human
         .related(Human::interests)
         .order(Interest::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -74,14 +76,16 @@ async fn associations__inverse_associations__test_changing_the_association_id_ma
     let posts = XiStalePost::query()
         .order(XiStalePost::id.asc())
         .limit(2)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (post1, post2) = (&posts[0], &posts[1]);
     let comment = post1
         .related(XiStalePost::comments)
         .order(XiStalePostComment::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -92,14 +96,16 @@ async fn associations__inverse_associations__test_changing_the_association_id_ma
     let updated = comment
         .change()
         .set(XiStalePostComment::post_id, post2.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L715",
         &updated
             .related(XiStalePostComment::post)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -123,7 +129,7 @@ async fn associations__inverse_associations__test_inversed_instance_should_not_b
         .saved_into(&human)
         .has_one(XiStaleHuman::face, XiStaleFace::new());
     let inversed = graph.inverse_loaded(XiStaleHuman::face);
-    let (saved, sql) = capture(graph.save(&tx)).await;
+    let (saved, sql) = capture(graph.save().on(&tx)).await;
     saved.unwrap();
     check("L980", &human.get().filter(|_| inversed && no_reload(&sql)));
 }
@@ -139,7 +145,7 @@ async fn associations__inverse_associations__test_inversed_instance_should_not_b
         XiStaleFace::human,
         Graph::create(XiStaleHuman::new()).saved_into(&human),
     );
-    let (saved, sql) = capture(graph.save(&tx)).await;
+    let (saved, sql) = capture(graph.save().on(&tx)).await;
     let face = saved.unwrap();
     let linked = face.human_id == human.get().map(|h| h.id);
     check("L990", &human.get().filter(|_| linked && no_reload(&sql)));
@@ -150,25 +156,28 @@ async fn associations__inverse_associations__test_inversed_instance_should_load_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = XiAhHuman::new().create(&tx).await.unwrap();
+    let human = XiAhHuman::new().create().on(&tx).await.unwrap();
     let face = human
         .assoc(XiAhHuman::autosave_face)
-        .create(XiAhFace::new(), &tx)
+        .create(XiAhFace::new())
+        .on(&tx)
         .await
         .unwrap();
     // `human.autosave_face.reload`: the face no longer holds its human.
-    let face = face.reload(&tx).await.unwrap();
+    let face = face.reload().on(&tx).await.unwrap();
     Graph::of(&human)
         .has_one(
             XiAhHuman::autosave_face,
             Graph::update(face.change().set(XiAhFace::description, "new description")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let face = human
         .related(XiAhHuman::autosave_face)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1001", &face.as_ref().and_then(|f| f.autosave_human()));

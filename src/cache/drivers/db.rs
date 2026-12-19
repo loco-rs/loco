@@ -115,7 +115,7 @@ impl Database {
         let stmt = args
             .into_iter()
             .fold(raw::execute(sql).portable(), |stmt, arg| arg.exec(stmt));
-        Ok(stmt.run(&self.db).await?)
+        Ok(stmt.run().on(&self.db).await?)
     }
 
     /// Fetches the `value` column of the first row, if any.
@@ -125,7 +125,7 @@ impl Database {
             .fold(raw::query::<(Vec<u8>,)>(sql).portable(), |stmt, arg| {
                 arg.query(stmt)
             });
-        Ok(stmt.first(&self.db).await?.map(|(value,)| value))
+        Ok(stmt.first().on(&self.db).await?.map(|(value,)| value))
     }
 
     /// Creates the table if it is not there. Runs once per driver and again
@@ -144,12 +144,14 @@ impl Database {
             "CREATE TABLE IF NOT EXISTS {TABLE} (\"key\" TEXT PRIMARY KEY NOT NULL, \
              value {blob} NOT NULL, expires_at BIGINT, created_at BIGINT NOT NULL)"
         ))
-        .run(&self.db)
+        .run()
+        .on(&self.db)
         .await?;
         raw::execute(&format!(
             "CREATE INDEX IF NOT EXISTS idx_{TABLE}_expires_at ON {TABLE} (expires_at)"
         ))
-        .run(&self.db)
+        .run()
+        .on(&self.db)
         .await?;
         self.ready.store(true, Ordering::Release);
         Ok(())
@@ -461,7 +463,8 @@ mod tests {
 
     async fn count(cache: &Database) -> i64 {
         raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {TABLE}"))
-            .one(&cache.db)
+            .one()
+            .on(&cache.db)
             .await
             .unwrap()
             .0
@@ -574,7 +577,8 @@ mod tests {
         let (cache, _tree) = sqlite().await;
         cache.insert("a", "1").await.unwrap();
         raw::execute(&format!("DROP TABLE {TABLE}"))
-            .run(&cache.db)
+            .run()
+            .on(&cache.db)
             .await
             .unwrap();
         // A fresh driver (a restart) finds no table and makes one.

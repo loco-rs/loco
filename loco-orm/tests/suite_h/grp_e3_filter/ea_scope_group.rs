@@ -82,19 +82,26 @@ async fn run(db: &Db, ddl: &[&str]) {
     for sql in ddl {
         raw::execute(sql).run().on(db).await.unwrap();
     }
-    let nest = Nest::new().set(Nest::name, "n").create().on(db).await.unwrap();
+    let nest = Nest::new()
+        .set(Nest::name, "n")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     for w in [1, 2, 3] {
         Bird::new()
             .set(Bird::nest_id, nest.id)
             .set(Bird::weight, w)
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
     }
     let heavy = nest
         .related(Nest::big_birds)
         .order(Bird::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(

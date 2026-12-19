@@ -84,28 +84,40 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let ann = Author::new()
         .set(Author::name, "ann")
         .set(Author::active, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let bob = Author::new()
         .set(Author::name, "bob")
         .set(Author::active, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for (author, title) in [(&ann, "one"), (&ann, "two"), (&bob, "three")] {
         Post::new()
             .set(Post::author_id, author.id)
             .set(Post::title, title)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
-    let rust = Topic::new().set(Topic::label, "rust").create().on(db).await?;
-    let sql = Topic::new().set(Topic::label, "sql").create().on(db).await?;
+    let rust = Topic::new()
+        .set(Topic::label, "rust")
+        .create()
+        .on(db)
+        .await?;
+    let sql = Topic::new()
+        .set(Topic::label, "sql")
+        .create()
+        .on(db)
+        .await?;
     for (author, topic, body) in [(&ann, &rust, "a"), (&ann, &sql, "b"), (&bob, &rust, "c")] {
         Note::new()
             .set(Note::author_id, author.id)
             .set(Note::topic_id, topic.id)
             .set(Note::body, body)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let seen = capture(db);
@@ -131,7 +143,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let live = Post::query()
         .filter(Author::active.eq(true))
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sql = take(&seen);
     assert_eq!(sql.len(), 1, "{sql:?}");
@@ -151,7 +164,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `Model::filter` takes it too, and it mixes with the model's own columns.
     let both = Post::filter(Author::name.eq("ann"))
         .filter(Post::title.eq("two"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both.len(), 1);
     assert_eq!(both[0].author().name, "ann");
@@ -161,13 +175,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let by_author = Post::query()
         .order(Author::name.desc())
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(by_author[0].title, "three");
     assert_eq!(
         Post::query()
             .filter(Author::active.eq(false))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
@@ -177,7 +193,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let notes = Note::query()
         .filter(Author::active.eq(true))
         .filter(Topic::label.eq("sql"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sql = take(&seen);
     assert_eq!(sql.len(), 1, "{sql:?}");
@@ -191,7 +208,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let joined = Post::query()
         .joins(Post::author)
         .filter(Author::active.eq(true))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sql = take(&seen);
     assert_eq!(joined.len(), 2);
@@ -199,7 +217,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(sql[0].contains("INNER JOIN"), "{}", sql[0]);
     let model_join = Post::joins(Post::author)
         .filter(Author::active.eq(false))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(model_join.len(), 1);
     take(&seen);
@@ -207,7 +226,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `unscoped()` has no join, so the table is not in its scope (a filter on it does not compile).
     let plain = Post::unscoped()
         .filter(Post::title.eq("one"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(plain.len(), 1);
     assert!(!take(&seen)[0].contains("JOIN"));
@@ -230,7 +250,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["ef_notes", "ef_posts", "ef_topics", "ef_authors"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

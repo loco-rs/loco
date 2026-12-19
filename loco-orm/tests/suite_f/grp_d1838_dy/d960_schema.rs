@@ -76,11 +76,13 @@ pub struct Person {
 async fn clean(db: &Db) -> Result<()> {
     for table in ["d960_s_people", "d960_s_typed"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .ok();
     Ok(())
@@ -127,25 +129,29 @@ async fn serial_collation_generated(db: &Db) -> Result<()> {
     let write = raw::execute(&format!(
         "UPDATE d960_s_people SET total = 1 WHERE id = {id_a}"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await;
     assert!(write.is_err(), "a generated column cannot be written");
     raw::execute(&format!(
         "UPDATE d960_s_people SET qty = 7 WHERE id = {id_a}"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(Person::find(a.id).on(db).await?.total, Some(35));
     // Collation: NOCASE finds 'Ada' for 'ada' on SQLite; Postgres has no NOCASE (Unsupported),
     // so the typed column keeps its collation only where the dialect has one.
     let hits = Person::query()
         .filter(Person::handle.eq("alan"))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(hits, 1, "NOCASE column compares case-insensitively");
     let exact = Person::query()
         .filter(Person::exact.eq("Alan"))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(exact, 0, "BINARY column compares exactly");
     Ok(())
@@ -224,14 +230,16 @@ async fn postgres_schema_features() -> Result<()> {
     assert!(raw::execute(&format!(
         "UPDATE d960_s_people SET total = 1 WHERE id = {id_a}"
     ))
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .is_err());
     // A "C"-collated column compares by bytes.
     assert_eq!(
         Person::query()
             .filter(Person::handle.eq("ada"))
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await?,
         0
     );

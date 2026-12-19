@@ -34,7 +34,8 @@ async fn setup(db: &Db) {
 
 async fn teardown(db: &Db) {
     raw::execute("DROP TABLE xc_dc_authors, xc_dc_lessons_students, xc_dc_addresses")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -49,7 +50,8 @@ async fn run(db: &Db, names: &[&str]) -> (bool, bool, Result<()>) {
             let created = Author::new()
                 .set(Author::name, "John Doe")
                 .set(Author::author_address_id, -1)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await;
             steps.lock().unwrap().0 = created.is_ok();
             created?;
@@ -100,7 +102,8 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
             let created = Author::new()
                 .set(Author::name, "John Doe")
                 .set(Author::author_address_id, -1)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await;
             *steps.lock().unwrap() = Some(created.is_ok());
             created.map(|_| ())
@@ -118,11 +121,13 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
 
     // A deferred violation repaired before COMMIT is no violation (all deferred).
     raw::execute("INSERT INTO xc_dc_addresses (id) VALUES (7)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM xc_dc_addresses WHERE id = 7")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let repaired: Result<()> = db
@@ -131,10 +136,12 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
             Author::new()
                 .set(Author::name, "late parent")
                 .set(Author::author_address_id, 7)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             raw::execute("INSERT INTO xc_dc_addresses (id) VALUES (7)")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })

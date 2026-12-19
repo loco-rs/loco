@@ -227,7 +227,11 @@ async fn statement_registry_with_no_cache_remembers_nothing() {
     let db = Db::connect_with(ConnectOptions::new("sqlite::memory:").statement_cache_capacity(0))
         .await
         .unwrap();
-    raw::query::<(i64,)>("SELECT 1").all().on(&db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert!(db.prepared_statements().is_empty());
 }
 

@@ -70,15 +70,15 @@ async fn attributes__test_attributes_not_backed_by_database_columns_properly_int
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `child.create!; model = child.last`
-    let created = ViFooTopic::new().create(&tx).await.unwrap();
-    let mut model = Tracked::new(ViFooTopic::find(created.id, &tx).await.unwrap());
+    let created = ViFooTopic::new().create().on(&tx).await.unwrap();
+    let mut model = Tracked::new(ViFooTopic::find(created.id).on(&tx).await.unwrap());
     // `model.foo << "asdf"` (the recorded L348 holds the Ruby String that this mutates afterwards)
     model.foo.as_mut().unwrap().push_str("asdf");
     check("L348", &model.foo);
     check("L351", &model.foo);
     check("L352", &model.attribute_changed(ViFooTopic::foo));
     // `model.reload`
-    let mut model = Tracked::new(ViFooTopic::find(created.id, &tx).await.unwrap());
+    let mut model = Tracked::new(ViFooTopic::find(created.id).on(&tx).await.unwrap());
     check("L355", &model.foo);
     // `model.foo = "lol"`
     model.foo = Some("lol".to_owned());

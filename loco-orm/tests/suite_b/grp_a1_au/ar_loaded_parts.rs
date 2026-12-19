@@ -25,16 +25,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "Two")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     let loaded = Author::query().includes(Author::books).all().on(db).await?;
@@ -48,7 +54,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let loaded = Book::query()
         .includes(Book::author)
         .order(Book::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let (book, (owner, ())) = loaded.into_iter().next().expect("a book").into_parts();
     assert_eq!(book.title, "One");

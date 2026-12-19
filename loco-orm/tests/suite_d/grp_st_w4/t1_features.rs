@@ -123,21 +123,36 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     }
     let groucho = Member::new()
         .set(Member::name, "Groucho")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let banner = Banner::new().set(Banner::label, "b1").create().on(db).await?;
-    let moustache = Club::new().set(Club::name, "Moustache").create().on(db).await?;
+    let banner = Banner::new()
+        .set(Banner::label, "b1")
+        .create()
+        .on(db)
+        .await?;
+    let moustache = Club::new()
+        .set(Club::name, "Moustache")
+        .create()
+        .on(db)
+        .await?;
     let skull = Club::new().set(Club::name, "Skull").create().on(db).await?;
-    Club::new().set(Club::name, "Lonely").create().on(db).await?;
+    Club::new()
+        .set(Club::name, "Lonely")
+        .create()
+        .on(db)
+        .await?;
     Sponsor::new()
         .set(Sponsor::club_id, moustache.id)
         .set(Sponsor::sponsorable, groucho.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Sponsor::new()
         .set(Sponsor::club_id, skull.id)
         .set(Sponsor::sponsorable, banner.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Ok(Seed {
         moustache,
@@ -153,26 +168,39 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let member = s
         .moustache
         .related(Club::sponsored_member)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?;
     assert_eq!(member.map(|m| m.name), Some("Groucho".to_owned()));
     assert!(s
         .skull
         .related(Club::sponsored_member)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .is_none());
-    let banner = s.skull.related(Club::sponsored_banner).first().on(db).await?;
+    let banner = s
+        .skull
+        .related(Club::sponsored_banner)
+        .first()
+        .on(db)
+        .await?;
     assert_eq!(banner.map(|b| b.label), Some("b1".to_owned()));
     assert!(s
         .moustache
         .related(Club::sponsored_banner)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .is_none());
 
     // The other side: a member reaches its club through the sponsor `as`.
-    let club = s.groucho.related(Member::sponsor_club).first().on(db).await?;
+    let club = s
+        .groucho
+        .related(Member::sponsor_club)
+        .first()
+        .on(db)
+        .await?;
     assert_eq!(club.map(|c| c.name), Some("Moustache".to_owned()));
 
     // Scope: `exists`, `missing`.
@@ -195,7 +223,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let joined: Vec<String> = Club::query()
         .joins(Club::sponsored_member)
         .select(Member::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(joined, ["Groucho"]);
 
@@ -204,7 +233,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .includes(Club::sponsored_member)
         .includes(Club::sponsored_banner)
         .order(Club::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         clubs[0].sponsored_member().map(|m| m.name.as_str()),
@@ -236,7 +266,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, Dialect::Postgres).await?;
     for table in TABLES {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

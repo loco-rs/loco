@@ -285,7 +285,8 @@ async fn customer(db: &Db) -> Customer {
         .set(Customer::address_city, Some("Peaceful Town".to_owned()))
         .set(Customer::address_country, Some("Tranquil Land".to_owned()))
         .set(Customer::gps_location, Some("35x-105".to_owned()))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap()
 }
@@ -329,7 +330,8 @@ async fn guide_present_with_booleans_and_after_a_round_trip() {
         assert!(!Item::new().present(Item::active));
         let stored = Item::new()
             .set(Item::active, false)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let found = Item::find(stored.id).on(&db).await.unwrap();
@@ -356,7 +358,8 @@ async fn guide_predicates_by_type() {
         for (value, expected) in strings {
             let row = Item::new()
                 .set(Item::title, value.map(str::to_owned))
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             let row = Item::find(row.id).on(&db).await.unwrap();
@@ -377,8 +380,14 @@ async fn guide_predicates_by_type() {
             let row = Item::find(row.id).on(&db).await.unwrap();
             assert_eq!(row.predicate(Item::qty), expected, "{value:?}");
         }
-        let floats = Item::new().set(Item::ratio, 0.0).create().on(&db).await.unwrap();
-        assert!(!Item::find(floats.id).on(&db)
+        let floats = Item::new()
+            .set(Item::ratio, 0.0)
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
+        assert!(!Item::find(floats.id)
+            .on(&db)
             .await
             .unwrap()
             .predicate(Item::ratio));
@@ -391,7 +400,8 @@ async fn guide_predicates_by_type() {
                     .and_hms_opt(3, 4, 5)
                     .unwrap(),
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let moments = Item::find(moments.id).on(&db).await.unwrap();
@@ -406,7 +416,8 @@ async fn guide_predicates_by_type() {
         for (value, expected) in docs {
             let row = Item::new()
                 .set(Item::doc, value.clone())
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             let row = Item::find(row.id).on(&db).await.unwrap();
@@ -421,7 +432,8 @@ async fn guide_predicate_of_a_computed_column() {
     for db in databases("at_computed").await {
         Item::new()
             .set(Item::title, "Budget".to_owned())
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let rows = Item::query()
@@ -430,7 +442,8 @@ async fn guide_predicate_of_a_computed_column() {
                 sql::val(1).eq(sql::val(2)),
                 sql::val(2).eq(sql::val(2)),
             ))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);
@@ -470,7 +483,8 @@ async fn guide_compose_writes_every_mapped_column() {
         let found = found
             .change()
             .compose(&Money { amount: 100 })
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -518,7 +532,8 @@ async fn guide_compose_from_runs_the_converter() {
                 first: "Barney",
                 last: "Stinson",
             })
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(found.name.as_deref(), Some("Barney STINSON"));
@@ -545,7 +560,8 @@ async fn guide_a_converter_may_answer_nil_and_nil_runs_none() {
         row.clone()
             .change()
             .compose_from_nil::<Gps, _>("")
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         let found = Customer::find(row.id).on(&db).await.unwrap();
@@ -561,7 +577,8 @@ async fn compose_in_update_all() {
             .all_rows()
             .change()
             .compose(&elm())
-            .update_all().on(&db)
+            .update_all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(n, 1);

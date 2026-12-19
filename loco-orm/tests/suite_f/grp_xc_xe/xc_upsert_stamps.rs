@@ -31,12 +31,14 @@ async fn run(db: &Db, ddl: &[&str]) {
         .set(Member::email, "a@x.io")
         .set(Member::score, 10)
         .set(Member::updated_at, seed)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let stamp = || async {
         Member::filter(Member::email.eq("a@x.io"))
-            .first().on(db)
+            .first()
+            .on(db)
             .await
             .unwrap()
             .unwrap()
@@ -49,7 +51,8 @@ async fn run(db: &Db, ddl: &[&str]) {
         .set(Member::updated_at, seed)])
     .on_conflict(Member::email)
     .update((Member::score,))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert_eq!(stamp().await, seed);
@@ -60,11 +63,13 @@ async fn run(db: &Db, ddl: &[&str]) {
         .set(Member::updated_at, seed)])
     .on_conflict(Member::email)
     .set(Member::score, Member::score + excluded(Member::score))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     let row = Member::filter(Member::email.eq("a@x.io"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap();
@@ -76,7 +81,8 @@ async fn run(db: &Db, ddl: &[&str]) {
         .set(Member::updated_at, seed)])
     .on_conflict(Member::email)
     .update((Member::score,))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     assert!(stamp().await > seed);
@@ -110,7 +116,8 @@ async fn postgres_upsert_stamps() {
     )
     .await;
     raw::execute("DROP TABLE xc_us_members")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

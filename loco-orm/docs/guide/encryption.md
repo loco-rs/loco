@@ -242,7 +242,7 @@ and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` fin
 let fx = Fixtures::new()
     .table::<Book>("rfr:\n  name: Ruby for Rails\n")?
     .encrypted::<Name>(Book::name);
-fx.load(db).await?;
+fx.load().on(db).await?;
 // The row holds ciphertext on disk; a deterministic column answers an equality filter.
 let hit = Book::filter(Book::name.eq(Encrypted::<Name>::new("Ruby for Rails"))).all().on(db).await?;
 # let _ = hit; Ok(()) }

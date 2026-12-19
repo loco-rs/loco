@@ -34,7 +34,8 @@ async fn guide_lateral(db: &Db) -> Result<Vec<String>> {
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
         .order(Owner::id.asc())
         .select(Owner::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -44,7 +45,8 @@ async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     for name in ["alice", "bob", "avery"] {
         raw::execute(&format!("INSERT INTO cwl_owners (name) VALUES ('{name}')"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     assert_eq!(guide_lateral(db).await?, ["alice", "avery"]);
@@ -54,7 +56,8 @@ async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
         .left_join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
         .order(Owner::id.asc())
         .select(Owner::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(all, ["alice", "bob", "avery"]);
     Ok(())

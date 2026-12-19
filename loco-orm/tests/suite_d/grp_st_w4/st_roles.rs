@@ -51,11 +51,13 @@ impl Backend {
         ] {
             if let Some(admin) = admin {
                 raw::execute(&format!("DROP SCHEMA IF EXISTS st_rt_{schema} CASCADE"))
-                    .run().on(admin)
+                    .run()
+                    .on(admin)
                     .await
                     .unwrap();
                 raw::execute(&format!("CREATE SCHEMA st_rt_{schema}"))
-                    .run().on(admin)
+                    .run()
+                    .on(admin)
                     .await
                     .unwrap();
             }
@@ -68,12 +70,14 @@ impl Backend {
             raw::execute(&format!(
                 "CREATE TABLE st_rt_markers ({id}, name text NOT NULL)"
             ))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
             Marker::new()
                 .set(Marker::name, mark)
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             db.close().await;
@@ -270,7 +274,11 @@ async fn every_check(r: &Registry) {
     // Reading routes to the replica pool and refuses writes; a prevented writing executor reads
     // the primary and refuses them too.
     let reading = r.route(PRIMARY, &Scope::new().role(Role::Reading)).unwrap();
-    let created = Marker::new().set(Marker::name, "x").create().on(&reading).await;
+    let created = Marker::new()
+        .set(Marker::name, "x")
+        .create()
+        .on(&reading)
+        .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
         "{created:?}"
@@ -281,7 +289,8 @@ async fn every_check(r: &Registry) {
     assert_eq!(marker(&prevent_only).await, "primary");
     let created = Marker::new()
         .set(Marker::name, "x")
-        .create().on(&prevent_only)
+        .create()
+        .on(&prevent_only)
         .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
@@ -290,7 +299,8 @@ async fn every_check(r: &Registry) {
     let writer = r.route(PRIMARY, &Scope::new()).unwrap();
     Marker::new()
         .set(Marker::name, "kept")
-        .create().on(&writer)
+        .create()
+        .on(&writer)
         .await
         .unwrap();
     assert_eq!(Marker::query().count().on(&writer).await.unwrap(), 2);
@@ -340,7 +350,8 @@ async fn roles_and_shards_on_postgres() {
                 raw::execute(&format!(
                     "DROP SCHEMA IF EXISTS st_rt_{base}{shard}{replica} CASCADE"
                 ))
-                .run().on(&admin)
+                .run()
+                .on(&admin)
                 .await
                 .unwrap();
             }

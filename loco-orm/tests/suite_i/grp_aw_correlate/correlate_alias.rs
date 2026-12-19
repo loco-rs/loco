@@ -47,12 +47,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all_rows()
         .change()
         .set(Pst::replies, cast::<i32, _>(coalesce(replies, 0i64)))
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     let got: Vec<i32> = Pst::query()
         .order(Pst::id)
         .select(Pst::replies)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(got, vec![2, 1, 0, 0]);
     Ok(())

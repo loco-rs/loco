@@ -106,7 +106,7 @@ async fn query_logs__test_basic_commenting() {
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     db.set_query_logs(logs().tag(Tag::Application));
-    let (_, sql) = capture(raw::execute("select id from posts").run(db)).await;
+    let (_, sql) = capture(raw::execute("select id from posts").run().on(db)).await;
     matched(
         "L62",
         &sql,
@@ -119,7 +119,7 @@ async fn query_logs__test_add_comments_to_beginning_of_query() {
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     db.set_query_logs(logs().tag(Tag::Application).prepend(true));
-    let (_, sql) = capture(raw::execute("select id from posts").run(db)).await;
+    let (_, sql) = capture(raw::execute("select id from posts").run().on(db)).await;
     matched(
         "L71",
         &sql,
@@ -132,7 +132,7 @@ async fn query_logs__test_exists_is_commented() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     db.set_query_logs(logs().tag(Tag::Application));
-    let (_, sql) = capture(Dashboard::query().exists(db)).await;
+    let (_, sql) = capture(Dashboard::query().exists().on(db)).await;
     matched("L78", &sql, r"/\*application:active_record\*/");
 }
 
@@ -145,7 +145,8 @@ async fn query_logs__test_delete_is_commented() {
     // `Dashboard.first` is outside the block; the block is the destroy, which Rails wraps in a
     // savepoint of the test transaction (3 commented statements: SAVEPOINT, DELETE, RELEASE).
     let record = Dashboard::query()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("first: {e}"));
     let record = record.unwrap_or_else(|| panic!("no dashboard"));
@@ -154,7 +155,7 @@ async fn query_logs__test_delete_is_commented() {
     let seen = Everything::watch(cx.db());
     let outcome: loco_orm::Result<()> = async {
         let sp = tx.begin_savepoint().await?;
-        record.destroy(&sp).await?;
+        record.destroy().on(&sp).await?;
         sp.release().await
     }
     .await;
@@ -172,18 +173,21 @@ async fn query_logs__test_update_is_commented() {
     // The block is `Dashboard.first` then the save: SELECT, SAVEPOINT, UPDATE, RELEASE.
     let seen = Everything::watch(cx.db());
     let outcome: loco_orm::Result<()> = async {
-        let record = Dashboard::query()
-            .first(&tx)
-            .await?
-            .ok_or(loco_orm::Error::NotFound {
-                model: "Dashboard",
-                lookup: None,
-            })?;
+        let record =
+            Dashboard::query()
+                .first()
+                .on(&tx)
+                .await?
+                .ok_or(loco_orm::Error::NotFound {
+                    model: "Dashboard",
+                    lookup: None,
+                })?;
         let sp = tx.begin_savepoint().await?;
         record
             .change()
             .set(Dashboard::name, "New name")
-            .update(&sp)
+            .update()
+            .on(&sp)
             .await?;
         sp.release().await
     }
@@ -205,7 +209,8 @@ async fn query_logs__test_create_is_commented() {
         Dashboard::new()
             .set(Dashboard::dashboard_id, "42")
             .set(Dashboard::name, "Another dashboard")
-            .create(&sp)
+            .create()
+            .on(&sp)
             .await?;
         sp.release().await
     }
@@ -220,7 +225,7 @@ async fn query_logs__test_select_is_commented() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     db.set_query_logs(logs().tag(Tag::Application));
-    let (_, sql) = capture(Dashboard::query().all(db)).await;
+    let (_, sql) = capture(Dashboard::query().all().on(db)).await;
     matched("L113", &sql, r"/\*application:active_record\*/");
 }
 
@@ -235,9 +240,9 @@ async fn query_logs__test_retrieves_comment_from_cache_when_enabled_and_set() {
             tag_counter.fetch_add(1, Ordering::Relaxed) + 1,
         ))
     })));
-    let (_, sql) = capture(raw::execute("SELECT 1").run(db)).await;
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(db)).await;
     matched("L123", &sql, r"^SELECT 1 /\*query_counter:1\*/$");
-    let (_, sql) = capture(raw::execute("SELECT 1").run(db)).await;
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(db)).await;
     matched("L127", &sql, r"^SELECT 1 /\*query_counter:1\*/$");
 }
 
@@ -255,12 +260,12 @@ async fn query_logs__test_resets_cache_on_context_update() {
     let first = cx
         .db()
         .with_query_context(QueryContext::new().with(TEMPORARY, "value"));
-    let (_, sql) = capture(raw::execute("SELECT 1").run(&first)).await;
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(&first)).await;
     matched("L137", &sql, r"^SELECT 1 /\*temporary_tag:value\*/$");
     let second = cx
         .db()
         .with_query_context(QueryContext::new().with(TEMPORARY, "new_value"));
-    let (_, sql) = capture(raw::execute("SELECT 1").run(&second)).await;
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(&second)).await;
     matched("L143", &sql, r"^SELECT 1 /\*temporary_tag:new_value\*/$");
 }
 
@@ -273,9 +278,9 @@ async fn query_logs__test_default_tag_behavior() {
     let with_foo = cx
         .db()
         .with_query_context(QueryContext::new().with(FOO, "bar"));
-    let (_, sql) = capture(Dashboard::query().first(&with_foo)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(&with_foo)).await;
     matched("L151", &sql, r"/\*application:active_record,foo:bar\*/");
-    let (_, sql) = capture(Dashboard::query().first(cx.db())).await;
+    let (_, sql) = capture(Dashboard::query().first().on(cx.db())).await;
     matched("L155", &sql, r"/\*application:active_record\*/");
 }
 
@@ -284,7 +289,7 @@ async fn query_logs__test_empty_comments_are_not_added() {
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     db.set_query_logs(logs().tag(Tag::call(EMPTY, || None)));
-    let (_, sql) = capture(raw::execute("select id from posts").run(db)).await;
+    let (_, sql) = capture(raw::execute("select id from posts").run().on(db)).await;
     matched("L181", &sql, r"select id from posts$");
 }
 
@@ -293,7 +298,7 @@ async fn query_logs__test_sql_commenter_format() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     db.set_query_logs(logs().format(TagFormat::SqlCommenter).tag(Tag::Application));
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched("L190", &sql, r"/\*application='active_record'\*/");
 }
 
@@ -306,7 +311,7 @@ async fn query_logs__test_custom_basic_tags() {
             .tag(Tag::Application)
             .tag(Tag::fixed(CUSTOM_STRING, "test content")),
     );
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched(
         "L198",
         &sql,
@@ -323,7 +328,7 @@ async fn query_logs__test_custom_proc_tags() {
             .tag(Tag::Application)
             .tag(Tag::call(CUSTOM_PROC, || Some("test content".into()))),
     );
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched(
         "L206",
         &sql,
@@ -341,7 +346,7 @@ async fn query_logs__test_multiple_custom_tags() {
             .tag(Tag::call(CUSTOM_PROC, || Some("test content".into())))
             .tag(Tag::call(ANOTHER_PROC, || Some("more test content".into()))),
     );
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched(
         "L217",
         &sql,
@@ -363,7 +368,7 @@ async fn query_logs__test_sqlcommenter_format_value() {
             ))
             .tag(Tag::call(CUSTOM_PROC, || Some("Joe's Shack".into()))),
     );
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched(
         "L230",
         &sql,
@@ -387,7 +392,7 @@ async fn query_logs__test_sqlcommenter_format_allows_string_keys() {
             ))
             .tag(Tag::call(CUSTOM_PROC, || Some("Joe's Shack".into()))),
     );
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched(
         "L247",
         &sql,
@@ -405,7 +410,7 @@ async fn query_logs__test_sqlcommenter_format_value_string_coercible() {
             .tag(Tag::Application)
             .tag(Tag::call(CUSTOM_PROC, || Some(TagValue::Int(1234)))),
     );
-    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(db)).await;
     matched("L260", &sql, r"custom_proc='1234'\*/");
 }
 
@@ -422,7 +427,7 @@ async fn query_logs__test_connection_is_passed_to_tagging_proc() {
             Some(TagValue::Bool(context.connection() == Some(id)))
         })),
     );
-    let (_, sql) = capture(raw::execute("SELECT 1").run(&connection)).await;
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(&connection)).await;
     matched("L164", &sql, r"SELECT 1 /\*same_connection:true\*/");
 }
 
@@ -444,7 +449,7 @@ async fn query_logs__test_connection_does_not_override_already_existing_connecti
             Some(TagValue::Bool(context.connection() == Some(fake)))
         })),
     );
-    let (_, sql) = capture(raw::execute("SELECT 1").run(&connection)).await;
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(&connection)).await;
     matched("L174", &sql, r"SELECT 1 /\*fake_connection:true\*/");
 }
 
@@ -461,7 +466,7 @@ async fn query_logs__test_custom_proc_context_tags() {
     let db = cx
         .db()
         .with_query_context(QueryContext::new().with(FOO, "bar"));
-    let (_, sql) = capture(Dashboard::query().first(&db)).await;
+    let (_, sql) = capture(Dashboard::query().first().on(&db)).await;
     matched(
         "L279",
         &sql,

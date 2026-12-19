@@ -86,14 +86,17 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     // No dependents: the destroy goes through.
     Firm::new()
         .set(Firm::name, "Empty")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?
-        .destroy().on(db)
+        .destroy()
+        .on(db)
         .await?;
 
     Client::new()
         .set(Client::firm_id, firm.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let err = firm.clone().destroy().on(db).await.unwrap_err();
     let errors = err.validation().expect("a validation error");
@@ -106,11 +109,13 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // has_one: the singular wording.
     Client::filter(Client::firm_id.eq(firm.id))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
     Account::new()
         .set(Account::firm_id, firm.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let err = firm.clone().destroy().on(db).await.unwrap_err();
     assert_eq!(
@@ -120,7 +125,8 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         ["Cannot delete record because a dependent account exists"]
     );
     Account::filter(Account::firm_id.eq(firm.id))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
     firm.destroy().on(db).await?;
     assert_eq!(Firm::query().count().on(db).await?, 0);
@@ -132,7 +138,8 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     Link::new()
         .set(Link::doc_id, doc.id)
         .set(Link::tag_id, tag.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let err = doc.clone().destroy().on(db).await.unwrap_err();
     assert_eq!(
@@ -142,7 +149,10 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         ["Cannot delete record because dependent tags exist"]
     );
     assert_eq!(Doc::query().count().on(db).await?, 1);
-    Link::filter(Link::doc_id.eq(doc.id)).delete_all().on(db).await?;
+    Link::filter(Link::doc_id.eq(doc.id))
+        .delete_all()
+        .on(db)
+        .await?;
     doc.destroy().on(db).await?;
     assert_eq!(Doc::query().count().on(db).await?, 0);
     Ok(())

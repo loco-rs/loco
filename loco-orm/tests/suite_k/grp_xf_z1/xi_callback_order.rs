@@ -103,27 +103,32 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let ok = Owner::new()
         .set(Owner::name, "ok")
         .set(Owner::qty, 5)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Kid::new()
         .set(Kid::owner_id, ok.id)
         .set(Kid::label, "k1")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Kid::new()
         .set(Kid::owner_id, ok.id)
         .set(Kid::label, "k2")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let locked = Owner::new()
         .set(Owner::name, "locked")
         .set(Owner::qty, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Kid::new()
         .set(Kid::owner_id, locked.id)
         .set(Kid::label, "k3")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     take();
 
@@ -147,14 +152,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     locked
         .change()
         .set(Owner::name, "renamed")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(take(), ["owner.bs:current=1:set=None"]);
-    Owner::find(locked.id).on(db)
+    Owner::find(locked.id)
+        .on(db)
         .await?
         .change()
         .set(Owner::qty, 9)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(take(), ["owner.bs:current=9:set=Some(9)"]);
 
@@ -162,7 +170,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let h = Hooked::new().set(Hooked::name, "h").create().on(db).await?;
     HookedKid::new()
         .set(HookedKid::hooked_id, h.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     take();
     h.destroy().on(db).await?;
@@ -171,22 +180,20 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // first_or_initialize_with builds only when nothing matched.
     let built = Mutex::new(0);
     let found = Owner::filter(Owner::name.eq("renamed"))
-        .first_or_initialize_with(
-            || {
-                *built.lock().unwrap() += 1;
-                Owner::new().set(Owner::name, "x").set(Owner::qty, 0)
-            },
-        ).on(db)
+        .first_or_initialize_with(|| {
+            *built.lock().unwrap() += 1;
+            Owner::new().set(Owner::name, "x").set(Owner::qty, 0)
+        })
+        .on(db)
         .await?;
     assert!(matches!(found, OrNew::Found(_)));
     assert_eq!(*built.lock().unwrap(), 0);
     let none = Owner::filter(Owner::name.eq("absent"))
-        .first_or_initialize_with(
-            || {
-                *built.lock().unwrap() += 1;
-                Owner::new().set(Owner::name, "absent").set(Owner::qty, 0)
-            },
-        ).on(db)
+        .first_or_initialize_with(|| {
+            *built.lock().unwrap() += 1;
+            Owner::new().set(Owner::name, "absent").set(Owner::qty, 0)
+        })
+        .on(db)
         .await?;
     assert!(matches!(none, OrNew::New(_)));
     assert_eq!(*built.lock().unwrap(), 1);
@@ -232,7 +239,8 @@ async fn both_dialects() -> Result<()> {
         "xi_co_owners",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

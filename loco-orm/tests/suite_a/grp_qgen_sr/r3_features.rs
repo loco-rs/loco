@@ -95,17 +95,22 @@ async fn guide_composition(db: &Db) -> Result<()> {
         Item::new()
             .set(Item::name, name)
             .set(Item::delta, delta)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     // `round` to zero digits keeps whole numbers: every row matches its own value.
     assert_eq!(
-        Item::filter(round(Item::delta, 0).eq(5)).count().on(db).await?,
+        Item::filter(round(Item::delta, 0).eq(5))
+            .count()
+            .on(db)
+            .await?,
         1
     );
     // `abs` reads the magnitude: both signs match.
     let mut deltas: Vec<i32> = Item::filter(abs(Item::delta).eq(5))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|i| i.delta)
@@ -124,7 +129,8 @@ async fn guide_composition(db: &Db) -> Result<()> {
         .having(count().gt(1))
         .or(groups().having(Item::name.starts_with("b")))
         .select((Item::name, count()))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     names.sort();
     assert_eq!(names, [("a".to_owned(), 2), ("b".to_owned(), 1)]);
@@ -170,7 +176,8 @@ async fn sqlite_affix_with_nul() -> Result<()> {
         Item::new()
             .set(Item::name, name)
             .set(Item::delta, 0)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     for (cond, want) in [
@@ -181,7 +188,8 @@ async fn sqlite_affix_with_nul() -> Result<()> {
         (Item::name.ends_with("t\u{e9}"), vec!["\u{e9}t\u{e9}"]),
     ] {
         let mut got: Vec<String> = Item::filter(cond)
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await?
             .into_iter()
             .map(|i| i.name)

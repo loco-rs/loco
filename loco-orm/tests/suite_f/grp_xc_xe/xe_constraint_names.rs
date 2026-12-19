@@ -90,11 +90,13 @@ async fn postgres() -> Result<()> {
         "xe_cn_accounts",
     ] {
         loco_orm::raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     loco_orm::raw::execute("DELETE FROM schema_migrations WHERE version = '1'")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     run(&db).await?;
@@ -105,11 +107,13 @@ async fn postgres() -> Result<()> {
         "xe_cn_accounts",
     ] {
         loco_orm::raw::execute(&format!("DROP TABLE {t}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     loco_orm::raw::execute("DELETE FROM schema_migrations WHERE version = '1'")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

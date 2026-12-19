@@ -111,7 +111,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<Shop> {
         Item::new()
             .set(Item::shop_id, north.id)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(north)
@@ -158,7 +159,8 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
             Item::new()
                 .set(Item::shop_id, north.id)
                 .set(Item::name, "Mug")
-                .create().on(sp)
+                .create()
+                .on(sp)
                 .await?;
             sp.set_rollback_only();
             Ok(())
@@ -252,12 +254,14 @@ async fn guide_section_66(db: &Db) -> Result<()> {
     Note::new()
         .set(Note::title, "live")
         .set(Note::archived, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Note::new()
         .set(Note::title, "gone")
         .set(Note::archived, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let notes = Note::query().scoping();
     assert_eq!(notes.all().count().on(db).await?, 1);
@@ -274,11 +278,16 @@ async fn bulk_deprecations(db: &Db, north: &Shop) -> Result<()> {
         .related(Shop::old_items)
         .change()
         .set(Item::name, "x")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await;
     assert!(matches!(updated, Err(Error::DeprecatedAssociation(_))));
     db.set_deprecated_associations(DeprecatedAssociations::default());
-    assert_eq!(Item::query().count().on(db).await?, 2, "nothing was written");
+    assert_eq!(
+        Item::query().count().on(db).await?,
+        2,
+        "nothing was written"
+    );
     Ok(())
 }
 

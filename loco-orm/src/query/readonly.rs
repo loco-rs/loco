@@ -119,7 +119,7 @@ pub struct ReadonlyQuery<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     /// Rails `readonly(false)`: the rows are plain again.
     #[must_use]
@@ -183,7 +183,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> ReadonlyQuery<M, S, L> {
     /// The row with this key, readonly, or `Error::NotFound`.
     pub async fn find<E: Executor>(

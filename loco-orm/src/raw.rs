@@ -86,7 +86,7 @@ pub fn execute(text: &str) -> RawExecute {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl RawExecute {
     binders!(named portable);
 
@@ -315,7 +315,7 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<T: FromRow> RawQuery<T> {
     binders!(portable);
 
@@ -725,7 +725,7 @@ pub fn select_all(text: &str) -> SelectAll {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl SelectAll {
     binders!(named);
 
@@ -886,7 +886,7 @@ pub fn exec_query(text: &str) -> ExecQuery {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl ExecQuery {
     binders!();
 
@@ -955,7 +955,7 @@ pub fn insert(text: &str) -> RawInsert {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl RawInsert {
     binders!(named);
 
@@ -1204,7 +1204,7 @@ pub fn insert_values(table: &str) -> RawInsertValues {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl RawInsertValues {
     /// The columns every row names (none: `INSERT INTO t VALUES (..)`).
     #[must_use]
@@ -1326,7 +1326,7 @@ pub fn update(table: &str) -> RawUpdate {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl RawUpdate {
     /// An ordering written as SQL text (Rails `UpdateManager#order`); several are joined with `, `.
     #[must_use]

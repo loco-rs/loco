@@ -24,7 +24,7 @@ pub struct Post {
 }
 
 async fn add(post: Post, db: &Db) -> Result<Tagging> {
-    post.assoc(Post::tags).push(&"Uhh what now?", db).await
+    post.assoc(Post::tags).push(&"Uhh what now?").on(db).await
 }
 
 fn main() {}

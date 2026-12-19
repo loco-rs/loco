@@ -31,7 +31,8 @@ fn m(s: &str) -> Money {
 async fn setup(name: &str) -> Option<Db> {
     let db = common::pg(name).await?;
     raw::execute("SET lc_monetary = 'C'")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Migrator::new(
@@ -90,11 +91,13 @@ async fn adapters__postgresql__money__test_money_values() {
         return;
     };
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '567.89'::money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (2, '-567.89'::money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let first = PostgresqlMoney::find(Id::new(1)).on(&db).await.unwrap();
@@ -109,12 +112,14 @@ async fn adapters__postgresql__money__test_sum_with_type_cast() {
         return;
     };
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     // `sum("id * wealth")` with id = 1.
     let total = PostgresqlMoney::query()
-        .sum(PostgresqlMoney::wealth.times(1.0f64)).on(&db)
+        .sum(PostgresqlMoney::wealth.times(1.0f64))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(total, Some(m("123.45")));
@@ -126,12 +131,14 @@ async fn adapters__postgresql__money__test_pluck_with_type_cast() {
         return;
     };
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let rows: Vec<(Option<Money>,)> = PostgresqlMoney::query()
         .select((PostgresqlMoney::wealth.times(1.0f64),))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows, [(Some(m("123.45")),)]);
@@ -144,19 +151,25 @@ async fn adapters__postgresql__money__test_create_and_update_money() {
     };
     let money = PostgresqlMoney::new()
         .set(PostgresqlMoney::wealth, m("987.65"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(money.wealth, Some(m("987.65")));
     let money = money
         .change()
         .set(PostgresqlMoney::wealth, m("123.45"))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(money.wealth, Some(m("123.45")));
     assert_eq!(
-        PostgresqlMoney::find(money.id).on(&db).await.unwrap().wealth,
+        PostgresqlMoney::find(money.id)
+            .on(&db)
+            .await
+            .unwrap()
+            .wealth,
         Some(m("123.45"))
     );
 }
@@ -171,11 +184,16 @@ async fn adapters__postgresql__money__test_update_all_with_money_numeric() {
         .all_rows()
         .change()
         .set(PostgresqlMoney::wealth, m("123.45"))
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
-        PostgresqlMoney::find(money.id).on(&db).await.unwrap().wealth,
+        PostgresqlMoney::find(money.id)
+            .on(&db)
+            .await
+            .unwrap()
+            .wealth,
         Some(m("123.45"))
     );
 }

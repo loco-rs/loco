@@ -20,14 +20,20 @@ fn base(s: &mut Schema) {
 
 async fn votes_of_new_row(db: &loco_orm::Db) -> i64 {
     raw::execute("INSERT INTO posts (title) VALUES ('x')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let (votes,): (i64,) = raw::query("SELECT votes FROM posts WHERE title = 'x'")
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
-    raw::execute("DELETE FROM posts").run().on(db).await.unwrap();
+    raw::execute("DELETE FROM posts")
+        .run()
+        .on(db)
+        .await
+        .unwrap();
     votes
 }
 

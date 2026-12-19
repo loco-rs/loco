@@ -23,12 +23,14 @@ async fn dumped_on(setup: &[&str], table: &str, public: bool) -> (String, Mig) {
         m.db().clone()
     };
     raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     for sql in setup {
         raw::execute(sql)
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
@@ -38,7 +40,8 @@ async fn dumped_on(setup: &[&str], table: &str, public: bool) -> (String, Mig) {
         .unwrap_or_else(|e| panic!("dump: {e}"))
         .render();
     raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     (out, m)

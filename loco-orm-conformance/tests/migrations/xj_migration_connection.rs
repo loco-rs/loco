@@ -55,6 +55,7 @@ async fn migration__test_create_table_with_force_true_does_not_drop_nonexisting_
     .await
     .unwrap_or_else(|e| panic!("create_table force on a missing table: {e}"));
     let _ = raw::execute("DROP TABLE IF EXISTS testings2")
-        .run(temp.db())
+        .run()
+        .on(temp.db())
         .await;
 }

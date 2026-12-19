@@ -38,13 +38,14 @@ async fn relations__test_finding_with_subquery() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let relation = || RTopic::filter(RTopic::approved.eq(true));
-    let want = relation().all(&tx).await.unwrap();
+    let want = relation().all().on(&tx).await.unwrap();
     // `Topic.select("*").from(relation)`, `select("subquery.*")`, `from(relation, :a)`: the
     // model's columns read from the derived table, whatever it is called.
     for key in ["L175", "L176", "L177"] {
         let derived = RTopic::query()
             .from_query(relation())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let key = format!("{key}#0");
@@ -59,16 +60,18 @@ async fn relations__test_finding_with_subquery_with_binds() {
     let tx = cx.tx().await;
     let first = RPost::query()
         .order(RPost::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let relation = || first.related(RPost::comments);
-    let want = relation().all(&tx).await.unwrap();
+    let want = relation().all().on(&tx).await.unwrap();
     for key in ["L182", "L183", "L184"] {
         let derived = RComment::query()
             .from_query(relation())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let key = format!("{key}#0");
@@ -81,10 +84,11 @@ async fn relations__test_finding_with_subquery_with_binds() {
 async fn relations__test_loading_with_one_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let greetings = RComment::find(Id::new(1), &tx).await.unwrap();
+    let greetings = RComment::find(Id::new(1)).on(&tx).await.unwrap();
     let posts = RPost::query()
         .includes(RPost::comments)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let post = posts.iter().find(|p| p.id == Id::new(1)).unwrap();
@@ -97,7 +101,8 @@ async fn relations__test_loading_with_one_association() {
     // `Post.where("posts.title = 'Welcome to the weblog'").preload(:comments).first`
     let post = RPost::filter(condition("posts.title = 'Welcome to the weblog'"))
         .includes(RPost::comments)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -109,16 +114,19 @@ async fn relations__test_loading_with_one_association() {
     );
     let posts = RPost::query()
         .includes(RPost::last_comment)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let post = posts.iter().find(|p| p.id == Id::new(1)).unwrap();
     let preloaded = post.last_comment().cloned();
-    let direct = RPost::find(Id::new(1), &tx)
+    let direct = RPost::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap()
         .related(RPost::last_comment)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L768#0", &["assert_equal"], preloaded == direct);
@@ -131,7 +139,8 @@ async fn relations__test_to_sql_on_scoped_proxy() {
     let tx = cx.tx().await;
     let auth = RAuthor::query()
         .order(RAuthor::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -156,9 +165,9 @@ async fn relations__test_size_with_eager_loading_and_manual_distinct_select_and_
             .distinct()
             .order(Account::firm_id.asc())
     };
-    let (n, sql) = capture(accounts().size(&tx)).await;
+    let (n, sql) = capture(accounts().size().on(&tx)).await;
     check("L1104", &counted(&sql, n.unwrap() == 5));
-    let (rows, sql) = capture(accounts().all(&tx)).await;
+    let (rows, sql) = capture(accounts().all().on(&tx)).await;
     check("L1105", &counted(&sql, rows.unwrap().len() == 5));
 }
 
@@ -172,12 +181,14 @@ async fn relations__test_count_explicit_columns() {
         .all_rows()
         .change()
         .set(Post::legacy_comments_count, None)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let posts = Post::query;
     let count = |q: loco_orm::Select<_, _>| async {
-        q.all(&tx)
+        q.all()
+            .on(&tx)
             .await
             .unwrap()
             .into_iter()
@@ -190,7 +201,8 @@ async fn relations__test_count_explicit_columns() {
         .group(Post::id)
         .order(Post::id.asc())
         .select((Post::id, count_of(Post::legacy_comments_count)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut values: Vec<i64> = grouped.into_iter().map(|(_, n)| n).collect();
@@ -232,9 +244,9 @@ async fn relations__test_empty_complex_chained_relations() {
         }
         .group(Post::author_id)
     };
-    let (empty, sql) = capture(posts(None).is_empty(&tx)).await;
+    let (empty, sql) = capture(posts(None).is_empty().on(&tx)).await;
     check("L1191", &counted(&sql, !empty.unwrap()));
-    let (empty, sql) = capture(posts(Some("")).is_empty(&tx)).await;
+    let (empty, sql) = capture(posts(Some("")).is_empty().on(&tx)).await;
     check("L1195", &counted(&sql, empty.unwrap()));
 }
 
@@ -250,7 +262,8 @@ async fn relations__test_find_on_hash_conditions() {
         .merge(loco_orm_conformance::ar::assoc::t3::Topic::filter(
             loco_orm_conformance::ar::assoc::t3::Topic::approved.eq(false),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L566", &merged);

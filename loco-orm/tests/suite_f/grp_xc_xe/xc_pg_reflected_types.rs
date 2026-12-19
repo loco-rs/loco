@@ -55,13 +55,19 @@ async fn domain_and_composite_columns_report_their_own_type_names() {
     // An array of a domain stays an array.
     assert!(col("many").array);
 
-    raw::execute("DROP TABLE xc_rt").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_rt")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     raw::execute("DROP DOMAIN xc_custom_money")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE xc_full_address")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

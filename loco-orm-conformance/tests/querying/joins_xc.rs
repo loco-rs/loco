@@ -19,7 +19,8 @@ async fn relations__test_find_all_with_join() {
             "LEFT JOIN developers_projects ON developers.id = developers_projects.developer_id",
         )
         .filter(raw::condition("project_id=1"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("developers");
     check("L559", &developers.len());
@@ -38,7 +39,7 @@ async fn special_posts(tx: &Transaction<'_>) -> usize {
     for join in CATEGORY_JOINS {
         q = q.joins_sql(join);
     }
-    q.all(tx).await.expect("posts").len()
+    q.all().on(tx).await.expect("posts").len()
 }
 
 #[tokio::test]
@@ -62,7 +63,8 @@ async fn finder__test_joins_dont_clobber_id() {
     let first = Firm::query()
         .joins_sql("INNER JOIN companies clients ON clients.firm_id = companies.id")
         .filter(raw::condition("companies.id = 1"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .expect("first")
         .expect("a firm");
@@ -75,7 +77,8 @@ async fn finder__test_last_with_irreversible_order_value() {
     let tx = cx.tx().await;
     let last = HmTopic::query()
         .order(raw_expr::<String>("coalesce(author_name, title)"))
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await;
     check_err("L1214", &last);
     let message = last.err().map(|e| e.to_string()).unwrap_or_default();
@@ -95,14 +98,16 @@ async fn base__test_count_with_join() {
     let tx = cx.tx().await;
     let res2 = Post::filter(raw::condition("posts.type = 'Post'"))
         .joins_sql("LEFT JOIN comments ON posts.id=comments.post_id")
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .expect("count");
     check("L1382", &res2);
     let res5 = Post::filter(raw::condition("p.type = 'Post' AND p.id=co.post_id"))
         .joins_sql("p, comments co")
         .select(raw_expr::<i64>("p.id"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .expect("count");
     check("L1386", &res5);
@@ -110,7 +115,8 @@ async fn base__test_count_with_join() {
         .joins_sql("p, comments co")
         .select(raw_expr::<i64>("p.id"))
         .distinct()
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .expect("count");
     check("L1390", &res7);
@@ -127,7 +133,8 @@ async fn comment_ids(
         .joins(Comment::post)
         .select(Comment::id)
         .order(Comment::id)
-        .all(tx)
+        .all()
+        .on(tx)
         .await
 }
 
@@ -180,7 +187,8 @@ async fn relations__test_select_with_subquery_string_in_from_does_not_use_origin
     let rows = Comment::query()
         .from_text(format!("({}) comments_grouped", grouped_sql(tx.dialect())))
         .select((raw_expr::<String>("type"), raw_expr::<i64>("post_count")))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("rows");
     let mut counts: Vec<i64> = rows.iter().filter_map(|(_, n)| *n).collect();

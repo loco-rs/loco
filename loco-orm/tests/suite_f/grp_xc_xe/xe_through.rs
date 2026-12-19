@@ -117,23 +117,34 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             VERBS.lock().unwrap().push(verb);
         }
     });
-    let house = Doctor::new().set(Doctor::name, "House").create().on(db).await?;
+    let house = Doctor::new()
+        .set(Doctor::name, "House")
+        .create()
+        .on(db)
+        .await?;
     let ann = Patient::new()
         .set(Patient::name, "Ann")
         .set(Patient::vip, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let bob = Patient::new().set(Patient::name, "Bob").create().on(db).await?;
+    let bob = Patient::new()
+        .set(Patient::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
 
     // `create` through a scoped relation: the scope's equality fills the new target (`vip` is still its default).
     let hal = house
         .assoc(Doctor::vips)
-        .create(Patient::new().set(Patient::name, "Hal")).on(db)
+        .create(Patient::new().set(Patient::name, "Hal"))
+        .on(db)
         .await?;
     assert!(hal.vip);
     let plain = house
         .assoc(Doctor::patients)
-        .create(Patient::new().set(Patient::name, "Ivy")).on(db)
+        .create(Patient::new().set(Patient::name, "Ivy"))
+        .on(db)
         .await?;
     assert!(!plain.vip);
 
@@ -146,7 +157,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(take(), ["DELETE"]);
     assert_eq!(
         Appointment::filter(Appointment::patient_id.eq(ann.id))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
@@ -164,22 +176,26 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Tagging::new()
         .set(Tagging::tag_id, rust.id)
         .set(Tagging::taggable, TaggingTaggable::from(post.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Tagging::new()
         .set(Tagging::tag_id, rust.id)
         .set(Tagging::taggable, TaggingTaggable::from(clip.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Tagging::new()
         .set(Tagging::tag_id, sql.id)
         .set(Tagging::taggable, TaggingTaggable::from(post.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let missing: Vec<String> = Tag::filter(Tag::videos.missing())
         .order(Tag::id)
         .select(Tag::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     // Rails: LEFT JOIN taggings ON taggable_type = 'Video' ..: only `sql` has no video tagging at all.
     assert_eq!(missing, ["sql"]);
@@ -206,7 +222,8 @@ async fn through_writes_and_source_type() -> Result<()> {
         "taggings",
     ] {
         raw::execute(&format!("DROP TABLE xe_th_{t}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

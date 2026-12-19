@@ -74,11 +74,17 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     let birds = nest.assoc(Nest::birds);
     let mut made = Vec::new();
     for name in ["a", "b", "c"] {
-        made.push(birds.create(Bird::new().set(Bird::name, name)).on(db).await?);
+        made.push(
+            birds
+                .create(Bird::new().set(Bird::name, name))
+                .on(db)
+                .await?,
+        );
     }
     let stray = other
         .assoc(Nest::birds)
-        .create(Bird::new().set(Bird::name, "stray")).on(db)
+        .create(Bird::new().set(Bird::name, "stray"))
+        .on(db)
         .await?;
 
     // `delete` of a relation with no `dependent` clears the key; `destroy` removes the row.
@@ -119,8 +125,14 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
 
     // `destroy_many` and `destroy_all`: one transaction, each row through its own delete.
     let two = [
-        birds.create(Bird::new().set(Bird::name, "d")).on(db).await?,
-        birds.create(Bird::new().set(Bird::name, "e")).on(db).await?,
+        birds
+            .create(Bird::new().set(Bird::name, "d"))
+            .on(db)
+            .await?,
+        birds
+            .create(Bird::new().set(Bird::name, "e"))
+            .on(db)
+            .await?,
     ];
     seen.lock().unwrap().clear();
     let destroyed = birds.destroy_many(&two).on(db).await?;
@@ -148,7 +160,8 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
 
     // The child's callbacks run: a refused destroy is an error and keeps the row.
     let keeper = birds
-        .create(Bird::new().set(Bird::name, "protected")).on(db)
+        .create(Bird::new().set(Bird::name, "protected"))
+        .on(db)
         .await?;
     assert!(birds.destroy(&keeper).on(db).await.is_err());
     assert!(birds.destroy_all().on(db).await.is_err());

@@ -72,7 +72,8 @@ async fn keys_follow_only_then_columns_then_includes() {
     let owner = Owner::query()
         .includes(Owner::pets)
         .includes(Owner::toys)
-        .find(Id::new(1)).on(&db)
+        .find(Id::new(1))
+        .on(&db)
         .await
         .unwrap();
     let all = Serializable::<_, Owner>::of(&owner).to_json().unwrap();

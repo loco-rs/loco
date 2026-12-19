@@ -35,14 +35,16 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
             .set(Sale::owner, owner)
             .set(Sale::region, region)
             .set(Sale::qty, qty)
-            .create().on(ex)
+            .create()
+            .on(ex)
             .await?;
     }
     let mine = || Sale::filter(Sale::owner.eq(owner));
     // agg.count_distinct
     let regions = mine()
         .select(count_distinct(Sale::region))
-        .first().on(ex)
+        .first()
+        .on(ex)
         .await?;
     assert_eq!(regions, Some(3));
     // agg.sum / agg.min / agg.max / agg.avg
@@ -55,7 +57,8 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
         .group(Sale::region)
         .select((Sale::region, count()))
         .order(Sale::region)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         per,
@@ -71,7 +74,8 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
         .having(count().gt(1))
         .select((Sale::region, count()))
         .order(Sale::region)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(busy.len(), 2);
     // an aggregate over no rows
@@ -101,11 +105,13 @@ async fn each_db(
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("ka_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         let o = opts(

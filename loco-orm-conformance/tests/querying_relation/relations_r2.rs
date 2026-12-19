@@ -39,10 +39,11 @@ fn counted(sql: &Sql, values_hold: bool) -> usize {
 async fn relations__test_size() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (n, sql) = capture(Post::query().size(&tx)).await;
+    let (n, sql) = capture(Post::query().size().on(&tx)).await;
     check("L1130", &counted(&sql, n.unwrap() == 11));
     let best = Post::filter(Post::legacy_comments_count.eq(0))
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     // `best_posts.load`, then `assert_no_queries { assert_equal 6, best_posts.size }`.
@@ -53,11 +54,12 @@ async fn relations__test_size() {
 async fn relations__test_size_with_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (n, sql) = capture(Post::query().limit(10).size(&tx)).await;
+    let (n, sql) = capture(Post::query().limit(10).size().on(&tx)).await;
     check("L1141", &counted(&sql, n.unwrap() == 10));
     let best = Post::filter(Post::legacy_comments_count.eq(0))
         .limit(10)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     check("L1146", &silent(best.size() == 6));
@@ -67,9 +69,9 @@ async fn relations__test_size_with_limit() {
 async fn relations__test_size_with_zero_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (n, sql) = capture(Post::query().limit(0).size(&tx)).await;
+    let (n, sql) = capture(Post::query().limit(0).size().on(&tx)).await;
     check("L1152", &counted(&sql, n.unwrap() == 0));
-    let posts = Post::query().limit(0).load(&tx).await.unwrap();
+    let posts = Post::query().limit(0).load().on(&tx).await.unwrap();
     check("L1156", &silent(posts.size() == 0));
 }
 
@@ -77,7 +79,7 @@ async fn relations__test_size_with_zero_limit() {
 async fn relations__test_empty_with_zero_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (empty, sql) = capture(Post::query().limit(0).is_empty(&tx)).await;
+    let (empty, sql) = capture(Post::query().limit(0).is_empty().on(&tx)).await;
     check("L1162", &counted(&sql, empty.unwrap()));
 }
 
@@ -85,12 +87,13 @@ async fn relations__test_empty_with_zero_limit() {
 async fn relations__test_empty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (empty, sql) = capture(Post::query().is_empty(&tx)).await;
+    let (empty, sql) = capture(Post::query().is_empty().on(&tx)).await;
     check("L1176", &counted(&sql, !empty.unwrap()));
-    let (empty, sql) = capture(Post::filter(Post::title.eq("")).is_empty(&tx)).await;
+    let (empty, sql) = capture(Post::filter(Post::title.eq("")).is_empty().on(&tx)).await;
     check("L1180", &counted(&sql, empty.unwrap()));
     let best = Post::filter(Post::legacy_comments_count.eq(0))
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     check("L1185", &silent(!best.is_empty()));
@@ -102,9 +105,9 @@ async fn relations__test_any() {
     let tx = cx.tx().await;
     // `any?` is `exists`; with a block it loads once and reads the rows.
     let (r, sql) = capture(async {
-        let some = Post::query().exists(&tx).await?;
-        let none = Post::filter(Post::id.is_null()).exists(&tx).await?;
-        let rows = Post::query().load(&tx).await?;
+        let some = Post::query().exists().on(&tx).await?;
+        let none = Post::filter(Post::id.is_null()).exists().on(&tx).await?;
+        let rows = Post::query().load().on(&tx).await?;
         let held =
             some && !none && rows.any_of(|p| *p.id.get() > 0) && !rows.any_of(|p| *p.id.get() <= 0);
         Ok::<_, loco_orm::Error>((held, rows))
@@ -119,8 +122,8 @@ async fn relations__test_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(async {
-        let many = Post::query().many(&tx).await?;
-        let rows = Post::query().load(&tx).await?;
+        let many = Post::query().many().on(&tx).await?;
+        let rows = Post::query().load().on(&tx).await?;
         let held = many && rows.many_of(|p| *p.id.get() > 0) && !rows.many_of(|p| *p.id.get() < 2);
         Ok::<_, loco_orm::Error>((held, rows))
     })
@@ -133,18 +136,24 @@ async fn relations__test_many() {
 async fn relations__test_many_with_limits() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L1232", &Post::query().limit(5).many(&tx).await.unwrap());
-    check("L1235", &!Post::query().limit(1).many(&tx).await.unwrap());
+    check(
+        "L1232",
+        &Post::query().limit(5).many().on(&tx).await.unwrap(),
+    );
+    check(
+        "L1235",
+        &!Post::query().limit(1).many().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn relations__test_none() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(Post::query().has_none(&tx)).await;
+    let (r, sql) = capture(Post::query().has_none().on(&tx)).await;
     check("L1241", &counted(&sql, !r.unwrap()));
     // The block forms load once and read the rows.
-    let (r, sql) = capture(Post::query().load(&tx)).await;
+    let (r, sql) = capture(Post::query().load().on(&tx)).await;
     let rows = r.unwrap();
     let held = rows.none_of(|p| *p.id.get() < 0) && !rows.none_of(|p| *p.id.get() == 1);
     check("L1247", &counted(&sql, held));
@@ -154,9 +163,9 @@ async fn relations__test_none() {
 async fn relations__test_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(Post::query().exactly_one(&tx)).await;
+    let (r, sql) = capture(Post::query().exactly_one().on(&tx)).await;
     check("L1260", &counted(&sql, !r.unwrap()));
-    let (r, sql) = capture(Post::query().load(&tx)).await;
+    let (r, sql) = capture(Post::query().load().on(&tx)).await;
     let rows = r.unwrap();
     let held = !rows.one_of(|p| *p.id.get() < 3)
         && rows.one_of(|p| *p.id.get() == 1)
@@ -168,17 +177,22 @@ async fn relations__test_one() {
 async fn relations__test_one_with_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(Post::query().exactly_one(&tx)).await;
+    let (r, sql) = capture(Post::query().exactly_one().on(&tx)).await;
     check("L1279", &counted(&sql, !r.unwrap()));
-    let first = Post::query().first(&tx).await.unwrap().unwrap();
+    let first = Post::query().first().on(&tx).await.unwrap().unwrap();
     // `posts.where.not(id: Post.first).destroy_all`: each row through its own `delete` (the
     // destroy-callback path, dependents included), not one `DELETE .. WHERE`.
-    for post in Post::filter(Post::id.ne(first.id)).all(&tx).await.unwrap() {
-        post.destroy(&tx).await.unwrap();
+    for post in Post::filter(Post::id.ne(first.id))
+        .all()
+        .on(&tx)
+        .await
+        .unwrap()
+    {
+        post.destroy().on(&tx).await.unwrap();
     }
     check(
         "L1285",
-        &i64::try_from(Post::query().size(&tx).await.unwrap()).unwrap(),
+        &i64::try_from(Post::query().size().on(&tx).await.unwrap()).unwrap(),
     );
-    check("L1286", &Post::query().exactly_one(&tx).await.unwrap());
+    check("L1286", &Post::query().exactly_one().on(&tx).await.unwrap());
 }

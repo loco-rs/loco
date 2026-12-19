@@ -45,7 +45,8 @@ async fn reset_pk_sequence_with_non_integer_pk() {
     db.schema().set_pk_sequence("cw_text_pk", 7).await.unwrap();
     ddl(&db, &["INSERT INTO cw_text_pk VALUES ('b', 2)"]).await;
     let (n,): (i64,) = raw::query("SELECT count(*) FROM cw_text_pk")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 2);
@@ -60,15 +61,20 @@ async fn cursor_reads_under_preventing_writes() {
     db.transaction(async |tx| {
         let g = tx.preventing_writes();
         raw::execute("DECLARE cw_cur CURSOR FOR SELECT generate_series(1, 3)")
-            .run().on(&g)
+            .run()
+            .on(&g)
             .await?;
-        raw::execute("MOVE FORWARD 1 FROM cw_cur").run().on(&g).await?;
+        raw::execute("MOVE FORWARD 1 FROM cw_cur")
+            .run()
+            .on(&g)
+            .await?;
         let (v,): (i32,) = raw::query("FETCH 1 FROM cw_cur").one().on(&g).await?;
         assert_eq!(v, 2);
         raw::execute("CLOSE cw_cur").run().on(&g).await?;
         // A real write on the same guard is still refused.
         let w = raw::execute("CREATE TABLE cw_cur_nope (i int)")
-            .run().on(&g)
+            .run()
+            .on(&g)
             .await;
         assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
         Ok::<_, Error>(())
@@ -108,7 +114,13 @@ async fn cidr_changed_with_nil_values() {
         .change()
         .set(Net::net, net)
         .has_changes_to_save());
-    let saved = row.change().set(Net::net, net).update().on(&db).await.unwrap();
+    let saved = row
+        .change()
+        .set(Net::net, net)
+        .update()
+        .on(&db)
+        .await
+        .unwrap();
     assert!(!saved
         .clone()
         .change()
@@ -131,7 +143,8 @@ async fn citext_change_table_supports_json() {
     let _t = PG_LOCK.lock().await;
     let Some(db) = pg().await else { return };
     if raw::execute("CREATE EXTENSION IF NOT EXISTS citext")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
     {
@@ -180,7 +193,8 @@ async fn reflected_tsvector_and_ltree_columns() {
     let _t = PG_LOCK.lock().await;
     let Some(db) = pg().await else { return };
     let ltree = raw::execute("CREATE EXTENSION IF NOT EXISTS ltree")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .is_ok();
     let cols = if ltree { "ltree" } else { "text" };
@@ -238,14 +252,19 @@ async fn infinity_float_and_datetime() {
     let a = Inf::new()
         .set(Inf::name, "a")
         .set(Inf::f, pos)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    assert_eq!(Inf::find(a.id).on(&db).await.unwrap().f, Some(f64::INFINITY));
+    assert_eq!(
+        Inf::find(a.id).on(&db).await.unwrap().f,
+        Some(f64::INFINITY)
+    );
     let b = Inf::new()
         .set(Inf::name, "b")
         .set(Inf::f, neg)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -258,14 +277,16 @@ async fn infinity_float_and_datetime() {
         .filter(Inf::name.eq("a"))
         .change()
         .set(Inf::f, f64::NEG_INFINITY)
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 1);
     assert_eq!(
         Inf::query()
             .filter(Inf::f.eq(f64::NEG_INFINITY))
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await
             .unwrap(),
         2
@@ -276,7 +297,8 @@ async fn infinity_float_and_datetime() {
         Inf::new()
             .set(Inf::name, name)
             .set(Inf::at, Infinitable::Finite(naive(y)))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -284,7 +306,8 @@ async fn infinity_float_and_datetime() {
         .filter(Inf::name.eq("c"))
         .change()
         .set(Inf::at, Infinitable::Infinity)
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 1);
@@ -292,13 +315,15 @@ async fn infinity_float_and_datetime() {
         .filter(Inf::name.eq("d"))
         .change()
         .set(Inf::at, Infinitable::NegInfinity)
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
         Inf::query()
             .filter(Inf::at.eq(Infinitable::Infinity))
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await
             .unwrap(),
         1
@@ -307,7 +332,8 @@ async fn infinity_float_and_datetime() {
     // test_where_clause_with_infinite_range_on_a_datetime_column
     let all = Inf::query()
         .filter(Inf::at.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(all, 2);
@@ -316,7 +342,8 @@ async fn infinity_float_and_datetime() {
             Infinitable::Finite(naive(1990)),
             Infinitable::Finite(naive(2030)),
         ))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(finite, 0);

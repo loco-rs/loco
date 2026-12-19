@@ -16,7 +16,8 @@ async fn every_check(url: &str) -> Result<()> {
         .acquire_timeout(Duration::from_millis(300));
     let db = Db::connect_with(options).await?;
     raw::execute("CREATE TABLE IF NOT EXISTS fpc_t (n INTEGER)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
 
     let first = db.acquire().await?;

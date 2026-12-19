@@ -81,10 +81,15 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<Id<Topic>> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let topic = Topic::new().set(Topic::title, "First").create().on(db).await?;
+    let topic = Topic::new()
+        .set(Topic::title, "First")
+        .create()
+        .on(db)
+        .await?;
     Reply::new()
         .set(Reply::topic_id, topic.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Ok(topic.id)
 }
@@ -100,13 +105,15 @@ fn p(dialect: Dialect, n: usize) -> String {
 async fn guide_counters_page(db: &Db, id: Id<Topic>) -> Result<()> {
     Topic::counters([id])
         .add(Topic::replies_count, 2)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(Topic::find(id).on(db).await?.replies_count, Some(3));
     // The counter is thrown off; `reset_counters` counts the rows.
     Topic::counters([id])
         .reset(Topic::replies)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(Topic::find(id).on(db).await?.replies_count, Some(1));
     Ok(())
@@ -122,7 +129,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let got = sent(db, || async {
         Topic::counters([id])
             .add(Topic::replies_count, -3)
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .map(|_| ())
     })
@@ -142,7 +150,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let got = sent(db, || async {
         Topic::counters([id, Id::new(999)])
             .add(Topic::replies_count, 2)
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .map(|_| ())
     })
@@ -162,7 +171,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Topic::counters([id])
             .add(Topic::replies_count, 1)
             .touch_columns(Topic::written_on)
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .map(|_| ())
     })
@@ -184,7 +194,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let got = sent(db, || async {
         Topic::counters([id])
             .reset(Topic::replies)
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .map(|_| ())
     })

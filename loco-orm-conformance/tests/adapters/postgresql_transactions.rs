@@ -51,14 +51,16 @@ async fn setup() -> (Mig, Db) {
 
 async fn run(db: &impl Primary, sql: &str) {
     raw::execute(sql)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
 
 async fn sum(tx: &impl Executor) -> i64 {
     raw::query::<(i64,)>("SELECT COALESCE(SUM(value), 0)::bigint FROM samples")
-        .one(tx)
+        .one()
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("sum: {e}"))
         .0
@@ -67,7 +69,8 @@ async fn sum(tx: &impl Executor) -> i64 {
 /// `Model.pluck(:value)`.
 async fn values(db: &Db, table: &str) -> Vec<i32> {
     raw::query::<(i32,)>(&format!("SELECT value FROM {table} ORDER BY id"))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("pluck: {e}"))
         .into_iter()
@@ -96,7 +99,8 @@ async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Resu
     let total = sum(tx).await;
     raw::execute("INSERT INTO samples (value) VALUES ($1)")
         .bind(i32::try_from(total).unwrap_or(0))
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
     after.wait().await;
     Ok(())
@@ -168,12 +172,17 @@ async fn cross(
     then: i32,
     barrier: &Barrier,
 ) -> Result<()> {
-    Sample::filter(Sample::id.eq(lock)).lock().one(tx).await?;
+    Sample::filter(Sample::id.eq(lock))
+        .lock()
+        .one()
+        .on(tx)
+        .await?;
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
         .set(Sample::value, 7)
-        .update_all(tx)
+        .update_all()
+        .on(tx)
         .await?;
     Ok(())
 }
@@ -213,7 +222,7 @@ async fn deadlock(db: &Db, nested: bool) -> Result<()> {
 
 /// `assert connections.all?(&:active?)`: the pool still answers.
 async fn alive(db: &Db) -> bool {
-    raw::query::<(i32,)>("SELECT 1").one(db).await.is_ok()
+    raw::query::<(i32,)>("SELECT 1").one().on(db).await.is_ok()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -266,7 +275,8 @@ async fn adapters__postgresql__transaction_nested__test_deadlock_inside_nested_s
                 Sample::filter(Sample::id.eq(last))
                     .change()
                     .set(Sample::value, 10)
-                    .update_all(tx)
+                    .update_all()
+                    .on(tx)
                     .await?;
                 Ok::<_, Error>(())
             })
@@ -326,11 +336,15 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
                 let inner: Result<()> = tx
                     .transaction(async |sp| {
                         raw::execute("INSERT INTO samples (value) VALUES (3)")
-                            .run(sp)
+                            .run()
+                            .on(sp)
                             .await?;
                         commit_left.wait().await;
                         finish_right.wait().await;
-                        raw::execute("UPDATE samples SET value = 4").run(sp).await?;
+                        raw::execute("UPDATE samples SET value = 4")
+                            .run()
+                            .on(sp)
+                            .await?;
                         Ok(())
                     })
                     .await;
@@ -366,7 +380,7 @@ async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Resu
         let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one().on(tx).await?;
                 h1.wait().await;
                 h2.wait().await;
                 Ok::<_, Error>(())
@@ -382,7 +396,7 @@ async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Resu
                     "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
                      WHERE query LIKE '%FOR UPDATE' AND state = 'active' AND pid <> pg_backend_pid()",
                 )
-                .all(&admin)
+                .all().on(&admin)
                 .await
                 .ok();
             })
@@ -392,7 +406,7 @@ async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Resu
                 if let Some(sql) = setup_sql {
                     run(tx, sql).await;
                 }
-                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one().on(tx).await?;
                 Ok(())
             })
             .await;

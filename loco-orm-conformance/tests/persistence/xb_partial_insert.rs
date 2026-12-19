@@ -16,11 +16,12 @@ async fn dirty__test_partial_insert_off_with_unchanged_default_function_attribut
     let tx = cx.tx().await;
     let made = Aircraft::new()
         .set(Aircraft::name, "Boeing")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L944", &made.name);
-    let aircraft = Aircraft::find(made.id, &tx).await.unwrap();
+    let aircraft = Aircraft::find(made.id).on(&tx).await.unwrap();
     check("L949", &aircraft.name);
     check_in_delta(
         "L950",
@@ -41,7 +42,8 @@ async fn dirty__test_partial_insert_off_with_changed_default_function_attribute(
     let made = Aircraft::new()
         .set(Aircraft::name, "Boeing2")
         .set(Aircraft::manufactured_at, Some(when))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L959", &made.name);
@@ -50,7 +52,7 @@ async fn dirty__test_partial_insert_off_with_changed_default_function_attribute(
         &["assert_equal"],
         made.manufactured_at == Some(when),
     );
-    let aircraft = Aircraft::find(made.id, &tx).await.unwrap();
+    let aircraft = Aircraft::find(made.id).on(&tx).await.unwrap();
     check("L965", &aircraft.name);
     check_held(
         "L966",
@@ -68,17 +70,19 @@ async fn primary_keys__test_primary_key_update_with_custom_key_name() {
     let tx = cx.tx().await;
     let dashboard = Dashboard::new()
         .set(Dashboard::dashboard_id, "1")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `dashboard.id = "2"; dashboard.save!`
     dashboard
         .change()
         .rekey("2".to_owned())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let first = Dashboard::query().first(&tx).await.unwrap().unwrap();
+    let first = Dashboard::query().first().on(&tx).await.unwrap().unwrap();
     check("L240", &first.dashboard_id);
 }
 
@@ -87,16 +91,17 @@ async fn persistence__test_update_columns_changing_id() {
     use loco_orm_conformance::models::Topic;
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(1), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(1)).on(&tx).await.unwrap();
     // `topic.update_columns(id: 123)`
     let moved = topic
         .change()
         .rekey(Id::new(123))
-        .update_columns(&tx)
+        .update_columns()
+        .on(&tx)
         .await
         .unwrap();
     check("L1411", moved.id.get());
-    let reloaded = moved.reload(&tx).await.unwrap();
+    let reloaded = moved.reload().on(&tx).await.unwrap();
     check("L1413", reloaded.id.get());
 }
 
@@ -117,7 +122,7 @@ async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
     let tx = cx.tx().await;
     let builder = DirtyPirate::new().set(DirtyPirate::parrot_id, Some(1));
     // `assert_not pirate.save`: the draft is cloned into `create`, which consumes it.
-    let saved = builder.clone().create(&tx).await.is_ok();
+    let saved = builder.clone().create().on(&tx).await.is_ok();
     check("L400", &saved);
     let names = |b: &loco_orm::Build<DirtyPirate>| -> Vec<&'static str> {
         b.changes().iter().map(|c| c.column().name()).collect()
@@ -135,7 +140,7 @@ async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
             .and_then(|c| c.0),
     );
     // `pirate.save!`
-    let raised = builder.clone().create(&tx).await.map(|_| ());
+    let raised = builder.clone().create().on(&tx).await.map(|_| ());
     check_err("L405", &raised);
     check("L1007#1", &!builder.changes().is_empty());
     check(
@@ -158,8 +163,8 @@ async fn touch_later__test_touch_later_dont_set_dirty_attributes() {
     use loco_orm_conformance::ar::rr::RrInvoice;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let invoice = RrInvoice::new().create(&tx).await.unwrap();
-    let touched = invoice.touch_later(&tx).await.unwrap();
+    let invoice = RrInvoice::new().create().on(&tx).await.unwrap();
+    let touched = invoice.touch_later().on(&tx).await.unwrap();
     // `assert_not_predicate invoice, :changed?`: a changeset over the touched record has no change.
     check("L28", &!touched.change().has_changes_to_save());
 }

@@ -22,7 +22,8 @@ async fn creates_missing_parent_directories() {
     assert!(!Db::database_exists(&url).await.unwrap());
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert!(path.exists());
@@ -43,14 +44,23 @@ async fn pragma_overrides_and_read_only() {
     )
     .await
     .unwrap();
-    let (jm,): (String,) = raw::query("PRAGMA journal_mode").one().on(&db).await.unwrap();
+    let (jm,): (String,) = raw::query("PRAGMA journal_mode")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(jm, "delete");
-    let (sync,): (i64,) = raw::query("PRAGMA synchronous").one().on(&db).await.unwrap();
+    let (sync,): (i64,) = raw::query("PRAGMA synchronous")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(sync, 2);
     let (cs,): (i64,) = raw::query("PRAGMA cache_size").one().on(&db).await.unwrap();
     assert_eq!(cs, 1234);
     raw::execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     drop(db);
@@ -59,11 +69,13 @@ async fn pragma_overrides_and_read_only() {
         .await
         .unwrap();
     assert!(raw::query::<(i64,)>("SELECT count(*) FROM t")
-        .one().on(&ro)
+        .one()
+        .on(&ro)
         .await
         .is_ok());
     assert!(raw::execute("INSERT INTO t DEFAULT VALUES")
-        .run().on(&ro)
+        .run()
+        .on(&ro)
         .await
         .is_err());
     drop(ro);

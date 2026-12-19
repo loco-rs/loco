@@ -67,15 +67,15 @@ impl Ser for DevRows<'_> {
 /// `authors(:david, :mary, :bob)`.
 async fn three(tx: &impl Executor) -> [Author; 3] {
     [
-        Author::query().find(1, tx).await.unwrap(),
-        Author::query().find(2, tx).await.unwrap(),
-        Author::query().find(3, tx).await.unwrap(),
+        Author::query().find(1).on(tx).await.unwrap(),
+        Author::query().find(2).on(tx).await.unwrap(),
+        Author::query().find(3).on(tx).await.unwrap(),
     ]
 }
 
 macro_rules! rel {
     ($class:literal, $query:expr, $tx:expr) => {
-        Rel($class, &$query.all($tx).await.unwrap())
+        Rel($class, &$query.all().on($tx).await.unwrap())
     };
 }
 
@@ -265,17 +265,21 @@ async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
     let (rows, sql) = capture(async {
         let [_, mary, bob] = three(&tx).await;
         let non_mary_and_bob = || Author::filter(Author::id.not_in_list([mary.id, bob.id]));
-        non_mary_and_bob().merge(non_mary_and_bob()).all(&tx).await
+        non_mary_and_bob()
+            .merge(non_mary_and_bob())
+            .all()
+            .on(&tx)
+            .await
     })
     .await;
     rows.unwrap();
     check_sql("L142", &sql);
     // `Author.where("authors.id IN (?)", david)` is a raw SQL fragment; the typed equivalent
     // is the same condition without Rails' parentheses around the fragment.
-    let david = Author::query().find(1, &tx).await.unwrap();
+    let david = Author::query().find(1).on(&tx).await.unwrap();
     // `in_list` of one value is `= ?` (Rails' `ArrayHandler`); the raw fragment's `IN (?)` is this form.
     let only_david = || Author::filter(Author::id.in_list_nullable([Some(david.id)]));
-    let (rows, sql) = capture(only_david().merge(only_david()).all(&tx)).await;
+    let (rows, sql) = capture(only_david().merge(only_david()).all().on(&tx)).await;
     rows.unwrap();
     check_sql("L160", &sql);
 }
@@ -288,14 +292,14 @@ async fn relation__merging__test_relation_merging() {
     let devs = Developer::filter(Developer::salary.ge(80000))
         .merge(Developer::query().limit(2))
         .merge(Developer::filter(Developer::id.lt(Id::new(3))).order(Developer::id.asc()));
-    check("L167", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    check("L167", &DevRows(&devs.all().on(&tx).await.unwrap(), false));
     // `.merge(Developer.select("developers.*"))`: a `Query` always reads its model's columns.
     let dev_with_count = Developer::query()
         .limit(1)
         .merge(Developer::query().order(Developer::id.desc()));
     check(
         "L170",
-        &DevRows(&dev_with_count.all(&tx).await.unwrap(), true),
+        &DevRows(&dev_with_count.all().on(&tx).await.unwrap(), true),
     );
 }
 
@@ -305,9 +309,9 @@ async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_las
     let tx = cx.tx().await;
     let devs = Developer::filter(Developer::salary.eq(80000))
         .merge(Developer::filter(Developer::salary.eq(9000)));
-    check("L183", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    check("L183", &DevRows(&devs.all().on(&tx).await.unwrap(), false));
     let devs = Developer::filter(Developer::salary.eq(80000)).rewhere(Developer::salary.eq(9000));
-    check("L186", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    check("L186", &DevRows(&devs.all().on(&tx).await.unwrap(), false));
 }
 
 #[tokio::test]
@@ -317,10 +321,10 @@ async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_las
     let tx = cx.tx().await;
     let devs = Developer::filter(abs(Developer::salary).eq(80000))
         .merge(Developer::filter(abs(Developer::salary).eq(9000)));
-    check("L194", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    check("L194", &DevRows(&devs.all().on(&tx).await.unwrap(), false));
     let devs = Developer::filter(abs(Developer::salary).eq(80000))
         .rewhere(abs(Developer::salary).eq(9000));
-    check("L197", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    check("L197", &DevRows(&devs.all().on(&tx).await.unwrap(), false));
 }
 
 #[tokio::test]
@@ -339,14 +343,16 @@ async fn relation__merging__test_relation_merging_with_eager_load() {
     let first = by_comment()
         .merge(RPost::query().includes(RPost::last_comment))
         .merge(RPost::query())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let second = RPost::query()
         .includes(RPost::last_comment)
         .merge(by_comment())
         .merge(RPost::query())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for posts in [first, second] {
@@ -375,7 +381,7 @@ async fn relation__merging__test_relation_merging_with_preload() {
         Post::query().merge(Post::query().includes(Post::author)),
         Post::query().includes(Post::author).merge(Post::query()),
     ] {
-        let (first, sql) = capture(posts.first(&tx)).await;
+        let (first, sql) = capture(posts.first().on(&tx)).await;
         first.unwrap().unwrap();
         check("L218", &sql.statements.len());
     }
@@ -389,7 +395,7 @@ async fn relation__merging__test_relation_merging_with_joins() {
         .joins(Comment::post)
         .filter(Comment::body.eq("Thank you for the welcome"))
         .merge_joined(Post::filter(Post::body.eq("Such a lovely day")));
-    check("L224", &comments.count(&tx).await.unwrap());
+    check("L224", &comments.count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -404,7 +410,7 @@ async fn relation__merging__test_relation_merging_with_left_outer_joins() {
                 .left_joins(Post::author)
                 .filter(Post::body.eq("Such a lovely day")),
         );
-    check("L230", &comments.count(&tx).await.unwrap());
+    check("L230", &comments.count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -414,13 +420,15 @@ async fn relation__merging__test_relation_merging_with_association() {
     let (n, sql) = capture(async {
         let post = Post::filter(Post::body.eq("Such a lovely day"))
             .order(Post::id.asc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await?
             .unwrap();
         // `post.comments` is the comments of the post.
         Comment::filter(Comment::body.eq("Thank you for the welcome"))
             .merge(Comment::filter(Comment::post_id.eq(post.id)))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
     })
     .await;
@@ -445,14 +453,15 @@ async fn relation__merging__test_merging_reorders_bind_params() {
     let tx = cx.tx().await;
     let post = Post::query()
         .order(Post::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let merged = Post::filter(Post::title.eq(post.title.clone()))
         .merge(Post::filter(Post::id.eq(Id::new(1))))
         .order(Post::id.asc());
-    check("L262", &merged.first(&tx).await.unwrap().unwrap());
+    check("L262", &merged.first().on(&tx).await.unwrap().unwrap());
 }
 
 #[tokio::test]
@@ -462,13 +471,15 @@ async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal()
     let post = Post::new()
         .set(Post::title, "First Post")
         .set(Post::body, "Blah blah blah.")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (comment, _) = post
         .related(Post::comments)
         .filter(Comment::body.eq("First comment!"))
-        .first_or_create(Comment::new().set(Comment::body, "First comment!"), &tx)
+        .first_or_create(Comment::new().set(Comment::body, "First comment!"))
+        .on(&tx)
         .await
         .unwrap();
     check("L267", &comment.body);
@@ -504,7 +515,8 @@ async fn relation__merging__test_merging_with_from_clause_on_different_class() {
         Comment::query()
             .joins(Comment::post)
             .merge_joined(Post::query().from_query(Post::query()))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L278", &sql);
@@ -519,7 +531,8 @@ async fn relation__merging__test_merging_annotations_respects_merge_order() {
         Post::query()
             .annotate("foo")
             .merge(Post::query().annotate("bar"))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L292", &sql);
@@ -527,7 +540,8 @@ async fn relation__merging__test_merging_annotations_respects_merge_order() {
         Post::query()
             .annotate("bar")
             .merge(Post::query().annotate("foo"))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L295", &sql);
@@ -536,7 +550,8 @@ async fn relation__merging__test_merging_annotations_respects_merge_order() {
             .annotate("foo")
             .annotate("bar")
             .merge(Post::query().annotate("baz").annotate("qux"))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check_sql("L298", &sql);
@@ -547,16 +562,17 @@ async fn relation__merging__test_merging_duplicated_annotations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = || Post::query().annotate("foo");
-    let (_, sql) = capture(posts().merge(posts()).all(&tx)).await;
+    let (_, sql) = capture(posts().merge(posts()).all().on(&tx)).await;
     check_sql("L305", &sql);
-    let (_, sql) = capture(posts().merge(posts()).all(&tx)).await;
+    let (_, sql) = capture(posts().merge(posts()).all().on(&tx)).await;
     check_sql("L309", &sql);
     let (_, sql) = capture(
         Post::query()
             .annotate("foo")
             .merge(Post::query().annotate("bar"))
             .merge(posts())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_sql("L312", &sql);
@@ -565,7 +581,8 @@ async fn relation__merging__test_merging_duplicated_annotations() {
             .annotate("bar")
             .merge(Post::query().annotate("foo"))
             .merge(posts())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_sql("L315", &sql);
@@ -590,7 +607,8 @@ async fn relation__merging__test_merging_where_relations() {
         .merge_joined(Author::filter(Author::name.eq("Bob")))
         .order(Post::id.asc())
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -611,7 +629,8 @@ async fn relation__merging__test_merging_order_relations() {
             .filter(Author::name.ne("David"))
             .merge_joined(Author::query().order(Author::name.asc()))
             .select(Author::name)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check(line, &names);
@@ -628,7 +647,8 @@ async fn relation__merging__test_merging_order_relations_using_a_hash_argument()
         .filter(Author::name.ne("David"))
         .merge_joined(Author::query().order(Author::name.desc()))
         .select(Author::name)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L351", &names);
@@ -640,13 +660,15 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
     let tx = cx.tx().await;
     let dev = AgDev::filter(AgDev::name.eq("Jamis"))
         .order(AgDev::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let post = Post::query()
         .order(Post::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -656,13 +678,14 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
             AgDevComment::new()
                 .set(AgDevComment::post_id, *post.id.get())
                 .set(AgDevComment::body, "I'm Jamis"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     let rating_1 = comment_1
         .assoc(AgDevComment::ratings)
-        .create(AgDevRating::new(), &tx)
+        .create(AgDevRating::new())
+        .on(&tx)
         .await
         .unwrap();
     let comment_2 = dev
@@ -671,16 +694,17 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
             AgDevComment::new()
                 .set(AgDevComment::post_id, *post.id.get())
                 .set(AgDevComment::body, "I'm John"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
     comment_2
         .assoc(AgDevComment::ratings)
-        .create(AgDevRating::new(), &tx)
+        .create(AgDevRating::new())
+        .on(&tx)
         .await
         .unwrap();
-    let ratings = dev.related(AgDev::ratings).all(&tx).await.unwrap();
+    let ratings = dev.related(AgDev::ratings).all().on(&tx).await.unwrap();
     check("L363", &ratings);
     let _ = rating_1;
 }
@@ -706,7 +730,8 @@ async fn relation__merging__test_merging_relation_with_common_table_expression()
         .merge(posts_with_tags)
         .order(RqPost::id.asc())
         .select(RqPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -734,7 +759,8 @@ async fn relation__merging__test_merging_multiple_relations_with_common_table_ex
         .join_on::<RqPostsWithComments, _, _>(RqPostsWithComments::id.eq(RqPost::id))
         .order(RqPost::id.asc())
         .select(RqPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -763,7 +789,8 @@ async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_wh
     let loaded = posts_with_tags
         .merge(posts_with_comments)
         .join_on::<MsPopularPosts, _, _>(MsPopularPosts::id.eq(RqPost::id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L397", &loaded);
 }
@@ -772,7 +799,7 @@ async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_wh
 async fn relation__merging__test_relation_to_sql() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::query().first(&tx).await.unwrap().unwrap();
+    let post = Post::query().first().on(&tx).await.unwrap().unwrap();
     let sql = Sql::of(&post.related(Post::comments), cx.db().dialect());
     check_relation_sql("L176", &sql);
 }

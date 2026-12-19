@@ -103,7 +103,8 @@ async fn checks(db: &Db) -> Result<()> {
         Src::new()
             .set(Src::owner, owner)
             .set(Src::tag, tag)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     // The backfill runs twice: the second pass inserts nothing and does not fail.
@@ -119,7 +120,8 @@ async fn checks(db: &Db) -> Result<()> {
     Src::new()
         .set(Src::owner, 3)
         .set(Src::tag, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(copy().run().on(db).await?, 1);
     assert_eq!(Dst::query().count().on(db).await?, 5);
@@ -137,7 +139,8 @@ async fn checks(db: &Db) -> Result<()> {
     let refused = Src::query()
         .with_cte(&ranked())
         .filter(Src::id.in_query(Ranked::query().select(Ranked::id)))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await;
     assert!(
         matches!(refused, Err(Error::Unsupported { .. })),
@@ -146,7 +149,8 @@ async fn checks(db: &Db) -> Result<()> {
     assert_eq!(Src::query().count().on(db).await?, 5);
     // The same rows go through a plain subselect instead of a CTE.
     let gone = Src::filter(Src::id.in_query(Src::filter(Src::tag.gt(1)).select(Src::id)))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
     assert_eq!(gone, 2);
     assert_eq!(Src::query().count().on(db).await?, 3);

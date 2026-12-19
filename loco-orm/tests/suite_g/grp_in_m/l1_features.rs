@@ -42,7 +42,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::new()
             .set(Post::title, format!("post {n}"))
             .set(Post::author_id, n % 2)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -80,7 +81,12 @@ fn snapshots(range: &Batch<Post>, second: &Batch<Post>, constrained: &Batch<Post
 
 /// `Post.in_batches(of: 2)`: each batch is a relation; `update_all` / `delete_all` run per batch.
 async fn guide_in_batches(db: &Db) -> Result<()> {
-    let batches = Post::query().batch_size(2).in_batches().all().on(db).await?;
+    let batches = Post::query()
+        .batch_size(2)
+        .in_batches()
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         batches.iter().map(Batch::len).collect::<Vec<_>>(),
         [2, 2, 1]
@@ -89,7 +95,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
     let constrained = Post::filter(Post::author_id.eq(1))
         .batch_size(2)
         .in_batches()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(constrained.len(), 2);
     snapshots(&batches[0], &batches[1], &constrained[0]);
@@ -98,7 +105,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .load(true)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         loaded.iter().map(ids).collect::<Vec<_>>(),
@@ -112,7 +120,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .start(4)
         .finish(2)
         .load(true)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         walked.iter().map(ids).collect::<Vec<_>>(),
@@ -123,7 +132,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .map(|b| b.len()),
         Some(2)
@@ -149,10 +159,13 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
 async fn guide_load_async(db: &Db) -> Result<()> {
     let mut posts = Post::filter(Post::author_id.eq(1))
         .order(Post::id)
-        .load_async(db);
+        .load_async()
+        .on(db)
+        .await
+        .unwrap();
     assert!(posts.is_scheduled() && posts.loaded() && posts.is_async());
     // Two queries in flight together, read together.
-    let mut count = Post::query().count_async(db).unwrap();
+    let mut count = Post::query().count_async().on(db).await.unwrap();
     let (rows, count) = tokio::join!(posts.get(), count.get());
     assert_eq!((rows?.len(), *count?), (3, 5));
     assert!(!posts.is_scheduled());
@@ -161,13 +174,13 @@ async fn guide_load_async(db: &Db) -> Result<()> {
     assert!(!now.is_scheduled() && !now.is_async());
     // A transaction holds its connection: the query runs when the handle is read.
     db.transaction(async |tx| {
-        let mut posts = Post::query().load_async(tx);
+        let mut posts = Post::query().load_async().on(tx).await.unwrap();
         assert!(posts.is_scheduled() && !posts.is_background());
         assert_eq!(posts.size().await?, 5);
         Ok(())
     })
     .await?;
-    let mut reset = Post::query().load_async(db);
+    let mut reset = Post::query().load_async().on(db).await.unwrap();
     reset.reset();
     assert!(!reset.is_scheduled() && !reset.loaded());
     Ok(())
@@ -181,7 +194,8 @@ async fn zero_limit(db: &Db) -> Result<()> {
             .batch_size(2)
             .in_batches()
             .use_ranges(ranges)
-            .each(async |_| Ok(())).on(db)
+            .each(async |_| Ok(()))
+            .on(db)
             .await?;
         assert_eq!(n, 0);
     }
@@ -197,14 +211,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Post::query()
         .batch_size(2)
         .in_batches()
-        .update_all(|c| c.set(Post::title, "x")).on(db)
+        .update_all(|c| c.set(Post::title, "x"))
+        .on(db)
         .await?;
     assert_eq!(n, 5);
     assert_eq!(Post::filter(Post::title.eq("x")).count().on(db).await?, 5);
     let n = Post::filter(Post::id.gt(Id::new(2)))
         .batch_size(2)
         .in_batches()
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
     assert_eq!(n, 3);
     assert_eq!(Post::query().count().on(db).await?, 2);
@@ -213,7 +229,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .touch_all(None).on(db)
+            .touch_all(None)
+            .on(db)
             .await?,
         0
     );
@@ -221,7 +238,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .delete_all().on(db)
+            .delete_all()
+            .on(db)
             .await?,
         2
     );
@@ -229,7 +247,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .delete_all().on(db)
+            .delete_all()
+            .on(db)
             .await?,
         0
     );
@@ -263,11 +282,25 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
     let db = Db::connect(&url).await?;
     assert!(db.supports_concurrent_connections());
     seed(&db, &SQLITE_DDL).await?;
-    let mut posts = Post::query().order(Post::id).load_async(&db);
+    let mut posts = Post::query()
+        .order(Post::id)
+        .load_async()
+        .on(&db)
+        .await
+        .unwrap();
     assert!(posts.is_background() && posts.is_scheduled());
     assert_eq!(posts.size().await?, 5);
     assert!(!posts.is_scheduled());
-    assert_eq!(Post::query().count_async(&db).unwrap().wait().await?, 5);
+    assert_eq!(
+        Post::query()
+            .count_async()
+            .on(&db)
+            .await
+            .unwrap()
+            .wait()
+            .await?,
+        5
+    );
     drop(posts);
     drop(db);
     let _ = std::fs::remove_file(&path);
@@ -278,7 +311,7 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
         let memory = Db::connect(url).await?;
         assert!(!memory.supports_concurrent_connections(), "{url}");
         seed(&memory, &SQLITE_DDL).await?;
-        let posts = Post::query().load_async(&memory);
+        let posts = Post::query().load_async().on(&memory).await.unwrap();
         assert!(!posts.is_background());
         assert_eq!(posts.wait().await?.len(), 5);
     }

@@ -106,47 +106,63 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<(Author, Author)> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let mary = Author::new().set(Author::name, "mary").create().on(db).await?;
-    let bob = Author::new().set(Author::name, "bob").create().on(db).await?;
+    let mary = Author::new()
+        .set(Author::name, "mary")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "bob")
+        .create()
+        .on(db)
+        .await?;
     let b = Post::new()
         .set(Post::author_id, mary.id)
         .set(Post::title, "b")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let a = Post::new()
         .set(Post::author_id, mary.id)
         .set(Post::title, "a")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let c1 = Comment::new()
         .set(Comment::post_id, b.id)
         .set(Comment::body, "c1")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, b.id)
         .set(Comment::body, "c2")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let c3 = Comment::new()
         .set(Comment::post_id, a.id)
         .set(Comment::body, "c3")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Rating::new()
         .set(Rating::comment_id, c1.id)
         .set(Rating::value, 8)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Rating::new()
         .set(Rating::comment_id, c1.id)
         .set(Rating::value, 9)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Rating::new()
         .set(Rating::comment_id, c3.id)
         .set(Rating::value, 3)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Ok((mary, bob))
 }
@@ -160,10 +176,15 @@ async fn guide_page(db: &Db, mary: &Author) -> Result<()> {
     let rows = mary
         .related(Author::no_joins_comments)
         .order(Comment::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(bodies(&rows), ["c1", "c2", "c3"]);
-    let n = mary.related(Author::no_joins_comments).count().on(db).await?;
+    let n = mary
+        .related(Author::no_joins_comments)
+        .count()
+        .on(db)
+        .await?;
     assert_eq!(n, 3);
     Ok(())
 }
@@ -177,7 +198,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (rows, sql) = selects(db, || async {
         mary.related(Author::no_joins_comments)
             .order(Comment::id.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await;
@@ -192,7 +214,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (joined, sql) = selects(db, || async {
         mary.related(Author::comments)
             .order(Comment::id.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await;
@@ -224,7 +247,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The relation's scope filters and orders the last link.
     let (good, sql) = selects(db, || async {
-        mary.related(Author::no_joins_good_ratings).all().on(db).await
+        mary.related(Author::no_joins_good_ratings)
+            .all()
+            .on(db)
+            .await
     })
     .await;
     assert_eq!(good.iter().map(|r| r.value).collect::<Vec<_>>(), [8, 9]);
@@ -234,7 +260,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // so the last statement has no ORDER BY and no LIMIT.
     let (rows, sql) = selects(db, || async {
         mary.related(Author::no_joins_comments_by_title)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await;
@@ -242,7 +269,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!sql.last().unwrap().contains("ORDER BY"));
     let (first, sql) = selects(db, || async {
         mary.related(Author::no_joins_comments_by_title)
-            .first().on(db)
+            .first()
+            .on(db)
             .await
     })
     .await;
@@ -251,7 +279,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (limited, _) = selects(db, || async {
         mary.related(Author::no_joins_comments_by_title)
             .limit(2)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await;
@@ -270,7 +299,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .select(Comment::id)
         .limit(1)
         .offset(1)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(paged, [all[1].id]);
     let rows = ordered().limit(1).offset(1).all().on(db).await?;
@@ -281,7 +311,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Author::query()
             .includes(Author::no_joins_comments)
             .order(Author::id.asc())
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await;

@@ -43,7 +43,8 @@ async fn setup() -> Db {
     raw::execute(
         "CREATE TABLE xc_dho_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db.on_statement(|e| {
@@ -68,7 +69,8 @@ async fn a_has_one_without_a_row_writes_nothing() {
     let db = setup().await;
     let p = Person::new()
         .set(Person::name, "a")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     take();
@@ -82,19 +84,22 @@ async fn a_has_one_with_a_row_is_acted_on() {
     let db = setup().await;
     let p = Person::new()
         .set(Person::name, "b")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Badge::new()
         .set(Badge::name, "x")
         .set(Badge::person_id, p.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Avatar::new()
         .set(Avatar::name, "y")
         .set(Avatar::person_id, p.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     take();

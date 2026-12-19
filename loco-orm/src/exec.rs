@@ -44,8 +44,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
-pub use erased::{AnyExec, Current, PrimaryOnly, Run};
 pub(crate) use erased::Erased;
+pub use erased::{AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
@@ -1012,7 +1012,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     {
         async move {
             let cache = Cached::new(self);
-            let out = f(&cache).await;
+            let out = scoped(&cache, f(&cache)).await;
             cache.clear();
             out
         }
@@ -1426,8 +1426,38 @@ impl<E: Primary> RawConnection<'_, E> {
 // The executor of the enclosing [`Db::scope`] or transaction block (D3822).
 tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }
 
-/// The process default database (D3822): the first pool opened, or [`Db::set_default`]'s.
-static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);
+/// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
+/// unnamed statements on that handle, guards and cache included.
+pub(crate) fn scoped<E: Executor, F: Future>(
+    on: &E,
+    fut: F,
+) -> tokio::task::futures::TaskLocalFuture<Arc<dyn DynExec>, F> {
+    SCOPED.scope(on.__share().0, fut)
+}
+
+/// The process default database (D3822): [`Db::set_default`]'s, else the one pool open.
+static DEFAULT: RwLock<Fallback> = RwLock::new(Fallback::Opened(Vec::new()));
+
+/// Which pool statements naming none use outside every scope.
+enum Fallback {
+    /// [`Db::set_default`]'s pool, while it is open.
+    Set(WeakDb),
+    /// The pools [`Db::connect`] opened: the default while exactly one is still open.
+    Opened(Vec<WeakDb>),
+}
+
+impl Fallback {
+    fn resolve(&self) -> Option<Db> {
+        match self {
+            Self::Set(db) => db.upgrade(),
+            Self::Opened(dbs) => {
+                let mut open = dbs.iter().filter_map(WeakDb::upgrade);
+                let db = open.next()?;
+                open.next().is_none().then_some(db)
+            }
+        }
+    }
+}
 
 /// A [`Db`] that does not keep its pool open.
 struct WeakDb {
@@ -1460,7 +1490,7 @@ impl Current {
             return Ok(scoped);
         }
         let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
-        match default.as_ref().and_then(WeakDb::upgrade) {
+        match default.resolve() {
             Some(db) => Ok(Self(Slot::Db(db))),
             None => Err(Error::Configuration(
                 "no database in scope: call .on(&db), or run inside Db::scope / a request".into(),
@@ -2118,18 +2148,26 @@ impl Db {
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         db.scoped = Some(Arc::new(db.clone()));
         let mut default = DEFAULT.write().unwrap_or_else(PoisonError::into_inner);
-        if default.as_ref().is_none_or(|d| d.upgrade().is_none()) {
-            *default = Some(db.downgrade());
+        match &mut *default {
+            Fallback::Opened(dbs) => {
+                dbs.retain(|d| d.inner.strong_count() > 0);
+                dbs.push(db.downgrade());
+            }
+            Fallback::Set(set) if set.inner.strong_count() == 0 => {
+                *default = Fallback::Opened(vec![db.downgrade()]);
+            }
+            Fallback::Set(_) => {}
         }
         drop(default);
         Ok(db)
     }
 
     /// Make this the database statements use when none is named and no [`Db::scope`] is open
-    /// ([`Current`], D3822). The first pool [`Db::connect`] opens is the default until then. The
-    /// default does not keep the pool open: once every handle to it is dropped there is none.
+    /// ([`Current`], D3822). Until then the default is the pool [`Db::connect`] opened while it
+    /// is the only one open; with two open there is none. The default does not keep the pool
+    /// open: once every handle to it is dropped there is none.
     pub fn set_default(&self) {
-        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Some(self.downgrade());
+        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Fallback::Set(self.downgrade());
     }
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
@@ -4271,6 +4309,19 @@ pub(crate) fn writes(sql: &str) -> bool {
 }
 
 #[cfg(test)]
+mod savepoint_view_tests {
+    /// A savepoint's view shares its rollback-only flag: set on the view, the block rolls back.
+    #[tokio::test]
+    async fn a_view_marks_its_savepoint_rollback_only() {
+        let db = super::Db::connect("sqlite::memory:").await.unwrap();
+        let tx = db.begin().await.unwrap();
+        let sp = tx.savepoint("sp_view").await.unwrap();
+        sp.view().set_rollback_only();
+        assert!(matches!(sp.commit().await, Err(super::Error::RolledBack)));
+    }
+}
+
+#[cfg(test)]
 mod classifier_tests {
     use super::writes;
 
@@ -4487,7 +4538,11 @@ impl TxCore {
 
     /// A savepoint under a name the caller chose. The name is a plain identifier, so it
     /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
-    async fn begin_named(self: &Arc<Self>, name: &'static str, depth: u32) -> Result<Savepoint<'_>> {
+    async fn begin_named(
+        self: &Arc<Self>,
+        name: &'static str,
+        depth: u32,
+    ) -> Result<Savepoint<'_>> {
         let mut chars = name.chars();
         let plain = chars
             .next()
@@ -4584,7 +4639,7 @@ impl TxCore {
             destroyed_mark: lock(&self.destroyed).len(),
             depth,
             joinable,
-            rollback_only: AtomicBool::new(false),
+            rollback_only: Arc::new(AtomicBool::new(false)),
             uuid: std::sync::OnceLock::new(),
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
@@ -4680,7 +4735,12 @@ impl TxCore {
         Box::pin(self.savepoint_inline(f, depth, joinable)).await
     }
 
-    async fn savepoint_inline<F, T, Er>(self: &Arc<Self>, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    async fn savepoint_inline<F, T, Er>(
+        self: &Arc<Self>,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -4689,7 +4749,7 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        let out = Box::pin(f(&savepoint)).await;
+        let out = Box::pin(scoped(&savepoint, f(&savepoint))).await;
         end_savepoint(savepoint, out.is_ok()).await?;
         out
     }
@@ -5159,6 +5219,14 @@ pub enum TxRef<'a> {
 }
 
 impl TxRef<'_> {
+    /// Run `f` after the transaction (or the one around the savepoint) commits.
+    pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
+        match self {
+            Self::Tx(t) => t.after_commit(f),
+            Self::Savepoint(s) => s.after_commit(f),
+        }
+    }
+
     /// Rails `current_transaction.joinable?` of the transaction or savepoint this is.
     #[must_use]
     pub fn is_joinable(&self) -> bool {
@@ -5269,7 +5337,8 @@ pub struct Savepoint<'a> {
     pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
-    rollback_only: AtomicBool,
+    /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
+    rollback_only: Arc<AtomicBool>,
 }
 
 impl Savepoint<'_> {
@@ -5289,7 +5358,7 @@ impl Savepoint<'_> {
             destroyed_mark: self.destroyed_mark,
             depth: self.depth,
             joinable: self.joinable,
-            rollback_only: AtomicBool::new(self.rollback_only.load(Ordering::Relaxed)),
+            rollback_only: Arc::clone(&self.rollback_only),
         }
     }
 

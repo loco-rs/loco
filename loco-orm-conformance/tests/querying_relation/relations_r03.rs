@@ -15,7 +15,8 @@ async fn relations__test_multivalue_where() {
     let posts = Post::query()
         .filter(Post::author_id.eq(1))
         .filter(Post::id.eq(Id::new(1)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L68", &posts.len());
@@ -29,7 +30,8 @@ async fn relations__test_finding_with_conditions() {
     for (line, name) in [("L268", "David"), ("L269", "Mary"), ("L270", "Mary")] {
         let found = Author::query()
             .filter(Author::name.eq(name))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let names: Vec<String> = found.iter().map(|a| a.name.clone()).collect();
@@ -42,7 +44,8 @@ async fn relations__test_finding_with_conditions() {
 async fn first_by_author(tx: &impl Executor) -> loco_orm::Result<Option<Post>> {
     Post::query()
         .order(Post::id.asc())
-        .find_by(Post::author_id.eq(2), tx)
+        .find_by(Post::author_id.eq(2))
+        .on(tx)
         .await
 }
 
@@ -65,7 +68,7 @@ async fn relations__test_find_by_returns_nil_if_the_record_is_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `"1 = 0"` is a condition nothing satisfies: `id` is never null.
-    let found = Post::query().find_by(Post::id.is_null(), &tx).await;
+    let found = Post::query().find_by(Post::id.is_null()).on(&tx).await;
     check("L2086", &found.unwrap());
 }
 
@@ -87,7 +90,7 @@ async fn relations__test_find_by_with_multi_arg_conditions_returns_the_first_mat
 async fn relations__test_find_by_raises_recordnotfound_if_the_record_is_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = Post::query().find_by(Post::id.is_null(), &tx).await;
+    let found = Post::query().find_by(Post::id.is_null()).on(&tx).await;
     check_err("L2114", &found.required());
 }
 
@@ -95,23 +98,26 @@ async fn relations__test_find_by_raises_recordnotfound_if_the_record_is_missing(
 async fn relations__test_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L1043", &Post::query().count(&tx).await.unwrap());
+    check("L1043", &Post::query().count().on(&tx).await.unwrap());
     // `count(:all)` and `count(:id)`: `id` is never null, so the same count.
-    check("L1044", &Post::query().count(&tx).await.unwrap());
+    check("L1044", &Post::query().count().on(&tx).await.unwrap());
     let by_id = Post::query()
         .select(count_of(Post::id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1045", &by_id);
     let over_one = Post::query()
         .filter(Post::legacy_comments_count.gt(1))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L1047", &over_one.unwrap());
     let none = Post::query()
         .filter(Post::legacy_comments_count.eq(0))
-        .count(&tx);
+        .count()
+        .on(&tx);
     check("L1048", &none.await.unwrap());
 }
 
@@ -122,7 +128,8 @@ async fn relations__test_multiple_selects() {
     let post = Post::query()
         .select((Post::legacy_comments_count, Post::title))
         .order(Post::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1123", &post.clone().map(|(_, title)| title));
@@ -134,15 +141,16 @@ async fn relations__test_find_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ordered = || Author::query().order(Author::id.asc());
-    let results = ordered().find_many([1, 2], &tx).await.unwrap();
+    let results = ordered().find_many([1, 2]).on(&tx).await.unwrap();
     check("L826", &results.len());
     check("L827", &results[0].name);
     check("L828", &results[1].name);
-    check("L829", &ordered().find_many([1, 2], &tx).await.unwrap());
+    check("L829", &ordered().find_many([1, 2]).on(&tx).await.unwrap());
     let missing = ordered()
         .filter(Author::name.eq("lifo"))
-        .find_many([1, 42], &tx)
+        .find_many([1, 42])
+        .on(&tx)
         .await;
     check_err("L831", &missing);
-    check_err("L832", &ordered().find_many([42, 43], &tx).await);
+    check_err("L832", &ordered().find_many([42, 43]).on(&tx).await);
 }

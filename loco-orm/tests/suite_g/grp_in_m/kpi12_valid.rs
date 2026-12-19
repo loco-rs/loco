@@ -92,19 +92,25 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
         kinds(&short, Item::name),
         [ErrorKind::TooShort { count: 3 }]
     );
-    let long = valid!(slug(), "abcdefghi").create().on(ex).await.unwrap_err();
+    let long = valid!(slug(), "abcdefghi")
+        .create()
+        .on(ex)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&long, Item::name), [ErrorKind::TooLong { count: 8 }]);
 
     // valid.format: the predicate decides.
     let bad = valid!(slug())
         .set(Item::code, "abc".to_owned())
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await
         .unwrap_err();
     assert_eq!(kinds(&bad, Item::code), [ErrorKind::Invalid]);
     let coded = valid!(slug())
         .set(Item::code, "ABC".to_owned())
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     assert_eq!(coded.code.as_deref(), Some("ABC"));
 
@@ -112,7 +118,8 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let nan = Item::new()
         .set(Item::name, "widget")
         .set(Item::slug, slug())
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await
         .unwrap_err();
     assert_eq!(
@@ -123,7 +130,8 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     // valid.custom: the function's message lands on the column.
     let odd = valid!(slug())
         .set(Item::qty, 3)
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await
         .unwrap_err();
     assert_eq!(kinds(&odd, Item::qty), [ErrorKind::Custom]);
@@ -142,7 +150,8 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     assert_eq!(
         Item::query()
             .filter(Item::slug.eq(s.as_str()))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         1
     );
@@ -154,7 +163,8 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
         .clone()
         .change()
         .set(Item::name, "gadget")
-        .update().on(ex)
+        .update()
+        .on(ex)
         .await?;
     assert_eq!(renamed.created_at, first.created_at);
     assert!(renamed.updated_at > first.updated_at);
@@ -171,11 +181,13 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     assert_eq!(first.hits, None);
     Item::counters([first.id])
         .add(Item::hits, 2)
-        .update().on(ex)
+        .update()
+        .on(ex)
         .await?;
     Item::counters([first.id])
         .add(Item::hits, 3)
-        .update().on(ex)
+        .update()
+        .on(ex)
         .await?;
     let counted = Item::find(first.id).on(ex).await?;
     assert_eq!(counted.hits, Some(5));
@@ -184,7 +196,8 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     Item::counters([first.id])
         .add(Item::hits, -1)
         .touch()
-        .update().on(ex)
+        .update()
+        .on(ex)
         .await?;
     let counted = Item::find(first.id).on(ex).await?;
     assert_eq!(counted.hits, Some(4));

@@ -34,13 +34,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    Note::new().set(Note::author_id, ann.id).create().on(db).await?;
+    Note::new()
+        .set(Note::author_id, ann.id)
+        .create()
+        .on(db)
+        .await?;
 
     let plain = Author::find(ann.id).on(db).await?;
     assert!(!plain.is_strict_loading());
@@ -68,7 +77,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::books)
         .includes(Author::notes)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors[0].books().len(), 1);
     assert!(!authors[0].books()[0].is_strict_loading());
@@ -76,7 +86,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         authors[0].books()[0]
             .related(Book::author)
-            .sole().on(db)
+            .sole()
+            .on(db)
             .await?
             .name,
         "Ann"
@@ -119,7 +130,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["xi_sa_notes", "xi_sa_books", "xi_sa_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

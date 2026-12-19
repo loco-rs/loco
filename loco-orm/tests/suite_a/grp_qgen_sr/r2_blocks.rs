@@ -214,7 +214,8 @@ fn up_only_runs_going_up_only() {
 
 async fn names(db: &Db) -> Vec<i64> {
     let rows: Vec<(i64,)> = raw::query("SELECT oldie FROM horses ORDER BY id")
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     rows.into_iter().map(|(v,)| v).collect()
@@ -227,12 +228,14 @@ async fn up_only_backfills_existing_rows() {
         m.up_to(1).await.unwrap();
         let before = snapshot(&db).await;
         raw::execute("INSERT INTO horses (name) VALUES ('old')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         m.up().await.unwrap();
         raw::execute("INSERT INTO horses (name) VALUES ('new')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(names(&db).await, [1, 0]);
@@ -382,19 +385,22 @@ async fn guide_blocks_example() {
         m.up_to(2).await.unwrap();
         let before = snapshot(&db).await;
         raw::execute("INSERT INTO horses (name) VALUES ('a')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         m.up().await.unwrap();
         let rows: Vec<(String, String)> = raw::query("SELECT name, state FROM horses")
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows, [("migrated".to_owned(), "active".to_owned())]);
         m.down(1).await.unwrap();
         assert_eq!(snapshot(&db).await, before);
         let rows: Vec<(String,)> = raw::query("SELECT name FROM horses")
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows, [("active".to_owned(),)]);

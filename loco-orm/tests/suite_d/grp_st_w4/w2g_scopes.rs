@@ -55,7 +55,8 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
         "CREATE TABLE w2s_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
          is_published BOOLEAN NOT NULL, votes INTEGER NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     for (title, published, votes) in [
@@ -68,25 +69,39 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
             .set(Post::title, title)
             .set(Post::is_published, published)
             .set(Post::votes, votes)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
 
-    let posts = Post::published().recent().limit(2).all().on(&db).await.unwrap();
+    let posts = Post::published()
+        .recent()
+        .limit(2)
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(titles(&posts), ["d", "c"]);
 
     // The other order, and a scope with an argument.
     let posts = Post::recent()
         .published()
         .min_votes(3)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&posts), ["d", "c"]);
 
     // From an ordinary query.
-    let posts = Post::query().min_votes(5).recent().all().on(&db).await.unwrap();
+    let posts = Post::query()
+        .min_votes(5)
+        .recent()
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(titles(&posts), ["c", "b"]);
 
     // `.scope(f)` still applies a plain function between scopes.
@@ -96,7 +111,8 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
         .scope(top)
         .published()
         .limit(1)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&posts), ["c"]);

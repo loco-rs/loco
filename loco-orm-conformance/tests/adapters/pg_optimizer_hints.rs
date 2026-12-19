@@ -21,7 +21,8 @@ use loco_orm_conformance::prelude::*;
 async fn setup() -> Cx {
     let cx = Cx::pg18(&["posts"]).await;
     raw::execute(r#"CREATE EXTENSION IF NOT EXISTS "pg_hint_plan""#)
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("enable_extension!: {e}"));
     cx
@@ -35,7 +36,8 @@ async fn hinted_explain(cx: &Cx, hint: &'static str) -> Sql {
             .optimizer_hints(hint)
             .filter(Post::author_id.in_list([0_i64, 1]))
             .select(Post::id)
-            .explain(cx.db()),
+            .explain()
+            .on(cx.db()),
     )
     .await;
     plan.unwrap_or_else(|e| panic!("explain: {e}"));
@@ -64,7 +66,8 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_count_
             .filter(Post::author_id.in_list([0_i64, 1]))
             .limit(5)
             .select(Post::id)
-            .count_values(cx.db()),
+            .count_values()
+            .on(cx.db()),
     )
     .await;
     // `posts.select(:id)...count` counts the selected column (`COUNT(count_column)`).
@@ -102,7 +105,8 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_unscop
             .filter(Post::author_id.in_list([0_i64, 1]))
             .unscope(Clause::OptimizerHints)
             .select(Post::id)
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.unwrap_or_else(|e| panic!("load: {e}"));
@@ -125,7 +129,8 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_or() {
         Post::query()
             .optimizer_hints("SeqScan(posts)")
             .or(Post::query())
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.unwrap_or_else(|e| panic!("load: {e}"));
@@ -140,7 +145,8 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_or() {
         Post::query()
             .optimizer_hints("SeqScan(posts)")
             .or(Post::query().optimizer_hints("IndexScan(posts)"))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.unwrap_or_else(|e| panic!("load: {e}"));
@@ -152,7 +158,8 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_or() {
     let (rows, sql) = capture(
         Post::query()
             .or(Post::query().optimizer_hints("IndexScan(posts)"))
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.unwrap_or_else(|e| panic!("load: {e}"));

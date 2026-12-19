@@ -112,7 +112,8 @@ async fn setup(db: &Db, models: bool) {
             "xc_sq2.things",
         ] {
             raw::execute(&format!("ALTER TABLE {t} ALTER COLUMN id TYPE bigint"))
-                .run().on(db)
+                .run()
+                .on(db)
                 .await
                 .unwrap();
         }
@@ -151,7 +152,8 @@ async fn schema_qualified_reflection_and_search_path() {
 
     // test_with_uppercase_index_name: removed by its bare name, table unqualified, on the path.
     raw::execute("CREATE INDEX \"things_Index\" ON xc_sq.things (name)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     up(&on_path, |s| {
@@ -168,7 +170,8 @@ async fn schema_qualified_reflection_and_search_path() {
     // test_remove_index_when_schema_specified: schema on the table; schema on the index name.
     for (table, name) in [("xc_sq.things", "things_Index")] {
         raw::execute("CREATE INDEX \"things_Index\" ON xc_sq.things (name)")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let (t, n) = (table.to_owned(), name.to_owned());
@@ -184,7 +187,8 @@ async fn schema_qualified_reflection_and_search_path() {
             .unwrap());
     }
     raw::execute("CREATE INDEX \"things_Index\" ON xc_sq.things (name)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     up(&db, |s| {
@@ -200,7 +204,8 @@ async fn schema_qualified_reflection_and_search_path() {
         .unwrap());
     // The index is in xc_sq; naming xc_sq2 on the table and xc_sq on the name is refused.
     raw::execute("CREATE INDEX \"things_Index\" ON xc_sq.things (name)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let mismatch = up(&db, |s| {
@@ -216,11 +221,13 @@ async fn schema_qualified_reflection_and_search_path() {
         .unwrap());
 
     raw::execute("DROP SCHEMA xc_sq CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP SCHEMA xc_sq2 CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -246,22 +253,30 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         .set(Thing1::id, Id::new(1))
         .set(Thing1::name, "thing1")
         .set(Thing1::email, "thing1@localhost")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let names: Vec<String> = Thing1::query()
         .filter(Thing1::name.eq("thing1"))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap()
         .into_iter()
         .map(|t| t.name)
         .collect();
     assert_eq!(names, ["thing1"]);
-    let plucked = Thing1::query().select(Thing1::name).all().on(&db).await.unwrap();
+    let plucked = Thing1::query()
+        .select(Thing1::name)
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(plucked, ["thing1"]);
     raw::execute("DELETE FROM xc_sq.things")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 
@@ -274,7 +289,8 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         .set(Thing1::id, Id::new(1))
         .set(Thing1::name, "thing1")
         .set(Thing1::email, "e")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -290,7 +306,8 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         .set(Thing2::id, Id::new(1))
         .set(Thing2::name, "thing1")
         .set(Thing2::email, "e")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -306,14 +323,16 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         .set(Thing3::id, Id::new(1))
         .set(Thing3::name, "thing1")
         .set(Thing3::email, "e")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Thing4::new()
         .set(Thing4::id, Id::new(1))
         .set(Thing4::name, "thing1")
         .set(Thing4::email, "e")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -326,11 +345,13 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         [1, 1, 1, 1]
     );
     raw::execute("DROP SCHEMA xc_sq CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP SCHEMA xc_sq2 CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

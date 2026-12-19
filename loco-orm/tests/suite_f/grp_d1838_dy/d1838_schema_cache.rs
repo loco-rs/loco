@@ -20,7 +20,8 @@ async fn upsert(db: &Db, code: &str, seen: &Arc<AtomicU64>) -> u64 {
     Sc::upsert(Sc::new().set(Sc::code, code).set(Sc::qty, 1))
         .on_conflict(Sc::code)
         .update_all_columns()
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     seen.load(Ordering::SeqCst)

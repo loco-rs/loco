@@ -52,11 +52,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let post = Post::new().set(Post::title, "p").create().on(db).await?;
     Comment::new()
         .set(Comment::post_id, post.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Tagging::new()
         .set(Tagging::taggable, Some(Taggable::from(post.id)))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let seen = capture(db);
 
@@ -65,14 +67,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let posts = Post::query()
         .strict_loading()
         .includes(Post::comments)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(seen.lock().unwrap().len(), 2, "{:?}", seen.lock().unwrap());
     assert!(posts[0].is_strict_loading());
     assert!(posts[0].comments()[0].is_strict_loading());
     let error = posts[0].comments()[0]
         .related(Comment::post)
-        .sole().on(db)
+        .sole()
+        .on(db)
         .await
         .unwrap_err();
     assert!(is_violation(&error, "Comment", "post"), "{error:?}");
@@ -81,7 +85,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let posts = Post::query()
         .strict_loading()
         .includes(Post::comments.includes(Comment::post))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(posts[0].comments()[0].is_strict_loading());
     assert!(posts[0].comments()[0].post().is_strict_loading());
@@ -89,7 +94,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // On an include: the mark reaches an include nested after it.
     let posts = Post::query()
         .includes(Post::comments.strict_loading().includes(Comment::post))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(!posts[0].is_strict_loading());
     assert!(posts[0].comments()[0].is_strict_loading());
@@ -104,7 +110,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let taggings = Tagging::query()
         .includes(Tagging::taggable.under::<Post, _>(Post::comments))
         .strict_loading()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");
     assert!(under.iter().all(|c| c.is_strict_loading()));
@@ -112,7 +119,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let taggings = Tagging::query()
         .strict_loading()
         .includes(Tagging::taggable.under::<Post, _>(Post::comments))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");
     assert_eq!(under.len(), 1);
@@ -120,7 +128,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Unmarked: free.
     let taggings = Tagging::query()
         .includes(Tagging::taggable.under::<Post, _>(Post::comments))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");
     assert!(under.iter().all(|c| !c.is_strict_loading()));
@@ -165,7 +174,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["sp_taggings", "sp_items", "sp_comments", "sp_posts"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

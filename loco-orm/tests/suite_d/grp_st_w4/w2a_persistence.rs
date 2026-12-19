@@ -146,7 +146,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let first = Book::upsert(book("111", "Dune", 400))
         .on_conflict(Book::isbn)
         .update_all_columns()
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!((first.title.as_str(), first.pages), ("Dune", 400));
@@ -165,7 +166,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let second = Book::upsert(book("111", "Dune (2nd ed.)", 412))
         .on_conflict(Book::isbn)
         .update_all_columns()
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(second.id, first.id);
@@ -180,7 +182,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let same = Book::upsert(book("111", "Dune (2nd ed.)", 412))
         .on_conflict(Book::isbn)
         .update_all_columns()
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(same.updated_at, at(10));
@@ -190,7 +193,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let named = Book::upsert(book("111", "Dune Messiah", 1))
         .on_conflict(Book::isbn)
         .update(Book::title)
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!((named.title.as_str(), named.pages), ("Dune Messiah", 412));
@@ -200,7 +204,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let summed = Book::upsert(book("111", "ignored", 8))
         .on_conflict(Book::isbn)
         .set(Book::pages, Book::pages + excluded(Book::pages))
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!((summed.title.as_str(), summed.pages), ("Dune Messiah", 420));
@@ -209,14 +214,16 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let skipped = Book::upsert(book("111", "other", 1))
         .on_conflict(Book::isbn)
         .ignore()
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?;
     assert!(skipped.is_none());
     let _ = seen(&log, "INSERT");
     let fresh = Book::upsert(book("222", "Emma", 300))
         .on_conflict(Book::isbn)
         .ignore()
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(fresh, 1);
     snap(
@@ -232,14 +239,16 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
         .on_conflict(Book::isbn)
         .update_all_columns()
         .filter(Book::pages.lt(excluded(Book::pages)))
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?;
     assert!(kept.is_none());
     let grown = Book::upsert(book("222", "Emma (long)", 500))
         .on_conflict(Book::isbn)
         .update_all_columns()
         .filter(Book::pages.lt(excluded(Book::pages)))
-        .returning().on(db)
+        .returning()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!((grown.title.as_str(), grown.pages), ("Emma (long)", 500));
@@ -256,7 +265,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
             ])
             .on_conflict(Book::isbn)
             .update_all_columns()
-            .returning().on(tx)
+            .returning()
+            .on(tx)
             .await
         })
         .await?;
@@ -274,7 +284,8 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
             Book::upsert_all(Vec::<loco_orm::Build<Book>>::new())
                 .on_conflict(Book::isbn)
                 .update_all_columns()
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await
         })
         .await?;
@@ -288,7 +299,8 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     let doc = Doc::new()
         .set(Doc::name, "spec")
         .set(Doc::hits, 0)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(doc.lock_version, 0);
     let mut other = Doc::find(doc.id).on(db).await?;
@@ -298,7 +310,12 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     // Loco since D1885) leave `updated_at` out of the SET, as it is unchanged.
     clock.set(1);
     let log = record(db);
-    let first = doc.change().set(Doc::name, "spec v2").update().on(db).await?;
+    let first = doc
+        .change()
+        .set(Doc::name, "spec v2")
+        .update()
+        .on(db)
+        .await?;
     assert_eq!((first.name.as_str(), first.lock_version), ("spec v2", 1));
     snap(
         &log,
@@ -313,7 +330,8 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
         .clone()
         .change()
         .set(Doc::name, "lost")
-        .update().on(db)
+        .update()
+        .on(db)
         .await;
     assert!(
         matches!(stale, Err(Error::Stale { model: "Doc", .. })),
@@ -327,7 +345,12 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
 
     // Read again, write again.
     other = Doc::find(first.id).on(db).await?;
-    let again = other.change().set(Doc::name, "spec v3").update().on(db).await?;
+    let again = other
+        .change()
+        .set(Doc::name, "spec v3")
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(again.lock_version, 2);
 
     // An unchanged changeset sends nothing and keeps the version.
@@ -343,14 +366,16 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     Doc::filter(Doc::id.eq(first.id))
         .change()
         .set(Doc::hits, Doc::hits + 1)
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(Doc::find(first.id).on(db).await?.lock_version, 4);
     Doc::filter(Doc::id.eq(first.id))
         .change()
         .set(Doc::hits, Doc::hits + 1)
         .bump_lock_version()
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     let now = Doc::find(first.id).on(db).await?;
     assert_eq!((now.hits, now.lock_version), (2, 5));
@@ -376,7 +401,8 @@ async fn touching(db: &Db, clock: &Tick) -> Result<()> {
         .set(Book::isbn, "t1")
         .set(Book::title, "T")
         .set(Book::pages, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     clock.set(60);
     let touched = book.touch().on(db).await?;
@@ -440,7 +466,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &clock, &POSTGRES_DDL).await?;
     for table in ["w2_books", "w2_docs", "w2_legacy", "w2_plain"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

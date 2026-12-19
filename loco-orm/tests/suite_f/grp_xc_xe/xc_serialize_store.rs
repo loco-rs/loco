@@ -56,7 +56,8 @@ async fn run(db: &Db, ddl: &[&str]) {
                 color: Some("red".to_owned()),
             })),
         )
-        .update_saved().on(db)
+        .update_saved()
+        .on(db)
         .await
         .unwrap();
     assert!(first.saved_change_to_key(COLOR));
@@ -108,7 +109,8 @@ async fn postgres_serialize_store() {
     )
     .await;
     raw::execute("DROP TABLE xc_ss_profiles")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

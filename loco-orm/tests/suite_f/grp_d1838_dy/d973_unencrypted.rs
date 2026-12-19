@@ -54,13 +54,15 @@ async fn setup() -> Db {
         raw::execute(&format!(
             "CREATE TABLE {t} (id INTEGER PRIMARY KEY, body TEXT)"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         raw::execute(&format!(
             "INSERT INTO {t} (id, body) VALUES (1, 'written before encryption')"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     }
@@ -75,10 +77,14 @@ async fn off_refuses_unencrypted_data_and_reads_encrypted_data_normally() {
     assert!(StrictRow::find(Id::new(1)).on(&db).await.is_err());
     let made = StrictRow::new()
         .set(StrictRow::body, Some(Encrypted::new("secret")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let again = StrictRow::find(Id::new(*made.id.get())).on(&db).await.unwrap();
+    let again = StrictRow::find(Id::new(*made.id.get()))
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(again.body.unwrap().0, "secret");
 }
 
@@ -91,10 +97,12 @@ async fn on_reads_unencrypted_data_and_encrypts_on_the_next_write() {
     assert_eq!(row.body.as_ref().unwrap().0, "written before encryption");
     row.change()
         .set(LenientRow::body, Some(Encrypted::new("now encrypted")))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
-    let disk = LenientDisk::find(Id::new(1)).on(&db)
+    let disk = LenientDisk::find(Id::new(1))
+        .on(&db)
         .await
         .unwrap()
         .body

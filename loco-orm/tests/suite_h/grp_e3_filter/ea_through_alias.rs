@@ -67,7 +67,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     let ids = a
         .related(User::family_members)
         .order(User::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()

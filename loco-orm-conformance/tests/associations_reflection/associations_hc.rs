@@ -146,7 +146,8 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     let tx = cx.tx().await;
     let car = hc::CountCar::new()
         .set(hc::CountCar::name, "honda")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let exotic = || {
@@ -159,11 +160,11 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     check("L235", &built.get(hc::CountBulb::name));
     check("L236", &count_after_create());
     hc::COUNT_AFTER_CREATE.store(-1, Ordering::SeqCst);
-    let created = exotic().create(hc::CountBulb::new(), &tx).await.unwrap();
+    let created = exotic().create(hc::CountBulb::new()).on(&tx).await.unwrap();
     check("L239", &created.name);
     check("L240", &count_after_create());
     hc::COUNT_AFTER_CREATE.store(-1, Ordering::SeqCst);
-    let created = exotic().create(hc::CountBulb::new(), &tx).await.unwrap();
+    let created = exotic().create(hc::CountBulb::new()).on(&tx).await.unwrap();
     check("L243", &created.name);
     check("L244", &count_after_create());
     let named = || hc::CountBulb::new().set(hc::CountBulb::name, "exotic");
@@ -171,13 +172,15 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     check("L247", &built.get(hc::CountBulb::name));
     let created = car
         .assoc(hc::CountCar::bulbs)
-        .create(named(), &tx)
+        .create(named())
+        .on(&tx)
         .await
         .unwrap();
     check("L250", &created.name);
     let created = car
         .assoc(hc::CountCar::bulbs)
-        .create(named(), &tx)
+        .create(named())
+        .on(&tx)
         .await
         .unwrap();
     check("L253", &created.name);
@@ -186,13 +189,15 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     check("L256", &built.get(hc::CountBulb::frickinawesome));
     let created = car
         .assoc(hc::CountCar::awesome_bulbs)
-        .create(not_awesome(), &tx)
+        .create(not_awesome())
+        .on(&tx)
         .await
         .unwrap();
     check("L259", &created.frickinawesome);
     let created = car
         .assoc(hc::CountCar::awesome_bulbs)
-        .create(not_awesome(), &tx)
+        .create(not_awesome())
+        .on(&tx)
         .await
         .unwrap();
     check("L262", &created.frickinawesome);
@@ -206,14 +211,16 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
     let firm = hc::RollbackFirm::new()
         .set(hc::RollbackFirm::type_, "Firm")
         .set(hc::RollbackFirm::name, "A New Firm, Inc")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Client.count`, as `assert_no_difference` reads it after the block.
     let clients = || {
         hc::RollbackClient::query()
             .filter(hc::RollbackClient::type_.eq("Client"))
-            .count(&tx)
+            .count()
+            .on(&tx)
     };
     let called = || match hc::ROLLBACK_ON_CREATE_CALLED.load(Ordering::SeqCst) {
         -1 => None,
@@ -227,10 +234,8 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
     let created = tx
         .transaction::<_, _, loco_orm::Error>(async |sp| {
             firm.assoc(hc::RollbackFirm::clients)
-                .create(
-                    hc::RollbackClient::new().set(hc::RollbackClient::name, "New Client"),
-                    sp,
-                )
+                .create(hc::RollbackClient::new().set(hc::RollbackClient::name, "New Client"))
+                .on(sp)
                 .await
         })
         .await;
@@ -256,33 +261,38 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let now = loco_orm::Timestamp::from_timestamp(at, 0).unwrap_or_default();
     let cx = Cx::at(&["books", "citations", "posts"], now).await;
     let tx = cx.tx().await;
-    let awdr = hc::EnumBook::find(books::AWDR, &tx).await.unwrap();
+    let awdr = hc::EnumBook::find(books::AWDR).on(&tx).await.unwrap();
     let references = || {
         awdr.related(hc::EnumBook::references)
             .order(hc::EnumBook::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     let before = references().await.unwrap();
     let book = hc::EnumBook::new()
         .set(hc::EnumBook::name, "Getting Real")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     awdr.assoc(hc::EnumBook::references)
-        .push(&book, &tx)
+        .push(&book)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L564",
         &(awdr
             .related(hc::EnumBook::references)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()),
     );
     let with_book = references().await.unwrap();
     awdr.assoc(hc::EnumBook::references)
-        .delete(&book, &tx)
+        .delete(&book)
+        .on(&tx)
         .await
         .unwrap();
     let after = references().await.unwrap();
@@ -297,7 +307,8 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
         "L568",
         &awdr
             .related(hc::EnumBook::references)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -324,17 +335,23 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
         format!("CREATE TABLE messes (id {key}, name varchar)"),
         format!("CREATE TABLE crises (id {key}, name varchar)"),
     ] {
-        loco_orm::raw::execute(&sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(&sql)
+            .run()
+            .on(cx.db())
+            .await
+            .unwrap();
     }
     let loaded = async {
         hc::Crisis::query()
             .includes(hc::Crisis::messes)
-            .all(cx.db())
+            .all()
+            .on(cx.db())
             .await?;
         // the value of the block is the last `to_a`
         let messes = hc::Mess::query()
             .includes(hc::Mess::crises)
-            .all(cx.db())
+            .all()
+            .on(cx.db())
             .await?;
         Ok::<_, loco_orm::Error>(
             messes
@@ -346,7 +363,8 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     .await;
     for table in ["crises_messes", "messes", "crises"] {
         loco_orm::raw::execute(&format!("DROP TABLE {table}"))
-            .run(cx.db())
+            .run()
+            .on(cx.db())
             .await
             .unwrap();
     }
@@ -367,7 +385,8 @@ macro_rules! eager_post_types {
         let tx = $tx;
         let plain = hc::$model::query()
             .order(hc::$model::id)
-            .all(tx)
+            .all()
+            .on(tx)
             .await
             .unwrap();
         let all = hc::$model::query()
@@ -375,21 +394,24 @@ macro_rules! eager_post_types {
             .includes(hc::$model::posts)
             .includes(hc::$model::other_posts)
             .includes(hc::$model::special_posts)
-            .all(tx)
+            .all()
+            .on(tx)
             .await
             .unwrap();
         let with_other = hc::$model::query()
             .order(hc::$model::id)
             .includes(hc::$model::posts)
             .includes(hc::$model::other_posts)
-            .all(tx)
+            .all()
+            .on(tx)
             .await
             .unwrap();
         let with_special = hc::$model::query()
             .order(hc::$model::id)
             .includes(hc::$model::posts)
             .includes(hc::$model::special_posts)
-            .all(tx)
+            .all()
+            .on(tx)
             .await
             .unwrap();
         for i in 0..plain.len() {
@@ -397,17 +419,20 @@ macro_rules! eager_post_types {
             let lazy_posts = |m: &hc::$model| {
                 m.related(hc::$model::posts)
                     .order(hc::EagerPost::id)
-                    .all(tx)
+                    .all()
+                    .on(tx)
             };
             let lazy_other = |m: &hc::$model| {
                 m.related(hc::$model::other_posts)
                     .order(hc::EagerPost::id)
-                    .all(tx)
+                    .all()
+                    .on(tx)
             };
             let lazy_special = |m: &hc::$model| {
                 m.related(hc::$model::special_posts)
                     .order(hc::EagerPost::id)
-                    .all(tx)
+                    .all()
+                    .on(tx)
             };
             check("L1781", &by_id(all[i].posts().to_vec()));
             // `post_types[1..-1]`: `other_posts`, then `special_posts`

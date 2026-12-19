@@ -101,7 +101,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Item::name, name)
             .set(Item::price, price)
             .set(Item::karma, karma)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -170,7 +171,8 @@ async fn guide_widening(db: &Db) -> Result<()> {
     // Items dearer than the average price: an integer column against a `f64` subquery.
     let average = Item::query().select(avg(Item::price));
     let above = Item::filter(Item::price.gt(average.scalar()))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(above, 2);
     Ok(())

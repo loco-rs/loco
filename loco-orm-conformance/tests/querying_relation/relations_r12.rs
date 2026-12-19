@@ -12,13 +12,15 @@ async fn relations__test_finding_with_arel_order() {
     let tx = cx.tx().await;
     let topics = Topic::query()
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L281", &topics.len());
     let first = Topic::query()
         .order(Topic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -32,7 +34,8 @@ async fn relations__test_reverse_arel_order_with_function() {
     let first = Topic::query()
         .order(lower(Topic::title).asc())
         .reverse_order()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -45,7 +48,8 @@ async fn relations__test_finding_last_with_arel_order() {
     let tx = cx.tx().await;
     let last = Topic::query()
         .order(Topic::id.asc())
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

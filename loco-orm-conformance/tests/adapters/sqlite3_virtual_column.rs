@@ -47,7 +47,8 @@ async fn setup() -> Mig {
     VirtualColumn::new()
         .set(VirtualColumn::name, Some("Rails".to_owned()))
         .set(VirtualColumn::column1, Some(10))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
     m
@@ -67,7 +68,8 @@ async fn take(m: &Mig, column: &str) -> String {
     raw::query::<(String,)>(&format!(
         "SELECT CAST({column} AS TEXT) FROM virtual_columns ORDER BY id LIMIT 1"
     ))
-    .one(m.db())
+    .one()
+    .on(m.db())
     .await
     .unwrap_or_else(|e| panic!("take: {e}"))
     .0
@@ -92,7 +94,8 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_with_full_insert
     let made = VirtualColumn::new()
         .set(VirtualColumn::name, Some("Rails".to_owned()))
         .set(VirtualColumn::column1, None)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await;
     check_holds("L34", made.is_ok());
 }
@@ -247,11 +250,13 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_does_not_dedupli
     check("L128", &(regular_col != virtual_col));
     let record = RegularColumn::new()
         .set(RegularColumn::name, Some("hello".to_owned()))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let record = record
-        .reload(m.db())
+        .reload()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L133", &record.name);
@@ -270,7 +275,7 @@ async fn adapters__sqlite3__virtual_column__test_build_fixture_sql() {
             loco_orm_conformance::oracle::root().join("tests/fixture_files/virtual_columns.yml"),
         )
         .unwrap();
-    fixtures.load(m.db()).await.unwrap();
+    fixtures.load().on(m.db()).await.unwrap();
     check("L110", &(fixtures.labels::<VirtualColumn>().len() as i64));
 }
 

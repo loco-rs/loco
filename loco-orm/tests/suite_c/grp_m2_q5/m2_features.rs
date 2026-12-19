@@ -334,7 +334,8 @@ async fn schema_ddl_runs_on_postgres() {
     };
     for n in ["ea_s3", "ea_s4"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {n} CASCADE"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -384,11 +385,13 @@ async fn schema_qualified_tables_are_reflected_on_postgres() {
         return;
     };
     raw::execute("DROP SCHEMA IF EXISTS ea_q CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE SCHEMA ea_q CREATE TABLE things (id integer, name varchar(50))")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let t = db.schema().table("ea_q.things").await.unwrap().unwrap();
@@ -398,7 +401,8 @@ async fn schema_qualified_tables_are_reflected_on_postgres() {
     assert!(db.schema().table("things").await.unwrap().is_none());
     assert!(db.schema().table("nope.things").await.unwrap().is_none());
     raw::execute("DROP SCHEMA IF EXISTS ea_q CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -409,7 +413,8 @@ async fn guide_extensions_and_schemas() {
         return;
     };
     raw::execute("DROP SCHEMA IF EXISTS m2_schema CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Migrator::new(
@@ -532,12 +537,14 @@ async fn guide_virtual_tables() {
     );
     migrator.up().await.unwrap();
     raw::execute("INSERT INTO searchables (content, meta) VALUES ('running dogs', 'x')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let hits: Vec<(String,)> =
         raw::query("SELECT content FROM searchables WHERE searchables MATCH 'run'")
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
     assert_eq!(hits, [("running dogs".to_owned(),)]);
@@ -728,7 +735,8 @@ async fn guide_create_table_as() {
         .await
         .unwrap();
         raw::execute("INSERT INTO people (id, first_name) VALUES (1, 'David'), (2, 'Eileen')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let migrator = Migrator::new(
@@ -743,7 +751,8 @@ async fn guide_create_table_as() {
         );
         migrator.up().await.unwrap();
         let ids: Vec<(i64,)> = raw::query("SELECT * FROM first_person")
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(ids, [(1,)]);
@@ -983,7 +992,8 @@ async fn rename_schema_moves_its_tables_and_reverses() {
     };
     for s in ["m2_rs_old", "m2_rs_new"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -1007,16 +1017,19 @@ async fn rename_schema_moves_its_tables_and_reverses() {
     };
     Migrator::new(&db, migrations()).up().await.unwrap();
     raw::execute("INSERT INTO m2_rs_new.items DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let old = raw::execute("INSERT INTO m2_rs_old.items DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await;
     assert!(old.is_err(), "the old schema name is gone");
     Migrator::new(&db, migrations()).down(1).await.unwrap();
     raw::execute("INSERT INTO m2_rs_old.items DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Migrator::new(&db, migrations()).down(1).await.unwrap();
@@ -1040,17 +1053,20 @@ async fn schema_qualified_model_filters_and_plucks() {
         return;
     };
     raw::execute("DROP SCHEMA IF EXISTS ea_qm CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE SCHEMA ea_qm CREATE TABLE things (id bigserial primary key, name varchar(50))",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("INSERT INTO ea_qm.things (name) VALUES ('thing1'), ('thing2')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let sql = Thing::query()
@@ -1064,12 +1080,14 @@ async fn schema_qualified_model_filters_and_plucks() {
     let names: Vec<String> = Thing::query()
         .filter(Thing::name.eq("thing1"))
         .select(Thing::name)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(names, ["thing1"]);
     raw::execute("DROP SCHEMA IF EXISTS ea_qm CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -1123,7 +1141,8 @@ async fn schema_search_path_resolves_unqualified_names() {
     .await
     .unwrap();
     raw::execute("DROP SCHEMA IF EXISTS ea_sp CASCADE")
-        .run().on(&admin)
+        .run()
+        .on(&admin)
         .await
         .unwrap();
 }

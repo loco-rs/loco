@@ -58,11 +58,13 @@ pub async fn pg(name: &str) -> Option<Db> {
     };
     let admin = Db::connect(&url).await.unwrap();
     raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
-        .run().on(&admin)
+        .run()
+        .on(&admin)
         .await
         .unwrap();
     raw::execute(&format!("CREATE SCHEMA {name}"))
-        .run().on(&admin)
+        .run()
+        .on(&admin)
         .await
         .unwrap();
     admin.close().await;
@@ -102,7 +104,8 @@ fn make_iso_schema(url: String) -> String {
                 let stale: Vec<(String,)> = raw::query(
                     "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'orm\\_iso\\_%'",
                 )
-                .all().on(&admin)
+                .all()
+                .on(&admin)
                 .await
                 .unwrap_or_default();
                 for (s,) in stale {
@@ -112,7 +115,8 @@ fn make_iso_schema(url: String) -> String {
                     }) {
                         // Another process may be sweeping it too.
                         let _ = raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
-                            .run().on(&admin)
+                            .run()
+                            .on(&admin)
                             .await;
                     }
                 }
@@ -122,11 +126,13 @@ fn make_iso_schema(url: String) -> String {
                     let _ = raw::execute(&format!(
                         "CREATE EXTENSION IF NOT EXISTS \"{ext}\" SCHEMA public"
                     ))
-                    .run().on(&admin)
+                    .run()
+                    .on(&admin)
                     .await;
                 }
                 raw::execute(&format!("CREATE SCHEMA {schema}"))
-                    .run().on(&admin)
+                    .run()
+                    .on(&admin)
                     .await
                     .unwrap();
                 admin.close().await;
@@ -173,7 +179,8 @@ pub fn pg_test_url() -> Result<String, std::env::VarError> {
             .block_on(async move {
                 let admin = Db::connect(&admin_url).await.unwrap();
                 raw::execute(&format!("CREATE SCHEMA {schema}"))
-                    .run().on(&admin)
+                    .run()
+                    .on(&admin)
                     .await
                     .unwrap();
                 admin.close().await;

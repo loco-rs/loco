@@ -5,8 +5,8 @@
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote, ToTokens};
 use syn::{
-    Attribute, FnArg, GenericParam, Ident, ImplItem, Item, Pat, ReturnType, Signature, TraitItem,
-    Type, TypeParamBound, WherePredicate,
+    Attribute, Block, FnArg, GenericParam, Ident, ImplItem, Item, Pat, ReturnType, Signature,
+    TraitItem, Type, TypeParamBound, Visibility, WherePredicate,
 };
 
 pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
@@ -15,70 +15,63 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
     } else {
         let arg: syn::MetaNameValue = syn::parse2(args)?;
         if !arg.path.is_ident("crate") {
-            return Err(syn::Error::new_spanned(arg.path, "#[terminals] takes only `crate = path`"));
+            let msg = "#[terminals] takes only `crate = path`";
+            return Err(syn::Error::new_spanned(arg.path, msg));
         }
         crate::args::crate_path(&arg.value)?
     };
-    let mut out = Tokens::new();
-    match syn::parse2::<Item>(input)? {
+    // Each terminal: its wrapper, then the original renamed (hidden when the wrapper is there).
+    let expand = |attrs: &mut Vec<Attribute>,
+                  vis: &Visibility,
+                  sig: &mut Signature,
+                  block: Option<Block>,
+                  wrap: bool| {
+        let t = Terminal::of(sig)?;
+        let out = wrap.then(|| t.wrapper(attrs, vis, sig, &p, block));
+        sig.ident = format_ident!("__in_{}", sig.ident);
+        if wrap {
+            attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("must_use"));
+            attrs.push(syn::parse_quote!(#[doc(hidden)]));
+        }
+        out
+    };
+    let out = match syn::parse2::<Item>(input)? {
         Item::Impl(mut block) => {
             let renaming = block.trait_.is_some();
             let mut items = Vec::new();
-            for item in block.items.drain(..) {
-                let ImplItem::Fn(mut f) = item else {
-                    items.push(item);
-                    continue;
-                };
-                let public = renaming || matches!(f.vis, syn::Visibility::Public(_));
-                match Terminal::of(&f.sig).filter(|_| public) {
-                    Some(t) => {
-                        if !renaming {
-                            let (sig, body) = t.wrapper(&f.sig, &p);
-                            let attrs = &f.attrs;
-                            let vis = &f.vis;
-                            items.push(syn::parse2(quote!(#(#attrs)* #vis #sig { #body }))?);
-                        }
-                        hide(&mut f.attrs, &mut f.sig, !renaming);
-                        items.push(ImplItem::Fn(f));
-                    }
-                    None => items.push(ImplItem::Fn(f)),
+            for mut item in block.items.drain(..) {
+                if let ImplItem::Fn(f) = &mut item
+                    && (renaming || matches!(f.vis, Visibility::Public(_)))
+                {
+                    let body = f.sig.asyncness.is_some().then(|| f.block.clone());
+                    let vis = f.vis.clone();
+                    let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
+                    items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
+                items.push(item);
             }
             block.items = items;
-            block.to_tokens(&mut out);
+            block.into_token_stream()
         }
         Item::Trait(mut block) => {
             let mut items = Vec::new();
-            for item in block.items.drain(..) {
-                let TraitItem::Fn(mut f) = item else {
-                    items.push(item);
-                    continue;
-                };
-                if let Some(t) = Terminal::of(&f.sig) {
-                    let (sig, body) = t.wrapper(&f.sig, &p);
-                    let attrs = &f.attrs;
-                    items.push(syn::parse2(quote!(#(#attrs)* #sig { #body }))?);
-                    hide(&mut f.attrs, &mut f.sig, true);
+            for mut item in block.items.drain(..) {
+                if let TraitItem::Fn(f) = &mut item {
+                    let inherited = Visibility::Inherited;
+                    let wrapper = expand(&mut f.attrs, &inherited, &mut f.sig, None, true);
+                    items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
-                items.push(TraitItem::Fn(f));
+                items.push(item);
             }
             block.items = items;
-            block.to_tokens(&mut out);
+            block.into_token_stream()
         }
         other => {
-            return Err(syn::Error::new_spanned(other, "#[terminals] goes on an impl or a trait"))
+            let msg = "#[terminals] goes on an impl or a trait";
+            return Err(syn::Error::new_spanned(other, msg));
         }
-    }
+    };
     Ok(out)
-}
-
-/// Rename to `__in_<name>`; out of the docs when it sits next to its wrapper.
-fn hide(attrs: &mut Vec<Attribute>, sig: &mut Signature, twin: bool) {
-    sig.ident = format_ident!("__in_{}", sig.ident);
-    if twin {
-        attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("must_use"));
-        attrs.push(syn::parse_quote!(#[doc(hidden)]));
-    }
 }
 
 /// A method that takes `db: &E`, `E` a generic of its own used nowhere else, and returns a
@@ -89,6 +82,8 @@ struct Terminal {
     output: Type,
     sends: bool,
     write: bool,
+    /// A `Lockable` bound: `.on` takes only an executor that can take row locks.
+    lock: bool,
     carried: Vec<TypeParamBound>,
 }
 
@@ -99,10 +94,15 @@ impl Terminal {
         }
         sig.inputs.iter().enumerate().find_map(|(i, arg)| {
             let FnArg::Typed(arg) = arg else { return None };
-            let Type::Reference(r) = &*arg.ty else { return None };
+            let Type::Reference(r) = &*arg.ty else {
+                return None;
+            };
             let Type::Path(p) = &*r.elem else { return None };
             let ty = p.path.get_ident()?;
-            sig.generics.type_params().any(|g| g.ident == *ty).then(|| ())?;
+            sig.generics
+                .type_params()
+                .any(|g| g.ident == *ty)
+                .then_some(())?;
             Self::with(sig, i, ty.clone())
         })
     }
@@ -118,7 +118,9 @@ impl Terminal {
             bounds.extend(p.bounds.iter().cloned());
         }
         for pred in sig.generics.where_clause.iter().flat_map(|w| &w.predicates) {
-            let WherePredicate::Type(pt) = pred else { continue };
+            let WherePredicate::Type(pt) = pred else {
+                continue;
+            };
             if is_ident(&pt.bounded_ty, &ty) {
                 bounds.extend(pt.bounds.iter().cloned());
             } else if mentions(pred, &ty) {
@@ -126,49 +128,86 @@ impl Terminal {
             }
         }
         let names: Vec<String> = bounds.iter().filter_map(bound_name).collect();
-        let elsewhere = sig.inputs.iter().enumerate().any(|(i, a)| i != db && mentions(a, &ty))
+        let elsewhere = sig
+            .inputs
+            .iter()
+            .enumerate()
+            .any(|(i, a)| i != db && mentions(a, &ty))
             || mentions(&sig.output, &ty)
             || sig.generics.params.iter().any(|g| match g {
                 GenericParam::Type(t) if t.ident != ty => t.bounds.iter().any(|b| mentions(b, &ty)),
                 _ => false,
             });
-        let exec = |n: &String| matches!(n.as_str(), "Executor" | "Primary" | "Writes" | "Suits");
+        let exec = |n: &String| {
+            matches!(
+                n.as_str(),
+                "Executor" | "Primary" | "Writes" | "Suits" | "Lockable"
+            )
+        };
         let known = names.iter().all(|n| exec(n) || n == "Send" || n == "Sync");
         if elsewhere || !known || !names.iter().any(exec) || !is_result(&output) {
             return None;
         }
-        let write = names.iter().any(|n| n != "Executor" && n != "Send" && n != "Sync");
+        let lock = names.iter().any(|n| n == "Lockable");
+        let write = names
+            .iter()
+            .any(|n| n != "Executor" && n != "Send" && n != "Sync");
         // A bound past `Executor` and `Primary` names another generic (`Suits<Self::Write>`,
         // `Writes<M>`): the wrapper keeps it, on `Current`, for the caller to settle.
         let carried = bounds
             .into_iter()
             .filter(|b| bound_name(b).is_some_and(|n| n == "Writes" || n == "Suits"))
             .collect();
-        Some(Self { db, ty, output, sends, write, carried })
+        Some(Self {
+            db,
+            ty,
+            output,
+            sends,
+            write,
+            lock,
+            carried,
+        })
     }
 
-    fn wrapper(&self, sig: &Signature, p: &syn::Path) -> (Signature, Tokens) {
+    /// The public method. With `inline` (the body of an `async` original) it runs that body
+    /// itself on `Current`, so its future holds the arguments once, not once more around a
+    /// call to the twin.
+    fn wrapper(
+        &self,
+        attrs: &[Attribute],
+        vis: &Visibility,
+        sig: &Signature,
+        p: &syn::Path,
+        inline: Option<Block>,
+    ) -> Tokens {
         let mut wrapper = sig.clone();
         wrapper.asyncness = None;
         let ty = &self.ty;
         let mut args = Vec::new();
+        let mut binds = Vec::new();
         let mut inputs = syn::punctuated::Punctuated::new();
         for (i, arg) in sig.inputs.iter().enumerate() {
             match arg {
                 FnArg::Receiver(r) => {
                     let mut r = r.clone();
-                    if r.reference.is_none() {
+                    if r.reference.is_none() && inline.is_none() {
                         r.mutability = None;
                     }
                     args.push(quote!(self));
                     inputs.push(FnArg::Receiver(r));
                 }
-                FnArg::Typed(_) if i == self.db => args.push(quote!(&__db)),
+                FnArg::Typed(t) if i == self.db => {
+                    let pat = &t.pat;
+                    binds.push(quote!(let #pat: &#p::Current = &__db;));
+                    args.push(quote!(&__db));
+                }
                 FnArg::Typed(t) => {
                     let name = match &*t.pat {
                         Pat::Ident(p) if p.subpat.is_none() => p.ident.clone(),
                         _ => format_ident!("__arg{i}"),
                     };
+                    let pat = &t.pat;
+                    binds.push(quote!(let #pat = #name;));
                     let mut t = t.clone();
                     t.pat = syn::parse_quote!(#name);
                     args.push(quote!(#name));
@@ -177,11 +216,6 @@ impl Terminal {
             }
         }
         wrapper.inputs = inputs;
-        if self.sends && sig.asyncness.is_none() {
-            // The original builds part of its future before it awaits, and may hold an argument
-            // only by reference there; the wrapper carries every argument into its future.
-            sendable(&mut wrapper, ty);
-        }
         let turbofish: Vec<Tokens> = sig
             .generics
             .params
@@ -208,6 +242,11 @@ impl Terminal {
                 .cloned()
                 .collect();
         }
+        if self.sends && sig.asyncness.is_none() {
+            // The original builds part of its future before it awaits, and may hold an argument
+            // only by reference there; the wrapper carries every argument into its future.
+            sendable(&mut wrapper, ty);
+        }
         if !self.carried.is_empty() {
             let carried = &self.carried;
             wrapper
@@ -220,29 +259,50 @@ impl Terminal {
         let send = self.sends.then(|| quote!(+ Send));
         let kind = match self.carried.first().and_then(|b| write_kind(b, p)) {
             Some(w) => quote!(PrimaryOnly<#w>),
+            None if self.lock => quote!(Locking),
             None if self.write => quote!(PrimaryOnly),
             None => quote!(AnyExec),
         };
         wrapper.output = syn::parse_quote! {
-            -> #p::exec::Run<impl ::core::future::Future<Output = #output> #send, #p::exec::#kind>
+            -> #p::exec::Run<
+                impl ::core::future::IntoFuture<
+                    Output = #output,
+                    IntoFuture = impl ::core::future::Future<Output = #output> #send,
+                >,
+                #p::exec::#kind,
+            >
         };
         let twin = format_ident!("__in_{}", sig.ident);
-        let body = quote! {
-            #p::exec::Run::__new(async move {
+        let body = match inline {
+            Some(block) => quote! {
+                #[allow(dead_code)]
+                type #ty = #p::Current;
+                let __db = #p::Current::get()?;
+                #(#binds)*
+                let __out: #output = #block;
+                __out
+            },
+            None => quote! {
                 let __db = #p::Current::get()?;
                 Self::#twin::<#(#turbofish),*>(#(#args),*).await
-            })
+            },
         };
-        (wrapper, body)
+        quote!(#(#attrs)* #vis #wrapper { #p::exec::Run::__lazy(move || async move { #body }) })
     }
 }
 
 /// The write kind a `Suits<W>` or `Writes<M>` bound names, for `.on` to check its executor.
 fn write_kind(bound: &TypeParamBound, p: &syn::Path) -> Option<Tokens> {
-    let TypeParamBound::Trait(t) = bound else { return None };
+    let TypeParamBound::Trait(t) = bound else {
+        return None;
+    };
     let seg = t.path.segments.last()?;
-    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else { return None };
-    let Some(syn::GenericArgument::Type(arg)) = a.args.first() else { return None };
+    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else {
+        return None;
+    };
+    let Some(syn::GenericArgument::Type(arg)) = a.args.first() else {
+        return None;
+    };
     match seg.ident.to_string().as_str() {
         "Suits" => Some(arg.to_token_stream()),
         "Writes" => Some(quote!(<#arg as #p::Model>::Write)),
@@ -264,9 +324,19 @@ fn sendable(wrapper: &mut Signature, db: &Ident) {
             }
         }
     }
+    let mut rest = Vec::new();
+    for g in wrapper.generics.type_params_mut() {
+        if !held.contains(&g.ident) {
+        } else if g.bounds.is_empty() {
+            rest.push(g.ident.clone());
+        } else {
+            g.bounds.push(syn::parse_quote!(::core::marker::Send));
+        }
+    }
     let wc = wrapper.generics.make_where_clause();
-    for g in held {
-        wc.predicates.push(syn::parse_quote!(#g: ::core::marker::Send));
+    for g in rest {
+        wc.predicates
+            .push(syn::parse_quote!(#g: ::core::marker::Send));
     }
 }
 
@@ -276,12 +346,16 @@ fn future_output(ty: &Type) -> Option<(Type, bool)> {
     let mut output = None;
     let mut sends = false;
     for b in &it.bounds {
-        let TypeParamBound::Trait(t) = b else { continue };
+        let TypeParamBound::Trait(t) = b else {
+            continue;
+        };
         let last = t.path.segments.last()?;
         match last.ident.to_string().as_str() {
             "Send" => sends = true,
             "Future" => {
-                let syn::PathArguments::AngleBracketed(a) = &last.arguments else { return None };
+                let syn::PathArguments::AngleBracketed(a) = &last.arguments else {
+                    return None;
+                };
                 output = a.args.iter().find_map(|a| match a {
                     syn::GenericArgument::AssocType(at) if at.ident == "Output" => {
                         Some(at.ty.clone())
@@ -304,7 +378,9 @@ fn is_ident(ty: &Type, ident: &Ident) -> bool {
 }
 
 fn bound_name(b: &TypeParamBound) -> Option<String> {
-    let TypeParamBound::Trait(t) = b else { return None };
+    let TypeParamBound::Trait(t) = b else {
+        return None;
+    };
     Some(t.path.segments.last()?.ident.to_string())
 }
 
@@ -320,4 +396,3 @@ fn has(t: &proc_macro2::TokenTree, ident: &Ident) -> bool {
         _ => false,
     }
 }
-

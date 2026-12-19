@@ -69,7 +69,8 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
             Post::new()
                 .set(Post::title, title)
                 .set(Post::views, views)
-                .create().on(ex)
+                .create()
+                .on(ex)
                 .await?
                 .id,
         );
@@ -79,7 +80,8 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
 
     let popular: Vec<String> = Post::filter(Post::popular())
         .order(Post::views)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?
         .into_iter()
         .map(|p| p.title)
@@ -89,7 +91,8 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
     let top: Vec<String> = Post::query()
         .filter(Post::popular())
         .scope(Post::top)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?
         .into_iter()
         .map(|p| p.title)
@@ -102,7 +105,8 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
     let gone = Post::query()
         .only_deleted()
         .filter(Post::popular())
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(gone.len(), 1, "{d}");
     assert_eq!(gone[0].title, "e", "{d}");
@@ -116,7 +120,11 @@ async fn s_scope() {
             .await
             .unwrap_or_else(|e| panic!("{d}: pool: {e:?}"));
         // clean for the transaction run
-        raw::execute("DELETE FROM kq_posts").run().on(&db).await.unwrap();
+        raw::execute("DELETE FROM kq_posts")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
         db.transaction(async |t| exercise(d, t).await)
             .await
             .unwrap_or_else(|e| panic!("{d}: tx: {e:?}"));

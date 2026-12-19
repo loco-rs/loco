@@ -40,24 +40,28 @@ async fn postgres_groups_by_an_expression() {
     };
     let db = Db::connect(&url).await.unwrap();
     loco_orm::raw::execute("DROP TABLE IF EXISTS xf_group_books")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     loco_orm::raw::execute("CREATE TABLE xf_group_books (id bigserial primary key, year integer)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     loco_orm::raw::execute(
         "INSERT INTO xf_group_books (year) VALUES (1991), (1995), (2003), (NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let rows: Vec<(Option<i32>, i64)> = Book::query()
         .group(Book::year / 10)
         .select((Book::year / 10, count()))
         .order(Book::year / 10)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows, [(Some(199), 2), (Some(200), 1), (None, 1)]);

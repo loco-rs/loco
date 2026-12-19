@@ -124,10 +124,10 @@ connection's clock; `Fixtures::at(ts)` fixes the time.
 
 ## 3. Loading and reading back
 
-`load` writes the rows through the connection it is given, one multi-row `INSERT` per table
+`load().on(&db)` writes the rows through the connection `.on` names (the ambient one without it), one multi-row `INSERT` per table
 as Rails' bulk insert does, and returns how many rows it wrote (join rows included). A label
 that names no row fails the load with Rails' message, `Error::Configuration` ("Foreign key
-violations found in your fixture data. ..."), naming the table. `get::<Model>(label, db)` reads a row back by label (`Model::find(identify(label))`),
+violations found in your fixture data. ..."), naming the table. `get::<Model>(label)` reads a row back by label (`Model::find(identify(label))`),
 and `labels::<Model>()` lists a table's labels.
 
 ```rust
@@ -138,8 +138,8 @@ and `labels::<Model>()` lists a table's labels.
 # pub struct Author { pub id: Id<Author>, pub name: String }
 # async fn run(db: &Db, fx: Fixtures) -> Result<()> {
 let tx = db.begin().await?;     // dropped without commit = rolled back
-fx.load(&tx).await?;
-let david: Author = fx.get("david", &tx).await?;
+fx.load().on(&tx).await?;
+let david: Author = fx.get("david").on(&tx).await?;
 # let _ = david;
 # Ok(()) }
 ```
@@ -174,8 +174,8 @@ assert_ne!(identify_uuid("david"), identify_uuid("mary"));
 
 ## Loading in one transaction, chunking, caching, several databases
 
-`load_atomic(&db)` loads every table inside one transaction and fires the `after_commit` hooks once;
-a failed load rolls back everything. `load_in(&tx)` does the same inside your transaction, and the
+`load_atomic()` loads every table inside one transaction and fires the `after_commit` hooks once;
+a failed load rolls back everything. `.on(&tx)` with an open transaction joins it instead, and the
 hooks run when it commits. `load_each(&[("main", &db_a), ("shard", &db_b)])` loads one set into
 several handles, atomic per database, and returns `(name, rows)` per handle. `FixtureSets`
 holds one `Fixtures` per named database: `FixtureSets::new().on("primary", fixtures)`.
@@ -217,10 +217,10 @@ Ok(Fixtures::new()
 # };
 let fx = build()?;
 // Every table in one transaction; the after_commit hooks fire once.
-let rows: usize = fx.load_atomic(db_a).await?;
+let rows: usize = fx.load_atomic().on(db_a).await?;
 // Inside your own transaction (hooks run when it commits).
 let tx = db_a.begin().await?;
-fx.load_in(&tx).await?;
+fx.load_atomic().on(&tx).await?;
 tx.commit().await?;
 // One set into several databases, atomic per database.
 let per_db: Vec<(&str, usize)> = fx.load_each(&[("main", db_a), ("shard", db_b)]).await?;
@@ -228,14 +228,14 @@ let per_db: Vec<(&str, usize)> = fx.load_each(&[("main", db_a), ("shard", db_b)]
 ```
 
 `fingerprint()` hashes everything a load writes. A `FixtureCache` uses it to skip a set that is
-already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model, _>(&["david", "steve"], &db)`
+already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model>(&["david", "steve"])`
 returns several labelled rows in the order given, and `identify_uuid(label)` is Rails' uuid for a
 fixture label on a uuid primary key.
 
 ## 571. Asserting on the statements a block sends: `assert_queries_count` (D2702)
 
 Rails' `assert_queries_count`, `assert_no_queries`, `assert_queries_match` and `assert_no_queries_match` are in
-`loco_orm::query_assertions`. Each takes the pool and the block as a future, runs the block and panics, with Rails'
+`loco_orm::query_assertions`. Each takes the block as a future (`.on(&db)` picks the pool, the ambient one without it), runs the block and panics, with Rails'
 message, when the statements do not fit: `1 instead of 2 queries were executed.` Query-cache answers and introspection
 (`SCHEMA`) statements are not counted. A `&str` pattern matches as a substring; a closure `|sql: &str| bool` matches
 anything. The `check_*` forms return the failure as a `String` instead of panicking, for a test of the assertion itself.
@@ -246,12 +246,12 @@ anything. The `check_*` forms return the failure as a `String` instead of panick
 # let db = loco_orm::guide::bookstore::worlds::memory_db().await;
 # loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?;
 // A read sends one statement.
-assert_queries_count(&db, 1, async { let _ = Book::query().first().on(&db).await; }).await;
+assert_queries_count(1, async { let _ = Book::query().first().on(&db).await; }).on(&db).await;
 // Rails `assert_no_queries { .. }`: nothing was sent.
-assert_no_queries(&db, async {}).await;
+assert_no_queries(async {}).on(&db).await;
 // Only the matching statements count.
-assert_queries_match(&db, "SELECT", Some(1), async { let _ = Book::query().first().on(&db).await; }).await;
-assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().first().on(&db).await; }).await;
+assert_queries_match("SELECT", Some(1), async { let _ = Book::query().first().on(&db).await; }).on(&db).await;
+assert_no_queries_match("ORDER BY title", async { let _ = Book::query().first().on(&db).await; }).on(&db).await;
 # Ok(()) }
 ```
 

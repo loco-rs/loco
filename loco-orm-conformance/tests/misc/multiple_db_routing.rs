@@ -111,7 +111,8 @@ async fn multiple_db__test_exception_contains_connection_pool() {
     let routed = MdCourse::routed(&registry, &Scope::new()).unwrap();
     // `Course.where(wrong_column: "wrong").first!`: a column the table does not have, as SQL.
     let result = raw::query::<(i64,)>("SELECT * FROM courses WHERE wrong_column = 'wrong' LIMIT 1")
-        .all(routed.db())
+        .all()
+        .on(routed.db())
         .await;
     check_err("L114", &result);
     check_held(
@@ -139,15 +140,18 @@ async fn multiple_db__test_exception_contains_correct_pool() {
     // Each database lacks the other's table in Rails; here both hold the whole schema, so a table
     // that exists in one database only stands in for it.
     raw::execute("CREATE TABLE md_primary_only (id INTEGER)")
-        .run(entrant.db())
+        .run()
+        .on(entrant.db())
         .await
         .unwrap();
     raw::execute("CREATE TABLE md_second_only (id INTEGER)")
-        .run(course.db())
+        .run()
+        .on(course.db())
         .await
         .unwrap();
     let course_error = raw::query::<(i64,)>("SELECT * FROM md_primary_only")
-        .all(course.db())
+        .all()
+        .on(course.db())
         .await;
     check_err("L127", &course_error);
     check_held(
@@ -160,7 +164,8 @@ async fn multiple_db__test_exception_contains_correct_pool() {
             == Some(course.pool_id()),
     );
     let entrant_error = raw::query::<(i64,)>("SELECT * FROM md_second_only")
-        .all(entrant.db())
+        .all()
+        .on(entrant.db())
         .await;
     check_err("L133", &entrant_error);
     check_held(
@@ -173,11 +178,13 @@ async fn multiple_db__test_exception_contains_correct_pool() {
             == Some(entrant.pool_id()),
     );
     raw::execute("DROP TABLE md_primary_only")
-        .run(entrant.db())
+        .run()
+        .on(entrant.db())
         .await
         .unwrap();
     raw::execute("DROP TABLE md_second_only")
-        .run(course.db())
+        .run()
+        .on(course.db())
         .await
         .unwrap();
 }
@@ -210,18 +217,20 @@ pub struct MdComment {
 async fn associations__test_multi_database_polymorphic_preload_with_same_table_name() {
     let cx = Cx::with_second(&[]).await;
     raw::execute("INSERT INTO dogs (id) VALUES (1)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO dogs (id) VALUES (1)")
-        .run(cx.db2())
+        .run()
+        .on(cx.db2())
         .await
         .unwrap();
     for (id, body, kind) in [(1, "greetings", "Dog"), (2, "more greetings", "OtherDog")] {
         raw::execute(&format!(
             "INSERT INTO comments (id, post_id, body, origin_type, origin_id) VALUES ({id}, 1, '{body}', '{kind}', 1)"
         ))
-        .run(cx.db())
+        .run().on(cx.db())
         .await
         .unwrap();
     }
@@ -240,7 +249,8 @@ async fn associations__test_multi_database_polymorphic_preload_with_same_table_n
     }
     let comments = MdComment::query()
         .includes(MdComment::origin)
-        .all(&routed)
+        .all()
+        .on(&routed)
         .await
         .unwrap();
     check_held(

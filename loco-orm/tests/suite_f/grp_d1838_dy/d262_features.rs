@@ -23,7 +23,8 @@ pub struct Num {
 
 async fn nums(db: &Db) -> Num {
     raw::execute("DROP TABLE IF EXISTS d262_nums")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let ddl = match db.dialect() {
@@ -35,7 +36,14 @@ async fn nums(db: &Db) -> Num {
     raw::execute(ddl).run().on(db).await.unwrap();
     let mut last = None;
     for name in ["a", "b", "c"] {
-        last = Some(Num::new().set(Num::name, name).create().on(db).await.unwrap());
+        last = Some(
+            Num::new()
+                .set(Num::name, name)
+                .create()
+                .on(db)
+                .await
+                .unwrap(),
+        );
     }
     last.unwrap()
 }
@@ -59,14 +67,16 @@ async fn long_in_list_is_written_as_literals() {
         let ids = move || (1..=n as i64).map(Id::<Num>::new);
         assert_eq!(
             Num::filter(Num::id.in_list(ids()))
-                .count().on(&db)
+                .count()
+                .on(&db)
                 .await
                 .unwrap(),
             3
         );
         assert_eq!(
             Num::filter(Num::id.not_in_list(ids()))
-                .count().on(&db)
+                .count()
+                .on(&db)
                 .await
                 .unwrap(),
             0
@@ -122,7 +132,8 @@ async fn text_literals_are_quoted() {
         nums(&db).await;
         Num::new()
             .set(Num::name, "o'brien")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let n = limit(db.dialect()) + 10;
@@ -130,7 +141,8 @@ async fn text_literals_are_quoted() {
             std::iter::once("o'brien".to_owned()).chain((0..n).map(|i| format!("missing {i}")))
         };
         let found = Num::filter(Num::name.in_list(names()))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1);
@@ -223,17 +235,20 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         let board = Board::new().create().on(&db).await.unwrap();
         let one = Card::new()
             .set(Card::board_id, board.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let two = Card::new()
             .set(Card::board_id, board.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let pin = Pin::new()
             .set(Pin::board_id, board.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
 
@@ -315,7 +330,8 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         let doomed = Board::new().create().on(&db).await.unwrap();
         let child = Card::new()
             .set(Card::board_id, doomed.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let before_destroy = before_destroy.max(board_updates());
@@ -403,7 +419,8 @@ async fn counter_and_touch_are_one_update() {
         // Create: one `UPDATE` carries the counter, the stamp and the lock bump.
         let reply = CtReply::new()
             .set(CtReply::topic_id, a.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let sent = updates();
@@ -424,7 +441,8 @@ async fn counter_and_touch_are_one_update() {
         let moved = reply
             .change()
             .set(CtReply::topic_id, b.id)
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         let sent = updates();

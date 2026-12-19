@@ -59,30 +59,42 @@ async fn setup() -> Result<(Db, Article, Photo)> {
     ] {
         raw::execute(ddl).run().on(&db).await?;
     }
-    let ann = Author::new().set(Author::name, "ann").create().on(&db).await?;
+    let ann = Author::new()
+        .set(Author::name, "ann")
+        .create()
+        .on(&db)
+        .await?;
     let article = Article::new()
         .set(Article::title, "On trains")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
-    let photo = Photo::new().set(Photo::url, "/p/1.jpg").create().on(&db).await?;
+    let photo = Photo::new()
+        .set(Photo::url, "/p/1.jpg")
+        .create()
+        .on(&db)
+        .await?;
     // The setter takes a key of any declared target: `Id<Article>` or `Id<Photo>`.
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n1")
         .set(Note::subject, article.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n2")
         .set(Note::subject, photo.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n3")
         .set(Note::subject, Subject::Article(article.id))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Ok((db, article, photo))
 }
@@ -120,7 +132,8 @@ async fn preload_yields_the_record_enum() -> Result<()> {
     let notes = Note::query()
         .includes(Note::subject)
         .order(Note::id)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     let described: Vec<String> = notes.iter().map(|n| describe(n.subject())).collect();
     assert_eq!(
@@ -134,7 +147,8 @@ async fn preload_yields_the_record_enum() -> Result<()> {
         .includes(Note::subject)
         .order(Note::id.desc())
         .limit(1)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(notes[0].author().name, "ann");
     assert_eq!(describe(notes[0].subject()), "article:On trains");
@@ -147,7 +161,8 @@ async fn preload_nested_under_a_relation() -> Result<()> {
 
     let authors = Author::query()
         .includes(Author::notes.includes(Note::subject).order(Note::id))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     let described: Vec<String> = authors[0]
         .notes()
@@ -166,14 +181,19 @@ async fn conditions_on_the_reference() -> Result<()> {
     let (db, article, photo) = setup().await?;
 
     let about_article = Note::filter(Note::subject.eq(article.id))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await?;
     assert_eq!(about_article, 2);
     let about_photo = Note::filter(Note::subject.eq(Subject::Photo(photo.id)))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await?;
     assert_eq!(about_photo, 1);
-    let photos = Note::filter(Note::subject.is_a::<Photo>()).all().on(&db).await?;
+    let photos = Note::filter(Note::subject.is_a::<Photo>())
+        .all()
+        .on(&db)
+        .await?;
     assert_eq!(photos.len(), 1);
     assert_eq!(photos[0].body, "n2");
 
@@ -182,12 +202,14 @@ async fn conditions_on_the_reference() -> Result<()> {
         .clone()
         .change()
         .set(Note::subject, article.id)
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await?;
     assert_eq!(moved.subject, Subject::Article(article.id));
     assert_eq!(
         Note::filter(Note::subject.is_a::<Photo>())
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await?,
         0
     );
@@ -200,7 +222,8 @@ async fn an_unknown_stored_type_is_a_decode_error() -> Result<()> {
     raw::execute(
         "INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Video', 1)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let outcome = Note::query().all().on(&db).await;
     assert!(

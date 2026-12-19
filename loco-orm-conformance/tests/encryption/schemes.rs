@@ -190,7 +190,7 @@ pub struct RawAuthor {
 }
 
 async fn stored(tx: &Transaction<'_>, id: i64) -> String {
-    RawAuthor::find(Id::new(id), tx).await.unwrap().name
+    RawAuthor::find(Id::new(id)).on(tx).await.unwrap().name
 }
 
 /// A read that fails to decrypt: `Errors::Decryption` (a column that does not decode).
@@ -206,22 +206,25 @@ async fn encryption__encryption_schemes__test_can_decrypt_encrypted_value_encryp
     let tx = cx.tx().await;
     let author = PrevAuthor::new()
         .set(PrevAuthor::name, Encrypted::new("david"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The old scheme was deterministic: that is how `previous.first.serialize("dhh")` stores it.
     let old = strict().encrypt("dhh", true).unwrap();
-    RawAuthor::find(Id::new(*author.id.get()), &tx)
+    RawAuthor::find(Id::new(*author.id.get()))
+        .on(&tx)
         .await
         .unwrap()
         .change()
         .set(RawAuthor::name, old)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L11",
-        &PrevAuthor::find(author.id, &tx).await.unwrap().name.0,
+        &PrevAuthor::find(author.id).on(&tx).await.unwrap().name.0,
     );
     check(
         "L12",
@@ -237,12 +240,13 @@ async fn encryption__encryption_schemes__test_when_defining_previous_encryption_
     let author = without_encryption(async {
         PrevAuthor::new()
             .set(PrevAuthor::name, Encrypted::new("unencrypted author"))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
-    decryption("L20", PrevAuthor::find(author.id, &tx).await);
+    decryption("L20", PrevAuthor::find(author.id).on(&tx).await);
 }
 
 #[tokio::test]
@@ -251,10 +255,14 @@ async fn encryption__encryption_schemes__test_use_a_custom_encryptor() {
     let tx = cx.tx().await;
     let author = Author1::new()
         .set(Author1::name, Encrypted::new("1"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    check("L27", &Author1::find(author.id, &tx).await.unwrap().name.0);
+    check(
+        "L27",
+        &Author1::find(author.id).on(&tx).await.unwrap().name.0,
+    );
     check_held(
         "L28",
         &["assert"],
@@ -264,7 +272,8 @@ async fn encryption__encryption_schemes__test_use_a_custom_encryptor() {
 
 async fn find_by_2(tx: &Transaction<'_>, plain: &str) -> Option<Author2> {
     Author2::filter(Author2::name.in_list(Encrypted::<Custom2>::candidates(plain)))
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -275,11 +284,15 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
     let tx = cx.tx().await;
     let author = Author2::new()
         .set(Author2::name, Encrypted::new("2"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let id = *author.id.get();
-    check("L35", &Author2::find(author.id, &tx).await.unwrap().name.0);
+    check(
+        "L35",
+        &Author2::find(author.id).on(&tx).await.unwrap().name.0,
+    );
     check_held(
         "L36",
         &["assert_equal"],
@@ -290,15 +303,20 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
         &["assert"],
         Encrypted::<Custom2>::encrypted(&stored(&tx, id).await),
     );
-    RawAuthor::find(Id::new(id), &tx)
+    RawAuthor::find(Id::new(id))
+        .on(&tx)
         .await
         .unwrap()
         .change()
         .set(RawAuthor::name, "1".to_owned())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    check("L40", &Author2::find(author.id, &tx).await.unwrap().name.0);
+    check(
+        "L40",
+        &Author2::find(author.id).on(&tx).await.unwrap().name.0,
+    );
     check_held(
         "L41",
         &["assert_equal"],
@@ -315,7 +333,8 @@ async fn store_plain_strict(tx: &Transaction<'_>, text: &str) -> StrictAuthor {
     without_encryption(async {
         StrictAuthor::new()
             .set(StrictAuthor::name, Encrypted::new(text))
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap()
     })
@@ -334,12 +353,12 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
     let made = store_plain_strict(&tx, &M01.encrypt("1").unwrap()).await;
     check(
         "L55",
-        &StrictAuthor::find(made.id, &tx).await.unwrap().name.0,
+        &StrictAuthor::find(made.id).on(&tx).await.unwrap().name.0,
     );
     let made = store_plain_strict(&tx, &M12.encrypt("2").unwrap()).await;
     check(
         "L60",
-        &StrictAuthor::find(made.id, &tx).await.unwrap().name.0,
+        &StrictAuthor::find(made.id).on(&tx).await.unwrap().name.0,
     );
 }
 
@@ -359,14 +378,15 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
         let made = without_encryption(async {
             LenientAuthor::new()
                 .set(LenientAuthor::name, Encrypted::new(text))
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap()
         })
         .await;
         check(
             line,
-            &LenientAuthor::find(made.id, &tx).await.unwrap().name.0,
+            &LenientAuthor::find(made.id).on(&tx).await.unwrap().name.0,
         );
     }
 }
@@ -379,14 +399,15 @@ async fn encryption__encryption_schemes__test_returns_ciphertext_all_the_previou
     let made = without_encryption(async {
         LenientAuthor::new()
             .set(LenientAuthor::name, Encrypted::new("some ciphertext"))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
     check(
         "L89",
-        &LenientAuthor::find(made.id, &tx).await.unwrap().name.0,
+        &LenientAuthor::find(made.id).on(&tx).await.unwrap().name.0,
     );
 }
 
@@ -396,7 +417,7 @@ async fn encryption__encryption_schemes__test_raise_decryption_error_when_all_th
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = store_plain_strict(&tx, "some invalid ciphertext").await;
-    decryption("L100", StrictAuthor::find(made.id, &tx).await);
+    decryption("L100", StrictAuthor::find(made.id).on(&tx).await);
 }
 
 #[tokio::test]
@@ -406,12 +427,13 @@ async fn encryption__encryption_schemes__test_deterministic_encryption_is_fixed_
     let tx = cx.tx().await;
     let made = FixedAuthor::new()
         .set(FixedAuthor::name, Encrypted::new("STEPHEN KING"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L117",
-        &FixedAuthor::find(made.id, &tx).await.unwrap().name.0,
+        &FixedAuthor::find(made.id).on(&tx).await.unwrap().name.0,
     );
 }
 
@@ -422,12 +444,13 @@ async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_
     let tx = cx.tx().await;
     let made = MixedAuthor::new()
         .set(MixedAuthor::name, Encrypted::new("STEPHEN KING"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L132",
-        &MixedAuthor::find(made.id, &tx).await.unwrap().name.0,
+        &MixedAuthor::find(made.id).on(&tx).await.unwrap().name.0,
     );
 }
 
@@ -438,12 +461,13 @@ async fn encryption__encryption_schemes__test_deterministic_encryption_will_use_
     let tx = cx.tx().await;
     let made = FloatingAuthor::new()
         .set(FloatingAuthor::name, Encrypted::new("STEPHEN KING"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L147",
-        &FloatingAuthor::find(made.id, &tx).await.unwrap().name.0,
+        &FloatingAuthor::find(made.id).on(&tx).await.unwrap().name.0,
     );
 }
 
@@ -454,13 +478,15 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_p
     let tx = cx.tx().await;
     let made = FixedAuthor::new()
         .set(FixedAuthor::name, Encrypted::new("STEPHEN KING"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for (line, q) in [("L162", "STEPHEN KING"), ("L163", "stephen king")] {
         let found =
             FixedAuthor::filter(FixedAuthor::name.in_list(Encrypted::<Fixed>::candidates(q)))
-                .first(&tx)
+                .first()
+                .on(&tx)
                 .await
                 .unwrap();
         check_held(
@@ -478,14 +504,16 @@ async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_
     let tx = cx.tx().await;
     let made = MixedAuthor::new()
         .set(MixedAuthor::name, Encrypted::new("STEPHEN KING"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let find = |q: &'static str| {
         let tx = &tx;
         async move {
             MixedAuthor::filter(MixedAuthor::name.in_list(Encrypted::<Mixed>::candidates(q)))
-                .first(tx)
+                .first()
+                .on(tx)
                 .await
                 .unwrap()
         }

@@ -73,7 +73,8 @@ async fn key_tests_and_edits() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     if raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
     {
@@ -81,12 +82,14 @@ async fn key_tests_and_edits() -> Result<()> {
         return Ok(());
     }
     raw::execute("DROP TABLE IF EXISTS d969_stores")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d969_stores (id bigserial PRIMARY KEY, name text NOT NULL, attrs hstore)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     for (n, h) in [
         ("ab", Hstore::new().with("a", "1").with("b", "2")),
@@ -96,7 +99,8 @@ async fn key_tests_and_edits() -> Result<()> {
         Store::new()
             .set(Store::name, n)
             .set(Store::attrs, h)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     let count = |c: Cond<Store>| {
@@ -115,7 +119,8 @@ async fn key_tests_and_edits() -> Result<()> {
             Store::attrs,
             Store::attrs.merge(Hstore::new().with("z", "9")),
         )
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await?;
     assert_eq!(n, 1);
     let a = Store::filter(Store::name.eq("a")).sole().on(&db).await?;
@@ -123,14 +128,16 @@ async fn key_tests_and_edits() -> Result<()> {
     Store::filter(Store::name.eq("ab"))
         .change()
         .set(Store::attrs, Store::attrs.without_key("b"))
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await?;
     let ab = Store::filter(Store::name.eq("ab")).sole().on(&db).await?;
     assert!(!ab.attrs.unwrap().contains_key("b"));
     raw::execute("DROP TABLE d969_stores").run().on(&db).await?;
     // Leave the shared database as found: the schema-dump tests expect no extensions.
     raw::execute("DROP EXTENSION IF EXISTS hstore")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

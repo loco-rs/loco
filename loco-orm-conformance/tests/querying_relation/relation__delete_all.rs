@@ -28,14 +28,15 @@ fn davids() -> Query<RqAuthor, RqAuthor, ()> {
 
 /// `Author.count`.
 async fn authors(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
-    RqAuthor::query().count(tx).await
+    RqAuthor::query().count().on(tx).await
 }
 
 /// The ids of every author, in id order.
 async fn author_ids(tx: &Transaction<'_>) -> Vec<i64> {
     let rows = RqAuthor::query()
         .order(RqAuthor::id.asc())
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap();
     rows.iter().map(|a| *a.id.get()).collect()
@@ -45,7 +46,8 @@ async fn author_ids(tx: &Transaction<'_>) -> Vec<i64> {
 async fn pet_ids(tx: &Transaction<'_>) -> Vec<i64> {
     let rows = RqPet::query()
         .order(RqPet::pet_id.asc())
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap();
     rows.iter().map(|p| *p.pet_id.get()).collect()
@@ -55,7 +57,8 @@ async fn pet_ids(tx: &Transaction<'_>) -> Vec<i64> {
 async fn post_ids(tx: &Transaction<'_>) -> Vec<i64> {
     let rows = RqPost::query()
         .order(RqPost::id.asc())
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap();
     rows.iter().map(|p| *p.id.get()).collect()
@@ -63,7 +66,7 @@ async fn post_ids(tx: &Transaction<'_>) -> Vec<i64> {
 
 /// `Post.count`.
 async fn posts(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
-    RqPost::query().count(tx).await
+    RqPost::query().count().on(tx).await
 }
 
 /// `Post.most_commented(n)`: `joins(:comments).group("posts.id").having("count(comments.id) >= ?", n)`.
@@ -82,17 +85,17 @@ async fn relation__delete_all__test_destroy_all() {
     let tx = cx.tx().await;
     // `davids.to_a` loads the relation: `loaded?` (L21, L30) is a state a Rust query has no
     // handle on (D60), each `all` is its own read.
-    check("L20", &davids().order(RqAuthor::id).all(&tx).await);
+    check("L20", &davids().order(RqAuthor::id).all().on(&tx).await);
     let before = authors(&tx).await.unwrap();
     // `davids.destroy_all` loads the rows and destroys each through its own `delete`.
-    let destroyed = davids().order(RqAuthor::id).all(&tx).await.unwrap();
+    let destroyed = davids().order(RqAuthor::id).all().on(&tx).await.unwrap();
     for author in destroyed.clone() {
-        author.destroy(&tx).await.unwrap();
+        author.destroy().on(&tx).await.unwrap();
     }
     let after = authors(&tx).await.unwrap();
     check("L23/0:assert_equal", &destroyed);
     check("L23", &(after - before));
-    check("L29", &davids().order(RqAuthor::id).all(&tx).await);
+    check("L29", &davids().order(RqAuthor::id).all().on(&tx).await);
 }
 
 #[tokio::test]
@@ -101,7 +104,7 @@ async fn relation__delete_all__test_delete_all() {
     let tx = cx.tx().await;
     let before = authors(&tx).await.unwrap();
     let ids_before = author_ids(&tx).await;
-    let deleted = davids().delete_all(&tx).await;
+    let deleted = davids().delete_all().on(&tx).await;
     let after = authors(&tx).await.unwrap();
     check("L36/0:assert_equal", &deleted.map(n));
     check("L36", &(after - before));
@@ -119,9 +122,9 @@ async fn relation__delete_all__test_delete_all_with_index_hint() {
     // `assert_difference("Author.count", -1) { davids.delete_all }`: a `DELETE` has no `FROM`
     // to hint, so the verbatim source is left out of it.
     let (done, sql) = capture(async {
-        let before = RqAuthor::query().count(&tx).await?;
-        let deleted = hinted().delete_all(&tx).await?;
-        let after = RqAuthor::query().count(&tx).await?;
+        let before = RqAuthor::query().count().on(&tx).await?;
+        let deleted = hinted().delete_all().on(&tx).await?;
+        let after = RqAuthor::query().count().on(&tx).await?;
         Ok::<_, loco_orm::Error>((before, deleted, after))
     })
     .await;
@@ -135,14 +138,14 @@ async fn relation__delete_all__test_delete_all_with_index_hint() {
 async fn relation__delete_all__test_delete_all_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L60", &davids().order(RqAuthor::id).all(&tx).await);
+    check("L60", &davids().order(RqAuthor::id).all().on(&tx).await);
     let before = authors(&tx).await.unwrap();
-    let deleted = davids().delete_all(&tx).await;
+    let deleted = davids().delete_all().on(&tx).await;
     let after = authors(&tx).await.unwrap();
     expect_eq("deleted", &deleted.unwrap(), &1);
     check("L63", &(after - before));
     // `davids.to_a` after `delete_all` reads again (a loaded relation stays loaded, L66).
-    check("L65", &davids().order(RqAuthor::id).all(&tx).await);
+    check("L65", &davids().order(RqAuthor::id).all().on(&tx).await);
 }
 
 #[tokio::test]
@@ -155,22 +158,23 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having() {
         .having(count_of(RqComment::id).ge(2))
         .select(RqPost::id)
         .order(RqPost::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L72", &n(to_delete.len() as u64));
     let before = posts(&tx).await.unwrap();
     let ids_before = post_ids(&tx).await;
-    let deleted = most_commented(2).delete_all(&tx).await;
+    let deleted = most_commented(2).delete_all().on(&tx).await;
     let after = posts(&tx).await.unwrap();
     expect_eq("deleted", &deleted.unwrap(), &(to_delete.len() as u64));
     check("L74", &(after - before));
     let gone: Vec<i64> = to_delete.iter().map(|id| *id.get()).collect();
     expect_survivors(&post_ids(&tx).await, &ids_before, &gone);
     // `deleted_post.reload` raises `RecordNotFound` for each of the three.
-    check_err("L79#0", &RqPost::find(to_delete[0], &tx).await);
-    check_err("L79#1", &RqPost::find(to_delete[1], &tx).await);
-    check_err("L79#2", &RqPost::find(to_delete[2], &tx).await);
+    check_err("L79#0", &RqPost::find(to_delete[0]).on(&tx).await);
+    check_err("L79#1", &RqPost::find(to_delete[1]).on(&tx).await);
+    check_err("L79#2", &RqPost::find(to_delete[2]).on(&tx).await);
 }
 
 #[tokio::test]
@@ -184,7 +188,8 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having_without_
                 .set(RqPost::title, title)
                 .set(RqPost::body, "x")
                 .set(RqPost::legacy_comments_count, count)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -193,7 +198,7 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having_without_
         .group(RqPost::id)
         .having(max(RqPost::legacy_comments_count).ge(3));
     // Only the rows that survive the HAVING filter are deleted, not every row.
-    check("L92", &relation.delete_all(&tx).await.map(n));
+    check("L92", &relation.delete_all().on(&tx).await.map(n));
     for (line, post) in [
         ("L94", &created[0]),
         ("L95", &created[1]),
@@ -201,7 +206,10 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having_without_
     ] {
         check(
             line,
-            &RqPost::filter(RqPost::id.eq(post.id)).exists(&tx).await,
+            &RqPost::filter(RqPost::id.eq(post.id))
+                .exists()
+                .on(&tx)
+                .await,
         );
     }
 }
@@ -216,18 +224,19 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash
             .joins(RqPet::toys)
             .filter(RqToy::name.eq("Bone"))
     };
-    check("L107", &pets().exists(&tx).await);
+    check("L107", &pets().exists().on(&tx).await);
     let ids_before = pet_ids(&tx).await;
     let gone: Vec<i64> = pets()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|p| *p.pet_id.get())
         .collect();
     let (done, sql) = capture(async {
-        let count = pets().count(&tx).await?;
-        let deleted = pets().delete_all(&tx).await?;
+        let count = pets().count().on(&tx).await?;
+        let deleted = pets().delete_all().on(&tx).await?;
         Ok::<_, loco_orm::Error>((count, deleted))
     })
     .await;
@@ -255,17 +264,18 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_not_
             .joins(RqPet::toys)
             .filter(RqToy::name.eq("Bone"))
     };
-    check("L122", &pets().exists(&tx).await);
+    check("L122", &pets().exists().on(&tx).await);
     let ids_before = pet_ids(&tx).await;
     let gone: Vec<i64> = pets()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|p| *p.pet_id.get())
         .collect();
-    let count = pets().count(&tx).await;
-    let deleted = pets().delete_all(&tx).await;
+    let count = pets().count().on(&tx).await;
+    let deleted = pets().delete_all().on(&tx).await;
     check("L123#0", &count);
     check("L123#0", &deleted.map(n));
     expect_survivors(&pet_ids(&tx).await, &ids_before, &gone);
@@ -280,17 +290,18 @@ async fn relation__delete_all__test_delete_all_with_left_joins() {
             .left_joins(RqPet::toys)
             .filter(RqToy::name.eq("Bone"))
     };
-    check("L129", &pets().exists(&tx).await);
+    check("L129", &pets().exists().on(&tx).await);
     let ids_before = pet_ids(&tx).await;
     let gone: Vec<i64> = pets()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|p| *p.pet_id.get())
         .collect();
-    let count = pets().count(&tx).await;
-    let deleted = pets().delete_all(&tx).await;
+    let count = pets().count().on(&tx).await;
+    let deleted = pets().delete_all().on(&tx).await;
     check("L130#0", &count);
     check("L130#0", &deleted.map(n));
     expect_survivors(&pet_ids(&tx).await, &ids_before, &gone);
@@ -307,20 +318,21 @@ async fn relation__delete_all__test_delete_all_with_includes() {
             .eager_load(RqPet::toys)
             .filter(RqToy::name.eq("Bone"))
     };
-    check("L136", &pets().exists(&tx).await);
+    check("L136", &pets().exists().on(&tx).await);
     let ids_before = pet_ids(&tx).await;
     // The pets the relation selects (the eager load's join, read as a plain left join).
     let gone: Vec<i64> = RqPet::query()
         .left_joins(RqPet::toys)
         .filter(RqToy::name.eq("Bone"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|p| *p.pet_id.get())
         .collect();
-    let count = pets().count(&tx).await;
-    let deleted = pets().delete_all(&tx).await;
+    let count = pets().count().on(&tx).await;
+    let deleted = pets().delete_all().on(&tx).await;
     check("L137#0", &count);
     check("L137#0", &deleted.map(n));
     expect_survivors(&pet_ids(&tx).await, &ids_before, &gone);
@@ -336,16 +348,20 @@ async fn relation__delete_all__test_delete_all_with_order_and_limit_deletes_subs
             .order(RqPost::id.asc())
             .limit(1)
     };
-    check("L143", &limited().size(&tx).await.map(n));
-    check("L144", &limited().limit(2).size(&tx).await.map(n));
-    check("L145", &limited().delete_all(&tx).await.map(n));
+    check("L143", &limited().size().on(&tx).await.map(n));
+    check("L144", &limited().limit(2).size().on(&tx).await.map(n));
+    check("L145", &limited().delete_all().on(&tx).await.map(n));
     check_err(
         "L146",
-        &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await,
+        &RqPost::find(Id::new(fixtures::posts::WELCOME))
+            .on(&tx)
+            .await,
     );
     check(
         "L147",
-        &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await,
+        &RqPost::find(Id::new(fixtures::posts::THINKING))
+            .on(&tx)
+            .await,
     );
 }
 
@@ -360,16 +376,20 @@ async fn relation__delete_all__test_delete_all_with_order_and_limit_and_offset_d
             .limit(1)
             .offset(1)
     };
-    check("L153", &limited().size(&tx).await.map(n));
-    check("L154", &limited().limit(2).size(&tx).await.map(n));
-    check("L155", &limited().delete_all(&tx).await.map(n));
+    check("L153", &limited().size().on(&tx).await.map(n));
+    check("L154", &limited().limit(2).size().on(&tx).await.map(n));
+    check("L155", &limited().delete_all().on(&tx).await.map(n));
     check_err(
         "L156",
-        &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await,
+        &RqPost::find(Id::new(fixtures::posts::THINKING))
+            .on(&tx)
+            .await,
     );
     check(
         "L157",
-        &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await,
+        &RqPost::find(Id::new(fixtures::posts::WELCOME))
+            .on(&tx)
+            .await,
     );
 }
 
@@ -377,10 +397,10 @@ async fn relation__delete_all__test_delete_all_with_order_and_limit_and_offset_d
 async fn relation__delete_all__test_delete_all_composite_model_with_join_subquery() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let agreement = RqOrderAgreement::find(
-        Id::new(fixtures::cpk_order_agreements::ORDER_AGREEMENT_THREE),
-        &tx,
-    )
+    let agreement = RqOrderAgreement::find(Id::new(
+        fixtures::cpk_order_agreements::ORDER_AGREEMENT_THREE,
+    ))
+    .on(&tx)
     .await
     .unwrap();
     // `Cpk::Order.joins(:order_agreements).where(order_agreements: { signature: .. })`.
@@ -390,7 +410,8 @@ async fn relation__delete_all__test_delete_all_composite_model_with_join_subquer
     let keys = || async {
         let rows = RqCpkOrder::query()
             .order((RqCpkOrder::shop_id.asc(), RqCpkOrder::id.asc()))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         rows.iter().map(|o| (o.shop_id, o.id)).collect::<Vec<_>>()
@@ -398,13 +419,14 @@ async fn relation__delete_all__test_delete_all_composite_model_with_join_subquer
     let keys_before = keys().await;
     let gone: Vec<(i32, i64)> = join_scope
         .clone()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|o| (o.shop_id, o.id))
         .collect();
-    check("L163", &join_scope.delete_all(&tx).await.map(n));
+    check("L163", &join_scope.delete_all().on(&tx).await.map(n));
     // Every order the join selects (whole keys) is gone, the others stay.
     expect_survivors(&keys().await, &keys_before, &gone);
 }
@@ -415,13 +437,14 @@ async fn relation__delete_all__test_delete_all_with_unpermitted_relation_raises_
     let tx = cx.tx().await;
     // `assert_raises(ActiveRecordError) { Author.distinct.delete_all }`: nothing is deleted.
     let before = authors(&tx).await.unwrap();
-    let distinct = RqAuthor::query().distinct().delete_all(&tx).await;
+    let distinct = RqAuthor::query().distinct().delete_all().on(&tx).await;
     check_err("L100", &distinct);
     // `Author.with(limited: Author.limit(2)).delete_all` ("delete_all doesn't support with"):
     // the common table is a posts one here, the test models of this area have no authors one.
     let with = RqPost::query()
         .with_cte(&RqPost::with_tags_cte())
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
     check_err("L101", &with);
     expect_eq("nothing deleted", &authors(&tx).await.unwrap(), &before);

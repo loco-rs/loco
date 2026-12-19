@@ -119,7 +119,8 @@ async fn guide_inline_and_grouped(
             .having(max(Item::score).ge(3))
             .change()
             .set(Item::name, "kept")
-            .update_all().on(db)
+            .update_all()
+            .on(db)
             .await
     })
     .await?;
@@ -148,7 +149,8 @@ async fn guide_inline_and_grouped(
             .all_rows()
             .change()
             .set(Tag::label, joined::<Tag, _>(Item::name))
-            .update_all().on(db)
+            .update_all()
+            .on(db)
             .await
     })
     .await?;
@@ -162,7 +164,8 @@ async fn guide_inline_and_grouped(
     let labels: Vec<String> = Tag::query()
         .select(Tag::label)
         .order(Tag::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(labels, ["Tea", "kept", "kept"]);
 
@@ -185,7 +188,8 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
             Item::new()
                 .set(Item::name, name)
                 .set(Item::score, score)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?,
         );
     }
@@ -193,7 +197,8 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
         Tag::new()
             .set(Tag::item_id, items[item].id)
             .set(Tag::label, label)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     snapshots();

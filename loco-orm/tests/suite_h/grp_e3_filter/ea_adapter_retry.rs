@@ -26,7 +26,8 @@ async fn connect(max: u32) -> Option<Db> {
 
 async fn pid(db: &impl Executor) -> i32 {
     raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -35,7 +36,8 @@ async fn pid(db: &impl Executor) -> i32 {
 async fn kill(admin: &Db, pid: i32) {
     let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
         .bind(pid)
-        .one().on(admin)
+        .one()
+        .on(admin)
         .await
         .unwrap();
     assert!(gone);
@@ -48,15 +50,18 @@ static TABLE: scratch::Serial = scratch::Serial::new("ea_adapter_retry_TABLE");
 async fn setup(db: &Db) -> scratch::SerialGuard {
     let guard = TABLE.lock().await;
     raw::execute("DROP TABLE IF EXISTS ea_ar_posts")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE ea_ar_posts (id serial PRIMARY KEY, title text)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("INSERT INTO ea_ar_posts (title) VALUES ('first')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     guard
@@ -76,7 +81,9 @@ async fn read_after_a_killed_connection_lands_on_a_fresh_one() {
     for _ in 0..3 {
         match tokio::time::timeout(
             Duration::from_secs(5),
-            raw::query::<(i32,)>("SELECT pg_backend_pid()").one().on(&db),
+            raw::query::<(i32,)>("SELECT pg_backend_pid()")
+                .one()
+                .on(&db),
         )
         .await
         .expect("hung")
@@ -114,10 +121,12 @@ async fn failed_write_is_typed_and_the_next_read_restores() {
     let _table = setup(&db).await;
     kill(&admin, pid(&db).await).await;
     let write = raw::execute("INSERT INTO ea_ar_posts (title) VALUES ('foo')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await;
     let applied = raw::query::<(i64,)>("SELECT count(*) FROM ea_ar_posts WHERE title = 'foo'")
-        .one().on(&admin)
+        .one()
+        .on(&admin)
         .await
         .unwrap()
         .0;
@@ -128,12 +137,14 @@ async fn failed_write_is_typed_and_the_next_read_restores() {
         Err(other) => panic!("{other:?}"),
     }
     let rows = raw::query::<(String,)>("SELECT title FROM ea_ar_posts WHERE id = 1")
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows.len(), 1);
     raw::execute("DROP TABLE ea_ar_posts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -204,7 +215,8 @@ async fn an_error_in_a_transaction_invalidates_it() {
     let out: Result<(), Error> = db
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO ea_ar_posts (title) VALUES ('inside')")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             let boom = raw::execute("SELECT 1/0").run().on(tx).await;
             assert!(boom.is_err());
@@ -215,13 +227,15 @@ async fn an_error_in_a_transaction_invalidates_it() {
         .await;
     assert!(out.is_err());
     let n = raw::query::<(i64,)>("SELECT count(*) FROM ea_ar_posts")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap()
         .0;
     assert_eq!(n, 1, "the inside insert survived the rollback");
     raw::execute("DROP TABLE ea_ar_posts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db.close().await;

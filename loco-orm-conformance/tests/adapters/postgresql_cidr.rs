@@ -36,7 +36,8 @@ async fn adapters__postgresql__cidr__test_type_casting_ipaddr_for_database() {
 async fn changed(m: &Mig, old: Option<&str>, new: Option<&str>) -> bool {
     let row = CidrRow::new()
         .set(CidrRow::cidr_address, old.map(cidr))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     row.change()

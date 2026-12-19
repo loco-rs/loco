@@ -137,21 +137,24 @@ macro_rules! shape {
                     );
                     assert_eq!(
                         $M::filter($M::v.between(v[1].clone(), v[2].clone()))
-                            .count().on(&db)
+                            .count()
+                            .on(&db)
                             .await?,
                         2,
                         "{d}: between"
                     );
                     assert_eq!(
                         $M::filter($M::v.in_list([v[0].clone(), v[3].clone()]))
-                            .count().on(&db)
+                            .count()
+                            .on(&db)
                             .await?,
                         2,
                         "{d}: in"
                     );
                     assert_eq!(
                         $M::filter($M::v.not_in_list([v[0].clone(), v[3].clone()]))
-                            .count().on(&db)
+                            .count()
+                            .on(&db)
                             .await?,
                         2,
                         "{d}: not_in"
@@ -159,7 +162,8 @@ macro_rules! shape {
                     // order.by, find.first, find.last, select.columns
                     let asc: Vec<$ty> = $M::query()
                         .order($M::v.asc())
-                        .all().on(&db)
+                        .all()
+                        .on(&db)
                         .await?
                         .into_iter()
                         .map(|r| r.v)
@@ -167,7 +171,8 @@ macro_rules! shape {
                     assert_eq!(asc, v.to_vec(), "{d}: order asc");
                     let desc: Vec<$ty> = $M::query()
                         .order($M::v.desc())
-                        .all().on(&db)
+                        .all()
+                        .on(&db)
                         .await?
                         .into_iter()
                         .map(|r| r.v)
@@ -182,7 +187,8 @@ macro_rules! shape {
                     let projected: Vec<$ty> = $M::query()
                         .order($M::v.asc())
                         .select($M::v)
-                        .all().on(&db)
+                        .all()
+                        .on(&db)
                         .await?;
                     assert_eq!(projected, v.to_vec(), "{d}: select columns");
                     // agg.min / agg.max
@@ -198,7 +204,12 @@ macro_rules! shape {
                     );
                     // write.update and write.update_all
                     let row = $M::find_by($M::v.eq(v[1].clone())).on(&db).await?.unwrap();
-                    let up = row.change().set($M::v, v[3].clone()).update().on(&db).await?;
+                    let up = row
+                        .change()
+                        .set($M::v, v[3].clone())
+                        .update()
+                        .on(&db)
+                        .await?;
                     assert_eq!(up.v, v[3], "{d}: update returns the row");
                     assert_eq!(
                         $M::filter($M::v.eq(v[3].clone())).count().on(&db).await?,
@@ -213,7 +224,8 @@ macro_rules! shape {
                     let n = $M::filter($M::v.eq(v[3].clone()))
                         .change()
                         .set($M::v, v[1].clone())
-                        .update_all().on(&db)
+                        .update_all()
+                        .on(&db)
                         .await?;
                     assert_eq!(n, 2, "{d}: update_all");
                     assert_eq!(
@@ -222,32 +234,41 @@ macro_rules! shape {
                         "{d}: update_all"
                     );
                     // bulk.insert_all on an emptied table
-                    $M::filter($M::v.in_list(v.clone())).delete_all().on(&db).await?;
+                    $M::filter($M::v.in_list(v.clone()))
+                        .delete_all()
+                        .on(&db)
+                        .await?;
                     let rows = [3usize, 1, 0, 2].map(|i| $M::new().set($M::v, v[i].clone()));
                     let wrote = $M::insert_all(rows).run().on(&db).await?;
                     assert_eq!(wrote, 4, "{d}: insert_many");
                     let all: Vec<$ty> = $M::query()
                         .order($M::v.asc())
-                        .all().on(&db)
+                        .all()
+                        .on(&db)
                         .await?
                         .into_iter()
                         .map(|r| r.v)
                         .collect();
                     assert_eq!(all, v.to_vec(), "{d}: insert_many rows");
                     // find.or_create: an existing value is found, a new one created once
-                    $M::filter($M::v.eq(v[0].clone())).delete_all().on(&db).await?;
+                    $M::filter($M::v.eq(v[0].clone()))
+                        .delete_all()
+                        .on(&db)
+                        .await?;
                     let (_, made) = $M::query()
                         .find_or_create_by(
                             $M::v.eq(v[0].clone()),
                             $M::new().set($M::v, v[0].clone()),
-                        ).on(&db)
+                        )
+                        .on(&db)
                         .await?;
                     assert!(made, "{d}: or_create creates");
                     let (_, made) = $M::query()
                         .find_or_create_by(
                             $M::v.eq(v[0].clone()),
                             $M::new().set($M::v, v[0].clone()),
-                        ).on(&db)
+                        )
+                        .on(&db)
                         .await?;
                     assert!(!made, "{d}: or_create finds");
                     assert_eq!(

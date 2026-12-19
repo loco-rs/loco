@@ -22,7 +22,7 @@ fn fixture(name: &str) -> String {
 async fn yaml_serialization__test_a_yaml_version_is_provided_for_future_backwards_compat() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     let text = RailsYaml::dump(&topic).unwrap();
     let doc: serde_yaml::Value = serde_yaml::from_str(&text).unwrap();
     check("L97", &doc["active_record_yaml_version"].as_u64());
@@ -75,10 +75,11 @@ async fn message_pack__test_enshrines_type_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A topic holds a time of day (`bonus_time`); a `Binary` holds binary data: between them the three types.
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     let binary = WireBinary::new()
         .set(WireBinary::data, b"data".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut types = MessagePackRecord::extension_types(&MessagePackRecord::dump(&topic).unwrap());
@@ -100,7 +101,8 @@ async fn message_pack__test_roundtrips_binary_attribute() {
     let tx = cx.tx().await;
     let binary = WireBinary::new()
         .set(WireBinary::data, b"\x04\x08I\"\tdata\x06:\x06ET".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let loaded =
@@ -118,7 +120,8 @@ async fn message_pack__test_roundtrips_time_attribute() {
             Topic::bonus_time,
             chrono::NaiveTime::from_hms_opt(9, 30, 0).unwrap(),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let loaded =
@@ -130,7 +133,7 @@ async fn message_pack__test_roundtrips_time_attribute() {
 async fn message_pack__test_roundtrips_record_and_cached_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     // Dumping and loading a record sends no statement.
     let (loaded, sql) = loco_orm_conformance::sql::capture(async {
         MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap()
@@ -148,7 +151,7 @@ async fn message_pack__test_raises_activesupport_messagepack_missingclasserror_i
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     let dumped = MessagePackRecord::dump_as("SomeLegacyClass", &topic).unwrap();
     check(
         "L81",
@@ -165,7 +168,8 @@ async fn attribute_methods__test_should_unserialize_attributes_for_frozen_record
     // A record is a value that is never changed in place, so it is always "frozen".
     let topic = RoundTripContentTopic::new()
         .set(RoundTripContentTopic::content, Coded(myobj.clone()))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L737", &topic.content.0);
@@ -184,7 +188,8 @@ async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attr
                 .and_hms_opt(0, 0, 0)
                 .unwrap(),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let payload = RailsYaml::dump(&record).unwrap();
@@ -216,7 +221,8 @@ async fn set_content(tx: &impl loco_orm::Primary, yaml: &str) {
     loco_orm::raw::execute(&format!(
         "UPDATE topics SET content = '{yaml}' WHERE id = 1"
     ))
-    .run(tx)
+    .run()
+    .on(tx)
     .await
     .unwrap();
 }
@@ -231,7 +237,7 @@ async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     set_content(&tx, MISSING_CLASS_YAML).await;
-    check("L71", &TagsTopic::find(1, &tx).await.map(|_| true));
+    check("L71", &TagsTopic::find(1).on(&tx).await.map(|_| true));
 }
 
 #[tokio::test]
@@ -240,16 +246,16 @@ async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     set_content(&tx, MISSING_CLASS_YAML).await;
-    check("L155", &TagsTopic::find(1, &tx).await.map(|_| true));
+    check("L155", &TagsTopic::find(1).on(&tx).await.map(|_| true));
 }
 
 /// A time and a symbol YAML load into a column that holds any document.
 async fn loads_time_and_symbol(tx: &impl loco_orm::Primary) -> bool {
     use loco_orm_conformance::ar::assoc::xq::YamlTopic;
     set_content(tx, TIME_YAML).await;
-    let time = YamlTopic::find(1, tx).await.is_ok();
+    let time = YamlTopic::find(1).on(tx).await.is_ok();
     set_content(tx, SYMBOL_YAML).await;
-    let symbol = YamlTopic::find(1, tx).await.is_ok();
+    let symbol = YamlTopic::find(1).on(tx).await.is_ok();
     time && symbol
 }
 
@@ -293,7 +299,7 @@ async fn coders__yaml_column__test_yaml_column_override_unsafe_load_option() {
     let tx = cx.tx().await;
     // A column typed as a list of strings does not permit a time.
     set_content(&tx, TIME_YAML).await;
-    check("L147", &TagsTopic::find(1, &tx).await.map(|_| true));
+    check("L147", &TagsTopic::find(1).on(&tx).await.map(|_| true));
 }
 
 #[tokio::test]
@@ -303,9 +309,10 @@ async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_ro
     let tx = cx.tx().await;
     // `Author.select("authors.*, count(posts.id) as posts_count").joins(:posts).group("authors.id").first`: the author
     // and the count of its posts.
-    let author = SrAuthor::find(1, &tx).await.unwrap();
+    let author = SrAuthor::find(1).on(&tx).await.unwrap();
     let posts_count: i64 = SrPost::filter(SrPost::author_id.eq(author.id))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L89", &posts_count);
@@ -321,11 +328,21 @@ async fn serialized_attribute__test_serialized_attribute_works_under_concurrent_
     let tx = cx.tx().await;
     let topic = GroupTopic::new()
         .set(GroupTopic::group_, Coded(serde_json::json!(1)))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Four readers at once: each one decodes the column the same way.
-    let read = || async { topic.clone().reload(&tx).await.unwrap().group_.map(|g| g.0) };
+    let read = || async {
+        topic
+            .clone()
+            .reload()
+            .on(&tx)
+            .await
+            .unwrap()
+            .group_
+            .map(|g| g.0)
+    };
     let (a, b, c, d) = tokio::join!(read(), read(), read(), read());
     check("L592", &vec![a, b, c, d]);
 }

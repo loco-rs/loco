@@ -119,7 +119,7 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 # Ok(()) }
 ```
 
-As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
+As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update().on(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
 
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
@@ -340,7 +340,7 @@ Order::query().includes(Order::items).all().on(db).await?;          // WHERE (sh
 Item::query().joins(Item::order).all().on(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
 Order::query().filter(Order::items.missing()).all().on(db).await?;
 order.related(Order::items).all().on(db).await?;                // WHERE shop_id = ? AND order_id = ?
-item.assoc(Item::order).set(&other).on(db).await?;            // sets both columns; `.clear(db)` nulls both
+item.assoc(Item::order).set(&other).on(db).await?;            // sets both columns; `.clear().on(db)` nulls both
 order.assoc(Order::items).create(Item::new().set(Item::name, "x")).on(db).await?;
 # Ok(()) }
 ```
@@ -402,7 +402,7 @@ assert_eq!(built.class(), EntryEntryableClass::Message);
 fieldless enum with `name()` (the stored class name), `singular()` and one `is_<singular>()` per target
 (Rails' `StringInquirer`). A type that is not a target of the morph field does not compile. `Entry::DELEGATED`
 lists the declarations (`DelegatedInfo { role, types, foreign_type, foreign_key }`). `delegated_type` does not
-take `scope:`; the loaded accessor is an explicit `entry.message(db)`, never an implicit load.
+take `scope:`; the loaded accessor is an explicit `entry.message().on(db)`, never an implicit load.
 
 **Typed events.** `Db::on_statement` events carry `operation()` (`Select`, `Insert`, `Update`, `Delete`,
 `Transaction`, `Other`), `is_async()` (the statement ran for a `load_async` handle) and `lock_wait()` (the
@@ -460,11 +460,11 @@ record" and `UnknownPrimaryKey` do not compile.
 # let user: User = any();
 purpose!(pub Invite = "invite");                          // a purpose is a type
 
-let token = user.signed_id(db)?;
+let token = user.signed_id()?;
 User::find_signed(&token).on(db).await?;                     // Option<User>: None for a bad, expired or deleted one
 User::find_signed_or_fail(&token).on(db).await?;             // find_signed!: InvalidSignature / NotFound
 
-let invite = user.signed_id_with(db, Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
+let invite = user.signed_id_with(Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
 User::find_signed_with(&invite, Signing::new().purpose::<Invite>()).on(db).await?;
 User::query().filter(User::active.eq(true)).find_signed(&token).on(db).await?;   // the relation form
 # Ok(()) }
@@ -495,7 +495,7 @@ token_for!(pub Login for User = "login");
 token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
     data = |user| -> Option<String> { user.digest.clone() });
 
-let token = user.generate_token_for::<PasswordReset, _>(db)?;
+let token = user.generate_token_for::<PasswordReset>()?;
 User::find_by_token_for::<PasswordReset>(&token).on(db).await?;          // Option<User>
 User::find_by_token_for_or_fail::<PasswordReset>(&token).on(db).await?;  // find_by_token_for!
 User::query().filter(User::active.eq(true)).find_by_token_for::<Login>(&token).on(db).await?;
@@ -522,7 +522,7 @@ every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*
 
 `DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
 (`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
-`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run(&db)` returns a `ResultSet`; build one with
+`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run().on(&db)` returns a `ResultSet`; build one with
 `ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
 migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.
 
@@ -587,7 +587,7 @@ comment.reload().on(db).await?;      // WHERE blog_id IS NULL AND id = ?   once 
 
 A composite *key* may have a nullable component too (`Cpk::Order` is created with a NULL
 `shop_id`): `key = (shop_id, id)` over `shop_id: Option<i32>` is `CompositeKey<(Option<i32>, i64)>`,
-and `Order::find((None, 5), db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
+and `Order::find((None, 5)).on(db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
 when a non-nullable component of its key is NULL; a foreign key field has to be `Option<T>`
 where the key component is.
 
@@ -813,7 +813,7 @@ then has:
 Rails raises `NoMethodError` for nil assigned to an aggregate without `allow_nil` and for a value with no
 converter; here the call does not compile. `compose_none` takes no input, so no converter runs for nil
 (`gps_conversion_was_run` stays unset). The setters write ordinary columns: `changes()`, `attribute(col)`
-and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` writes a value object to many rows.
+and the `UPDATE` see them, and `query.change().compose(&v).update_all().on(db)` writes a value object to many rows.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1284,8 +1284,8 @@ from them:
 # pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
-Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
+Note::query().cache_key().on(db).await?;              // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+Note::query().cache_key_with(Note::created_at).on(db).await?;   // another timestamp column of this model
 let rows = Note::query().load_keyed().on(db).await?;
 rows.cache_key();                                      // no statement
 # Ok(()) }
@@ -1529,7 +1529,7 @@ counts as a change (NULL against `{}`), where Rails sees none. A model that need
 ### Composite keys from strings, readonly relations, module table names (D400)
 
 A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
-`author.assoc(CrAuthor::books).set_ids(parsed, &tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
+`author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
@@ -1781,7 +1781,7 @@ fn backfill(db: &Connection) -> DataFuture<'_> {
 ```
 
 **`raw::ExecQuery` and `raw::RawInsert`.** `raw::exec_query(sql)` (§430) builds an `ExecQuery` and `raw::insert(sql)` a `RawInsert`;
-each takes `.bind(v)` once per placeholder and ends in `.run(db)`.
+each takes `.bind(v)` once per placeholder and ends in `.run().on(db)`.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1868,7 +1868,7 @@ SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.r
 
 ## 545. The password reset token (XB, D2107)
 
-Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token, db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
+Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 525. Time-zone-aware attributes (XG, D1838)
 

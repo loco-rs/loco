@@ -29,13 +29,15 @@ async fn money_rows() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS ea22_moneys")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE ea22_moneys (id bigserial PRIMARY KEY, wealth money, \
          depth money DEFAULT '150.55')",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
 
     // test_column
@@ -57,16 +59,22 @@ async fn money_rows() -> Result<()> {
     assert_eq!(Wallet::find(102).on(&db).await?.wealth, Some(m("-567.89")));
 
     // test_sum_with_type_cast / test_pluck_with_type_cast: `id * wealth`.
-    raw::execute("DELETE FROM ea22_moneys").run().on(&db).await?;
+    raw::execute("DELETE FROM ea22_moneys")
+        .run()
+        .on(&db)
+        .await?;
     raw::execute("INSERT INTO ea22_moneys (id, wealth) VALUES (1, '123.45'::money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let sum = raw::query::<(Money,)>("SELECT SUM(id * wealth) FROM ea22_moneys")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(sum.0, m("123.45"));
     let plucked = raw::query::<(Money,)>("SELECT id * wealth FROM ea22_moneys")
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(
         plucked.into_iter().map(|r| r.0).collect::<Vec<_>>(),
@@ -76,13 +84,18 @@ async fn money_rows() -> Result<()> {
     // test_create_and_update_money
     let row = Wallet::new()
         .set(Wallet::wealth, m("987.65"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
-    assert_eq!(Wallet::find(row.id).on(&db).await?.wealth, Some(m("987.65")));
+    assert_eq!(
+        Wallet::find(row.id).on(&db).await?.wealth,
+        Some(m("987.65"))
+    );
     let id = row.id;
     row.change()
         .set(Wallet::wealth, m("123.45"))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await?;
     assert_eq!(Wallet::find(id).on(&db).await?.wealth, Some(m("123.45")));
 
@@ -92,11 +105,13 @@ async fn money_rows() -> Result<()> {
             .filter(Wallet::wealth.is_not_null())
             .change()
             .set(Wallet::wealth, m(v))
-            .update_all().on(&db)
+            .update_all()
+            .on(&db)
             .await?;
         assert!(n >= 1);
         assert!(Wallet::query()
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await?
             .iter()
             .all(|w| w.wealth == Some(m(v))));

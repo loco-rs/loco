@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
   --> tests/ui/associations__has_many_associations__test_adding_a_mismatch_class.rs:32:36
    |
-32 |     firm.assoc(Firm::clients).push(&topic, db).await
+32 |     firm.assoc(Firm::clients).push(&topic).on(db).await
    |                               ---- ^^^^^^ expected `&Client`, found `&Topic`
    |                               |
    |                               arguments to this method are incorrect

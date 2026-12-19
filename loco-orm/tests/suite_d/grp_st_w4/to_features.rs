@@ -50,7 +50,8 @@ fn starts(log: &[String], prefix: &str) -> usize {
 
 async fn show(tx: &impl Executor, what: &str) -> Result<String> {
     Ok(raw::query::<(String,)>(&format!("SHOW {what}"))
-        .one().on(tx)
+        .one()
+        .on(tx)
         .await?
         .0)
 }
@@ -143,7 +144,8 @@ async fn lazy(db: &Db) -> Result<()> {
     outcome?;
     let names: Vec<String> = Item::query()
         .order(Item::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|i| i.name)
@@ -192,12 +194,14 @@ async fn lazy(db: &Db) -> Result<()> {
         tx.transaction::<_, _, Error>(async |outer| {
             Item::new()
                 .set(Item::name, "joined-a")
-                .create().on(outer)
+                .create()
+                .on(outer)
                 .await?;
             let inner: Result<(), Error> = async {
                 Item::new()
                     .set(Item::name, "joined-b")
-                    .create().on(outer)
+                    .create()
+                    .on(outer)
                     .await?;
                 Err(Error::Configuration("expected".into()))
             }
@@ -212,7 +216,8 @@ async fn lazy(db: &Db) -> Result<()> {
     assert_eq!(starts(&sent, "SAVEPOINT"), 0, "{sent:?}");
     let kept = Item::query()
         .filter(Item::name.eq("joined-b"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(kept.len(), 1);
     take(&log);
@@ -249,7 +254,11 @@ async fn retry(db: &Db) -> Result<()> {
         .await;
     assert_eq!(done?, 3);
     // The two failed attempts rolled back: one row, not three.
-    let rows = Item::query().filter(Item::name.eq("r")).all().on(db).await?;
+    let rows = Item::query()
+        .filter(Item::name.eq("r"))
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(rows.len(), 1);
 
     // Out of attempts: the error comes back.
@@ -513,7 +522,8 @@ async fn postgres() -> Result<()> {
     take(&log);
     let made = Item::new()
         .set(Item::name, "implicit")
-        .create().on(&scoped)
+        .create()
+        .on(&scoped)
         .await?;
     Item::find(made.id).on(&scoped).await?;
     let sent = take(&log);
@@ -525,7 +535,11 @@ async fn postgres() -> Result<()> {
         "{sent:?}"
     );
     assert_eq!(starts(&sent, "COMMIT"), 1, "{sent:?}");
-    Item::new().set(Item::name, "plain").create().on(&db).await?;
+    Item::new()
+        .set(Item::name, "plain")
+        .create()
+        .on(&db)
+        .await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // The classifier sees a write behind a comment, in a CTE and as a MERGE-less statement
     // alike; a read behind a comment is not wrapped.
@@ -544,7 +558,8 @@ async fn postgres() -> Result<()> {
         assert_eq!(starts(&sent, "COMMIT"), 1, "{sql}: {sent:?}");
     }
     raw::query::<(i64,)>("-- read\nSELECT count(*) FROM to_items")
-        .one().on(&scoped)
+        .one()
+        .on(&scoped)
         .await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // `with_lock(isolation:)`: the row is re-read FOR UPDATE inside the transaction.
@@ -610,7 +625,8 @@ async fn postgres() -> Result<()> {
     Item::query()
         .filter(Item::id.eq(held.id))
         .lock()
-        .all(&blocker)
+        .all()
+        .on(&blocker)
         .await?;
     let started = std::time::Instant::now();
     let waited: Result<(), Error> = db
@@ -620,7 +636,8 @@ async fn postgres() -> Result<()> {
                 Item::query()
                     .filter(Item::id.eq(held.id))
                     .lock()
-                    .all(tx)
+                    .all()
+                    .on(tx)
                     .await?;
                 Ok(())
             },
@@ -646,7 +663,8 @@ async fn postgres() -> Result<()> {
     assert_eq!(
         Item::query()
             .filter(Item::id.eq(held.id))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await?
             .len(),
         1

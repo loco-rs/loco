@@ -11,7 +11,7 @@ use loco_orm_conformance::prelude::*;
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.eq("Aaron Patterson")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -23,7 +23,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
     let q = User::query()
         .order(User::id.desc().nulls_first())
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -36,7 +36,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
         .order(User::id.desc().nulls_last())
         .reverse_order()
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -45,7 +45,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges() {
     let cx = Cx::arel().await;
     let range = User::id.ge(Id::<User>::new(1)) & User::id.lt(Id::<User>::new(3));
-    let (rows, sql) = capture(User::filter(range).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(range).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -54,7 +54,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_thr
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges() {
     let cx = Cx::arel().await;
     let outside = User::id.lt(Id::<User>::new(1)) | User::id.gt(Id::<User>::new(3));
-    let (rows, sql) = capture(User::filter(outside).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(outside).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -64,7 +64,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::price / Decimal::new(5, 0));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -73,7 +73,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_float() {
     let cx = Cx::arel().await;
     let q = Product::filter(Product::price.eq(Decimal::new(214, 2))).select(Product::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -85,7 +85,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date() {
     // on 2026-12-02, and the bound value must equal that literal (D73).
     let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
     let q = User::filter(User::created_at.eq(day)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -94,7 +94,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date() {
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_know_how_to_visit() {
     let cx = Cx::arel().await;
     let q = User::query().order(User::id.desc()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -107,7 +107,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
         .order(User::id.desc().nulls_first())
         .reverse_order()
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -117,7 +117,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_know_ho
     let cx = Cx::arel().await;
     let ids = [1, 2, 3].map(Id::<User>::new);
     let q = User::filter(User::id.in_list(ids)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -129,7 +129,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_return_
     let none: [Id<User>; 0] = [];
     // A constant condition is dropped from `WHERE`; projecting it keeps it in the SQL.
     let q = User::query().select(User::id.in_list(none));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -149,7 +149,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ran
         User::id.lt(id(3)),
         User::id.not_in_list(nothing),
     ] {
-        let (rows, sql) = capture(User::query().select(cond).all(cx.db())).await;
+        let (rows, sql) = capture(User::query().select(cond).all().on(cx.db())).await;
         rows.expect("query");
         check_sql("L18", &sql);
     }
@@ -160,7 +160,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::price + Decimal::new(6, 0));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -170,7 +170,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::price - Decimal::new(7, 0));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -180,7 +180,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_know
     let cx = Cx::arel().await;
     let ids = [1, 2, 3].map(Id::<User>::new);
     let q = User::filter(User::id.not_in_list(ids)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -191,7 +191,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_retu
     let cx = Cx::arel().await;
     let none: [Id<User>; 0] = [];
     let q = User::query().select(User::id.not_in_list(none));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -200,7 +200,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_retu
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_three_dot_ranges() {
     let cx = Cx::arel().await;
     let outside = User::id.lt(Id::<User>::new(1)) | User::id.ge(Id::<User>::new(3));
-    let (rows, sql) = capture(User::filter(outside).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(outside).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -219,7 +219,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_
         // Outside an unbounded range is nothing: the empty `IN` list (`1 = 0`).
         User::id.in_list(nothing),
     ] {
-        let (rows, sql) = capture(User::query().select(cond).all(cx.db())).await;
+        let (rows, sql) = capture(User::query().select(cond).all().on(cx.db())).await;
         rows.expect("query");
         check_sql("L18", &sql);
     }
@@ -230,7 +230,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::name.is_not_distinct_from("Aaron Patterson"));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -240,7 +240,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom
 {
     let cx = Cx::arel().await;
     let q = User::query().select(User::name.is_not_distinct_from(None::<String>));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -249,7 +249,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit() {
     let cx = Cx::arel().await;
     let q = User::query().select(name_matches("foo%"));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -258,7 +258,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_kn
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_escape() {
     let cx = Cx::arel().await;
     let q = User::query().select(name_matches(LikePattern::new("foo!%").escape('!')));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -268,7 +268,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_shou
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(name_does_not_match("foo%"));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -277,7 +277,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_shou
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_escape() {
     let cx = Cx::arel().await;
     let q = User::query().select(name_does_not_match(LikePattern::new("foo!%").escape('!')));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -288,7 +288,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
     let q = User::query()
         .select(User::id)
         .order(User::id.desc().nulls_last());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -298,7 +298,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(concat((User::name, User::name)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -312,7 +312,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_ext
             .when(User::name.in_list(["foo", "bar"]), 1_i64)
             .otherwise(0_i64),
     );
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -321,7 +321,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_ext
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_two_dot_ranges() {
     let cx = Cx::arel().await;
     let range = User::id.between(Id::<User>::new(1), Id::<User>::new(3));
-    let (rows, sql) = capture(User::filter(range).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(range).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -332,7 +332,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle
     // Rails compiles `Nodes::True` alone. A constant filter is dropped before
     // rendering, so the port keeps it in a `CASE` arm.
     let q = User::query().select(case().when(Cond::<User>::always(), User::id).end());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -341,7 +341,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_false() {
     let cx = Cx::arel().await;
     let q = User::query().select(case().when(Cond::<User>::never(), User::id).end());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -351,7 +351,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_sim
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(case_of(User::name).when("foo", 1_i64).otherwise(0_i64));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -360,7 +360,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_sim
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_works_without_default_branch() {
     let cx = Cx::arel().await;
     let q = User::query().select(case_of(User::name).when("foo", 1_i64).end());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -375,7 +375,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_allows_chain
             .when("bar", 2_i64)
             .otherwise(0_i64),
     );
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -390,7 +390,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_whe
             .when("bar", 0_i64)
             .end(),
     );
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -400,7 +400,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_can_be_chain
 {
     let cx = Cx::arel().await;
     let q = User::query().select(case_of(User::name).when("foo", "bar").otherwise("baz"));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -410,7 +410,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_cte_
     let cx = Cx::arel().await;
     let q =
         Query::<Expr1>::cte(Bar::query().select((Bar::id, Bar::score))).filter(Expr1::score.gt(5));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -422,7 +422,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
     // Arel compiles the bare node; a common table only exists inside a statement,
     // so the recorded text is the `WITH` entry of this one.
     let q = Query::<Foo>::cte(Bar::query().select((Bar::id, Bar::score)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -432,7 +432,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
 ) {
     let cx = Cx::arel().await;
     let q = Query::<Foo>::cte_materialized(Bar::query().select((Bar::id, Bar::score)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -442,7 +442,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
 ) {
     let cx = Cx::arel().await;
     let q = Query::<Foo>::cte_not_materialized(Bar::query().select((Bar::id, Bar::score)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -459,7 +459,7 @@ async fn id_in_users_where(cond: Cond<User>, negated: bool, key: &str) {
         User::id.in_query(subquery)
     };
     let q = User::filter(node).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql(key, &sql);
 }
@@ -493,7 +493,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
     let q = Product::query()
         .join_on::<Rate, _, _>(Rate::product_id.eq(Product::id))
         .select(Product::price * Rate::rate);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -509,7 +509,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime()
         Time::from_hms_opt(17, 1, 52).expect("time"),
     );
     let q = UserStamp::filter(UserStamp::created_at.eq(at)).select(UserStamp::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql_pinned("L18", &sql);
 }
@@ -519,7 +519,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -529,7 +529,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_sh
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -538,7 +538,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_sh
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil() {
     let cx = Cx::arel().await;
     let q = User::query().select(User::name.is_distinct_from(None::<String>));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -548,7 +548,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_and(16));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -558,7 +558,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_or(16));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -568,7 +568,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_left(4));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -578,7 +578,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_right(4));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -588,7 +588,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_not());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -599,7 +599,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_sh
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.is_null()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -609,7 +609,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the
 {
     let cx = Cx::arel().await;
     let both = User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11));
-    let (rows, sql) = capture(User::filter(!both).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(!both).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -618,7 +618,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the
 async fn id_where(cond: Cond<User>, key: &str) {
     let cx = Cx::arel().await;
     let q = User::filter(cond).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql(key, &sql);
 }
@@ -676,7 +676,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(loco_orm::expr::count());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L86", &sql);
 }
@@ -686,7 +686,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retry
 ) {
     let cx = Cx::arel().await;
     let q = User::query().select(loco_orm::expr::count());
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L95", &sql);
 }
@@ -695,7 +695,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retry
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_delete_statement_node(
 ) {
     let cx = Cx::arel().await;
-    let (n, sql) = capture(User::query().all_rows().delete_all(cx.db())).await;
+    let (n, sql) = capture(User::query().all_rows().delete_all().on(cx.db())).await;
     n.expect("delete");
     check_sql("L143", &sql);
 }
@@ -704,7 +704,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_nilclass() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.is_null()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L363", &sql);
 }
@@ -713,7 +713,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_nilclass()
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer() {
     let cx = Cx::arel().await;
     let q = User::filter(User::karma.eq(8_787_878_092_i64)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L338", &sql);
 }
@@ -722,7 +722,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer() 
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.in_list([Id::<User>::new(1), Id::new(2)])).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L346", &sql);
 }
@@ -968,7 +968,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_works_with_bindparams()
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_quote_sql_literals() {
     let cx = Cx::arel().await;
     // `@table[Arel.star]`: `"users".*`
-    let (rows, sql) = capture(User::query().all(cx.db())).await;
+    let (rows, sql) = capture(User::query().all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -1013,7 +1013,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_does_not_quote_bindpara
 ) {
     let cx = Cx::arel().await;
     // `ValuesList.new([[BindParam.new(1)]])`: the placeholder is not quoted
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert(cx.db())).await;
+    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert().on(cx.db())).await;
     n.expect("insert");
     check_sql("L18", &sql);
 }

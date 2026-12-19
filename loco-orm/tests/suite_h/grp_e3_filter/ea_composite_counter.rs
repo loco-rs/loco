@@ -23,7 +23,11 @@ pub struct CcLine {
 }
 
 async fn count(db: &Db, shop: i32, id: i32) -> i32 {
-    CcOrder::find((shop, id)).on(db).await.unwrap().cc_lines_count
+    CcOrder::find((shop, id))
+        .on(db)
+        .await
+        .unwrap()
+        .cc_lines_count
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -37,20 +41,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(CcLine::shop_id, 1)
         .set(CcLine::order_id, 1)
         .set(CcLine::name, "a")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let _b = CcLine::new()
         .set(CcLine::shop_id, 1)
         .set(CcLine::order_id, 1)
         .set(CcLine::name, "b")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // The shop is part of the link: (2, 1) is another order.
     let _c = CcLine::new()
         .set(CcLine::shop_id, 2)
         .set(CcLine::order_id, 1)
         .set(CcLine::name, "c")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         (
@@ -108,6 +115,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     raw::execute("DROP TABLE ea_cc_lines").run().on(&db).await?;
-    raw::execute("DROP TABLE ea_cc_orders").run().on(&db).await?;
+    raw::execute("DROP TABLE ea_cc_orders")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

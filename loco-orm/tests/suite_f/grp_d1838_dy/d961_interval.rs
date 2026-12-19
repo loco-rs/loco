@@ -19,12 +19,14 @@ async fn sqlite_refuses() -> Result<()> {
     raw::execute(
         "CREATE TABLE d961_spans (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, len TEXT)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let err = Span::new()
         .set(Span::label, "x")
         .set(Span::len, PgInterval::days(1))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
@@ -39,12 +41,14 @@ async fn interval_round_trip_and_order() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d961_spans")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d961_spans (id bigserial PRIMARY KEY, label text NOT NULL, len interval)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
 
     // Months, days and time stay apart: a day is not 24 hours, a month is not 30 days.
@@ -52,14 +56,20 @@ async fn interval_round_trip_and_order() -> Result<()> {
     let a = Span::new()
         .set(Span::label, "mixed")
         .set(Span::len, mixed)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let b = Span::new()
         .set(Span::label, "neg")
         .set(Span::len, PgInterval::new(-1, -2, -3))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
-    let c = Span::new().set(Span::label, "none").create().on(&db).await?;
+    let c = Span::new()
+        .set(Span::label, "none")
+        .create()
+        .on(&db)
+        .await?;
     assert_eq!(Span::find(a.id).on(&db).await?.len, Some(mixed));
     assert_eq!(
         Span::find(b.id).on(&db).await?.len,
@@ -84,12 +94,14 @@ async fn interval_round_trip_and_order() -> Result<()> {
     let hours25 = Span::new()
         .set(Span::label, "h25")
         .set(Span::len, PgInterval::hours(25))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let found = Span::query()
         .filter(Span::len.gt(PgInterval::days(1)))
         .order(Span::label.asc())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     let labels: Vec<_> = found.iter().map(|s| s.label.as_str()).collect();
     assert_eq!(labels, ["h25", "mixed"]);

@@ -23,7 +23,8 @@ async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
         ),
         Payload::new().set(Payload::doc, Json(json!({"unit": "C", "seq": 7}))),
     ])
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     let rows: Vec<Payload> = Payload::query().order(Payload::id).all().on(db).await?;
     let text: Vec<String> = rows
@@ -59,7 +60,8 @@ async fn json_object_keys_keep_insertion_order() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url)).await?;
     raw::execute("DROP TABLE IF EXISTS be_payloads")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     checks(
         &db,

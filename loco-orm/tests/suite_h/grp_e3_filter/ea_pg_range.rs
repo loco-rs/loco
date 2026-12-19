@@ -139,7 +139,8 @@ async fn setup() -> Option<(Db, scratch::SerialGuard)> {
             i4,
             i8
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     }
@@ -148,7 +149,8 @@ async fn setup() -> Option<(Db, scratch::SerialGuard)> {
 
 async fn drop_table(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS ea_ranges")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -249,7 +251,8 @@ macro_rules! round_trips {
         let value = $value;
         let made = Rng::new()
             .set(Rng::$col, value.clone())
-            .create().on($db)
+            .create()
+            .on($db)
             .await
             .unwrap();
         assert_eq!(made.$col, Some(value.clone()));
@@ -261,7 +264,8 @@ macro_rules! round_trips {
         let first = first
             .change()
             .set(Rng::$col, value.clone())
-            .update().on($db)
+            .update()
+            .on($db)
             .await
             .unwrap();
         assert_eq!(row($db, 101).await.$col, Some(value));
@@ -282,7 +286,8 @@ async fn create_and_update_discrete_ranges() {
         .await
         .change()
         .set(Rng::int4_range, half(3, 3))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.int4_range, Some(PgRange::empty()));
@@ -294,7 +299,8 @@ async fn create_and_update_discrete_ranges() {
         .await
         .change()
         .set(Rng::int8_range, half(39_999, 39_999))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.int8_range, Some(PgRange::empty()));
@@ -305,7 +311,8 @@ async fn create_and_update_discrete_ranges() {
         .await
         .change()
         .set(Rng::date_range, half(date(2012, 2, 3), date(2012, 2, 3)))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.date_range, Some(PgRange::empty()));
@@ -315,7 +322,8 @@ async fn create_and_update_discrete_ranges() {
         .await
         .change()
         .set(Rng::num_range, half(dec("0.5"), dec("0.5")))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.num_range, Some(PgRange::empty()));
@@ -342,7 +350,8 @@ async fn create_and_update_timestamp_ranges() {
         .await
         .change()
         .set(Rng::ts_range, half(same, same))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.ts_range, Some(PgRange::empty()));
@@ -373,7 +382,8 @@ async fn create_and_update_timestamp_ranges() {
         .await
         .change()
         .set(Rng::ts_range, half(usec, usec))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.ts_range, Some(PgRange::empty()));
@@ -394,7 +404,8 @@ async fn create_and_update_timestamptz_ranges() {
         .await
         .change()
         .set(Rng::tstz_range, half(same, same))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.tstz_range, Some(PgRange::empty()));
@@ -425,7 +436,8 @@ async fn create_and_update_timestamptz_ranges() {
         .await
         .change()
         .set(Rng::tstz_range, half(usec, usec))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(first.tstz_range, Some(PgRange::empty()));
@@ -440,25 +452,29 @@ async fn where_and_update_all_with_ranges() {
     // test_where_by_attribute_with_range: `1..100` is `[1,101)` once stored.
     let made = Rng::new()
         .set(Rng::int4_range, incl(1, 100))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Rng::query()
         .filter(Rng::int4_range.eq(incl(1, 100)))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(found.map(|r| r.id), Some(made.id));
     // test_where_by_attribute_with_range_in_array.
     let found = Rng::query()
         .filter(Rng::int4_range.in_list([incl(1, 100)]))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(found.map(|r| r.id), Some(made.id));
     // test_update_all_with_ranges.
     raw::execute("DELETE FROM ea_ranges")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Rng::new().create().on(&db).await.unwrap();
@@ -466,7 +482,8 @@ async fn where_and_update_all_with_ranges() {
         .all_rows()
         .change()
         .set(Rng::int8_range, incl(1_i64, 100))
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     let first = Rng::query().first().on(&db).await.unwrap().unwrap();

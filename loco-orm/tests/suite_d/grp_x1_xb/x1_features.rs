@@ -58,7 +58,8 @@ async fn fresh(url: &str) -> Result<Db> {
     let db = Db::connect(url).await?;
     for table in ["x1_posts", "x1_authors", "schema_migrations"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Migrator::new(&db, migrations()).up().await?;
@@ -277,10 +278,12 @@ async fn postgres_databases() -> Result<()> {
     assert!(DatabaseTasks::create(&config).await.is_err());
     let db = Db::connect(&config.url).await?;
     raw::execute("CREATE TABLE things (id bigserial PRIMARY KEY)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO things DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     assert_eq!(DatabaseTasks::truncate_all(&db).await?, ["things"]);
     db.close().await;
@@ -293,10 +296,12 @@ async fn postgres_databases() -> Result<()> {
 async fn truncate_resets_counters_and_ignores_foreign_keys() -> Result<()> {
     let db = fresh("sqlite::memory:").await?;
     raw::execute("INSERT INTO x1_authors (name, score, active) VALUES ('a', 1, 1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO x1_posts (author_id, title) VALUES (1, 't')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     assert_eq!(
         DatabaseTasks::truncate_all(&db).await?,
@@ -305,14 +310,17 @@ async fn truncate_resets_counters_and_ignores_foreign_keys() -> Result<()> {
     let left = raw::query::<(i64,)>(
         "SELECT (SELECT COUNT(*) FROM x1_authors) + (SELECT COUNT(*) FROM x1_posts)",
     )
-    .first().on(&db)
+    .first()
+    .on(&db)
     .await?;
     assert_eq!(left, Some((0,)));
     raw::execute("INSERT INTO x1_authors (name, score, active) VALUES ('b', 1, 1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let id = raw::query::<(i64,)>("SELECT id FROM x1_authors")
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await?;
     assert_eq!(id, Some((1,)));
     Ok(())
@@ -324,11 +332,15 @@ async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    raw::execute("DROP TABLE IF EXISTS x1_odd").run().on(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS x1_odd")
+        .run()
+        .on(&db)
+        .await?;
     raw::execute(
         "CREATE TABLE x1_odd (id bigserial PRIMARY KEY, span interval(6), ids char(2)[] NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let text = db
         .dump_schema(&DumpOptions::new().only(&["x1_odd"]))

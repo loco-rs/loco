@@ -52,27 +52,27 @@ fn vegetable(id: i64) -> Id<Vegetable> {
 async fn inheritance__test_inheritance_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L204", &AnyCompany::find(company(1), &tx).await);
-    check("L205", &class(&Firm::find(Id::new(1), &tx).await));
-    check("L206", &AnyCompany::find(company(2), &tx).await);
-    check("L207", &class(&Client::find(Id::new(2), &tx).await));
+    check("L204", &AnyCompany::find(company(1)).on(&tx).await);
+    check("L205", &class(&Firm::find(Id::new(1)).on(&tx).await));
+    check("L206", &AnyCompany::find(company(2)).on(&tx).await);
+    check("L207", &class(&Client::find(Id::new(2)).on(&tx).await));
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_inheritance_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L211", &AnyVegetable::find(vegetable(1), &tx).await);
-    check("L212", &class(&Cucumber::find(Id::new(1), &tx).await));
-    check("L213", &AnyVegetable::find(vegetable(2), &tx).await);
-    check("L214", &class(&Cabbage::find(Id::new(2), &tx).await));
+    check("L211", &AnyVegetable::find(vegetable(1)).on(&tx).await);
+    check("L212", &class(&Cucumber::find(Id::new(1)).on(&tx).await));
+    check("L213", &AnyVegetable::find(vegetable(2)).on(&tx).await);
+    check("L214", &class(&Cabbage::find(Id::new(2)).on(&tx).await));
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_becomes_works_with_sti() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = Vegetable::find(vegetable(1), &tx).await.unwrap();
+    let found = Vegetable::find(vegetable(1)).on(&tx).await.unwrap();
     // `assert_kind_of Vegetable, vegetable` records the row's own class, a Cucumber.
     check("L219", &AnyVegetable::from_base(found.clone()));
     check("L221", &class(&found.becomes::<Cabbage>()));
@@ -84,7 +84,8 @@ async fn inheritance__test_alt_becomes_bang_resets_inheritance_type_column() {
     let tx = cx.tx().await;
     let pepper = Vegetable::new()
         .set(Vegetable::name, "Red Pepper")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L242", &stored(pepper.custom_type));
@@ -99,7 +100,8 @@ async fn inheritance__test_alt_becomes_bang_resets_inheritance_type_column() {
 async fn inheritance__test_inheritance_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let companies = AnyCompany::all(Company::query().order(Company::id.asc()), &tx)
+    let companies = AnyCompany::all(Company::query().order(Company::id.asc()))
+        .on(&tx)
         .await
         .unwrap();
     check("L253", &companies[0]);
@@ -110,7 +112,8 @@ async fn inheritance__test_inheritance_find_all() {
 async fn inheritance__test_alt_inheritance_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = AnyVegetable::all(Vegetable::query().order(Vegetable::id.asc()), &tx)
+    let all = AnyVegetable::all(Vegetable::query().order(Vegetable::id.asc()))
+        .on(&tx)
         .await
         .unwrap();
     check("L259", &all[0]);
@@ -123,12 +126,15 @@ async fn inheritance__test_inheritance_save() {
     let tx = cx.tx().await;
     let firm = Firm::new()
         .set(Firm::name, "Next Angle")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L269",
-        &AnyCompany::find(company(firm.id.into_inner()), &tx).await,
+        &AnyCompany::find(company(firm.id.into_inner()))
+            .on(&tx)
+            .await,
     );
 }
 
@@ -138,12 +144,15 @@ async fn inheritance__test_alt_inheritance_save() {
     let tx = cx.tx().await;
     let cabbage = Cabbage::new()
         .set(Cabbage::name, "Savoy")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L277",
-        &AnyVegetable::find(vegetable(cabbage.id.into_inner()), &tx).await,
+        &AnyVegetable::find(vegetable(cabbage.id.into_inner()))
+            .on(&tx)
+            .await,
     );
 }
 
@@ -151,18 +160,18 @@ async fn inheritance__test_alt_inheritance_save() {
 async fn inheritance__test_inheritance_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L391", &Company::query().count(&tx).await);
-    check("L392", &Firm::query().count(&tx).await);
-    check("L393", &Client::query().count(&tx).await);
+    check("L391", &Company::query().count().on(&tx).await);
+    check("L392", &Firm::query().count().on(&tx).await);
+    check("L393", &Client::query().count().on(&tx).await);
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_inheritance_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L397", &Vegetable::query().count(&tx).await);
-    check("L398", &Cucumber::query().count(&tx).await);
-    check("L399", &Cabbage::query().count(&tx).await);
+    check("L397", &Vegetable::query().count().on(&tx).await);
+    check("L398", &Cucumber::query().count().on(&tx).await);
+    check("L399", &Cabbage::query().count().on(&tx).await);
 }
 
 #[tokio::test]
@@ -170,16 +179,16 @@ async fn inheritance__test_finding_incorrect_type_data() {
     use loco_orm_conformance::ar::mi::MiMetaFirm;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check_err("L403", &MiMetaFirm::find(Id::new(2), &tx).await);
-    check("L404", &MiMetaFirm::find(Id::new(1), &tx).await);
+    check_err("L403", &MiMetaFirm::find(Id::new(2)).on(&tx).await);
+    check("L404", &MiMetaFirm::find(Id::new(1)).on(&tx).await);
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_finding_incorrect_type_data() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check_err("L408", &Cucumber::find(Id::new(2), &tx).await);
-    check("L409", &Cucumber::find(Id::new(1), &tx).await);
+    check_err("L408", &Cucumber::find(Id::new(2)).on(&tx).await);
+    check("L409", &Cucumber::find(Id::new(1)).on(&tx).await);
 }
 
 #[tokio::test]
@@ -191,12 +200,13 @@ async fn inheritance__test_update_all_within_inheritance() {
     Client::query()
         .change()
         .set(Client::name, "I am a client")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let first = Client::query().first(&tx).await;
+    let first = Client::query().first().on(&tx).await;
     check("L414", &first.map(|c| c.and_then(|c| c.name)));
-    let firms = Firm::query().order(Firm::id.asc()).all(&tx).await;
+    let firms = Firm::query().order(Firm::id.asc()).all().on(&tx).await;
     check(
         "L416",
         &firms.map(|f| f.into_iter().next().and_then(|f| f.name)),
@@ -210,13 +220,15 @@ async fn inheritance__test_alt_update_all_within_inheritance() {
     Cabbage::query()
         .change()
         .set(Cabbage::name, "the cabbage")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let first = Cabbage::query().first(&tx).await;
+    let first = Cabbage::query().first().on(&tx).await;
     check("L421", &first.map(|c| c.and_then(|c| c.name)));
     let mut names: Vec<Option<String>> = Cucumber::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .into_iter()
@@ -230,18 +242,18 @@ async fn inheritance__test_alt_update_all_within_inheritance() {
 async fn inheritance__test_destroy_all_within_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Client::query().delete_all(&tx).await.unwrap();
-    check("L427", &Client::query().count(&tx).await);
-    check("L428", &Firm::query().count(&tx).await);
+    Client::query().delete_all().on(&tx).await.unwrap();
+    check("L427", &Client::query().count().on(&tx).await);
+    check("L428", &Firm::query().count().on(&tx).await);
 }
 
 #[tokio::test]
 async fn inheritance__test_alt_destroy_all_within_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Cabbage::query().delete_all(&tx).await.unwrap();
-    check("L433", &Cabbage::query().count(&tx).await);
-    check("L434", &Cucumber::query().count(&tx).await);
+    Cabbage::query().delete_all().on(&tx).await.unwrap();
+    check("L433", &Cabbage::query().count().on(&tx).await);
+    check("L434", &Cucumber::query().count().on(&tx).await);
 }
 
 #[tokio::test]
@@ -250,19 +262,22 @@ async fn inheritance__test_find_first_within_inheritance() {
     let tx = cx.tx().await;
     let any = Company::query()
         .filter(Company::name.eq("37signals"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .map(|row| row.map(AnyCompany::from_base).transpose())
         .and_then(|r| r);
     check("L438", &any);
     let firm = Firm::query()
         .filter(Firm::name.eq("37signals"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L439", &class_or_nil(&firm));
     let client = Client::query()
         .filter(Client::name.eq("37signals"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L440", &class_or_nil(&client));
 }
@@ -273,19 +288,22 @@ async fn inheritance__test_alt_find_first_within_inheritance() {
     let tx = cx.tx().await;
     let any = Vegetable::query()
         .filter(Vegetable::name.eq("his cabbage"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .map(|row| row.map(AnyVegetable::from_base).transpose())
         .and_then(|r| r);
     check("L444", &any);
     let cabbage = Cabbage::query()
         .filter(Cabbage::name.eq("his cabbage"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L445", &class_or_nil(&cabbage));
     let cucumber = Cucumber::query()
         .filter(Cucumber::name.eq("his cabbage"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L446", &class_or_nil(&cucumber));
 }
@@ -298,8 +316,9 @@ async fn inheritance__test_a_bad_type_column() {
     loco_orm::raw::execute(
         "INSERT INTO companies (id, type, name) VALUES(100, 'bad_class!', 'Not happening')",
     )
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    check_err("L200", &AnyCompany::find(company(100), &tx).await);
+    check_err("L200", &AnyCompany::find(company(100)).on(&tx).await);
 }

@@ -1,19 +1,16 @@
-error[E0308]: mismatched types
-  --> tests/ui/querying_scoping__named_scoping__test_scopes_name_is_relation_method.rs:23:35
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> tests/ui/querying_scoping__named_scoping__test_scopes_name_is_relation_method.rs:23:27
    |
 23 |     let _ = Post::query().explain(true);
-   |                           ------- ^^^^ expected `&_`, found `bool`
-   |                           |
-   |                           arguments to this method are incorrect
+   |                           ^^^^^^^ ---- unexpected argument of type `bool`
    |
-   = note: expected reference `&_`
-                   found type `bool`
 note: method defined here
   --> $WORKSPACE/loco-orm/src/query.rs
    |
    |     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
    |                  ^^^^^^^
-help: consider borrowing here
+help: remove the extra argument
    |
-23 |     let _ = Post::query().explain(&true);
-   |                                   +
+23 -     let _ = Post::query().explain(true);
+23 +     let _ = Post::query().explain();
+   |

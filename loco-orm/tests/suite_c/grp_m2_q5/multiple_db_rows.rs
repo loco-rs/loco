@@ -99,22 +99,30 @@ async fn multiple_db__test_find() -> Result<()> {
 async fn multiple_db__test_associations() -> Result<()> {
     let d = make().await;
     let c1 = Course::find(1).on(&d.courses).await?;
-    assert_eq!(c1.related(Course::entrants).count().on(&d.entrants).await?, 2);
+    assert_eq!(
+        c1.related(Course::entrants).count().on(&d.entrants).await?,
+        2
+    );
     let e1 = Entrant::find(1).on(&d.entrants).await?;
     assert_eq!(
         e1.related(Entrant::course)
-            .first().on(&d.courses)
+            .first()
+            .on(&d.courses)
             .await?
             .unwrap()
             .id,
         c1.id
     );
     let c2 = Course::find(2).on(&d.courses).await?;
-    assert_eq!(c2.related(Course::entrants).count().on(&d.entrants).await?, 1);
+    assert_eq!(
+        c2.related(Course::entrants).count().on(&d.entrants).await?,
+        1
+    );
     let e3 = Entrant::find(3).on(&d.entrants).await?;
     assert_eq!(
         e3.related(Entrant::course)
-            .first().on(&d.courses)
+            .first()
+            .on(&d.courses)
             .await?
             .unwrap()
             .id,
@@ -137,13 +145,15 @@ async fn multiple_db__test_transactions_across_databases() -> Result<()> {
                         .clone()
                         .change()
                         .set(Course::name, "Typo")
-                        .update().on(ctx)
+                        .update()
+                        .on(ctx)
                         .await?;
                     e1 = e1
                         .clone()
                         .change()
                         .set(Entrant::name, "Typo")
-                        .update().on(etx)
+                        .update()
+                        .on(etx)
                         .await?;
                     Err(Error::aborted::<Course>(Op::Update))
                 })
@@ -154,8 +164,14 @@ async fn multiple_db__test_transactions_across_databases() -> Result<()> {
     // the in-memory copies keep the edit; both databases rolled back
     assert_eq!(c1.name, "Typo");
     assert_eq!(e1.name, "Typo");
-    assert_eq!(Course::find(1).on(&d.courses).await?.name, "Ruby Development");
-    assert_eq!(Entrant::find(1).on(&d.entrants).await?.name, "Ruby Developer");
+    assert_eq!(
+        Course::find(1).on(&d.courses).await?.name,
+        "Ruby Development"
+    );
+    assert_eq!(
+        Entrant::find(1).on(&d.entrants).await?.name,
+        "Ruby Developer"
+    );
     Ok(())
 }
 
@@ -172,7 +188,11 @@ async fn multiple_db__test_count_on_custom_connection() -> Result<()> {
 async fn multiple_db__test_associations_should_work_when_model_has_no_connection() -> Result<()> {
     let d = make().await;
     let college = College::query().first().on(&d.colleges).await?.unwrap();
-    let course = college.related(College::courses).first().on(&d.courses).await?;
+    let course = college
+        .related(College::courses)
+        .first()
+        .on(&d.courses)
+        .await?;
     assert_eq!(course.unwrap().name, "Ruby Development");
     Ok(())
 }
@@ -199,7 +219,8 @@ async fn multiple_db__postgres_three_handles() -> Result<()> {
     let e3 = Entrant::find(3).on(&entrants).await?;
     assert_eq!(
         e3.related(Entrant::course)
-            .first().on(&courses)
+            .first()
+            .on(&courses)
             .await?
             .unwrap()
             .id
@@ -210,7 +231,8 @@ async fn multiple_db__postgres_three_handles() -> Result<()> {
     let college = College::query().first().on(&colleges).await?.unwrap();
     assert!(college
         .related(College::courses)
-        .first().on(&courses)
+        .first()
+        .on(&courses)
         .await?
         .is_some());
     let undone: Result<()> = courses
@@ -220,12 +242,14 @@ async fn multiple_db__postgres_three_handles() -> Result<()> {
                     c1.clone()
                         .change()
                         .set(Course::name, "Typo")
-                        .update().on(ctx)
+                        .update()
+                        .on(ctx)
                         .await?;
                     e3.clone()
                         .change()
                         .set(Entrant::name, "Typo")
-                        .update().on(etx)
+                        .update()
+                        .on(etx)
                         .await?;
                     Err(Error::aborted::<Course>(Op::Update))
                 })

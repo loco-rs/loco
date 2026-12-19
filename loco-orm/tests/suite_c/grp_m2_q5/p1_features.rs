@@ -118,7 +118,8 @@ async fn guide_p1(db: &Db) -> Result<()> {
         .set(Gadget::stock, 1)
         .set(Gadget::created_at, old)
         .set(Gadget::updated_at, old)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let gadget = Gadget::query().sole().on(db).await?;
     let upsert = |stock: i32| {
@@ -158,7 +159,8 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
         .set(Gadget::created_at, old)
         .set(Gadget::updated_at, old)
         .set(Gadget::updated_on, old.date())
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (quiet, sql) = statements(db, || {
         gadget
@@ -166,7 +168,8 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
             .change()
             .set(Gadget::name, "fan v2")
             .no_touch()
-            .update().on(db)
+            .update()
+            .on(db)
     })
     .await?;
     assert_eq!(quiet.name, "fan v2");
@@ -185,14 +188,16 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
     let loud = quiet
         .change()
         .set(Gadget::name, "fan v3")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert!(loud.updated_at > Some(old));
     // A bulk write too (`update_all().no_touch()`).
     let rows = Gadget::filter(Gadget::id.eq(gadget.id))
         .change()
         .set(Gadget::stock, 9)
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(rows, 1);
     let after = Gadget::find(gadget.id).on(db).await?;
@@ -215,7 +220,8 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
         .find(|s| s.starts_with("INSERT"))
         .expect("an insert");
     assert!(insert.ends_with(r#"RETURNING "id""#), "{insert}");
-    let names: Vec<String> = Gadget::find_many(keys).on(db)
+    let names: Vec<String> = Gadget::find_many(keys)
+        .on(db)
         .await?
         .into_iter()
         .map(|g| g.name)
@@ -226,7 +232,11 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
 
 /// A key a hook computes is the key the row is stored under.
 async fn prefetched_key_checks(db: &Db) -> Result<()> {
-    let row = Numbered::new().set(Numbered::label, "x").create().on(db).await?;
+    let row = Numbered::new()
+        .set(Numbered::label, "x")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(row.id, Id::<Numbered, i32>::new(4242));
     assert_eq!(Numbered::find(4242).on(db).await?.label, "x");
     Ok(())
@@ -234,8 +244,10 @@ async fn prefetched_key_checks(db: &Db) -> Result<()> {
 
 /// Every statement of a model on `public.p1_ledgers` names the schema.
 async fn schema_qualified_checks(db: &Db) -> Result<()> {
-    let (ledger, sql) =
-        statements(db, || Ledger::new().set(Ledger::name, "main").create().on(db)).await?;
+    let (ledger, sql) = statements(db, || {
+        Ledger::new().set(Ledger::name, "main").create().on(db)
+    })
+    .await?;
     assert!(
         sql[0].starts_with(r#"INSERT INTO "public"."p1_ledgers""#),
         "{}",
@@ -244,7 +256,8 @@ async fn schema_qualified_checks(db: &Db) -> Result<()> {
     let renamed = ledger
         .change()
         .set(Ledger::name, "books")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(Ledger::find(renamed.id).on(db).await?.name, "books");
     assert_eq!(Ledger::query().count().on(db).await?, 1);

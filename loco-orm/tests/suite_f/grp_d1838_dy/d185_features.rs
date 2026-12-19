@@ -67,7 +67,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Item::new()
                 .set(Item::shop_id, shop)
                 .set(Item::name, name)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?,
         );
     }
@@ -78,7 +79,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let held = vec![north.clone(), south.clone()];
     let loaded = Shop::query()
         .includes(Shop::items)
-        .preload_onto(held).on(db)
+        .preload_onto(held)
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(loaded.len(), 2);
@@ -90,7 +92,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // No rows: nothing is sent.
     let none = Shop::query()
         .includes(Shop::items)
-        .preload_onto(Vec::new()).on(db)
+        .preload_onto(Vec::new())
+        .on(db)
         .await?;
     assert!(none.is_empty());
     assert!(take(&log).is_empty());
@@ -99,7 +102,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let filtered = Shop::query()
         .filter(Shop::name.eq("nobody"))
         .includes(Shop::items.filter(Item::name.eq("Mug")))
-        .preload_onto(vec![north.clone(), south.clone()]).on(db)
+        .preload_onto(vec![north.clone(), south.clone()])
+        .on(db)
         .await?;
     assert_eq!(filtered.len(), 2);
     assert_eq!(filtered[0].items().len(), 0);
@@ -109,7 +113,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The same row twice: each copy gets the items once.
     let twice = Shop::query()
         .includes(Shop::items)
-        .preload_onto(vec![north.clone(), north.clone()]).on(db)
+        .preload_onto(vec![north.clone(), north.clone()])
+        .on(db)
         .await?;
     assert_eq!(twice[0].items().len(), 2);
     assert_eq!(twice[1].items().len(), 2);
@@ -118,7 +123,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A belongs_to: one statement, each item with its shop.
     let with_shop = Item::query()
         .includes(Item::shop)
-        .preload_onto(items.clone()).on(db)
+        .preload_onto(items.clone())
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     let names: Vec<&str> = with_shop.iter().map(|i| i.shop().name.as_str()).collect();
@@ -127,7 +133,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A nested `includes`: one statement per relation.
     let nested = Shop::query()
         .includes(Shop::items.includes(Item::shop))
-        .preload_onto(vec![south.clone()]).on(db)
+        .preload_onto(vec![south.clone()])
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 2);
     assert_eq!(nested[0].items()[0].shop().name, "South");

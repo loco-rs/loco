@@ -19,17 +19,20 @@ fn birds<S: AsRef<str>>(json: S) -> NestedMany<BirdParams> {
 async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Bird, Bird) {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let one = pirate
         .assoc(Pirate::birds)
-        .create(Bird::new().set(Bird::name, "Posideons Killer"), tx)
+        .create(Bird::new().set(Bird::name, "Posideons Killer"))
+        .on(tx)
         .await
         .unwrap();
     let two = pirate
         .assoc(Pirate::birds)
-        .create(Bird::new().set(Bird::name, "Killer bandita Dionne"), tx)
+        .create(Bird::new().set(Bird::name, "Killer bandita Dionne"))
+        .on(tx)
         .await
         .unwrap();
     (pirate, one, two)
@@ -41,12 +44,14 @@ async fn nested_attributes__test_should_also_work_with_a_hashwithindifferentacce
     let tx = cx.tx().await;
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let ship_ = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"), &tx)
+        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"))
+        .on(&tx)
         .await
         .unwrap();
     // `ActiveSupport::HashWithIndifferentAccess.new(id: .., name: ..)`: params read from JSON take
@@ -59,10 +64,11 @@ async fn nested_attributes__test_should_also_work_with_a_hashwithindifferentacce
                 ship_.id.get()
             )),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let current = pirate.related(Pirate::ship).first(&tx).await.unwrap();
+    let current = pirate.related(Pirate::ship).first().on(&tx).await.unwrap();
     check_held("L368", &["assert_predicate"], current.is_some());
     check("L369", &current.and_then(|s| s.name));
 }
@@ -76,10 +82,11 @@ async fn nested_attributes__test_should_defer_updating_nested_associations_until
     // nested ship is built whatever order the hash is written in.
     let part = Graph::create(ShipPart::new().set(ShipPart::name, "Stern"))
         .belongs_to(ShipPart::ship, Ship::new().set(Ship::name, "Prometheus"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let ship_ = part.related(ShipPart::ship).first(&tx).await.unwrap();
+    let ship_ = part.related(ShipPart::ship).first().on(&tx).await.unwrap();
     check("L386", &ship_.and_then(|s| s.name));
 }
 
@@ -135,16 +142,18 @@ async fn nested_attributes__test_should_refresh_saved_records_when_not_overwriti
     // `pirate.birds << Bird.new(name: ..)`, `record.save!`, `pirate.birds.last.update!(name: "Polly")`.
     let record = pirate
         .assoc(Pirate::birds)
-        .create(Bird::new().set(Bird::name, "Grace OMalley"), &tx)
+        .create(Bird::new().set(Bird::name, "Grace OMalley"))
+        .on(&tx)
         .await
         .unwrap();
     record
         .change()
         .set(Bird::name, "Polly")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let mut all = pirate.related(Pirate::birds).all(&tx).await.unwrap();
+    let mut all = pirate.related(Pirate::birds).all().on(&tx).await.unwrap();
     all.sort_by_key(|b| b.id);
     check("L714", &all.last().and_then(|b| b.name.clone()));
 }
@@ -176,19 +185,20 @@ use loco_orm_conformance::ar::assoc::xf;
 async fn nested_attributes__test_reject_if_method_without_arguments() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = xf::XfShip::query().count(&tx).await.unwrap();
+    let before = xf::XfShip::query().count().on(&tx).await.unwrap();
     // `reject_if: :new_record?`: a new pirate rejects the ship.
     Graph::create(xf::XfPirate::new().set(xf::XfPirate::catchphrase, "Stop wastin' me time"))
         .nested(
             xf::XfPirate::ship_if_new,
             xf::XfShipParams::new().name("Black Pearl"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L103",
-        &(xf::XfShip::query().count(&tx).await.unwrap() - before),
+        &(xf::XfShip::query().count().on(&tx).await.unwrap() - before),
     );
 }
 
@@ -199,24 +209,26 @@ async fn nested_attributes__test_reject_if_method_with_arguments() {
     let attrs = || -> xf::XfShipParams {
         serde_json::from_str(r#"{"name": "Red Pearl", "reject_me_if_new": true}"#).unwrap()
     };
-    let before = xf::XfShip::query().count(&tx).await.unwrap();
+    let before = xf::XfShip::query().count().on(&tx).await.unwrap();
     let pirate =
         Graph::create(xf::XfPirate::new().set(xf::XfPirate::catchphrase, "Stop wastin' me time"))
             .nested(xf::XfPirate::ship_on_create, attrs())
-            .save(&tx)
+            .save()
+            .on(&tx)
             .await
             .unwrap();
-    let mid = xf::XfShip::query().count(&tx).await.unwrap();
+    let mid = xf::XfShip::query().count().on(&tx).await.unwrap();
     check("L111", &(mid - before));
     // The method answers false for the saved pirate: the ship is built.
     Graph::of(&pirate)
         .nested(xf::XfPirate::ship_on_create, attrs())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L116",
-        &(xf::XfShip::query().count(&tx).await.unwrap() - mid),
+        &(xf::XfShip::query().count().on(&tx).await.unwrap() - mid),
     );
 }
 
@@ -226,7 +238,8 @@ async fn nested_attributes__test_numeric_column_changes_from_zero_to_no_empty_st
     let tx = cx.tx().await;
     let human = xf::XfHuman::new()
         .set(xf::XfHuman::name, "John")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let interest = human
@@ -235,11 +248,11 @@ async fn nested_attributes__test_numeric_column_changes_from_zero_to_no_empty_st
             xf::XfInterest::new()
                 .set(xf::XfInterest::topic, "bar")
                 .set(xf::XfInterest::zine_id, 0),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
-    check("L890", &interest.change().update(&tx).await.is_ok());
+    check("L890", &interest.change().update().on(&tx).await.is_ok());
     // `interests_attributes: { id:, zine_id: "foo" }`: the params are typed, text is not a number.
     let parsed = serde_json::from_str::<NestedMany<xf::XfInterestParams>>(&format!(
         r#"{{"id": {}, "zine_id": "foo"}}"#,
@@ -260,7 +273,8 @@ async fn bird_target(tx: &Transaction<'_>, blank: bool) -> Vec<Option<Bird>> {
     }
     let saved = Graph::of(&pirate)
         .nested(Pirate::birds, list)
-        .save_saved(tx)
+        .save_saved()
+        .on(tx)
         .await
         .unwrap();
     saved.nested_target(Pirate::birds)
@@ -290,13 +304,15 @@ async fn nested_attributes__test_attr_accessor_of_child_should_be_value_provided
     xf::reset_pet_after_destroy_output();
     let ashley = xf::XfOwner::query()
         .filter(xf::XfOwner::name.eq("ashley"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let chew = xf::XfPet::query()
         .filter(xf::XfPet::name.eq("chew"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -307,7 +323,8 @@ async fn nested_attributes__test_attr_accessor_of_child_should_be_value_provided
     .unwrap();
     Graph::of(&ashley)
         .nested(xf::XfOwner::pets, pets)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1055", &xf::pet_after_destroy_output());
@@ -325,7 +342,8 @@ async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_
     // savepoint; write one row first so this one is too.
     XfShip::new()
         .set(XfShip::name, "warm")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = loco_orm::Sibling::<XfShipPart>::new();
@@ -338,7 +356,7 @@ async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_
             XfShip::treasures,
             Graph::create(XfTreasure::new()).belongs_to_morph(XfTreasure::looter, part.clone()),
         );
-    let (saved, sql, control) = capture_counted(graph.save(&tx)).await;
+    let (saved, sql, control) = capture_counted(graph.save().on(&tx)).await;
     saved.unwrap();
     check("L1160", &(sql.statements.len() + control));
 }

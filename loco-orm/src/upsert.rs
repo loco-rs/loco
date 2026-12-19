@@ -140,7 +140,7 @@ impl Ready for Ignoring {}
 
 /// Rows to upsert, from `Post::upsert(row)` / `Post::upsert_all(rows)`. Name the unique
 /// columns with [`on_conflict`](Self::on_conflict).
-#[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
+#[must_use = "an upsert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct Upsert<M, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
@@ -219,7 +219,7 @@ impl<M: Writable, R> Upsert<M, R> {
 }
 
 /// An upsert with its conflict target; `S` says what a conflict does.
-#[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
+#[must_use = "an upsert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct UpsertOn<M, S, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
@@ -585,7 +585,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// Send the rows and return how many were inserted or updated. No rows, no
     /// statement. On a pool, several statements (the bind limit) run in a transaction of
@@ -625,7 +625,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     /// Send the row and return how many rows were inserted or updated (0 or 1).
     ///

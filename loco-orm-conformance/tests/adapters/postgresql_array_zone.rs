@@ -19,7 +19,8 @@ async fn adapters__postgresql__array__test_datetime_with_timezone_awareness() {
     }
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE pg_arrays (id bigserial PRIMARY KEY, datetimes timestamptz[])")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
@@ -33,8 +34,8 @@ async fn adapters__postgresql__array__test_datetime_with_timezone_awareness() {
         let assigned = vec![element.0.utc()];
         check("L309", &assigned);
         check_passes("L310", element.0.time_zone() == pacific);
-        let saved = record.create(cx.db()).await.unwrap();
-        let reloaded = ZonedArray::find(saved.id, cx.db()).await.unwrap();
+        let saved = record.create().on(cx.db()).await.unwrap();
+        let reloaded = ZonedArray::find(saved.id).on(cx.db()).await.unwrap();
         let back = reloaded.datetimes.unwrap();
         check("L315", &back.iter().map(|t| t.0.utc()).collect::<Vec<_>>());
         check_passes("L316", back[0].0.time_zone() == pacific);

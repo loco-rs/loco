@@ -89,7 +89,8 @@ impl Callbacks for FcpAfterCreateTopic {
             self.clone()
                 .change()
                 .set(Self::author_name, "David")
-                .update_in_hook(db)
+                .update_in_hook()
+                .on(db)
                 .await?;
         }
         Ok(())
@@ -113,7 +114,8 @@ impl Callbacks for FcpAfterUpdateTopic {
             self.clone()
                 .change()
                 .set(Self::author_name, "David")
-                .update_in_hook(db)
+                .update_in_hook()
+                .on(db)
                 .await?;
         }
         Ok(())

@@ -1,9 +1,9 @@
 error[E0382]: use of moved value: `topic`
   --> tests/ui/callbacks_transaction_callbacks__test_trigger_once_on_multiple_deletions_in_a_transaction.rs:15:9
    |
-14 |         topic.destroy(tx).await?;
-   |               ----------- `topic` moved due to this method call
-15 |         topic.destroy(tx).await
+14 |         topic.destroy().on(tx).await?;
+   |               --------- `topic` moved due to this method call
+15 |         topic.destroy().on(tx).await
    |         ^^^^^ value used here after move
    |
 note: `destroy` takes ownership of the receiver `self`, which moves `topic`
@@ -14,5 +14,5 @@ note: `destroy` takes ownership of the receiver `self`, which moves `topic`
    = note: move occurs because `topic` has type `Topic`, which does not implement the `Copy` trait
 help: you can `clone` the value and consume it, but this might not be your desired behavior
    |
-14 |         topic.clone().destroy(tx).await?;
+14 |         topic.clone().destroy().on(tx).await?;
    |              ++++++++

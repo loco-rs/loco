@@ -16,7 +16,8 @@ async fn relation__where__test_where_with_strong_parameters() {
     let first = Author::query()
         .filter(Author::name.eq("David"))
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L505", &first);
@@ -31,7 +32,8 @@ async fn calculations__test_having_with_strong_parameters() {
         .group(Account::id)
         .having(Account::credit_limit.eq(50))
         .select(Account::credit_limit)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1513", &limits.first().copied().flatten());
@@ -56,20 +58,23 @@ async fn finder__test_exists_with_strong_parameters() {
         "L258",
         &Subscriber::query()
             .filter(Subscriber::nick.eq("foo"))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
     );
     Subscriber::new()
         .set(Subscriber::nick, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L262",
         &Subscriber::query()
             .filter(Subscriber::nick.eq("foo"))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
     );

@@ -12,27 +12,30 @@ async fn boolean__test_boolean_cast_from_string() {
     let tx = cx.tx().await;
     let blank = Boolean::new()
         .set(Boolean::value, cast::boolean(""))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let zero = Boolean::new()
         .set(Boolean::value, cast::boolean("0"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let one = Boolean::new()
         .set(Boolean::value, cast::boolean("1"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    check("L31", &Boolean::find(blank.id, &tx).await.unwrap().value);
+    check("L31", &Boolean::find(blank.id).on(&tx).await.unwrap().value);
     check(
         "L32",
-        &(Boolean::find(zero.id, &tx).await.unwrap().value != Some(true)),
+        &(Boolean::find(zero.id).on(&tx).await.unwrap().value != Some(true)),
     );
     check(
         "L33",
-        &(Boolean::find(one.id, &tx).await.unwrap().value == Some(true)),
+        &(Boolean::find(one.id).on(&tx).await.unwrap().value == Some(true)),
     );
 }
 
@@ -42,15 +45,18 @@ async fn boolean__test_find_by_boolean_string() {
     let tx = cx.tx().await;
     let b_false = Boolean::new()
         .set(Boolean::value, cast::boolean("false"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let b_true = Boolean::new()
         .set(Boolean::value, cast::boolean("true"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = |text: &str| Boolean::find_by(Boolean::value.eq(cast::boolean(text).unwrap()), &tx);
+    let found =
+        |text: &str| Boolean::find_by(Boolean::value.eq(cast::boolean(text).unwrap())).on(&tx);
     check("L40", &found("false").await.unwrap());
     check("L41", &found("true").await.unwrap());
     let _ = (b_false, b_true);
@@ -70,13 +76,15 @@ async fn boolean__test_find_by_falsy_boolean_symbol() {
         let value = cast::boolean(text);
         let b_false = Boolean::new()
             .set(Boolean::value, value)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         check("L48", &(b_false.value != Some(true)));
         let found = Boolean::filter(Boolean::id.eq(b_false.id))
             .filter(Boolean::value.eq(cast::boolean(text).unwrap()))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check("L49", &found);
@@ -92,12 +100,14 @@ async fn date__test_date_with_time_value() {
     let topic = Topic::new()
         .set(Topic::author_email_address, "test@test.com".to_owned())
         .set(Topic::last_read, day)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L10",
-        &Topic::find_by(Topic::last_read.eq(day), &tx)
+        &Topic::find_by(Topic::last_read.eq(day))
+            .on(&tx)
             .await
             .unwrap()
             .map(|t| (t.id == topic.id, t))
@@ -114,12 +124,14 @@ async fn date__test_date_with_string_value() {
     let topic = Topic::new()
         .set(Topic::author_email_address, "test@test.com".to_owned())
         .set(Topic::last_read, day)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L16",
-        &Topic::find_by(Topic::last_read.eq(day), &tx)
+        &Topic::find_by(Topic::last_read.eq(day))
+            .on(&tx)
             .await
             .unwrap()
             .map(|t| (t.id == topic.id, t))
@@ -170,12 +182,14 @@ async fn date_time__test_date_time_with_string_value_with_subsecond_precision() 
     let topic = Topic::new()
         .set(Topic::author_email_address, "test@test.com".to_owned())
         .set(Topic::written_on, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L86",
-        &Topic::find_by(Topic::written_on.eq(at), &tx)
+        &Topic::find_by(Topic::written_on.eq(at))
+            .on(&tx)
             .await
             .unwrap()
             .map(|t| (t.id == topic.id, t))
@@ -191,12 +205,14 @@ async fn date_time__test_date_time_with_string_value_with_non_iso_format() {
     let topic = Topic::new()
         .set(Topic::author_email_address, "test@test.com".to_owned())
         .set(Topic::written_on, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L92",
-        &Topic::find_by(Topic::written_on.eq(at), &tx)
+        &Topic::find_by(Topic::written_on.eq(at))
+            .on(&tx)
             .await
             .unwrap()
             .map(|t| (t.id == topic.id, t))

@@ -26,13 +26,15 @@ async fn schema(db: &Db) {
         ("bigserial PRIMARY KEY", "timestamptz")
     };
     raw::execute("DROP TABLE IF EXISTS xfm_notes")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE xfm_notes (id {pk}, title text NOT NULL, created_at {ts}, updated_at {ts})"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
 }
@@ -42,7 +44,12 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
     for db in dbs("xf_managed_option").await {
         schema(&db).await;
         // Create stamps both; the record holds them.
-        let made = Note::new().set(Note::title, "a").create().on(&db).await.unwrap();
+        let made = Note::new()
+            .set(Note::title, "a")
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
         assert!(made.created_at.is_some() && made.updated_at.is_some());
         assert_eq!(made.created_at, made.updated_at);
         assert!(made
@@ -51,11 +58,13 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
 
         // A row with NULL stamps: the key has no timestamp, an update stamps `updated_at` only, touch stamps it too.
         raw::execute("INSERT INTO xfm_notes (title) VALUES ('blank')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let blank = Note::filter(Note::title.eq("blank"))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -64,17 +73,20 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
         let updated = blank
             .change()
             .set(Note::title, "blank2")
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert!(updated.updated_at.is_some());
         assert_eq!(updated.created_at, None, "an update does not create");
         raw::execute("INSERT INTO xfm_notes (title) VALUES ('blank3')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let third = Note::filter(Note::title.eq("blank3"))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -87,28 +99,33 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
             Note::new().set(Note::title, "m1"),
             Note::new().set(Note::title, "m2"),
         ])
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         let bulk = Note::filter(Note::title.starts_with("m"))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert!(bulk
             .iter()
             .all(|n| n.created_at.is_some() && n.updated_at.is_some()));
         raw::execute("UPDATE xfm_notes SET updated_at = NULL WHERE title LIKE 'm%'")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let n = Note::filter(Note::title.starts_with("m"))
             .change()
-            .touch_all(None).on(&db)
+            .touch_all(None)
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(n, 2);
         let after = Note::filter(Note::title.starts_with("m"))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert!(after.iter().all(|n| n.updated_at.is_some()));

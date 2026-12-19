@@ -45,15 +45,18 @@ const POSTGRES_DDL: [&str; 4] = [
 async fn every_check(db: &Db) -> Result<()> {
     let alice = User::new()
         .set(User::email, "alice@x.test")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let bob = User::new()
         .set(User::email, "bob@x.test")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     User::new()
         .set(User::email, "carol@x.test")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for (user, title, votes) in [
         (alice.id, "A1", 5),
@@ -64,7 +67,8 @@ async fn every_check(db: &Db) -> Result<()> {
             .set(Post::user_id, user)
             .set(Post::title, title)
             .set(Post::votes, votes)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
 
@@ -74,7 +78,8 @@ async fn every_check(db: &Db) -> Result<()> {
         .filter(Post::votes.ge(15))
         .order(Post::id)
         .select((User::email, Post::title, Post::votes))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         rows,
@@ -90,7 +95,8 @@ async fn every_check(db: &Db) -> Result<()> {
         .filter(User::email.eq("alice@x.test"))
         .order(Post::id)
         .select(Post::title)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles, ["A1", "A2"]);
 
@@ -99,7 +105,8 @@ async fn every_check(db: &Db) -> Result<()> {
         .left_joins(User::posts)
         .order((User::id, Post::id))
         .select((User::email, Post::title))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(rows.len(), 4);
     assert_eq!(rows[0], ("alice@x.test".to_owned(), Some("A1".to_owned())));
@@ -111,7 +118,8 @@ async fn every_check(db: &Db) -> Result<()> {
         .group(User::email)
         .select((User::email, count_of(Post::id)))
         .order(User::email)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         totals,

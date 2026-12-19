@@ -60,15 +60,21 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     let book = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Review::new()
         .set(Review::book_id, book.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let seen = capture(db);
 
@@ -81,23 +87,31 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .strict_loading()
         .includes(Author::books)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let author = &authors[0];
     assert!(author.is_strict_loading());
     assert_eq!(author.books().len(), 1, "a preload reads as usual");
     seen.lock().unwrap().clear();
-    let error = author.related(Author::books).all().on(db).await.unwrap_err();
+    let error = author
+        .related(Author::books)
+        .all()
+        .on(db)
+        .await
+        .unwrap_err();
     violation(&error, "Author", "books");
     let error = author
         .related_unscoped(Author::books)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap_err();
     violation(&error, "Author", "books");
     let error = author
         .related_through(Author::reviews)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap_err();
     violation(&error, "Author", "reviews");
@@ -112,7 +126,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(strict.name, "Ann", "it is still the record");
     let loaded = Author::query()
         .includes(Author::books)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .expect("ann");
     assert!(!loaded.is_strict_loading());
@@ -129,7 +144,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // The children of an include are strict when the include says so.
     let authors = Author::query()
         .includes(Author::books.strict_loading())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let book = &authors[0].books()[0];
     assert!(book.is_strict_loading());
@@ -175,7 +191,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["sl_reviews", "sl_books", "sl_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

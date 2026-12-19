@@ -19,7 +19,8 @@ async fn bodies(db: &impl Executor) -> Result<Vec<String>> {
     Note::query()
         .order(Note::id)
         .select(Note::body)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -27,12 +28,14 @@ async fn bodies(db: &impl Executor) -> Result<Vec<String>> {
 async fn every_check(primary: &Db, other_url: &str, primary_url: &str) -> Result<()> {
     Note::new()
         .set(Note::body, "primary row")
-        .create().on(primary)
+        .create()
+        .on(primary)
         .await?;
     let separate = Db::connect(other_url).await?;
     Note::new()
         .set(Note::body, "replica row")
-        .create().on(&separate)
+        .create()
+        .on(&separate)
         .await?;
     separate.close().await;
 
@@ -42,7 +45,8 @@ async fn every_check(primary: &Db, other_url: &str, primary_url: &str) -> Result
     assert_eq!(bodies(&db.replica()).await?, ["replica row"]);
     Note::new()
         .set(Note::body, "written later")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(bodies(&db).await?, ["primary row", "written later"]);
     assert_eq!(bodies(&db.replica()).await?, ["replica row"]);
@@ -88,24 +92,31 @@ async fn replica_reads_its_own_pool_and_primary_writes() -> Result<()> {
         let joiner = if url.contains('?') { '&' } else { '?' };
         let admin = Db::connect(&url).await?;
         raw::execute("DROP SCHEMA IF EXISTS frr_r CASCADE")
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await?;
         raw::execute("CREATE SCHEMA frr_r").run().on(&admin).await?;
         raw::execute("DROP TABLE IF EXISTS frr_notes")
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await?;
         let replica_url = format!("{url}{joiner}options=-c%20search_path%3Dfrr_r");
         for u in [&url, &replica_url] {
             let db = Db::connect(u).await?;
             raw::execute("CREATE TABLE frr_notes (id bigserial PRIMARY KEY, body text NOT NULL)")
-                .run().on(&db)
+                .run()
+                .on(&db)
                 .await?;
             db.close().await;
         }
         let result = every_check(&admin, &replica_url, &url).await;
-        raw::execute("DROP TABLE frr_notes").run().on(&admin).await?;
+        raw::execute("DROP TABLE frr_notes")
+            .run()
+            .on(&admin)
+            .await?;
         raw::execute("DROP SCHEMA frr_r CASCADE")
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await?;
         result?;
     }

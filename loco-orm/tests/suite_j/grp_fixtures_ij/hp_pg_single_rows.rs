@@ -35,7 +35,8 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
     };
     let row = raw::query::<(i32,)>("SELECT $1::integer")
         .bind(42_i32)
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.0, 42);
@@ -52,7 +53,8 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
         "CREATE TABLE defaults (id bigserial PRIMARY KEY, char1 char(1), char2 varchar(50), \
          char3 text, multiline_default text)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     Default::new()
@@ -60,7 +62,8 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
         .set(Default::char2, "ab")
         .set(Default::char3, "abc")
         .set(Default::multiline_default, "x\ny")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     for (label, dup) in [
@@ -79,7 +82,8 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
     }
     Default::new()
         .set(Default::char1, "b")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
 }

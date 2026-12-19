@@ -19,7 +19,7 @@ async fn relations__test_dynamic_finder() {
     use loco_orm_conformance::ar::assoc::t3::Post;
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let found = Post::find_by(Post::id.eq(Id::new(1)), &tx).await;
+    let found = Post::find_by(Post::id.eq(Id::new(1))).on(&tx).await;
     loco_orm_conformance::oracle::check_held("L63", &["assert_respond_to"], found.is_ok());
 }
 
@@ -30,17 +30,16 @@ async fn relations__test_respond_to_dynamic_finders() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let by_title = Topic::query()
-        .find_by(Topic::title.eq("The First Topic"), &tx)
+        .find_by(Topic::title.eq("The First Topic"))
+        .on(&tx)
         .await;
     loco_orm_conformance::oracle::check_held("L609", &["assert_respond_to"], by_title.is_ok());
     let by_both = Topic::query()
-        .find_by(
-            Cond::all_of([
-                Topic::title.eq("The First Topic"),
-                Topic::author_name.eq("David"),
-            ]),
-            &tx,
-        )
+        .find_by(Cond::all_of([
+            Topic::title.eq("The First Topic"),
+            Topic::author_name.eq("David"),
+        ]))
+        .on(&tx)
         .await;
     loco_orm_conformance::oracle::check_held("L609#1", &["assert_respond_to"], by_both.is_ok());
 }
@@ -51,8 +50,8 @@ async fn relations__test_respond_to_dynamic_finders() {
 async fn relations__test_to_xml() {
     use loco_orm_conformance::models::Bird;
     let cx = Cx::new(&[]).await;
-    let all = Bird::query().all(cx.db()).await;
+    let all = Bird::query().all().on(cx.db()).await;
     loco_orm_conformance::oracle::check_held("L88", &["assert_nothing_raised"], all.is_ok());
-    let again = Bird::query().all(cx.db()).await.map(|rows| rows.len());
+    let again = Bird::query().all().on(cx.db()).await.map(|rows| rows.len());
     loco_orm_conformance::oracle::check_held("L89", &["assert_nothing_raised"], again.is_ok());
 }

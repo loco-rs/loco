@@ -157,7 +157,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -188,7 +189,8 @@ async fn guide_scopes(db: &Db) -> Result<()> {
     assert_eq!(north.related(Shop::north_items).count().on(db).await?, 3);
     let south = Shop::query()
         .filter(Shop::name.eq("South"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(south.related(Shop::own_items).count().on(db).await?, 1);

@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn find_by(db: &Db) -> Result<Option<Topic>> {
-    Topic::query().find_by(Topic::id.eq(Id::new(9999999999999999999999999999999)), db).await
+    Topic::query().find_by(Topic::id.eq(Id::new(9999999999999999999999999999999))).on(db).await
 }
 
 fn main() {}

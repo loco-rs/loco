@@ -285,11 +285,13 @@ async fn deferrable_foreign_keys_defer_on_both_dialects() {
         // The parent row arrives after the child, inside one transaction.
         let tx = db.begin().await.unwrap();
         raw::execute("INSERT INTO posts (author_id, title) VALUES (7, 't')")
-            .run().on(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap();
         raw::execute("INSERT INTO authors (id, name) VALUES (7, 'a')")
-            .run().on(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap();
         tx.commit().await.unwrap();

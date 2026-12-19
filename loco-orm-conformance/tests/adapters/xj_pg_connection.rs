@@ -146,7 +146,8 @@ async fn version_rows(keys: [&str; 3]) {
     let conn = db.acquire().await.unwrap();
     // The healthy connection reads its server version.
     let version = raw::query::<(i32,)>("SELECT current_setting('server_version_num')::int")
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap_or_else(|e| panic!("the server version is readable: {e}"));
     let _ = version;

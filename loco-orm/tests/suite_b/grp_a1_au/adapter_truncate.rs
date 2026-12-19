@@ -39,20 +39,24 @@ async fn setup(db: &Db) {
         "INTEGER PRIMARY KEY AUTOINCREMENT"
     };
     raw::execute("DROP TABLE IF EXISTS tr_kids")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     for t in ["tr_subscribers", "tr_movies"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(&format!("CREATE TABLE {t} (id {pk}, name TEXT NOT NULL)"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(&format!("INSERT INTO {t} (name) VALUES ('a'), ('b')"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -60,7 +64,8 @@ async fn setup(db: &Db) {
 
 async fn count(db: &Db, t: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {t}"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap()
@@ -108,11 +113,13 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
             db.schema().reset_pk_sequence("tr_movies").await.unwrap();
         }
         raw::execute("INSERT INTO tr_movies (name) VALUES ('x')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let id = raw::query::<(i64,)>("SELECT MAX(id) FROM tr_movies")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap()
@@ -126,15 +133,18 @@ async fn adapter__test_reset_table_with_non_integer_pk() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         raw::execute("DROP TABLE IF EXISTS tr_words")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute("CREATE TABLE tr_words (word VARCHAR(20) PRIMARY KEY)")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute("INSERT INTO tr_words VALUES ('a')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         // no key sequence: a no-op, never an error
@@ -157,19 +167,22 @@ async fn adapter__test_disable_referential_integrity() {
     for db in dbs().await {
         setup(&db).await;
         raw::execute("DROP TABLE IF EXISTS tr_kids")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         raw::execute(
             "CREATE TABLE tr_kids (id INTEGER PRIMARY KEY, parent_id BIGINT NOT NULL \
              REFERENCES tr_subscribers(id))",
         )
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         let r = disable_referential_integrity::<_, _, Error, _>(&db, async || {
             raw::execute("INSERT INTO tr_kids (id, parent_id) VALUES (1, 999)")
-                .run().on(&db)
+                .run()
+                .on(&db)
                 .await?;
             Ok(())
         })
@@ -183,6 +196,10 @@ async fn adapter__test_disable_referential_integrity() {
                 "{r:?}"
             );
         }
-        raw::execute("DROP TABLE tr_kids").run().on(&db).await.unwrap();
+        raw::execute("DROP TABLE tr_kids")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
     }
 }

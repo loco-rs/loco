@@ -25,7 +25,8 @@ async fn associations__test_preload_through() {
     let comments = MComment::query()
         .filter(MComment::id.in_list([Id::new(6), Id::new(7)]))
         .order(MComment::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // `Preloader.new(records: comments, associations: [:author, :post]).call`: the `author`
@@ -35,7 +36,8 @@ async fn associations__test_preload_through() {
         MComment::query()
             .includes(MComment::author)
             .includes(MComment::ordinary_post)
-            .preload_onto(comments, &tx)
+            .preload_onto(comments)
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -49,20 +51,23 @@ async fn associations__test_preload_group_with_klass() {
     let tx = cx.tx().await;
     let published_author = PublishedAuthor::new()
         .set(PublishedAuthor::name, "PublishedAuthor")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     PublishedBook::new()
         .set(PublishedBook::name, "PublishedBook")
         .set(PublishedBook::author_id, *published_author.id.get())
         .set(PublishedBook::isbn, "12345")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let author = Author::new()
         .set(Author::name, "Author")
         .set(Author::published_author_id, published_author.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     loco_orm_conformance::ar::as_::Book::new()
@@ -72,14 +77,16 @@ async fn associations__test_preload_group_with_klass() {
             *author.id.get(),
         )
         .set(loco_orm_conformance::ar::as_::Book::isbn, "67890")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Author.includes(books: [], published_author: { books: [] }).last`
     let result = Author::query()
         .includes(Author::books)
         .includes(Author::published_author.includes(PublishedAuthor::books))
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -112,7 +119,8 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     let find = async |name: &str| {
         XdAuthor::query()
             .filter(XdAuthor::name.eq(name))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap()
@@ -122,7 +130,8 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     XdAuthorFavorite::new()
         .set(XdAuthorFavorite::author_id, mary.id)
         .set(XdAuthorFavorite::favorite_author_id, bob.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `{ similar_posts: :comments, favorite_authors: { similar_posts: :comments } }`
@@ -133,7 +142,8 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
                 XdAuthor::favorite_authors
                     .includes(XdAuthor::similar_posts.includes(XdPost::comments)),
             )
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -144,7 +154,8 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     // declare `Tagging.tag`'s inverse, so the scope's `includes(:tagging)` is already held.
     let mary = XdAuthorI::query()
         .filter(XdAuthorI::name.eq("Mary"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -155,7 +166,8 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
                 XdAuthorI::favorite_authors
                     .includes(XdAuthorI::similar_posts.includes(XdPostI::comments)),
             )
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -168,17 +180,19 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     use loco_orm_conformance::ar::assoc::xd::{XdAuthor, XdPost, XdPostesque};
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let post = XdPost::find(1, &tx).await.unwrap();
+    let post = XdPost::find(1).on(&tx).await.unwrap();
     let last = XdAuthor::query()
         .order(XdAuthor::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     // `Postesque.create(author: Author.last)`: `author_id` is a string column holding the id.
     let postesque = XdPostesque::new()
         .set(XdPostesque::author_id, last.id.to_string())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The scopes differ in the generated SQL (`name LIKE '%a%'` on one side): two statements.
@@ -189,7 +203,8 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
                 Preloader::on(vec![postesque.clone()])
                     .includes(XdPostesque::author_with_the_letter_a),
             )
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -202,7 +217,8 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
         Preloader::on(vec![post])
             .includes(XdPost::author_with_address)
             .also(Preloader::on(vec![postesque]).includes(XdPostesque::author_with_address))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -220,7 +236,8 @@ async fn associations__test_preload_has_many_association_with_composite_foreign_
         .filter_keys([(969_142_904, 357_271_355), (308_674_288, 1_055_755_181)])
         .includes(CkBlogPost::comments)
         .order(CkBlogPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let first = posts.iter().find(|p| p.id == 357_271_355).unwrap();
@@ -237,7 +254,8 @@ async fn associations__test_preload_belongs_to_association_with_composite_foreig
         .filter(CkComment::id.in_list([Id::new(798_232_039), Id::new(70_386_037)]))
         .includes(CkComment::blog_post)
         .order(CkComment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let comment = comments
@@ -264,7 +282,8 @@ async fn associations__test_preload_has_many_through_association_with_composite_
         .filter_keys([(969_142_904, 903_601_338), (308_674_288, 684_946_826)])
         .includes(CkTag::blog_posts)
         .order(CkTag::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let tag = tags.iter().find(|t| t.id == 903_601_338).unwrap();
@@ -272,7 +291,8 @@ async fn associations__test_preload_has_many_through_association_with_composite_
         .filter(CkBlogPostTag::blog_id.eq(tag.blog_id))
         .filter(CkBlogPostTag::tag_id.eq(tag.id))
         .select(CkBlogPostTag::blog_post_id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_unordered("L1525", &expected);
@@ -289,13 +309,15 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
     // `cpk_groceries_order_2`
-    let order = CrOrder::find((594_381_122, 115_020_421), &tx)
+    let order = CrOrder::find((594_381_122, 115_020_421))
+        .on(&tx)
         .await
         .unwrap();
     let agreements = CrOrderAgreement::query()
         .filter(CrOrderAgreement::order_id.eq(order.id))
         .order(CrOrderAgreement::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1535", &agreements);
@@ -303,7 +325,8 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     let related = order
         .related(CrOrder::order_agreements)
         .order(CrOrderAgreement::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1536", &related);
@@ -311,7 +334,8 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
         CrOrder::query()
             .filter(CrOrder::id.eq(115_020_421))
             .includes(CrOrder::order_agreements)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L1543", &sql.statements.len());
@@ -333,12 +357,14 @@ async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_th
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
     // `order_agreement_three`
-    let agreement = CrOrderAgreement::find(Id::new(390_138_791), &tx)
+    let agreement = CrOrderAgreement::find(Id::new(390_138_791))
+        .on(&tx)
         .await
         .unwrap();
     let order = agreement
         .related(CrOrderAgreement::order)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1556", &order);
@@ -346,7 +372,8 @@ async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_th
         CrOrderAgreement::query()
             .filter(CrOrderAgreement::id.eq(agreement.id))
             .includes(CrOrderAgreement::order)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L1563", &sql.statements.len());

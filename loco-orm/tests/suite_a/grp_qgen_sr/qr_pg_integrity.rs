@@ -23,7 +23,8 @@ async fn pg() -> Option<Db> {
 
 async fn one(db: &impl loco_orm::exec::Primary) -> i64 {
     raw::query::<(i64,)>("SELECT 1::bigint")
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -102,11 +103,13 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
     let _g = SERIAL.lock().await;
     let Some(db) = pg().await else { return };
     raw::execute("DROP SCHEMA IF EXISTS referential_integrity_test_schema CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE SCHEMA referential_integrity_test_schema")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
@@ -115,7 +118,8 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
             CONSTRAINT fk_parent_node FOREIGN KEY(parent_id)
               REFERENCES referential_integrity_test_schema.nodes(id))",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let count = raw::query::<(i64,)>(
@@ -123,14 +127,16 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
          WHERE constraint_schema = 'referential_integrity_test_schema'
            AND constraint_type = 'FOREIGN KEY'",
     )
-    .one().on(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap()
     .0;
     assert_eq!(count, 1);
     let checked = check_all_foreign_keys_valid(&db).await;
     raw::execute("DROP SCHEMA referential_integrity_test_schema CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     checked.unwrap();
@@ -160,7 +166,8 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
          AND conrelid::regclass IN ('partitioned_table_with_foreign_key'::regclass,
                                     'partitioned_table_with_foreign_key_1'::regclass)",
     )
-    .one().on(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap()
     .0;

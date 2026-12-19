@@ -31,14 +31,20 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     raw::execute(ddl).run().on(db).await?;
     // A row written by something that does not know the lock column: NULL.
     raw::execute("INSERT INTO w2c_gadgets (title) VALUES ('first')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let id = Gadget::first().on(db).await?.expect("a row").id;
     let one = Gadget::find(id).on(db).await?;
     let other = Gadget::find(id).on(db).await?;
     assert_eq!(one.revision, None);
 
-    let one = one.change().set(Gadget::title, "second").update().on(db).await?;
+    let one = one
+        .change()
+        .set(Gadget::title, "second")
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(one.revision, Some(1));
 
     // The other copy still holds NULL: stale, and the error names the record.
@@ -46,7 +52,8 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         .clone()
         .change()
         .set(Gadget::title, "third")
-        .update().on(db)
+        .update()
+        .on(db)
         .await;
     let Err(Error::Stale { model, key, action }) = stale else {
         panic!("expected a stale error, got {stale:?}");
@@ -54,9 +61,17 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     assert_eq!(model, "Gadget");
     assert_eq!(action, "update");
     assert!(key.contains(&id.to_string()), "{key}");
-    assert!(matches!(other.destroy().on(db).await, Err(Error::Stale { .. })));
+    assert!(matches!(
+        other.destroy().on(db).await,
+        Err(Error::Stale { .. })
+    ));
 
-    let again = one.change().set(Gadget::title, "fourth").update().on(db).await?;
+    let again = one
+        .change()
+        .set(Gadget::title, "fourth")
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(again.revision, Some(2));
     raw::execute("DROP TABLE w2c_gadgets").run().on(db).await?;
     Ok(())

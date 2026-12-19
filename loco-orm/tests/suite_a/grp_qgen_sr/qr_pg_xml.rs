@@ -50,7 +50,8 @@ async fn adapters__postgresql__xml__test_column() {
         "SELECT data_type FROM information_schema.columns WHERE table_name = 'xml_data_type' \
          AND column_name = 'payload' AND table_schema = current_schema()",
     )
-    .one().on(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(ty, "xml");
@@ -62,12 +63,14 @@ async fn adapters__postgresql__xml__test_null_xml() {
         return;
     };
     raw::execute("INSERT INTO xml_data_type (payload) VALUES (null)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
         XmlDataType::query()
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap()
@@ -83,7 +86,8 @@ async fn adapters__postgresql__xml__test_round_trip() {
     };
     let data = XmlDataType::new()
         .set(XmlDataType::payload, Xml::new("<foo>bar</foo>"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(data.payload, Some(Xml::new("<foo>bar</foo>")));
@@ -101,7 +105,8 @@ async fn adapters__postgresql__xml__test_update_all() {
         .all_rows()
         .change()
         .set(XmlDataType::payload, Xml::new("<bar>baz</bar>"))
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(

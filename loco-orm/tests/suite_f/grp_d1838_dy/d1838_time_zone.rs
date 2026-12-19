@@ -60,7 +60,8 @@ fn parse_reads_the_wall_clock_in_the_zone() {
 
 async fn scalar(db: &Db, ddl: &str) {
     raw::execute("DROP TABLE IF EXISTS d1838_zoned")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(ddl).run().on(db).await.unwrap();
@@ -68,7 +69,8 @@ async fn scalar(db: &Db, ddl: &str) {
     let wall = "2016-07-01 10:15:00";
     let row = Zoned::new()
         .set(Zoned::at, pacific.parse(wall).unwrap())
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let row = Zoned::find(row.id).on(db).await.unwrap();
@@ -82,7 +84,8 @@ async fn scalar(db: &Db, ddl: &str) {
 
 async fn array(db: &Db, ddl: &str) {
     raw::execute("DROP TABLE IF EXISTS d1838_zoned_arr")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(ddl).run().on(db).await.unwrap();
@@ -90,7 +93,8 @@ async fn array(db: &Db, ddl: &str) {
     let time = pacific.parse("2016-01-01 10:15:00").unwrap();
     let row = ZonedArr::new()
         .set(ZonedArr::ats, vec![time])
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let row = ZonedArr::find(row.id).on(db).await.unwrap();
@@ -129,11 +133,13 @@ async fn postgres() {
     )
     .await;
     raw::execute("DROP TABLE d1838_zoned")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE d1838_zoned_arr")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

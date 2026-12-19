@@ -49,7 +49,8 @@ async fn fresh(db: &Db) {
     }
     // Only this test's own row: `schema_migrations` is shared with the tests running beside it.
     raw::execute("DELETE FROM schema_migrations WHERE version = 20250201000001")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .ok();
 }
@@ -114,7 +115,8 @@ async fn serial_ltree_citext_money_interval_dump_round_trip() {
     let (seqs,): (i64,) = raw::query(
         "SELECT count(*) FROM pg_get_serial_sequence('xc_dump', 'seq') s WHERE s IS NOT NULL",
     )
-    .one().on(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(seqs, 1);

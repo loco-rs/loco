@@ -5,7 +5,7 @@ use loco_orm_conformance::ar::assoc::n2::*;
 use loco_orm_conformance::prelude::*;
 
 async fn update(pirate: Pirate, db: &Db) -> Result<()> {
-    Graph::of(&pirate).nested(Pirate::ship, "foo").save(db).await?;
+    Graph::of(&pirate).nested(Pirate::ship, "foo").save().on(db).await?;
     Ok(())
 }
 

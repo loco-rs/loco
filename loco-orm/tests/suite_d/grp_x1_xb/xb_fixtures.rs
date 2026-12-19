@@ -21,7 +21,8 @@ pub struct VirtualColumn {
 
 async fn schema(db: &Db) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS xb_fx_virtual_columns")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let ddl = match db.dialect() {
         Dialect::Sqlite => {
@@ -43,17 +44,17 @@ async fn build_fixture_sql_leaves_the_generated_column_to_the_database() -> Resu
         schema(&db).await?;
         let fx = Fixtures::new()
             .table::<VirtualColumn>("one:\n  name: hello\n\ntwo:\n  name: world\n")?;
-        fx.load(&db).await?;
+        fx.load().on(&db).await?;
         assert_eq!(VirtualColumn::count().on(&db).await?, 2);
-        let one: VirtualColumn = fx.get("one", &db).await?;
-        let two: VirtualColumn = fx.get("two", &db).await?;
+        let one: VirtualColumn = fx.get("one").on(&db).await?;
+        let two: VirtualColumn = fx.get("two").on(&db).await?;
         assert_eq!(one.upper_name.as_deref(), Some("HELLO"));
         assert_eq!(two.upper_name.as_deref(), Some("WORLD"));
         // Loading again replaces the rows; the generated value follows the new name.
         let fx = Fixtures::new().table::<VirtualColumn>("one:\n  name: again\n")?;
-        fx.clear(&db).await?;
-        fx.load(&db).await?;
-        let one: VirtualColumn = fx.get("one", &db).await?;
+        fx.clear().on(&db).await?;
+        fx.load().on(&db).await?;
+        let one: VirtualColumn = fx.get("one").on(&db).await?;
         assert_eq!(one.upper_name.as_deref(), Some("AGAIN"));
     }
     Ok(())
@@ -66,7 +67,7 @@ async fn a_fixture_that_writes_a_generated_column_is_an_error() -> Result<()> {
         let loaded = match Fixtures::new()
             .table::<VirtualColumn>("one:\n  name: hello\n  upper_name: HAND WRITTEN\n")
         {
-            Ok(fx) => fx.load(&db).await,
+            Ok(fx) => fx.load().on(&db).await,
             Err(e) => Err(e),
         };
         assert!(loaded.is_err(), "the generated column is read-only");

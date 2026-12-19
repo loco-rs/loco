@@ -107,10 +107,17 @@ async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
         .change()
         .set(User::email, "ann@example.com")
         .set(User::note, "n")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     // `on = create` runs only on an insert; `on = update` only on an update.
-    let no_note = ann.clone().change().set(User::note, " ").update().on(db).await;
+    let no_note = ann
+        .clone()
+        .change()
+        .set(User::note, " ")
+        .update()
+        .on(db)
+        .await;
     assert_eq!(
         kinds(&no_note.unwrap_err(), User::note),
         vec![ErrorKind::Blank]
@@ -126,7 +133,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_unique_and_contexts(db).await?;
     let ann = User::query()
         .filter(User::email.eq("ann@example.com"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
 
@@ -137,7 +145,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .change()
         .set(User::handle, "ann")
         .set(User::note, "n")
-        .validate_with().on(db)
+        .validate_with()
+        .on(db)
         .await;
     let selects = unique_selects(&log);
     assert!(
@@ -151,24 +160,29 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Scope: the same handle in another org is free, in the same org it is taken.
     user!("bob@example.com", 2, "h", "bob@example.com")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let other = user!("cat@example.com", 3, "h", "cat@example.com")
-        .create().on(db)
+        .create()
+        .on(db)
         .await;
     assert!(other.is_ok());
     let same = user!("dan@example.com", 2, "h", "dan@example.com")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&same, User::handle), vec![ErrorKind::Taken]);
 
     // Case-insensitive: `Eve` collides with `eve`; the default stays case-sensitive.
     user!("eve@example.com", 1, "eve@example.com", "eve")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let nick = user!("eve2@example.com", 1, "eve2@example.com", "EVE")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&nick, User::nick), vec![ErrorKind::Taken]);
@@ -179,11 +193,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     user!("n2@example.com").create().on(db).await?;
     user!("c1@example.com")
         .set(User::code, "x")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let code = user!("c2@example.com")
         .set(User::code, "x")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&code, User::code), vec![ErrorKind::Taken]);
@@ -191,11 +207,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The same badge under another scope (handle) is free.
     user!("b1@example.com", 1, "bh", "b1@example.com")
         .set(User::badge, "q")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let badge = user!("b2@example.com", 1, "bh2", "b2@example.com")
         .set(User::badge, "q")
-        .create().on(db)
+        .create()
+        .on(db)
         .await;
     assert!(
         badge.is_ok(),
@@ -205,11 +223,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A custom message.
     user!("m1@example.com", 1, "mh", "m1@example.com")
         .set(User::badge, "z")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let taken = user!("m2@example.com", 1, "mh", "m2@example.com")
         .set(User::badge, "z")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     let Error::Validation(errors) = &taken else {
@@ -226,7 +246,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .change()
         .set(User::password, "")
         .set(User::note, "n")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(fresh.password.as_deref(), Some(""));
     // `on = create` runs on insert.
@@ -235,7 +256,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(User::org, 1)
         .set(User::handle, "pw")
         .set(User::nick, "pw")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&no_pw, User::password), vec![ErrorKind::Blank]);
@@ -255,7 +277,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     user!("i2@example.com")
         .context(UserContext::Import)
         .set(User::source, "csv")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // An update in a named context runs the plain rules, the update rules and the named.
     let upd = fresh
@@ -263,7 +286,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .change()
         .set(User::source, " ")
         .context(UserContext::Import)
-        .update().on(db)
+        .update()
+        .on(db)
         .await;
     assert_eq!(
         kinds(&upd.unwrap_err(), User::source),
@@ -274,7 +298,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let before = unique_selects(&log).len();
     user!("ann@example.com")
         .skip_validation()
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         unique_selects(&log).len(),
@@ -292,7 +317,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(matches!(result, Err(Error::Validation(_))));
     assert!(User::query()
         .filter(User::email.eq("tx@example.com"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .is_none());
     Ok(())

@@ -64,15 +64,18 @@ where
 async fn every_check(db: &Db) -> Result<()> {
     Essay::new()
         .set(Essay::writer_name, "David")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Essay::new()
         .set(Essay::writer_name, "Mary")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let stored = Client::new()
         .set(Client::label, "Persisted")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     // `test_push_does_not_lose_additions_to_new_record` / `test_append_behaves_like_push`:
@@ -132,7 +135,8 @@ async fn every_check(db: &Db) -> Result<()> {
         Firm::new()
             .set(Firm::name, "David")
             .related(Firm::essays)
-            .count().on(db)
+            .count()
+            .on(db)
             .await
     })
     .await;

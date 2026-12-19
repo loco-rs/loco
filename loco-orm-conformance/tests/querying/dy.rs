@@ -54,7 +54,8 @@ async fn relation__test_does_not_duplicate_optimizer_hints_on_merge() {
         Post::query()
             .optimizer_hints("OMGHINT")
             .merge(Post::query().optimizer_hints("OMGHINT"))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -71,14 +72,16 @@ async fn calculations__test_pluck_with_serialization() {
         [("foo".to_owned(), "bar".to_owned())].into();
     let topic = DyDocumentTopic::new()
         .set(DyDocumentTopic::content, Some(Json(document)))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Topic.where(id: t.id).pluck(:content)` answers the document, not its text.
     let content = DyDocumentTopic::query()
         .filter(DyDocumentTopic::id.eq(topic.id))
         .select(DyDocumentTopic::content)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1012", &content);

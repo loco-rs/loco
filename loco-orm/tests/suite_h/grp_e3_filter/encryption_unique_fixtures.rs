@@ -96,12 +96,14 @@ async fn uniqueness_holds_on_a_deterministic_encrypted_column() {
     let db = db().await;
     Book::new()
         .set(Book::name, Some(Encrypted::new("dune")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let again = Book::new()
         .set(Book::name, Some(Encrypted::new("dune")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(again
@@ -110,7 +112,8 @@ async fn uniqueness_holds_on_a_deterministic_encrypted_column() {
     // `downcase: true` folds case before encrypting, so DUNE is the same value.
     let upper = Book::new()
         .set(Book::name, Some(Encrypted::new("DUNE")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(upper.validation().is_some());
@@ -121,12 +124,14 @@ async fn a_duplicate_reports_one_error_not_one_per_scheme() {
     let db = db().await;
     Book::new()
         .set(Book::name, Some(Encrypted::new("dune")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let e = Book::new()
         .set(Book::name, Some(Encrypted::new("dune")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert_eq!(e.validation().unwrap().details().count(), 1);
@@ -137,7 +142,8 @@ async fn an_attribute_can_opt_out_of_unencrypted_data() {
     let db = db().await;
     PlainBook::new()
         .set(PlainBook::name, Some("dune".into()))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     // The default scheme set accepts the plaintext row; `StrictDet` refuses to read it.
@@ -147,7 +153,8 @@ async fn an_attribute_can_opt_out_of_unencrypted_data() {
     // (Rails: `assert_nothing_raised`).
     StrictBook::new()
         .set(StrictBook::name, Some(Encrypted::new("dune")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -171,7 +178,7 @@ async fn fixtures_encrypt_on_load() {
         .encrypted::<DetDown>(FxBook::name)
         .encrypted::<Random>(FxBook::metadata);
     let tx = db.begin().await.unwrap();
-    fx.load(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
 
     // On disk: ciphertext only.
     let disk = FxOnDisk::all().on(&tx).await.unwrap();
@@ -181,17 +188,18 @@ async fn fixtures_encrypt_on_load() {
     }
 
     // Read back: plaintext; `downcase: true` stored it lowercase.
-    let rfr: FxBook = fx.get("rfr", &tx).await.unwrap();
+    let rfr: FxBook = fx.get("rfr").on(&tx).await.unwrap();
     assert_eq!(rfr.name.unwrap().0, "ruby for rails");
     // A deterministic column answers an equality filter built from the plaintext.
     let hit = FxBook::filter(FxBook::name.eq(Encrypted::<DetDown>::new("Ruby for Rails")))
-        .all().on(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     assert_eq!(hit.len(), 1);
 
     // JSON values are written as JSON text, then encrypted.
-    let pick: FxBook = fx.get("pickaxe", &tx).await.unwrap();
+    let pick: FxBook = fx.get("pickaxe").on(&tx).await.unwrap();
     let json: serde_json::Value = serde_json::from_str(&pick.metadata.unwrap().0).unwrap();
     assert_eq!(json, serde_json::json!({"pages": 448, "edition": 4}));
 }
@@ -213,12 +221,14 @@ async fn postgres() {
     }
     Book::new()
         .set(Book::name, Some(Encrypted::new("dune")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let dup = Book::new()
         .set(Book::name, Some(Encrypted::new("DUNE")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(dup
@@ -231,11 +241,12 @@ async fn postgres() {
         .encrypted::<DetDown>(FxBook::name)
         .encrypted::<Random>(FxBook::metadata);
     let tx = db.begin().await.unwrap();
-    fx.load(&tx).await.unwrap();
-    let rfr: FxBook = fx.get("rfr", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let rfr: FxBook = fx.get("rfr").on(&tx).await.unwrap();
     assert_eq!(rfr.name.unwrap().0, "ruby for rails");
     let hit = FxBook::filter(FxBook::name.eq(Encrypted::<DetDown>::new("RUBY FOR RAILS")))
-        .all().on(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     assert_eq!(hit.len(), 1);

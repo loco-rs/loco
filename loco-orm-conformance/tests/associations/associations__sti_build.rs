@@ -37,7 +37,7 @@ async fn associations__has_many_associations__test_building_the_associated_objec
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner.assoc(SbCompany::companies).build(SbCompany::new());
     check("L359", &class(built.get(SbCompany::type_)));
 }
@@ -47,7 +47,7 @@ async fn associations__has_many_associations__test_building_the_associated_objec
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner.assoc(SbCompany::companies).build(SbCompany::new());
     check("L365", &class(built.get(SbCompany::type_)));
 }
@@ -57,7 +57,7 @@ async fn associations__has_many_associations__test_building_the_associated_objec
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner
         .assoc(SbCompany::companies)
         .build(SbCompany::new().set(SbCompany::type_, SbKind::Client));
@@ -69,7 +69,7 @@ async fn associations__has_one_associations__test_building_the_associated_object
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner.assoc(SbCompany::account).build(SbCompany::new());
     check("L329", &class(built.get(SbCompany::type_)));
 }
@@ -79,7 +79,7 @@ async fn associations__has_one_associations__test_building_the_associated_object
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner.assoc(SbCompany::account).build(SbCompany::new());
     check("L335", &class(built.get(SbCompany::type_)));
 }
@@ -89,7 +89,7 @@ async fn associations__has_one_associations__test_building_the_associated_object
 {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner
         .assoc(SbCompany::account)
         .build(SbCompany::new().set(SbCompany::type_, SbKind::Client));
@@ -101,7 +101,7 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner.assoc(SbCompany::firm).build(SbCompany::new());
     check("L440", &class(built.get(SbCompany::type_)));
 }
@@ -111,7 +111,7 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner.assoc(SbCompany::firm).build(SbCompany::new());
     check("L446", &class(built.get(SbCompany::type_)));
 }
@@ -121,7 +121,7 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 ) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
+    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
     let built = owner
         .assoc(SbCompany::firm)
         .build(SbCompany::new().set(SbCompany::type_, SbKind::Firm));

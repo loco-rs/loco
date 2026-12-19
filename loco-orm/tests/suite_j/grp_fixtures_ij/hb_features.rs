@@ -234,22 +234,29 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let david = Author::new().set(Author::name, "David").create().on(db).await?;
+    let david = Author::new()
+        .set(Author::name, "David")
+        .create()
+        .on(db)
+        .await?;
     let welcome = Post::new()
         .set(Post::author_id, david.id)
         .set(Post::title, "Welcome")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for body in ["first", "second"] {
         welcome
             .assoc(Post::comments)
-            .create(Comment::new().set(Comment::body, body)).on(db)
+            .create(Comment::new().set(Comment::body, body))
+            .on(db)
             .await?;
     }
     for name in ["rails", "rust"] {
         welcome
             .assoc(Post::tags)
-            .create(Tag::new().set(Tag::name, name)).on(db)
+            .create(Tag::new().set(Tag::name, name))
+            .on(db)
             .await?;
     }
     Ok(())

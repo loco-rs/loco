@@ -49,7 +49,8 @@ fn open_handles(path: &std::path::Path) -> usize {
 
 async fn count(db: &Db) -> i64 {
     raw::query::<(i64,)>("SELECT count(*) FROM p1_items")
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -57,7 +58,8 @@ async fn count(db: &Db) -> i64 {
 
 async fn setup(db: &Db) {
     raw::execute("CREATE TABLE p1_items (id INTEGER PRIMARY KEY, n INTEGER NOT NULL)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -85,7 +87,8 @@ async fn a_commit_on_the_pool_is_seen_by_the_next_direct_read() {
     for i in 1..=200i64 {
         raw::execute("INSERT INTO p1_items (n) VALUES (?)")
             .bind(i)
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(count(&db).await, i, "write {i} not seen by the next read");
@@ -103,11 +106,13 @@ async fn a_transaction_reads_its_own_writes_and_the_pool_does_not_until_commit()
 
     let tx = db.begin().await.unwrap();
     raw::execute("INSERT INTO p1_items (n) VALUES (1)")
-        .run().on(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let inside: (i64,) = raw::query("SELECT count(*) FROM p1_items")
-        .one().on(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap();
     assert_eq!(
@@ -129,11 +134,13 @@ async fn reads_that_need_the_writing_connection_stay_on_sqlx() {
     let db = connect(one_connection(&url)).await;
     setup(&db).await;
     raw::execute("INSERT INTO p1_items (n) VALUES (7)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (id,): (i64,) = raw::query("SELECT last_insert_rowid()")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(id, 1);
@@ -187,7 +194,8 @@ async fn direct_and_sqlx_rows_decode_alike() {
          (NULL, 123456789.123456789, '', x'41', '1999-12-31 23:59:59', '[]'), \
          ('42', '3.5', 42, 'text-in-blob', 1700000000, '{}')",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let opened = open_handles(&path);
@@ -239,7 +247,8 @@ async fn autocommit_writes_take_their_own_connection_and_transactions_do_not() {
     for i in 0..5 {
         raw::execute("INSERT INTO p1_items (n) VALUES (?)")
             .bind(i)
-            .run().on(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -250,7 +259,8 @@ async fn autocommit_writes_take_their_own_connection_and_transactions_do_not() {
         "a write in a transaction must stay on its sqlx connection"
     );
     let changed = raw::execute("UPDATE p1_items SET n = n + 1")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(changed, 5);
@@ -274,7 +284,8 @@ async fn direct_writes_interleave_with_reads_and_transactions() {
                 let tx = db.begin().await.unwrap();
                 raw::execute("INSERT INTO p1_items (n) VALUES (?)")
                     .bind(i)
-                    .run().on(&tx)
+                    .run()
+                    .on(&tx)
                     .await
                     .unwrap();
                 assert_eq!(count(&db).await, expect, "uncommitted write seen");
@@ -285,7 +296,8 @@ async fn direct_writes_interleave_with_reads_and_transactions() {
                 let tx = db.begin().await.unwrap();
                 raw::execute("INSERT INTO p1_items (n) VALUES (?)")
                     .bind(i)
-                    .run().on(&tx)
+                    .run()
+                    .on(&tx)
                     .await
                     .unwrap();
                 tx.rollback().await.unwrap();
@@ -293,7 +305,8 @@ async fn direct_writes_interleave_with_reads_and_transactions() {
             _ => {
                 let (id,): (i64,) = raw::query("INSERT INTO p1_items (n) VALUES (?) RETURNING id")
                     .bind(i)
-                    .one().on(&db)
+                    .one()
+                    .on(&db)
                     .await
                     .unwrap();
                 assert!(id > 0);
@@ -303,7 +316,8 @@ async fn direct_writes_interleave_with_reads_and_transactions() {
         assert_eq!(count(&db).await, expect, "step {i}");
     }
     let sum: (i64,) = raw::query("SELECT sum(n) FROM p1_items")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert!(sum.0 > 0);
@@ -316,20 +330,24 @@ async fn a_failed_direct_write_changes_nothing_and_the_pool_carries_on() {
     let db = connect(pool_of(&url, "2")).await;
     setup(&db).await;
     raw::execute("INSERT INTO p1_items (id, n) VALUES (1, 1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let dup = raw::execute("INSERT INTO p1_items (id, n) VALUES (1, 2)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await;
     assert!(dup.is_err(), "a duplicate key must fail");
     let null = raw::execute("INSERT INTO p1_items (n) VALUES (NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await;
     assert!(null.is_err(), "a NOT NULL violation must fail");
     assert_eq!(count(&db).await, 1);
     raw::execute("INSERT INTO p1_items (id, n) VALUES (2, 2)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(count(&db).await, 2);
@@ -343,20 +361,23 @@ async fn a_direct_write_behind_an_open_transaction_falls_back_and_waits() {
     setup(&db).await;
     // Warm both paths.
     raw::execute("INSERT INTO p1_items (n) VALUES (0)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(count(&db).await, 1);
 
     let tx = db.begin().await.unwrap();
     raw::execute("INSERT INTO p1_items (n) VALUES (1)")
-        .run().on(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let other = db.clone();
     let waiting = tokio::spawn(async move {
         raw::execute("INSERT INTO p1_items (n) VALUES (2)")
-            .run().on(&other)
+            .run()
+            .on(&other)
             .await
     });
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;

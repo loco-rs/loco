@@ -376,8 +376,8 @@ gives back the row as the database stored it.
 Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there is a
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
-When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
-reading it back, and `Book::insert_all(rows).run(db)` inserts many rows in one
+When the stored record is not needed, `.insert().on(db)` in place of `.create().on(db)` skips
+reading it back, and `Book::insert_all(rows).run().on(db)` inserts many rows in one
 statement; both are in [querying §28](querying.md).
 
 ### 5.2 Read
@@ -400,7 +400,7 @@ let recent: Vec<Book> = Book::filter(Book::year_published.ge(2020) & Book::out_o
 
 `Book::title`, `Book::isbn` are typed column constants. `Book::isbn.eq(42)` does not
 compile; neither does `Book::isnb`. Every terminal of a query is also on the model:
-`Book::first(db)` is `Book::query().first(db)`. `Option` results become "or not
+`Book::first().on(db)` is `Book::query().first().on(db)`. `Option` results become "or not
 found" with `.required()`: `Book::find_by(cond, db).await.required()?`. The
 querying chapter covers the rest.
 
@@ -462,7 +462,7 @@ let book = book.change().set(Book::views, Book::views + 1).update().on(db).await
 `update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`): it writes the columns it is given,
 never `updated_at`, and moves a `#[lock_version]` up by one (the hash form does in Rails;
 `.keep_version()` leaves the lock column, as Rails' string form does). `touch_all` is the
-explicit stamp, and `.touch()` before `.update_all(db)` stamps in the same statement (Rails
+explicit stamp, and `.touch()` before `.update_all().on(db)` stamps in the same statement (Rails
 `update_columns(.., touch: true)`).
 
 ```rust
@@ -682,7 +682,7 @@ Book::upsert_all([new_book(), new_book()])
 `returning` gives `None` for a row a conflict skipped. `updated_at` moves only when a
 value the conflict writes changes (Rails does the same). The target is the columns of
 the unique index; a partial index adds `.target_where(cond)`. A conflict clause that is
-not given a body (`on_conflict(..).run(db)`) does not compile.
+not given a body (`on_conflict(..).run().on(db)`) does not compile.
 
 ### 5.4 Delete
 
@@ -704,13 +704,13 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
 
-`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all(db)`.
+`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all().on(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
 not an `i64`; to match by key across tables use `.joins(Copy::book)`.
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:
-`Review::query().all_rows().delete_all(db)`. A query with a `limit` is not
+`Review::query().all_rows().delete_all().on(db)`. A query with a `limit` is not
 unfiltered: `order(..).limit(n)` followed by `update_all` or `delete_all` writes
 those `n` rows ([querying §29](querying.md)).
 
@@ -847,9 +847,9 @@ record is ever asked for a context by a raw string. `Owner::pets.holding(&pets)`
 `ChildCheck` is what `errors.children` accepts: one `Children`, or a tuple of up to three.
 `RuleInfo` is one declared `#[validate(..)]` rule, as `Model.validators` lists it.
 
-`Graph::save_ref(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
+`Graph::save_ref().on(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
 was built, so a second `save_ref` writes it, as Rails keeps the objects across a rolled-back
-`save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
+`save!`); `Graph::save_saved().on(db)` also says what the write changed. That answer is a `Saved<M>`:
 `saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
 column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
 is the record as stored. `saved.parent(Client::firm)` is the parent a `belongs_to` built, kept so
@@ -1170,21 +1170,32 @@ An operation that sends several statements (`dependent`, counter caches,
 `first_or_create`) only accepts an executor that is `InTransaction`, so calling it
 on the bare pool is a compile error that says to open a transaction.
 
-Code with no executor in hand runs on `Current`: `Current::get()` resolves to the
+A terminal (`first`, `all`, `create`, `update`, `with_lock`, `save`, ..) takes no executor.
+Awaited as is, it runs on the executor in scope, in this order: `.on(&e)` on the call, else the
 transaction or database of the enclosing block (`db.scope(..)`, or a `db.transaction(..)`
-block, which scopes its own transaction), else the default database (the first pool
-`Db::connect` opened, or `db.set_default()`'s), else `Error::Configuration`. A Loco app
-runs every request, task and worker job inside `ctx.db`'s scope, so a handler, and any
-helper it calls, gets one with `Current::get()?`. A `Current` is an executor like `db` or `tx`; resolve it once
-and pass `&Current` down. `loco_orm::transaction(async |cur| ..)` opens a transaction on it
-(joining the open one inside a block) and hands the closure a `&Current`; `Current::db()`
-is the pool behind it. Do not keep a `Current` taken inside a transaction block past the
-block: it holds the transaction, and ending it fails.
+block, which scopes its own transaction), else the default database (`db.set_default()`'s,
+or the pool `Db::connect` opened while it is the only one open), else it fails with
+`Error::Configuration("no database in scope: call .on(&db), or run inside Db::scope / a request")`.
+A Loco app runs every request, task and worker job inside `ctx.db`'s scope, so a handler,
+and any helper it calls, needs no `.on` at all. A `tokio::spawn`ed task leaves the scope and
+falls back to the default: spawn `db.scope_with(|| async { .. })` to keep it. `.on(&db)`
+inside an open transaction on that same `db` joins the transaction, and so does a guard or a
+cache over it (`.on(&db.preventing_writes())`, `db.cached(..)`'s handle); `.on` with another
+`Db`, or a replica, runs outside it.
+
+A terminal's value is a `Run`, which is `IntoFuture`, not `Future`: a helper that takes one
+is bounded `impl IntoFuture<Output = T>`. The migration runner and `integrity`'s checks keep
+their executor argument: like Rails' `connection.schema_cache` and migration context, they are
+connection-scoped admin APIs.
+`Current::get()?` is the scoped executor as a value, to keep or pass on;
+`loco_orm::transaction(async |cur| ..)` opens a transaction on it (joining the open one
+inside a block) and hands the closure a `&Current`. Do not keep a `Current` taken inside a
+transaction block past the block: it holds the transaction, and ending it fails.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 async fn cheapest() -> Result<Option<Book>> {
-    Book::query().order(Book::price).first().on(&Current::get()?).await
+    Book::query().order(Book::price).first().await
 }
 # async fn run(db: &Db) -> Result<()> {
 let book = db.scope(cheapest()).await?; // the same call inside db.transaction(..) reads in it
@@ -1393,10 +1404,10 @@ The Rails sections of the multiple-databases guide, in this order:
   pools in one `Db`: `ConnectOptions::replica_url(..)`, and `db.replica()` is an executor
   that reads from it and does not compile for a typed write (§11). You choose
   per call whether a read may be stale: `Book::count(&db.replica())` against
-  `Book::count(&db)`. Rails' "wait for the replica after a write" delay and its
+  `Book::count().on(&db)`. Rails' "wait for the replica after a write" delay and its
   per-request role middleware are an application policy here, not a hidden default.
 - **Joins across databases and associations.** A relation lives inside one database:
-  `book.related(Book::author).sole(&db)` is one statement on `db`. For rows in two
+  `book.related(Book::author).sole().on(&db)` is one statement on `db`. For rows in two
   databases, load one side and pass its keys to the other
   (`Review::filter(Review::book_id.in_list(ids)).all(&analytics)`); there is nothing
   like `disable_joins` to turn on, because there is no implicit second query to disable.
@@ -1607,10 +1618,10 @@ any statement; an update checks the columns it sets. `update_all`, `delete_all`,
 and the counter calls do not (they have no row values to check).
 
 *Skipping.* `.skip_validation()` on a create shape or an update is `save(validate: false)`:
-`Event::new()…skip_validation().create(db)`.
+`Event::new()…skip_validation().create().on(db)`.
 
 *Checking validity.* `new.validate()` is `valid?` for every rule that needs no query and
-answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `uniqueness` and answers
+answers `Result<(), ValidationErrors>`; `new.validate_with().on(db).await` also runs `uniqueness` and answers
 `loco_orm::Result<()>`: the failure is `Error::Validation(errors)` (it can also be a database error), so
 match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed write is the same
 `Error::Validation(errors)`.
@@ -1961,7 +1972,7 @@ let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count().on(db).aw
 Rails' *composite key parameters* and *forms* belong to the controller and the view: a
 Loco handler deserializes the two numbers of its path (`/orders/{order_id}/lines/{line_no}`)
 into a tuple and calls `find`. *Fixtures* with composite keys are not a thing here: a test inserts its rows with the typed
-create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create(db)`), whose key
+create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create().on(db)`), whose key
 components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
 on both databases.
 

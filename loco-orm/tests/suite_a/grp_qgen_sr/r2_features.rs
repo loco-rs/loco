@@ -35,7 +35,12 @@ async fn guide_relation_state(db: &Db) -> Result<()> {
     assert!(things().many().on(db).await?);
     assert!(!things().limit(1).many().on(db).await?);
     assert!(!things().has_none().on(db).await?);
-    assert!(Thing::filter(Thing::name.eq("Tea")).exactly_one().on(db).await?);
+    assert!(
+        Thing::filter(Thing::name.eq("Tea"))
+            .exactly_one()
+            .on(db)
+            .await?
+    );
     assert!(Thing::query().limit(0).is_empty().on(db).await?);
     // `take` adds no ORDER BY; `first` does.
     assert!(things().take().on(db).await?.is_some());

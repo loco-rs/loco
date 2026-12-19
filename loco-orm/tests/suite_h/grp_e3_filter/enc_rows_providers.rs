@@ -101,26 +101,30 @@ async fn setup(db: &Db, pg: bool) {
     };
     for t in ["posts", "books", "pics"] {
         raw::execute(&format!("DROP TABLE IF EXISTS er_providers_{t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
     raw::execute(&format!(
         "CREATE TABLE er_providers_posts (id {pk}, title TEXT, body TEXT)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     raw::execute(&format!(
         "CREATE TABLE er_providers_books (id {pk}, name TEXT)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     raw::execute(&format!(
         "CREATE TABLE er_providers_pics (id {pk}, logo {blob})"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
 }
@@ -152,10 +156,17 @@ async fn post(db: &Db) -> (Post, String) {
             Some(Encrypted::new("Some encrypted post title")),
         )
         .set(Post::body, Some(Encrypted::new("Some body")))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let cipher = PostDisk::all().on(db).await.unwrap().remove(0).title.unwrap();
+    let cipher = PostDisk::all()
+        .on(db)
+        .await
+        .unwrap()
+        .remove(0)
+        .title
+        .unwrap();
     assert!(Encrypted::<Plain>::encrypted(&cipher));
     (post, cipher)
 }
@@ -173,7 +184,8 @@ async fn lets_override(db: &Db) {
         assert_eq!(title(&post), cipher);
         post.change()
             .set(Post::title, Some(Encrypted::new("Some new title")))
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .unwrap();
     })
@@ -229,13 +241,20 @@ async fn without_wont(db: &Db) {
         assert_eq!(title(&post), cipher);
         post.change()
             .set(Post::title, Some(Encrypted::new("Some new title")))
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .unwrap();
     })
     .await;
     // assert_not_encrypted_attribute: stored as is, not an encrypted message.
-    let stored = PostDisk::all().on(db).await.unwrap().remove(0).title.unwrap();
+    let stored = PostDisk::all()
+        .on(db)
+        .await
+        .unwrap()
+        .remove(0)
+        .title
+        .unwrap();
     assert_eq!(stored, "Some new title");
     assert!(!Encrypted::<Plain>::encrypted(&stored));
 }
@@ -249,7 +268,8 @@ async fn without_binary(db: &Db) {
     without_encryption(async {
         Book::new()
             .set(Book::name, Some(Encrypted::new("Dune")))
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
         // A binary column holding bytes that are not UTF-8.
@@ -258,7 +278,8 @@ async fn without_binary(db: &Db) {
                 Pic::logo,
                 Some(EncryptedBinary::new(vec![0xff, 0x00, 0xfe])),
             )
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
     })
@@ -288,12 +309,14 @@ async fn encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attr
 async fn protecting_queries(db: &Db) {
     let book = Book::new()
         .set(Book::name, Some(Encrypted::new("Dune")))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     protecting_encrypted_data(async {
         let found = Book::filter(Book::name.eq(Encrypted::<DetScheme>::new("Dune")))
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1);
@@ -328,7 +351,8 @@ async fn protected_invalid(db: &Db) {
         let e = post
             .change()
             .set(Post::title, Some(Encrypted::new("Some new title")))
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .unwrap_err();
         assert!(matches!(e, Error::Validation(_)), "{e:?}");
@@ -336,7 +360,13 @@ async fn protected_invalid(db: &Db) {
     .await;
     // Nothing was written.
     assert_eq!(
-        PostDisk::all().on(db).await.unwrap().remove(0).title.unwrap(),
+        PostDisk::all()
+            .on(db)
+            .await
+            .unwrap()
+            .remove(0)
+            .title
+            .unwrap(),
         cipher
     );
     without_encryption_sync(|| ());

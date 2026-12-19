@@ -72,11 +72,16 @@ async fn postgres_foreign_tables() -> Result<()> {
     // test_attributes: a model over the foreign table reads it.
     assert_eq!(ForeignProfessor::find(1).on(&db).await?.name, "Nicola");
     raw::execute("DROP SERVER bk_foreign_server CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
-    raw::execute("DROP TABLE bk_professors").run().on(&db).await?;
+    raw::execute("DROP TABLE bk_professors")
+        .run()
+        .on(&db)
+        .await?;
     raw::execute("DROP EXTENSION IF EXISTS file_fdw")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     std::fs::remove_file(csv).ok();
     Ok(())

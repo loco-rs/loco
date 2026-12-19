@@ -133,7 +133,8 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
     let db = setup().await;
     let err = Task::new()
         .set(Task::title, "skip")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err}");
@@ -142,14 +143,16 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
 
     let task = Task::new()
         .set(Task::title, "ok")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     take();
     let err = task
         .change()
         .set(Task::title, "skip")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err}");
@@ -160,12 +163,14 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
     assert!(task.is_err());
     take();
     raw::execute("INSERT INTO xc_x3_tasks (title) VALUES ('skip')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let stored = Task::query()
         .filter(Task::title.eq("skip"))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -178,7 +183,8 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
     assert_eq!(
         Task::query()
             .filter(Task::title.eq("skip"))
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await
             .unwrap(),
         1
@@ -191,7 +197,8 @@ async fn a_yielding_around_runs_both_halves() {
     let db = setup().await;
     let task = Task::new()
         .set(Task::title, "ok")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["save:before", "before_save", "save:after:true"]);
@@ -208,21 +215,24 @@ async fn parent_touches_follow_the_models_own_callbacks() {
     let db = setup().await;
     let owner = Owner::new()
         .set(Owner::name, "o")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     take();
     let pet = Pet::new()
         .set(Pet::owner_id, owner.id)
         .set(Pet::name, "rex")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["pet:after_create", "owner:after_touch:o"]);
     let pet = pet
         .change()
         .set(Pet::name, "max")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["pet:after_update", "owner:after_touch:o"]);
@@ -238,14 +248,16 @@ async fn an_owner_being_destroyed_is_not_touched_by_its_pets() {
     let db = setup().await;
     let owner = Owner::new()
         .set(Owner::name, "o")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     for name in ["a", "b"] {
         Pet::new()
             .set(Pet::owner_id, owner.id)
             .set(Pet::name, name)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }

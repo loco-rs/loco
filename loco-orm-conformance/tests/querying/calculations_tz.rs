@@ -52,7 +52,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
 
     let lo = at(Topic::query()
         .select(min(Topic::written_on))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap())
     .unwrap();
@@ -60,7 +61,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     check("L1578", &zoned(&lo));
     let hi = at(Topic::query()
         .select(max(Topic::written_on))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap())
     .unwrap();
@@ -70,7 +72,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     let grouped_min: Vec<(Option<bool>, Option<NaiveDateTime>)> = Topic::query()
         .group(Topic::approved)
         .select((Topic::approved, min(Topic::written_on)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let zoned_min: Vec<_> = grouped_min
@@ -93,7 +96,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     let grouped_max: Vec<(Option<bool>, Option<NaiveDateTime>)> = Topic::query()
         .group(Topic::approved)
         .select((Topic::approved, max(Topic::written_on)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let zoned_max: Vec<_> = grouped_max
@@ -119,7 +123,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         let joined = || TzAuthor::query().joins(TzAuthor::topics);
         let hi = at(joined()
             .select(max(TzTopic::written_on))
-            .one(&tx)
+            .one()
+            .on(&tx)
             .await
             .unwrap())
         .unwrap();
@@ -127,7 +132,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         check("L1610", &zoned(&hi));
         let lo = at(joined()
             .select(min(TzTopic::written_on))
-            .one(&tx)
+            .one()
+            .on(&tx)
             .await
             .unwrap())
         .unwrap();
@@ -137,7 +143,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
             .group(TzAuthor::id)
             .select((TzAuthor::id, max(TzTopic::written_on)))
             .order(TzAuthor::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let by_max: Vec<_> = by_max
@@ -154,7 +161,8 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
             .group(TzAuthor::id)
             .select((TzAuthor::id, min(TzTopic::written_on)))
             .order(TzAuthor::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let by_min: Vec<_> = by_min

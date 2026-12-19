@@ -10,8 +10,8 @@ use loco_orm_conformance::prelude::*;
 /// `order.billing` and `order.shipping`, read from the database.
 async fn parents(order: &Order, tx: &Transaction<'_>) -> (Result<Customer>, Result<Customer>) {
     (
-        order.related(Order::billing).sole(tx).await,
-        order.related(Order::shipping).sole(tx).await,
+        order.related(Order::billing).sole().on(tx).await,
+        order.related(Order::shipping).sole().on(tx).await,
     )
 }
 
@@ -19,7 +19,8 @@ async fn parents(order: &Order, tx: &Transaction<'_>) -> (Result<Customer>, Resu
 async fn persisted(order: &Order, tx: &Transaction<'_>) -> Result<bool> {
     Order::query()
         .filter(Order::id.eq(order.id))
-        .exists(tx)
+        .exists()
+        .on(tx)
         .await
 }
 
@@ -28,26 +29,30 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (orders, customers) = (
-        Order::query().count(&tx).await.unwrap(),
-        Customer::query().count(&tx).await.unwrap(),
+        Order::query().count().on(&tx).await.unwrap(),
+        Customer::query().count().on(&tx).await.unwrap(),
     );
     let order = Graph::create(Order::new())
         .belongs_to_both(Order::billing, Order::shipping, Customer::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L475", &persisted(&order, &tx).await);
     let (billing, shipping) = parents(&order, &tx).await;
     check("L476", &billing);
     check("L477", &shipping);
-    let order = Order::find(order.id, &tx).await.unwrap();
+    let order = Order::find(order.id).on(&tx).await.unwrap();
     let (billing, shipping) = parents(&order, &tx).await;
     check("L481", &billing);
     check("L482", &shipping);
-    check("L484", &(Order::query().count(&tx).await.unwrap() - orders));
+    check(
+        "L484",
+        &(Order::query().count().on(&tx).await.unwrap() - orders),
+    );
     check(
         "L485",
-        &(Customer::query().count(&tx).await.unwrap() - customers),
+        &(Customer::query().count().on(&tx).await.unwrap() - customers),
     );
 }
 
@@ -57,27 +62,31 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (orders, customers) = (
-        Order::query().count(&tx).await.unwrap(),
-        Customer::query().count(&tx).await.unwrap(),
+        Order::query().count().on(&tx).await.unwrap(),
+        Customer::query().count().on(&tx).await.unwrap(),
     );
-    let order = Order::new().create(&tx).await.unwrap();
+    let order = Order::new().create().on(&tx).await.unwrap();
     let order = Graph::of(&order)
         .belongs_to_both(Order::billing, Order::shipping, Customer::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L494", &persisted(&order, &tx).await);
     let (billing, shipping) = parents(&order, &tx).await;
     check("L495", &billing);
     check("L496", &shipping);
-    let order = Order::find(order.id, &tx).await.unwrap();
+    let order = Order::find(order.id).on(&tx).await.unwrap();
     let (billing, shipping) = parents(&order, &tx).await;
     check("L500", &billing);
     check("L501", &shipping);
-    check("L503", &(Order::query().count(&tx).await.unwrap() - orders));
+    check(
+        "L503",
+        &(Order::query().count().on(&tx).await.unwrap() - orders),
+    );
     check(
         "L504",
-        &(Customer::query().count(&tx).await.unwrap() - customers),
+        &(Customer::query().count().on(&tx).await.unwrap() - customers),
     );
 }
 
@@ -87,34 +96,39 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (orders, customers) = (
-        Order::query().count(&tx).await.unwrap(),
-        Customer::query().count(&tx).await.unwrap(),
+        Order::query().count().on(&tx).await.unwrap(),
+        Customer::query().count().on(&tx).await.unwrap(),
     );
-    let order = Order::new().create(&tx).await.unwrap();
+    let order = Order::new().create().on(&tx).await.unwrap();
     let order = Graph::of(&order)
         .belongs_to_both(Order::billing, Order::shipping, Customer::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L513", &persisted(&order, &tx).await);
-    let (billing, shipping) = parents(&Order::find(order.id, &tx).await.unwrap(), &tx).await;
+    let (billing, shipping) = parents(&Order::find(order.id).on(&tx).await.unwrap(), &tx).await;
     check("L514", &billing);
     check("L515", &shipping);
     // A second new customer replaces the first in both relations.
-    let order = Order::find(order.id, &tx).await.unwrap();
+    let order = Order::find(order.id).on(&tx).await.unwrap();
     let order = Graph::of(&order)
         .belongs_to_both(Order::billing, Order::shipping, Customer::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L521", &persisted(&order, &tx).await);
-    let (billing, shipping) = parents(&Order::find(order.id, &tx).await.unwrap(), &tx).await;
+    let (billing, shipping) = parents(&Order::find(order.id).on(&tx).await.unwrap(), &tx).await;
     check("L524", &billing);
     check("L525", &shipping);
-    check("L527", &(Order::query().count(&tx).await.unwrap() - orders));
+    check(
+        "L527",
+        &(Order::query().count().on(&tx).await.unwrap() - orders),
+    );
     check(
         "L528",
-        &(Customer::query().count(&tx).await.unwrap() - customers),
+        &(Customer::query().count().on(&tx).await.unwrap() - customers),
     );
 }
 
@@ -128,7 +142,8 @@ async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_pol
     // `DrinkDesigner.create!(chef: ChefWithPolymorphicInverseOf.new)`
     Graph::create(PolyDesigner::new())
         .has_one(PolyDesigner::chef, PolyChef::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     for (line, n) in ["L339", "L340", "L341", "L342", "L343", "L344"]
@@ -149,7 +164,8 @@ async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_wi
     // `ChefWithPolymorphicInverseOf.create!(employable: DrinkDesigner.new)`
     Graph::create(PolyChef::new())
         .belongs_to_morph(PolyChef::employable, PolyDesigner::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     for (line, n) in ["L370", "L371", "L372", "L373", "L374", "L375"]
@@ -168,7 +184,8 @@ async fn autosave_association__test_autosave_does_not_pass_through_non_custom_va
     let tx = cx.tx().await;
     let person = CoolPerson::new()
         .set(CoolPerson::first_name, "cool")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `u.first_name = "nah"`: the person is stored, so `on: :create` does not apply to it.

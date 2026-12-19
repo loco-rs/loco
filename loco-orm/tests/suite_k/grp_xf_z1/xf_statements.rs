@@ -31,11 +31,13 @@ async fn sessions(name: &str, prepared: bool) -> Vec<Db> {
     if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {name}"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         admin.close().await;
@@ -59,7 +61,8 @@ async fn sessions(name: &str, prepared: bool) -> Vec<Db> {
         raw::execute(&format!(
             "CREATE TABLE xfs_widgets (id {pk}, name text NOT NULL, qty integer NOT NULL)"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -92,12 +95,14 @@ async fn unprepared_statements_carry_their_values() {
         Widget::new()
             .set(Widget::name, "o'brien")
             .set(Widget::qty, 7)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let seen = watch(&db);
         let found = Widget::filter(Widget::name.eq("o'brien"))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1);
@@ -119,10 +124,16 @@ async fn only_reads_are_in_the_registry_and_bound_writes_are_prepared_by_the_dri
         let w = Widget::new()
             .set(Widget::name, "a")
             .set(Widget::qty, 1)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        w.change().set(Widget::qty, 2).update().on(&db).await.unwrap();
+        w.change()
+            .set(Widget::qty, 2)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
         assert!(
             db.prepared_statements().is_empty(),
             "writes are not in the registry"
@@ -135,7 +146,11 @@ async fn only_reads_are_in_the_registry_and_bound_writes_are_prepared_by_the_dri
             "bound writes are prepared by the driver, not listed by Rails"
         );
         for n in ["a", "b", "c"] {
-            let _ = Widget::filter(Widget::name.eq(n)).all().on(&db).await.unwrap();
+            let _ = Widget::filter(Widget::name.eq(n))
+                .all()
+                .on(&db)
+                .await
+                .unwrap();
         }
         assert_eq!(db.prepared_statements().len(), 1, "one shape, one prepare");
         assert_eq!(server_side(&db).await, 3 * pg);
@@ -145,8 +160,16 @@ async fn only_reads_are_in_the_registry_and_bound_writes_are_prepared_by_the_dri
 #[tokio::test]
 async fn clearing_the_cache_deallocates_at_once() {
     for db in sessions("xf_stmt_clear", true).await {
-        let _ = Widget::filter(Widget::name.eq("a")).all().on(&db).await.unwrap();
-        let _ = Widget::filter(Widget::qty.eq(1)).all().on(&db).await.unwrap();
+        let _ = Widget::filter(Widget::name.eq("a"))
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
+        let _ = Widget::filter(Widget::qty.eq(1))
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
         db.clear_statement_cache().await;
         assert!(db.prepared_statements().is_empty());
         assert_eq!(
@@ -154,7 +177,11 @@ async fn clearing_the_cache_deallocates_at_once() {
             0,
             "the connection that just ran a statement is cleared too"
         );
-        let _ = Widget::filter(Widget::name.eq("a")).all().on(&db).await.unwrap();
+        let _ = Widget::filter(Widget::name.eq("a"))
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(
             server_side(&db).await,
             i64::from(db.dialect() == Dialect::Postgres)

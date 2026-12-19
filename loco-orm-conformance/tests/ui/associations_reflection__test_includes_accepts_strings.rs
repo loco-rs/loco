@@ -9,7 +9,7 @@ pub struct Hotel {
 }
 
 async fn load(db: &Db) -> Result<Vec<Hotel>> {
-    Hotel::query().includes("departments").all(db).await
+    Hotel::query().includes("departments").all().on(db).await
 }
 
 fn main() {}

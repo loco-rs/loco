@@ -53,12 +53,14 @@ async fn every_check(db: &Db) -> Result<()> {
     let ann = Owner::new()
         .set(Owner::id, Uuid::new_v4())
         .set(Owner::name, "ann")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let bob = Owner::new()
         .set(Owner::id, Uuid::new_v4())
         .set(Owner::name, "bob")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // The keys are real uuids and differ per row.
     assert_ne!(ann.id, Uuid::nil());
@@ -69,19 +71,22 @@ async fn every_check(db: &Db) -> Result<()> {
         .set(Pet::id, Uuid::new_v4())
         .set(Pet::owner_id, ann.id)
         .set(Pet::name, "rex")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Pet::new()
         .set(Pet::id, Uuid::new_v4())
         .set(Pet::owner_id, ann.id)
         .set(Pet::name, "tom")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Pet::new()
         .set(Pet::id, Uuid::new_v4())
         .set(Pet::owner_id, bob.id)
         .set(Pet::name, "fifi")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_ne!(rex.id, Uuid::nil());
 
@@ -92,28 +97,35 @@ async fn every_check(db: &Db) -> Result<()> {
         .related(Owner::pets)
         .order(Pet::name)
         .select(Pet::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     names.sort();
     assert_eq!(names, ["rex", "tom"]);
-    assert_eq!(Pet::filter(Pet::owner_id.eq(bob.id)).count().on(db).await?, 1);
+    assert_eq!(
+        Pet::filter(Pet::owner_id.eq(bob.id)).count().on(db).await?,
+        1
+    );
 
     // A key the caller chooses is stored as given.
     let chosen = Uuid::from_u128(0x1234_5678_9abc_def0_1234_5678_9abc_def0);
     let cy = Owner::new()
         .set(Owner::id, chosen)
         .set(Owner::name, "cy")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(cy.id, chosen);
     assert_eq!(Owner::find(chosen).on(db).await?.name, "cy");
 
     // Updating and deleting go through the uuid key.
-    let renamed = Owner::find(chosen).on(db)
+    let renamed = Owner::find(chosen)
+        .on(db)
         .await?
         .change()
         .set(Owner::name, "cyrus")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(renamed.name, "cyrus");
     Owner::find(chosen).on(db).await?.destroy().on(db).await?;
@@ -134,8 +146,16 @@ async fn uuid_keys_generate_find_and_relate() -> Result<()> {
             raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db).await?;
-        let one = Token::new().set(Token::label, "one").create().on(&db).await?;
-        let two = Token::new().set(Token::label, "two").create().on(&db).await?;
+        let one = Token::new()
+            .set(Token::label, "one")
+            .create()
+            .on(&db)
+            .await?;
+        let two = Token::new()
+            .set(Token::label, "two")
+            .create()
+            .on(&db)
+            .await?;
         assert_ne!(one.id, Uuid::nil());
         assert_ne!(one.id, two.id);
         assert_eq!(Token::find(two.id).on(&db).await?.label, "two");

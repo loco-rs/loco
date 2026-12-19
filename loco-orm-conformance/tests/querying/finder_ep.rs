@@ -16,9 +16,9 @@ async fn finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_ma
         .eager_load(EpPost::author)
         .joins(EpPost::comments)
         .join_alias::<EpPostsComments, _, _>(EpComment::post);
-    let all = relation.clone().all(&tx).await.unwrap();
+    let all = relation.clone().all().on(&tx).await.unwrap();
     check("L1895", &all.len());
-    let limited = relation.limit(5).all(&tx).await.unwrap();
+    let limited = relation.limit(5).all().on(&tx).await.unwrap();
     check("L1896", &limited.len());
 }
 
@@ -30,9 +30,9 @@ async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_h
         .eager_load(EpPost::author)
         .left_joins(EpPost::comments)
         .left_join_alias::<EpPostsComments, _, _>(EpComment::post);
-    let all = relation.clone().all(&tx).await.unwrap();
+    let all = relation.clone().all().on(&tx).await.unwrap();
     check("L1901", &all.len());
-    let limited = relation.limit(11).all(&tx).await.unwrap();
+    let limited = relation.limit(11).all().on(&tx).await.unwrap();
     check("L1902", &limited.len());
 }
 
@@ -46,7 +46,8 @@ async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collect
         .order(EpPost::id)
         .order(EpRating::id)
         .order(EpComment::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

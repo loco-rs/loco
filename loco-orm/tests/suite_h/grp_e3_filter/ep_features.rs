@@ -72,12 +72,14 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     let north = Shop::new()
         .set(Shop::name, "North")
         .set(Shop::meta, Json(Meta { note: "n".into() }))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let south = Shop::new()
         .set(Shop::name, "South")
         .set(Shop::meta, Json(Meta { note: "s".into() }))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for (shop, name) in [
         (north.id, "North Tea"),
@@ -91,12 +93,14 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Item::shop_id, shop)
             .set(Item::home_id, home)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
         Tag::new()
             .set(Tag::item_id, item.id)
             .set(Tag::label, format!("tag of {name}"))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -107,7 +111,8 @@ async fn guide_owner_scope_preload(db: &Db) -> Result<()> {
     let shops = Shop::query()
         .includes(Shop::own_items)
         .order(Shop::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let names: Vec<Vec<&str>> = shops
         .iter()
@@ -172,7 +177,8 @@ async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
     let items = Item::query()
         .includes(Item::home)
         .order(Item::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let homes: Vec<(&str, Option<&str>)> = items
         .iter()
@@ -204,7 +210,8 @@ async fn nested_eager_load(db: &Db) -> Result<()> {
     let shops = Shop::query()
         .eager_load(Shop::items.eager_load(Item::tags))
         .order(Shop::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 1, "{sent:?}");
@@ -226,7 +233,8 @@ async fn nested_eager_load(db: &Db) -> Result<()> {
     let filtered = Shop::query()
         .eager_load(Shop::items.eager_load(Item::tags))
         .filter(Tag::label.eq("tag of Coffee"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].name, "North");
@@ -249,7 +257,8 @@ async fn nested_alias_eager_load(db: &Db) -> Result<()> {
         .eager_load(Shop::items.eager_load(Item::tags))
         .eager_load(Shop::north_items.eager_load(Item::tags))
         .order(Shop::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 1, "{sent:?}");
@@ -317,7 +326,8 @@ async fn nested_alias_eager_load(db: &Db) -> Result<()> {
 async fn nested_eager_refusals(db: &Db) -> Result<()> {
     let filtered = Shop::query()
         .eager_load(Shop::items.eager_load(Item::tags.filter(Tag::label.eq("tag of Coffee"))))
-        .all().on(db)
+        .all()
+        .on(db)
         .await;
     assert!(filtered
         .unwrap_err()
@@ -325,7 +335,8 @@ async fn nested_eager_refusals(db: &Db) -> Result<()> {
         .contains("needs `includes`"));
     let owner_scoped = Shop::query()
         .eager_load(Shop::items.eager_load(Item::home))
-        .all().on(db)
+        .all()
+        .on(db)
         .await;
     assert!(owner_scoped
         .unwrap_err()
@@ -341,7 +352,8 @@ async fn limited_order(db: &Db) -> Result<()> {
         .eager_load(Shop::items)
         .order(Item::name.asc())
         .limit(1)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(shops.len(), 1);
     assert_eq!(shops[0].name, "North");
@@ -364,7 +376,8 @@ async fn hop_by_hop(db: &Db) -> Result<()> {
     let loaded = Preloader::on(vec![north])
         .includes(Shop::north_tags)
         .includes(Shop::tags)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 3, "{sent:?}");
@@ -395,7 +408,8 @@ async fn hop_sql(db: &Db) -> Result<()> {
     std::mem::take(&mut *log.lock().unwrap());
     Preloader::on(vec![shop])
         .includes(Shop::tags)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     let sent: Vec<String> = sent

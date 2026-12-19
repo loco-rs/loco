@@ -24,7 +24,7 @@ pub struct Project {
 }
 
 async fn firm(db: &Db) -> Result<Option<Id<Firm>>> {
-    let ids: Vec<Id<Client>> = Client::query().select(Client::id).all(db).await?;
+    let ids: Vec<Id<Client>> = Client::query().select(Client::id).all().on(db).await?;
     Ok(ids[0].firm_id)
 }
 

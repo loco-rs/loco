@@ -157,14 +157,14 @@ loaded rows, so `find_by!` is `find_by(..).await.required()?` and `first!` is
 Every terminal exists both on a query and on the model, with the same name and
 result: `all`, `first`, `last`, `sole`, `find_by`, `count`, `exists`, `paginate` on
 both, and for a model with a primary key `find`, `find_many` and `ids`.
-`Customer::first(db)` is `Customer::query().first(db)`, and
+`Customer::first().on(db)` is `Customer::query().first().on(db)`, and
 `Customer::filter(..).find_by(cond, db)` is `find_by` narrowed by a query.
 `find_many` takes any iterator of keys: an array, a `Vec`, or `ids.iter().copied()`.
 
-Rails `take` (any row, no order added) is `.take(db)`, `LIMIT 1` with no `ORDER BY`, and `take!` is
-`.take_or_fail(db)` (`Error::NotFound` when no row matches).
+Rails `take` (any row, no order added) is `.take().on(db)`, `LIMIT 1` with no `ORDER BY`, and `take!` is
+`.take_or_fail().on(db)` (`Error::NotFound` when no row matches).
 
-Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
+Composite keys are tuples: `Tagging::find((book, tag)).on(db)` is `WHERE book_id = .. AND
 tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
 `basics.md` §20 declare a composite-key model and run `find`, `find_many` and `filter_keys`).
 
@@ -817,7 +817,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
-    let book = Book::filter(Book::id.eq(id)).lock().one(tx).await?;
+    let book = Book::filter(Book::id.eq(id)).lock().one().on(tx).await?;
     book.change().set(Book::views, Book::views + 1).update().on(tx).await?;
     Ok(())
 }).await?;
@@ -829,7 +829,7 @@ let claimed = db.transaction(async |tx| {
         .limit(1)
         .lock()
         .skip_locked()
-        .first(tx)
+        .first().on(tx)
         .await
 }).await?;
 # let _ = claimed;
@@ -1559,7 +1559,7 @@ let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
 The right-hand side is a value or an expression of the same integer type; a shift
 count is always an `i32`. The result has the type of the left-hand side, so it
 chains (`Item::flags.bit_or(8).bit_and(14)`) and works as a value in a bulk update:
-`.change().flags(Item::flags.bit_or(FRAGILE)).update_all(db)` sets the bit in every
+`.change().flags(Item::flags.bit_or(FRAGILE)).update_all().on(db)` sets the bit in every
 matching row. PostgreSQL renders `&`, `|`, `#`, `~`, `<<`, `>>`; SQLite has no XOR
 operator and gets `(a | b) - (a & b)`, which is the same number.
 
@@ -1718,7 +1718,7 @@ accept a double for an integer column: a double is compared, never stored.
 
 `sum_distinct(col)` and `avg_distinct(col)` are `sum` and `avg` over the distinct values of
 the column (`SUM(DISTINCT ..)`, `AVG(DISTINCT ..)`). Like the other aggregates they are read
-with `.select(..).one(&db)`; a select of aggregates only is one row, so it is sent without a
+with `.select(..).one().on(&db)`; a select of aggregates only is one row, so it is sent without a
 `LIMIT`.
 
 ```rust
@@ -1993,15 +1993,15 @@ Post::query().batch_size(2).in_batches().order(BatchOrder::Desc).start(4).finish
 let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
-let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db)?;
+let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async().on(db).await?;
+let mut count = Post::query().count_async().on(db).await?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
 
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs when the handle is first read;
-`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
+`load_now().on(db)` loads at the call, which is Rails' null executor. Strict loading needs no
 option: an association can only be read through `includes(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
@@ -2027,7 +2027,7 @@ let sorted = Note::query().order(Note::id.asc()).find_many(keys).on(db).await?;
 # Ok(()) }
 ```
 
-`include?`/`member?` is `Query::contains(key, db)`: `exists` for that key, or, on a query with `limit`/`offset`, a search of the page's keys.
+`include?`/`member?` is `Query::contains(key).on(db)`: `exists` for that key, or, on a query with `limit`/`offset`, a search of the page's keys.
 
 `find(["4", "2"])` (string keys) is the same call with the keys cast to `Id`; there is no
 string-key form. `include?`, `member?`, `ids`, `pluck` and `pick` on a loaded relation are the
@@ -2079,7 +2079,7 @@ let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1)).on(&tx).awai
 # Ok(()) }
 ```
 
-An aggregate over an included table is a left join: `Account::query().left_joins(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
+An aggregate over an included table is a left join: `Account::query().left_joins(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one().on(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
 
 ## 77. Composing relations: `or`, `merge`, `unscope`, `abs` (R3, D173)
 
@@ -2171,7 +2171,7 @@ let there = Customer::query().offset(1).order(Customer::last_name.asc()).contain
 # Ok(()) }
 ```
 
-A string primary key is `#[primary_key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
+A string primary key is `#[primary_key]` on the field (`Subscriber::query().contains("foo".to_owned()).on(db)`). A
 composite key is declared with `#[model(primary_key = (a, b))]` (§89). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
 
@@ -2554,7 +2554,7 @@ fails instead, and `db.set_error_on_ignored_order(true)` (`ActiveRecord.error_on
 default for every walk of the pool, `find_in_batches` included (it is `in_batches(..).load(true)`). Rows already loaded are cut in memory with `loaded.batch_size(of).in_batches()` (no executor is taken, so no statement can be
 sent; `.start(..)`, `.finish(..)`, `.orders([..])`, `.all()`), or `loaded_batches_by(rows, of, start, finish, &[..])`.
 
-`query.explain(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the
+`query.explain().on(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the
 database's plan (SQLite `EXPLAIN QUERY PLAN`, `id|parent|notused|detail` per row; PostgreSQL `EXPLAIN`,
 pretty-printed as Rails does: `QUERY PLAN` centred over a dash rule two wider than the longest line, each plan
 line indented one space, an `(N rows)` footer).
@@ -2699,7 +2699,7 @@ fn names_only(q: Query<Shop>) -> Query<Shop> {
     q.narrow_select(Shop::name)
 }
 # async fn run(db: &Db) -> Result<()> {
-// `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
+// `names_only(Shop::query()).all().on(db)` is an error: the query no longer reads whole records.
 let rows = names_only(Shop::query()).select(Shop::id).all().on(db).await?; // name, id
 let ids = names_only(Shop::query()).reselect(Shop::id).all().on(db).await?; // id only
 let n = names_only(Shop::query()).count().on(db).await?; // counts the name column
@@ -3127,7 +3127,7 @@ employee, not the manager. To filter on the aliased read, join it under an alias
 
 ## 330. A row stream over a driver cursor, `stream(db)` (CM, D927)
 
-`Query::stream(db)` is the typed cursor: one statement, rows decoded as they arrive, no `LIMIT` batching
+`Query::stream().on(db)` is the typed cursor: one statement, rows decoded as they arrive, no `LIMIT` batching
 (Rails' `find_each` without the batches). It returns a `RowStream<M>` with `next()` (`Result<Option<M>>`) and
 `each(async |row| ..)` (rows seen). Soft-delete scopes, `readonly` narrowing and in-memory overlays apply as for `all`.
 
@@ -3605,11 +3605,11 @@ typed marker, so a name the model lacks does not compile), `a["age"] = "42"` cas
 
 ## 555. Promises chained with `then` (XB, D2110)
 
-`query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`includes`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
+`query.count_async().on(&db).await?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`includes`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 563. Grouped `offset` and calculations over joins and eager loads (XB, D2117)
 
-`Query::group(..)` now takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `loco-orm-corpus/apps/calcx3` matches ActiveRecord on SQLite and PostgreSQL.
+`Query::group(..)` now takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count().on(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `loco-orm-corpus/apps/calcx3` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 580. Names of bulk-write statements (XK, D3021)
 

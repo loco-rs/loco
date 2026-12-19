@@ -1,7 +1,7 @@
 error[E0277]: column `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` is `loco_orm::Id<Firm>`; `loco_orm::Id<Project>` is not a value or expression of that type
   --> tests/ui/associations__belongs_to_associations__test_type_mismatch.rs:27:25
    |
-27 |     client.change().set(Client::firm_id, project.id).update(db).await
+27 |     client.change().set(Client::firm_id, project.id).update().on(db).await
    |                         ^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
    |
    = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>, loco_orm::Id<Firm>>` is not implemented for `loco_orm::Id<Project>`

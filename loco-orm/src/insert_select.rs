@@ -51,7 +51,7 @@ insert_columns_tuple!(C1, C2, C3, C4, C5, C6, C7);
 insert_columns_tuple!(C1, C2, C3, C4, C5, C6, C7, C8);
 
 /// An `INSERT … SELECT` waiting to run. Built by `Model::insert_select`.
-#[must_use = "an insert_select does nothing until `.run(db)` is awaited"]
+#[must_use = "an insert_select does nothing until `.run()` is awaited"]
 pub struct InsertSelect<M> {
     columns: Vec<&'static str>,
     select: SelectAst,
@@ -59,7 +59,7 @@ pub struct InsertSelect<M> {
     _marker: PhantomData<fn() -> M>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model> InsertSelect<M> {
     #[doc(hidden)]
     pub fn new<C, S, T>(columns: C, query: Select<S, T>) -> Self

@@ -12,7 +12,7 @@ pub struct Person {
 }
 
 async fn touch(person: &Person, db: &Db) -> Result<Person> {
-    person.touch_columns(Person::born_at, db).await
+    person.touch_columns(Person::born_at).on(db).await
 }
 
 fn main() {}

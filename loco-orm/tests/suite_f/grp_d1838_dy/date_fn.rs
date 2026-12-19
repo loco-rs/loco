@@ -29,7 +29,8 @@ async fn guide_date(db: &Db) -> Result<Vec<(Option<NaiveDate>, i64)>> {
         .group(date(Event::at))
         .select((date(Event::at), count()))
         .order(date(Event::at))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -43,11 +44,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "2024-03-06 12:00:00",
     ] {
         raw::execute(&format!("INSERT INTO dtf_events (at) VALUES ('{at}')"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute("INSERT INTO dtf_events (at) VALUES (NULL)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let rows = guide_date(db).await?;
     let d = |day| NaiveDate::from_ymd_opt(2024, 3, day);
@@ -56,7 +59,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(got, vec![(None, 1), (d(5), 2), (d(6), 1)]);
     // A filter on the date, and a date of a NULL timestamp is NULL.
     let on_fifth = Event::filter(date(Event::at).eq(NaiveDate::from_ymd_opt(2024, 3, 5).unwrap()))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(on_fifth, 2);
     Ok(())

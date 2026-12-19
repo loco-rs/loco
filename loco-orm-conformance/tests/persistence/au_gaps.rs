@@ -8,13 +8,14 @@ async fn timestamp__test_saving_a_new_record_belonging_to_invalid_parent_with_to
 ) {
     let cx = Cx::new(&["owners", "pets"]).await;
     let tx = cx.tx().await;
-    let owners = InvalidOwner::query().count(&tx).await.expect("count");
+    let owners = InvalidOwner::query().count().on(&tx).await.expect("count");
     // `Pet.new(owner: invalid_owner).save!`: the pet is saved, the invalid owner stays unsaved.
     Graph::create(TouchPet::new())
         .belongs_to(TouchPet::owner, InvalidOwner::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("saved");
-    let owner_stayed_new = InvalidOwner::query().count(&tx).await.expect("count") == owners;
+    let owner_stayed_new = InvalidOwner::query().count().on(&tx).await.expect("count") == owners;
     check("L337", &owner_stayed_new);
 }

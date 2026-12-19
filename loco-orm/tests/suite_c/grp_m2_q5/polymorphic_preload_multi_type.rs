@@ -63,22 +63,26 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
         }
         let welcome = Post::new()
             .set(Post::title, "welcome")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let dvd = Item::new()
             .set(Item::name, "dvd")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         Tagging::new()
             .set(Tagging::taggable, Some(Taggable::from(welcome.id)))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         Tagging::new()
             .set(Tagging::taggable, Some(Taggable::from(dvd.id)))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
 
@@ -87,7 +91,8 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
         let taggings = Tagging::query()
             .includes(Tagging::taggable)
             .order(Tagging::id)
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(seen.lock().unwrap().len(), 3, "{:?}", seen.lock().unwrap());
@@ -105,13 +110,15 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
 
         // test_preload_nil_polymorphic_belongs_to: a row with no taggable preloads without raising.
         raw::execute("INSERT INTO pm_taggings (taggable_type, taggable_id) VALUES (NULL, NULL)")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let all = Tagging::query()
             .includes(Tagging::taggable)
             .filter(Tagging::id.gt(taggings[1].id))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(all.len(), 1);

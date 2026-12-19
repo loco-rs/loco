@@ -46,7 +46,8 @@ async fn refused(db: &Db, sql: &str) {
 async fn allowed(db: &Db, sql: &str) {
     let g = db.preventing_writes();
     raw::execute(sql)
-        .run().on(&g)
+        .run()
+        .on(&g)
         .await
         .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
 }
@@ -67,7 +68,11 @@ macro_rules! pg_row {
             let _l = PG_LOCK.lock().await;
             if let Some(db) = pg().await {
                 $fn(&db, $sql).await;
-                raw::execute("DROP TABLE ar_pw").run().on(&db).await.unwrap();
+                raw::execute("DROP TABLE ar_pw")
+                    .run()
+                    .on(&db)
+                    .await
+                    .unwrap();
             }
         }
     };
@@ -110,7 +115,11 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_er
         })
         .await;
     out.unwrap();
-    raw::execute("DROP TABLE ar_pw").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE ar_pw")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }
 
 // ---- base_prevent_writes_test -----------------------------------------------------------
@@ -154,14 +163,16 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
         .transaction(async |tx| {
             let g = tx.preventing_writes();
             raw::execute("INSERT INTO ar_pw(name) VALUES ('b')")
-                .run().on(&g)
+                .run()
+                .on(&g)
                 .await
                 .map(|_| ())
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     let (n,): (i64,) = raw::query("SELECT count(*) FROM ar_pw")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 1);
@@ -183,7 +194,8 @@ async fn readonly_fixture(tag: &str) -> (scratch::Scratch, String) {
     let url = format!("sqlite://{}", dir.join("ro.sqlite3").display());
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE TABLE ar_pw (id INTEGER PRIMARY KEY, name TEXT)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     (dir, url)
@@ -197,7 +209,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readon
         .await
         .unwrap();
     raw::execute("INSERT INTO ar_pw(name) VALUES ('x')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let _ = std::fs::remove_dir_all(dir);
@@ -208,7 +221,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readon
     let (dir, url) = readonly_fixture("u").await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("INSERT INTO ar_pw(name) VALUES ('x')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let _ = std::fs::remove_dir_all(dir);
@@ -220,11 +234,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_readonly_when_readonly_o
         .await
         .unwrap();
     let _: (i64,) = raw::query("SELECT count(*) FROM ar_pw")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     let out = raw::execute("INSERT INTO ar_pw(name) VALUES ('x')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await;
     assert!(out.is_err());
     let _ = std::fs::remove_dir_all(dir);

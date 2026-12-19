@@ -18,7 +18,8 @@ pub struct Row {
 /// `small_sum` is group 1's `SUM(DISTINCT small)`: the SQLite float sum `11.49` is cast to `decimal(3, 2)`, Postgres keeps it.
 async fn run(db: &Db, create: &str, small_sum: &str) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS xi_distinct_group_calc")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     raw::execute(create).run().on(db).await?;
     raw::execute(
@@ -48,7 +49,8 @@ async fn run(db: &Db, create: &str, small_sum: &str) -> Result<()> {
     let n = Row::query().group(Row::g).sum(Row::n).on(db).await?;
     assert_eq!([n[&1], n[&2], n[&3]], [Some(7), Some(14), Some(0)]);
     raw::execute("DROP TABLE xi_distinct_group_calc")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     Ok(())
 }

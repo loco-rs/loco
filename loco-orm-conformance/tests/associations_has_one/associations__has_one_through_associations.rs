@@ -48,16 +48,19 @@ const FIXTURES: &[&str] = &[
 async fn associations__has_one_through_associations__test_has_one_through_with_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::find(1, &tx).await.unwrap();
-    check("L38", &member.related(Na::club).first(&tx).await.unwrap());
+    let member = Na::find(1).on(&tx).await.unwrap();
+    check(
+        "L38",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_has_one_through_executes_limited_query() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::find(1, &tx).await.unwrap();
-    let (club, sql) = capture(member.related(Na::general_club).first(&tx)).await;
+    let member = Na::find(1).on(&tx).await.unwrap();
+    let (club, sql) = capture(member.related(Na::general_club).first().on(&tx)).await;
     check("L43/0:assert_equal", &club.unwrap());
     check_match("L43", &sql.statements.join("\n"), "LIMIT");
 }
@@ -66,10 +69,11 @@ async fn associations__has_one_through_associations__test_has_one_through_execut
 async fn associations__has_one_through_associations__test_has_one_through_polymorphic() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::find(1, &tx).await.unwrap();
+    let member = Member::find(1).on(&tx).await.unwrap();
     let club = member
         .related(Member::sponsor_club)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L166", &club);
@@ -82,7 +86,8 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
     let members = Na::query()
         .filter(Na::name.eq("Groucho Marx"))
         .includes(Na::club)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L173", &members.len());
@@ -99,7 +104,8 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
     let members = Member::query()
         .filter(Member::name.eq("Groucho Marx"))
         .includes(Member::sponsor_club)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L181", &members.len());
@@ -112,24 +118,27 @@ async fn associations__has_one_through_associations__test_has_one_through_with_c
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // conditions on the through table
-    let groucho = Na::find(1, &tx).await.unwrap().id;
+    let groucho = Na::find(1).on(&tx).await.unwrap().id;
     let favorite = |tx| async move {
         let member = Na::query()
             .filter(Na::id.eq(groucho))
             .includes(Na::favorite_club)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .unwrap()
             .unwrap();
         member.favorite_club().cloned()
     };
     check("L187", &favorite(&tx).await);
-    NaMembership::find(memberships::MEMBERSHIP_OF_FAVORITE_CLUB, &tx)
+    NaMembership::find(memberships::MEMBERSHIP_OF_FAVORITE_CLUB)
+        .on(&tx)
         .await
         .unwrap()
         .change()
         .set(NaMembership::favorite, false)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L189", &favorite(&tx).await);
@@ -139,19 +148,22 @@ async fn associations__has_one_through_associations__test_has_one_through_with_c
         let member = Na::query()
             .filter(Na::id.eq(groucho))
             .includes(Na::hairy_club)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .unwrap()
             .unwrap();
         member.hairy_club().cloned()
     };
     check("L192", &hairy(&tx).await);
-    NaClub::find(clubs::MOUSTACHE_CLUB, &tx)
+    NaClub::find(clubs::MOUSTACHE_CLUB)
+        .on(&tx)
         .await
         .unwrap()
         .change()
         .set(NaClub::name, "Association of Clean-Shaven Persons")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L194", &hairy(&tx).await);
@@ -162,10 +174,11 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let club = Club::find(828_473_226, &tx).await.unwrap();
+    let club = Club::find(828_473_226).on(&tx).await.unwrap();
     let member = club
         .related(Club::sponsored_member)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L198", &member);
@@ -179,7 +192,8 @@ async fn associations__has_one_through_associations__test_eager_has_one_through_
     let clubs = Club::query()
         .filter(Club::name.eq("Moustache and Eyebrow Fancier Club"))
         .includes(Club::sponsored_member)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // Only the eyebrow fanciers club has a sponsored_member.
@@ -193,19 +207,22 @@ async fn associations__has_one_through_associations__test_preloading_has_one_thr
     let tx = cx.tx().await;
     MemberDetail::query()
         .all_rows()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap();
-    let member = Member::find(1, &tx).await.unwrap();
+    let member = Member::find(1).on(&tx).await.unwrap();
     let member_type = member
         .related(Member::member_type)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L292", &member_type);
     let nsa = Organization::query()
         .filter(Organization::name.eq("No Such Agency"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -213,13 +230,15 @@ async fn associations__has_one_through_associations__test_preloading_has_one_thr
     MemberDetail::new()
         .set(MemberDetail::member_id, member.id)
         .set(MemberDetail::organization_id, nsa.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The `assert_queries_count(3)` is not compared (see the file header).
     let details = MemberDetail::query()
         .includes(MemberDetail::member_type)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let loaded: Option<&MemberType> = details[0].member_type();
@@ -230,10 +249,11 @@ async fn associations__has_one_through_associations__test_preloading_has_one_thr
 async fn associations__has_one_through_associations__test_value_is_properly_quoted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let minivan = Minivan::find("m1").on(&tx).await.unwrap();
     let dashboard: Option<Dashboard> = minivan
         .related(Minivan::dashboard)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L343", &dashboard);
@@ -244,10 +264,11 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let david = NaAuthor::find(1).on(&tx).await.unwrap();
     let general = Category::query()
         .filter(Category::name.eq("General"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -255,7 +276,8 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
         "L349",
         &david
             .related(NaAuthor::essay_category)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -263,7 +285,8 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
         .joins(NaAuthor::essay_category)
         .filter(Category::id.eq(general.id))
         .order(NaAuthor::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L352", &by_category);
@@ -271,7 +294,8 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
         "L354",
         &david
             .related(NaAuthor::essay_owner)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -279,7 +303,8 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
         .joins(NaAuthor::essay_owner)
         .filter(Owner::name.eq("blackbeard"))
         .order(NaAuthor::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L357", &by_owner);
@@ -290,10 +315,11 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let david = NaAuthor::find(1).on(&tx).await.unwrap();
     let general = Category::query()
         .filter(Category::name.eq("General"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -301,7 +327,8 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
         "L361",
         &david
             .related(NaAuthor::essay_category_2)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -309,7 +336,8 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
         .joins(NaAuthor::essay_category_2)
         .filter(Category::id.eq(general.id))
         .order(NaAuthor::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L364", &by_category);
@@ -327,34 +355,39 @@ async fn associations__has_one_through_associations__test_assigning_to_has_one_t
     use loco_orm_conformance::ar::assoc::w2::*;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = MemberRow::find(1, &tx).await.unwrap();
+    let member = MemberRow::find(1).on(&tx).await.unwrap();
     let nsa = OrgRow::query()
         .filter(OrgRow::name.eq("No Such Agency"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     member
         .assoc(MemberRow::member_detail)
-        .create(DetailRow::new().set(DetailRow::extra_data, "Extra"), &tx)
+        .create(DetailRow::new().set(DetailRow::extra_data, "Extra"))
+        .on(&tx)
         .await
         .unwrap();
     member
         .assoc(MemberRow::organization)
-        .set(&nsa, &tx)
+        .set(&nsa)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L262",
         &member
             .assoc(MemberRow::organization)
-            .reload(&tx)
+            .reload()
+            .on(&tx)
             .await
             .unwrap(),
     );
     let detail = member
         .related(MemberRow::member_detail)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L264", &detail.and_then(|d| d.extra_data));
@@ -365,60 +398,69 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
     use loco_orm_conformance::ar::assoc::w2::*;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = MemberRow::find(1, &tx).await.unwrap();
+    let member = MemberRow::find(1).on(&tx).await.unwrap();
     let nsa = OrgRow::query()
         .filter(OrgRow::name.eq("No Such Agency"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let discordians = OrgRow::query()
         .filter(OrgRow::name.eq("Discordians"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     member
         .assoc(MemberRow::member_detail)
-        .create(DetailRow::new().set(DetailRow::extra_data, "Extra"), &tx)
+        .create(DetailRow::new().set(DetailRow::extra_data, "Extra"))
+        .on(&tx)
         .await
         .unwrap();
     member
         .assoc(MemberRow::organization)
-        .set(&nsa, &tx)
+        .set(&nsa)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L276",
         &member
             .assoc(MemberRow::organization)
-            .reload(&tx)
+            .reload()
+            .on(&tx)
             .await
             .unwrap(),
     );
     let detail = member
         .related(MemberRow::member_detail)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L277", &detail.and_then(|d| d.extra_data));
 
     member
         .assoc(MemberRow::organization)
-        .set(&discordians, &tx)
+        .set(&discordians)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L284",
         &member
             .assoc(MemberRow::organization)
-            .reload(&tx)
+            .reload()
+            .on(&tx)
             .await
             .unwrap(),
     );
     let detail = member
         .related(MemberRow::member_detail)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L285", &detail.and_then(|d| d.extra_data));
@@ -431,37 +473,51 @@ async fn associations__has_one_through_associations__test_creating_association_c
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::new().set(Na::name, "Chris").create(&tx).await.unwrap();
-    let club = NaClub::new()
-        .set(NaClub::name, "LRUG")
-        .create(&tx)
+    let member = Na::new()
+        .set(Na::name, "Chris")
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    let club = NaClub::new()
+        .set(NaClub::name, "LRUG")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    member.assoc(Na::club).set(&club).on(&tx).await.unwrap();
     check(
         "L51",
         &member
             .related(Na::current_membership)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
-    check("L52", &member.related(Na::club).first(&tx).await.unwrap());
+    check(
+        "L52",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_replace_target_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::find(1, &tx).await.unwrap();
+    let member = Na::find(1).on(&tx).await.unwrap();
     let marx = NaClub::new()
         .set(NaClub::name, "Marx Bros")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    member.assoc(Na::club).set(&marx, &tx).await.unwrap();
-    let member = Na::find(1, &tx).await.unwrap();
-    check("L140", &member.related(Na::club).first(&tx).await.unwrap());
+    member.assoc(Na::club).set(&marx).on(&tx).await.unwrap();
+    let member = Na::find(1).on(&tx).await.unwrap();
+    check(
+        "L140",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -469,15 +525,21 @@ async fn associations__has_one_through_associations__test_replacing_target_recor
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::find(1, &tx).await.unwrap();
-    let before = NaMembership::query().count(&tx).await.unwrap();
+    let member = Na::find(1).on(&tx).await.unwrap();
+    let before = NaMembership::query().count().on(&tx).await.unwrap();
     let bananarama = NaClub::new()
         .set(NaClub::name, "Bananarama")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    member.assoc(Na::club).set(&bananarama, &tx).await.unwrap();
-    let after = NaMembership::query().count(&tx).await.unwrap();
+    member
+        .assoc(Na::club)
+        .set(&bananarama)
+        .on(&tx)
+        .await
+        .unwrap();
+    let after = NaMembership::query().count().on(&tx).await.unwrap();
     check("L144", &(after - before));
 }
 
@@ -486,30 +548,42 @@ async fn associations__has_one_through_associations__test_set_record_to_nil_shou
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::find(1, &tx).await.unwrap();
-    member.assoc(Na::club).clear(&tx).await.unwrap();
-    let member = Na::find(1, &tx).await.unwrap();
+    let member = Na::find(1).on(&tx).await.unwrap();
+    member.assoc(Na::club).clear().on(&tx).await.unwrap();
+    let member = Na::find(1).on(&tx).await.unwrap();
     check(
         "L154",
         &member
             .related(Na::current_membership)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
-    check("L155", &member.related(Na::club).first(&tx).await.unwrap());
+    check(
+        "L155",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_set_record_after_delete_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::find(1, &tx).await.unwrap();
-    member.assoc(Na::club).clear(&tx).await.unwrap();
-    let moustache = NaClub::find(clubs::MOUSTACHE_CLUB, &tx).await.unwrap();
-    member.assoc(Na::club).set(&moustache, &tx).await.unwrap();
-    let member = Na::find(1, &tx).await.unwrap();
-    check("L162", &member.related(Na::club).first(&tx).await.unwrap());
+    let member = Na::find(1).on(&tx).await.unwrap();
+    member.assoc(Na::club).clear().on(&tx).await.unwrap();
+    let moustache = NaClub::find(clubs::MOUSTACHE_CLUB).on(&tx).await.unwrap();
+    member
+        .assoc(Na::club)
+        .set(&moustache)
+        .on(&tx)
+        .await
+        .unwrap();
+    let member = Na::find(1).on(&tx).await.unwrap();
+    check(
+        "L162",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -517,14 +591,23 @@ async fn associations__has_one_through_associations__test_assigning_association_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::new().set(Na::name, "Chris").create(&tx).await.unwrap();
-    let club = NaClub::new()
-        .set(NaClub::name, "LRUG")
-        .create(&tx)
+    let member = Na::new()
+        .set(Na::name, "Chris")
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    member.assoc(Na::club).set(&club, &tx).await.unwrap();
-    check("L240", &member.related(Na::club).first(&tx).await.unwrap());
+    let club = NaClub::new()
+        .set(NaClub::name, "LRUG")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    member.assoc(Na::club).set(&club).on(&tx).await.unwrap();
+    check(
+        "L240",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -532,21 +615,23 @@ async fn associations__has_one_through_associations__test_creating_multiple_asso
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member_type = MemberType::new().create(&tx).await.unwrap();
-    let member = TMember::new().create(&tx).await.unwrap();
+    let member_type = MemberType::new().create().on(&tx).await.unwrap();
+    let member = TMember::new().create().on(&tx).await.unwrap();
     // `MemberDetail.create!(member_type: member_type)` creates the member it goes through.
     let one = Graph::create(MemberDetail::new())
         .belongs_to(
             MemberDetail::member,
             TMember::new().set(TMember::member_type_id, member_type.id),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L117",
         &one.related(MemberDetail::member)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .is_some(),
@@ -560,13 +645,15 @@ async fn associations__has_one_through_associations__test_creating_multiple_asso
                 .set(TMember::admittable_type, "Member")
                 .set(TMember::admittable_id, *member.id.get()),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L119",
         &two.related(MemberDetail::member)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .is_some(),
@@ -588,7 +675,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
             .filter(Na::name.eq("Groucho Marx"))
             .eager_load(Na::club)
             .order(NaClub::name)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L208", &sql.statements.len());
@@ -607,7 +695,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
             .filter(Member::name.eq("Groucho Marx"))
             .eager_load(Member::sponsor_club)
             .order(Club::name)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L216", &sql.statements.len());
@@ -623,7 +712,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
     let tx = cx.tx().await;
     let groucho = Member::query()
         .filter(Member::name.eq("Groucho Marx"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -636,7 +726,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
             loco_orm_conformance::ar::assoc::t1::Sponsor::sponsorable,
             groucho.id,
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (members, sql) = capture(
@@ -644,7 +735,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
             .filter(Member::name.eq("Groucho Marx"))
             .eager_load(Member::sponsor_club)
             .order(Club::name.desc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L225", &sql.statements.len());
@@ -662,7 +754,8 @@ async fn associations__has_one_through_associations__test_loading_cpk_associatio
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
@@ -673,13 +766,15 @@ async fn associations__has_one_through_associations__test_loading_cpk_associatio
     CrOrderAgreement::new()
         .set(CrOrderAgreement::id, Id::new(1))
         .set(CrOrderAgreement::order_id, Some(order.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_equal(order_agreement, book.order_agreement)`: the has_one reads the first agreement.
     let held = book
         .related(KqBookWithOrderAgreements::order_agreement)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L467", &held);
@@ -701,18 +796,21 @@ async fn associations__has_one_through_associations__test_creating_association_s
             NaClub::new().set(NaClub::name, "Da Club"),
             NaMembership::new().set(NaMembership::type_, Some(1)),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let club = NaClub::query()
         .filter(NaClub::name.eq("Da Club"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let join = member
         .related(Na::current_membership)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -728,7 +826,8 @@ async fn associations__has_one_through_associations__test_creating_association_b
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let moustache = NaClub::find(Id::new(clubs::MOUSTACHE_CLUB), &tx)
+    let moustache = NaClub::find(Id::new(clubs::MOUSTACHE_CLUB))
+        .on(&tx)
         .await
         .unwrap();
     let member = Graph::create(Na::new().set(Na::name, "Jane"))
@@ -737,16 +836,18 @@ async fn associations__has_one_through_associations__test_creating_association_b
             Graph::update(moustache.clone().change()),
             NaMembership::new().set(NaMembership::type_, Some(1)),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let join = member
         .related(Na::current_membership)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L89", &["assert"], join.is_some());
-    let club = member.related(Na::club).first(&tx).await.unwrap();
+    let club = member.related(Na::club).first().on(&tx).await.unwrap();
     check_held(
         "L90",
         &["assert_equal"],
@@ -763,18 +864,25 @@ async fn associations__has_one_through_associations__test_association_create_con
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::new().set(Na::name, "Chris").create(&tx).await.unwrap();
+    let member = Na::new()
+        .set(Na::name, "Chris")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     member
         .assoc(Na::club)
-        .create(NaClub::new(), &tx)
+        .create(NaClub::new())
+        .on(&tx)
         .await
         .unwrap();
     let join = member
         .related(Na::current_membership)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
-    let club = member.related(Na::club).first(&tx).await.unwrap();
+    let club = member.related(Na::club).first().on(&tx).await.unwrap();
     check_held("L58", &["refute_nil"], join.is_some());
     check_held("L59", &["refute_nil"], club.is_some());
 }
@@ -784,13 +892,18 @@ async fn associations__has_one_through_associations__test_association_create_con
 async fn built_club_then_saved(first: u32) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::new().set(Na::name, "Chris").create(&tx).await.unwrap();
+    let member = Na::new()
+        .set(Na::name, "Chris")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     let graph = Graph::of(&member).through_one(
         Na::club,
         NaClub::new(),
         NaMembership::new().set(NaMembership::type_, Some(1)),
     );
-    let before = member.related(Na::club).first(&tx).await.unwrap();
+    let before = member.related(Na::club).first().on(&tx).await.unwrap();
     check_held(
         &format!("L{first}"),
         &["assert"],
@@ -811,13 +924,14 @@ async fn built_club_then_saved(first: u32) {
         &["assert_predicate"],
         before.is_none(),
     );
-    graph.save(&tx).await.unwrap();
+    graph.save().on(&tx).await.unwrap();
     let join = member
         .related(Na::current_membership)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
-    let club = member.related(Na::club).first(&tx).await.unwrap();
+    let club = member.related(Na::club).first().on(&tx).await.unwrap();
     check_held(
         &format!("L{}", first + 4),
         &["assert"],
@@ -856,7 +970,7 @@ async fn associations__has_one_through_associations__test_assigning_has_one_thro
     use loco_orm_conformance::ar::assoc::t1::Speedometer;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let dashboard = Dashboard::find("d1", &tx).await.unwrap();
+    let dashboard = Dashboard::find("d1").on(&tx).await.unwrap();
     let minivan = Graph::create(Minivan::new().set(Minivan::minivan_id, "mnew"))
         .belongs_to(
             Minivan::speedometer,
@@ -865,24 +979,28 @@ async fn associations__has_one_through_associations__test_assigning_has_one_thro
                 Graph::update(dashboard.clone().change()),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let through = minivan
         .related(Minivan::dashboard)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L416", &through);
     let speedometer = minivan
         .related(Minivan::speedometer)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let via_speedometer = speedometer
         .related(Speedometer::dashboard)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L417", &via_speedometer);
@@ -897,8 +1015,8 @@ async fn associations__has_one_through_associations__test_has_one_through_belong
     use loco_orm_conformance::ar::assoc::t1::Speedometer;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let minivan = Minivan::find("m1", &tx).await.unwrap();
-    let read = || minivan.related(Minivan::dashboard).first(&tx);
+    let minivan = Minivan::find("m1").on(&tx).await.unwrap();
+    let read = || minivan.related(Minivan::dashboard).first().on(&tx);
     let loaded = read().await.unwrap();
     check_held(
         "L389",
@@ -909,13 +1027,15 @@ async fn associations__has_one_through_associations__test_has_one_through_belong
     Minivan::filter(Minivan::minivan_id.eq("m1"))
         .change()
         .set(Minivan::speedometer_id, Some("s2".to_owned()))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let minivan = Minivan::find("m1").on(&tx).await.unwrap();
     let again = minivan
         .related(Minivan::dashboard)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L394", &["assert_predicate"], again != loaded);
@@ -930,24 +1050,28 @@ async fn associations__has_one_through_associations__test_has_one_through_belong
     let tx = cx.tx().await;
     let minivan = Minivan::new()
         .set(Minivan::minivan_id, "mnew")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let nil = minivan
         .related(Minivan::dashboard)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     Minivan::filter(Minivan::minivan_id.eq("mnew"))
         .change()
         .set(Minivan::speedometer_id, Some("s2".to_owned()))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let minivan = Minivan::find("mnew", &tx).await.unwrap();
+    let minivan = Minivan::find("mnew").on(&tx).await.unwrap();
     let again = minivan
         .related(Minivan::dashboard)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L406", &["assert_predicate"], again != nil);
@@ -962,12 +1086,14 @@ async fn associations__has_one_through_associations__test_cpk_stale_target() {
     let tx = cx.tx().await;
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     CrOrderAgreement::new()
         .set(CrOrderAgreement::order_id, Some(order.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = KqBookWithOrderAgreements::new()
@@ -976,7 +1102,8 @@ async fn associations__has_one_through_associations__test_cpk_stale_target() {
         .set(KqBookWithOrderAgreements::order, &order);
     let before = book
         .related(KqBookWithOrderAgreements::order_agreement)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     // `book.order = Cpk::Order.new`: the new order has no key yet, so the book's order key is nil.
@@ -985,7 +1112,8 @@ async fn associations__has_one_through_associations__test_cpk_stale_target() {
         .set(KqBookWithOrderAgreements::id, 2);
     let after = reassigned
         .related(KqBookWithOrderAgreements::order_agreement)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -1002,23 +1130,25 @@ async fn associations__has_one_through_associations__test_through_belongs_to_aft
     use loco_orm_conformance::fixtures::members::GROUCHO;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::find(GROUCHO, &tx).await.unwrap();
+    let member = Member::find(GROUCHO).on(&tx).await.unwrap();
     let detail = MemberDetail::new()
         .set(MemberDetail::member_id, member.id)
         .set(MemberDetail::extra_data, "Extra")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L327",
         &detail
             .related(MemberDetail::member_type)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
-    detail.clone().destroy(&tx).await.unwrap();
-    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
+    detail.clone().destroy().on(&tx).await.unwrap();
+    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first().on(&tx)).await;
     // `assert_not_nil` inside the block: a miss counts as a statement count that cannot match.
     check(
         "L329",
@@ -1028,8 +1158,8 @@ async fn associations__has_one_through_associations__test_through_belongs_to_aft
             usize::MAX
         },
     );
-    member.clone().destroy(&tx).await.unwrap();
-    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
+    member.clone().destroy().on(&tx).await.unwrap();
+    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first().on(&tx)).await;
     check(
         "L335",
         &if reread.unwrap().is_none() {
@@ -1046,15 +1176,24 @@ async fn associations__has_one_through_associations__test_building_works_with_ha
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Na::new().set(Na::name, "Joe").create(&tx).await.unwrap();
-    member
-        .assoc(Na::current_membership)
-        .create(NaMembership::new(), &tx)
+    let member = Na::new()
+        .set(Na::name, "Joe")
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let club = NaClub::new().create(&tx).await.unwrap();
-    member.assoc(Na::club).set(&club, &tx).await.unwrap();
-    check("L110", &member.related(Na::club).first(&tx).await.unwrap());
+    member
+        .assoc(Na::current_membership)
+        .create(NaMembership::new())
+        .on(&tx)
+        .await
+        .unwrap();
+    let club = NaClub::new().create().on(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club).on(&tx).await.unwrap();
+    check(
+        "L110",
+        &member.related(Na::club).first().on(&tx).await.unwrap(),
+    );
 }
 
 /// The through reader is not cached when the join model has a default scope that reads state: the second account's carrier
@@ -1067,17 +1206,19 @@ async fn associations__has_one_through_associations__test_has_one_through_do_not
     };
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let customer = XiCustomer::new().create(&tx).await.unwrap();
-    let carrier = XiCarrier::new().create(&tx).await.unwrap();
+    let customer = XiCustomer::new().create().on(&tx).await.unwrap();
+    let carrier = XiCarrier::new().create().on(&tx).await.unwrap();
     let join = XiCustomerCarrier::new()
         .set(XiCustomerCarrier::customer_id, *customer.id.get())
         .set(XiCustomerCarrier::carrier_id, carrier.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let account = XiShopAccount::new()
         .set(XiShopAccount::customer_carrier_id, join.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     set_current_customer(Some(*customer.id.get()));
@@ -1085,29 +1226,33 @@ async fn associations__has_one_through_associations__test_has_one_through_do_not
         "L444",
         &account
             .related(XiShopAccount::carrier)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     set_current_customer(None);
-    let other_carrier = XiCarrier::new().create(&tx).await.unwrap();
-    let other_customer = XiCustomer::new().create(&tx).await.unwrap();
+    let other_carrier = XiCarrier::new().create().on(&tx).await.unwrap();
+    let other_customer = XiCustomer::new().create().on(&tx).await.unwrap();
     let other_join = XiCustomerCarrier::new()
         .set(XiCustomerCarrier::customer_id, *other_customer.id.get())
         .set(XiCustomerCarrier::carrier_id, other_carrier.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let other_account = XiShopAccount::new()
         .set(XiShopAccount::customer_carrier_id, other_join.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L457",
         &other_account
             .related(XiShopAccount::carrier)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1122,7 +1267,7 @@ async fn associations__has_one_through_associations__test_building_multiple_asso
     use loco_orm_conformance::ar::assoc::xi::{XiMemberDetail, XiMemberType};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member_type = XiMemberType::new().create(&tx).await.unwrap();
+    let member_type = XiMemberType::new().create().on(&tx).await.unwrap();
     let build = || {
         Graph::create(XiMemberDetail::new())
             .through_parent(XiMemberDetail::member_type, Graph::of(&member_type))

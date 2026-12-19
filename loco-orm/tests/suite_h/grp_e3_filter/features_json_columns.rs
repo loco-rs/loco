@@ -54,7 +54,8 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     let created = Profile::new()
         .set(Profile::name, "ann")
         .set(Profile::settings, Json(dark()))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(created.settings.0, dark());
     // Read back from the table: the document decodes into the same typed value.
@@ -69,7 +70,8 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     let updated = found
         .change()
         .set(Profile::settings, Json(light.clone()))
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(updated.settings.0, light);
     assert_eq!(Profile::find(created.id).on(db).await?.settings.0, light);
@@ -77,7 +79,8 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     let bob = Profile::new()
         .set(Profile::name, "bob")
         .set(Profile::settings, Json(dark()))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let all = Profile::query().order(Profile::id).all().on(db).await?;
     assert_eq!(all.len(), 2);
@@ -89,12 +92,14 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
         let fragment = Json(dark());
         let hits = Profile::filter(Profile::settings.contains(fragment))
             .select(Profile::name)
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
         assert_eq!(hits, ["bob"]);
     } else {
         let err = Profile::filter(Profile::settings.contains(Json(dark())))
-            .count().on(db)
+            .count()
+            .on(db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::Unsupported { .. }), "{err}");
@@ -115,7 +120,10 @@ async fn json_documents_round_trip_typed() -> Result<()> {
             raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db, true).await?;
-        raw::execute("DROP TABLE fjc_profiles").run().on(&db).await?;
+        raw::execute("DROP TABLE fjc_profiles")
+            .run()
+            .on(&db)
+            .await?;
     }
     Ok(())
 }

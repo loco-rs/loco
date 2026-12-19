@@ -46,7 +46,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let saved = Tag::query()
         .filter(Tag::name.eq("a"))
         .build(Tag::new())
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(saved.uses, 0);
     Ok(())

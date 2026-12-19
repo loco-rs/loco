@@ -50,7 +50,8 @@ async fn each_model_filters_its_own_list() {
             .set(Car::secret_attribute, "s")
             .set(Car::car_key, "ck")
             .set(Car::computer_key, "pk")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let computer = Computer::query().first().on(&db).await.unwrap().unwrap();

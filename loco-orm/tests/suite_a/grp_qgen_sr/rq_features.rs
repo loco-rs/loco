@@ -91,7 +91,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Book::new()
             .set(Book::title, title)
             .set(Book::format, format.map(str::to_owned))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     for (shop, id, status) in [(1, 1, "open"), (1, 2, "open"), (2, 1, "shipped")] {
@@ -99,14 +100,16 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Order::shop_id, shop)
             .set(Order::id, id)
             .set(Order::status, status)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     for (order, signature) in [(1, "ada"), (2, "bob")] {
         Agreement::new()
             .set(Agreement::order_id, order)
             .set(Agreement::signature, signature)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -139,11 +142,13 @@ async fn guide_excluding_page(db: &Db) -> Result<()> {
     // A composite key: `NOT (shop_id = ? AND id = ?)`.
     let orders = Order::query()
         .order((Order::shop_id, Order::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let others = Order::filter(Order::shop_id.eq(1))
         .excluding([&orders[0]])
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(others.len(), 1);
     assert_eq!(others[0].id, 2);
@@ -156,39 +161,45 @@ async fn guide_in_order_of_page(db: &Db) -> Result<()> {
     // Only the listed rows, in the order of the list.
     let listed = Book::query()
         .in_order_of(Book::format, ["hardcover", "paperback", "ebook"])
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(listed), ["D", "A", "B"]);
     // `None` is the NULL rows.
     let with_null = Book::query()
         .in_order_of(Book::format, [Some("ebook"), None, Some("paperback")])
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(with_null), ["B", "C", "A"]);
     // No values: no rows.
     let empty = Book::query()
         .in_order_of(Book::format, Vec::<String>::new())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(empty.is_empty());
     // Unfiltered: the unlisted rows stay, after the listed ones.
     let all = Book::query()
         .in_order_of_unfiltered(Book::format, ["hardcover", "paperback"])
         .order(Book::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(all), ["D", "A", "B", "C"]);
     // Unfiltered with no values: Rails returns `none` before it looks at the filter.
     let nothing = Book::query()
         .in_order_of_unfiltered(Book::format, Vec::<String>::new())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(nothing.is_empty());
     // After an order that is already set.
     let after = Book::query()
         .order(Book::title.desc())
         .in_order_of(Book::format, ["paperback", "ebook"])
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(after), ["B", "A"]);
     Ok(())
@@ -206,7 +217,8 @@ async fn guide_composite_delete_page(db: &Db) -> Result<()> {
     assert_eq!(signed_by_ada().delete_all().on(db).await?, 2);
     let left = Order::query()
         .order((Order::shop_id, Order::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(left.len(), 1);
     assert_eq!((left[0].shop_id, left[0].id), (1, 2));
@@ -241,7 +253,8 @@ async fn guide_grouped_and_composite_page(db: &Db) -> Result<()> {
         .filter(Agreement::signature.eq("bob"))
         .change()
         .set(Order::status, "shipped")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(updated, 1);
     let after = Order::query().all().on(db).await?;
@@ -294,7 +307,8 @@ async fn excluding_sql() -> Result<()> {
     let books = Book::query().order(Book::id).all().on(&db).await?;
     let orders = Order::query()
         .order((Order::shop_id, Order::id))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     same(
         sql(|d| Book::query().excluding([&books[0]]).to_sql(d)),

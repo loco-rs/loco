@@ -28,26 +28,30 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         Flag::new()
             .set(Flag::label, label)
             .set(Flag::doc, Json(doc))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let on = Flag::filter(Flag::doc.bool_at(&["on"]).eq(true))
         .order(Flag::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         on.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(),
         ["yes"]
     );
     let off = Flag::filter(Flag::doc.bool_at(&["on"]).eq(false))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         off.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(),
         ["no"]
     );
     let deep = Flag::filter(Flag::doc.bool_at(&["a", "on"]).eq(true))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(deep.len(), 1);
     raw::execute("DROP TABLE cm_flags").run().on(db).await?;
@@ -64,7 +68,8 @@ async fn bool_at_on_both_dialects() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url)).await?;
     raw::execute("DROP TABLE IF EXISTS cm_flags")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     checks(
         &db,

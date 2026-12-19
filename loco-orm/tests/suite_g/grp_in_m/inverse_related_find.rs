@@ -75,7 +75,8 @@ async fn check(db: &Db) -> Result<()> {
             Interest::new()
                 .set(Interest::human_id, human.id)
                 .set(Interest::topic, topic)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?
                 .id,
         );
@@ -95,7 +96,8 @@ async fn check(db: &Db) -> Result<()> {
     let (children, sent) = counted(db, async || {
         human
             .related(Human::interests)
-            .find_many(ids.clone()).on(db)
+            .find_many(ids.clone())
+            .on(db)
             .await
     })
     .await?;

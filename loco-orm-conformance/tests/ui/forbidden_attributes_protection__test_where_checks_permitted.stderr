@@ -1,7 +1,7 @@
 error[E0277]: `HashMap<std::string::String, std::string::String>` is not a condition over `Person`
   --> tests/ui/forbidden_attributes_protection__test_where_checks_permitted.rs:18:36
    |
-18 |     let _ = Person::query().filter(params()).all(db).await;
+18 |     let _ = Person::query().filter(params()).all().on(db).await;
    |                             ------ ^^^^^^^^ not a condition
    |                             |
    |                             required by a bound introduced by this call

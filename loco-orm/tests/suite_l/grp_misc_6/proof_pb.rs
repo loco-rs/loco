@@ -76,47 +76,56 @@ async fn setup() -> Result<Db> {
     }
     let alice = User::new()
         .set(User::email, "alice@x.test")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let bob = User::new()
         .set(User::email, "bob@x.test")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Profile::new()
         .set(Profile::user_id, alice.id)
         .set(Profile::bio, "writes")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let a1 = Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A1")
         .set(Post::editor_id, bob.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let a2 = Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A2")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, bob.id)
         .set(Post::title, "B1")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Comment::new()
         .set(Comment::post_id, a1.id)
         .set(Comment::body, "c1")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Comment::new()
         .set(Comment::post_id, a1.id)
         .set(Comment::body, "c2")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Comment::new()
         .set(Comment::post_id, a2.id)
         .set(Comment::body, "c3")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Ok(db)
 }
@@ -136,7 +145,8 @@ async fn has_many_two_levels() -> Result<()> {
                 .order(Post::id),
         )
         .order(User::id)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
 
     assert_eq!(users.len(), 2);
@@ -162,7 +172,8 @@ async fn belongs_to_two_levels() -> Result<()> {
     let comments = Comment::query()
         .includes(Comment::post.includes(Post::user))
         .order(Comment::id)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
 
     // comment -> post -> user, each step a typed accessor returning a reference.
@@ -201,7 +212,8 @@ async fn several_relations_on_one_query() -> Result<()> {
         .includes(Post::editor)
         .includes(Post::comments)
         .order(Post::id)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
 
     assert_eq!(posts.len(), 3);
@@ -232,7 +244,8 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
     let first = Post::query()
         .includes(Post::comments)
         .order(Post::id)
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await?;
     let first: PostWithComments = first.ok_or(Error::not_found("Post"))?;
     assert_eq!(first.comments().len(), 2);
@@ -240,7 +253,8 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
     let page = Post::query()
         .includes(Post::comments)
         .order(Post::id)
-        .paginate(2, 2).on(&db)
+        .paginate(2, 2)
+        .on(&db)
         .await?;
     assert_eq!(page.total_items, 3);
     assert_eq!(page.items.len(), 1);
@@ -249,7 +263,8 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
 
     let found = Post::query()
         .includes(Post::user)
-        .find(first.id).on(&db)
+        .find(first.id)
+        .on(&db)
         .await?;
     assert_eq!(found.user().email, "alice@x.test");
     Ok(())

@@ -8,7 +8,7 @@ use loco_orm_conformance::models::Post;
 
 async fn loaded(db: &Db) {
     let relation = Post::query();
-    let _rows = relation.all(db).await;
+    let _rows = relation.all().on(db).await;
     let _ = relation.filter(Post::id.eq(Id::new(1)));
 }
 

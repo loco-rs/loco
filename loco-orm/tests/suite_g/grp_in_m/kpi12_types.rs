@@ -95,7 +95,8 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
         .set(Row::maybe_blob, Some(vec![]))
         .set(Row::maybe_at, Some(at))
         .set(Row::maybe_price, Some(Decimal::new(-1, 6)))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let r = Row::find(full.id).on(ex).await?;
     // type.i16, i32, i64, f32, f64, bool, string, text
@@ -138,7 +139,8 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
         .set(Row::token, Uuid::nil())
         .set(Row::doc, serde_json::json!(null))
         .set(Row::mood, Mood::Sad)
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let r = Row::find(low.id).on(ex).await?;
     assert_eq!((r.small, r.medium, r.big), (i16::MAX, i32::MIN, i64::MAX));
@@ -164,12 +166,22 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
     assert_eq!(Row::filter(Row::token.eq(token)).count().on(ex).await?, 1);
     assert_eq!(Row::filter(Row::price.eq(price)).count().on(ex).await?, 1);
     assert_eq!(Row::filter(Row::at.eq(at)).count().on(ex).await?, 1);
-    assert_eq!(Row::filter(Row::mood.eq(Mood::Sad)).count().on(ex).await?, 1);
-    assert_eq!(Row::filter(Row::mood.ne(Mood::Sad)).count().on(ex).await?, 1);
-    assert_eq!(Row::filter(!Row::mood.eq(Mood::Sad)).count().on(ex).await?, 1);
+    assert_eq!(
+        Row::filter(Row::mood.eq(Mood::Sad)).count().on(ex).await?,
+        1
+    );
+    assert_eq!(
+        Row::filter(Row::mood.ne(Mood::Sad)).count().on(ex).await?,
+        1
+    );
+    assert_eq!(
+        Row::filter(!Row::mood.eq(Mood::Sad)).count().on(ex).await?,
+        1
+    );
     assert_eq!(
         Row::filter(Row::mood.in_list([Mood::Sad, Mood::Happy]))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         2
     );
@@ -193,14 +205,16 @@ async fn arrays(ex: &impl Writes<Arr>) -> Result<()> {
         .set(Arr::scores, vec![1, -2, i32::MAX])
         .set(Arr::marks, Some(vec![i64::MIN, 0]))
         .set(Arr::moods, vec![Mood::Happy, Mood::Sad])
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let b = Arr::new()
         .set(Arr::tags, Vec::<String>::new())
         .set(Arr::scores, vec![])
         .set(Arr::marks, None)
         .set(Arr::moods, vec![])
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let ra = Arr::find(a.id).on(ex).await?;
     assert_eq!(ra.tags, vec!["a".to_string(), "b,c".into(), String::new()]);

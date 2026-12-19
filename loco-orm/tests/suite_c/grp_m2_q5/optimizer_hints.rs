@@ -93,7 +93,8 @@ async fn count_over_a_limited_hinted_query() {
         loco_orm::raw::execute(
             "CREATE TABLE oh_posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL)",
         )
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap_or_default();
         for i in 0..8 {
@@ -102,7 +103,8 @@ async fn count_over_a_limited_hinted_query() {
                 i + 1,
                 i % 2
             ))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap_or_default();
         }

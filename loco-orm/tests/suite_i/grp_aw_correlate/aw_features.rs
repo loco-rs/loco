@@ -101,7 +101,8 @@ impl Seen {
 async fn guide_example(captain: &Captain, old: &Ship, new: &Ship, db: &Db) -> Result<Ship> {
     captain
         .assoc(Captain::ship)
-        .set_over(Some(old), new).on(db)
+        .set_over(Some(old), new)
+        .on(db)
         .await
 }
 
@@ -111,10 +112,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
-    let captain = Captain::new().set(Captain::name, "Ahab").create().on(db).await?;
+    let captain = Captain::new()
+        .set(Captain::name, "Ahab")
+        .create()
+        .on(db)
+        .await?;
     let old = captain
         .assoc(Captain::ship)
-        .create(Ship::new().set(Ship::name, "old")).on(db)
+        .create(Ship::new().set(Ship::name, "old"))
+        .on(db)
         .await?;
     let new = Ship::new().set(Ship::name, "new").create().on(db).await?;
 
@@ -122,7 +128,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
     let same = captain
         .assoc(Captain::ship)
-        .set_over(Some(&old), &old).on(db)
+        .set_over(Some(&old), &old)
+        .on(db)
         .await?;
     assert_eq!(same.id, old.id);
     assert!(
@@ -138,16 +145,27 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "no read of the held target: {sent:?}"
     );
     assert_eq!(stored.id, new.id);
-    assert_eq!(Ship::find(new.id).on(db).await?.captain_id, Some(captain.id));
+    assert_eq!(
+        Ship::find(new.id).on(db).await?.captain_id,
+        Some(captain.id)
+    );
     // `Captain has_one :ship` without `dependent` nullifies the old ship's key.
     assert_eq!(Ship::find(old.id).on(db).await?.captain_id, None);
 
     // Loaded and empty: only the new ship is written.
-    let other = Captain::new().set(Captain::name, "Nemo").create().on(db).await?;
+    let other = Captain::new()
+        .set(Captain::name, "Nemo")
+        .create()
+        .on(db)
+        .await?;
     seen.take();
     let kept = Ship::new().set(Ship::name, "kept").create().on(db).await?;
     seen.take();
-    other.assoc(Captain::ship).set_over(None, &kept).on(db).await?;
+    other
+        .assoc(Captain::ship)
+        .set_over(None, &kept)
+        .on(db)
+        .await?;
     let sent = seen.take();
     assert!(
         sent.iter().all(|s| !s.starts_with("SELECT")),
@@ -164,7 +182,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Captain::query()
             .filter(Captain::id.eq(other.id))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
@@ -173,12 +192,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .transaction(async |tx| {
             let pending = Captain::new()
                 .set(Captain::name, "Pending")
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ship::new()
                 .set(Ship::name, "pending ship")
                 .set(Ship::captain_id, pending.id)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             let refused = pending.clone().destroy().on(tx).await;
             assert!(
@@ -188,7 +209,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             assert_eq!(
                 Captain::query()
                     .filter(Captain::id.eq(pending.id))
-                    .count().on(tx)
+                    .count()
+                    .on(tx)
                     .await?,
                 1
             );
@@ -201,26 +223,35 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Captain::query()
             .filter(Captain::name.eq("Pending"))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
     // Two models over one table: each keeps its own commit callback for the same id.
     COMMITTED.lock().unwrap().clear();
-    let both = Captain::new().set(Captain::name, "Both").create().on(db).await?;
+    let both = Captain::new()
+        .set(Captain::name, "Both")
+        .create()
+        .on(db)
+        .await?;
     COMMITTED.lock().unwrap().clear();
     db.transaction(async |tx| {
-        Captain::find(both.id).on(tx)
+        Captain::find(both.id)
+            .on(tx)
             .await?
             .change()
             .set(Captain::name, "one")
-            .update().on(tx)
+            .update()
+            .on(tx)
             .await?;
-        Skipper::find(Id::<Skipper>::new(both.id.get().to_owned())).on(tx)
+        Skipper::find(Id::<Skipper>::new(both.id.get().to_owned()))
+            .on(tx)
             .await?
             .change()
             .set(Skipper::name, "two")
-            .update().on(tx)
+            .update()
+            .on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -236,13 +267,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // ... and one without goes.
     let lonely = Captain::new()
         .set(Captain::name, "Lonely")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     lonely.clone().destroy().on(db).await?;
     assert_eq!(
         Captain::query()
             .filter(Captain::id.eq(lonely.id))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
@@ -255,7 +288,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some(1),
         "has_many create counts once"
     );
-    let direct = Mark::new().set(Mark::markable, post.id).create().on(db).await?;
+    let direct = Mark::new()
+        .set(Mark::markable, post.id)
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(
         Post::find(post.id).on(db).await?.marks_count,
         Some(2),

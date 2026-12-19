@@ -139,14 +139,16 @@ async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> R
     }
     let owner = NotedPost::new()
         .set(NotedPost::title, "t")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     APPLIED.store(0, Ordering::SeqCst);
     NotedPost::new()
         .set(NotedPost::id, owner.id)
         .set(NotedPost::title, "t")
         .related(NotedPost::notes)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(
         APPLIED.load(Ordering::SeqCst),
@@ -156,7 +158,8 @@ async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> R
     APPLIED.store(0, Ordering::SeqCst);
     NotedPost::query()
         .includes(NotedPost::notes)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(APPLIED.load(Ordering::SeqCst), 1, "a preload");
     Ok(())
@@ -177,22 +180,33 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let first = Post::new().set(Post::title, "first").create().on(db).await?;
-    let second = Post::new().set(Post::title, "second").create().on(db).await?;
+    let first = Post::new()
+        .set(Post::title, "first")
+        .create()
+        .on(db)
+        .await?;
+    let second = Post::new()
+        .set(Post::title, "second")
+        .create()
+        .on(db)
+        .await?;
     Comment::new()
         .set(Comment::post_id, first.id)
         .set(Comment::body, "ok")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, first.id)
         .set(Comment::body, "no")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, second.id)
         .set(Comment::body, "no")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     // The default load list: the rows come back with the comments already read.
@@ -200,7 +214,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let counts: Vec<usize> = loaded.iter().map(|p| p.comments().len()).collect();
     assert_eq!(counts, vec![2, 1]);
     let filtered = Post::filter(Post::title.eq("second"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(filtered.comments().len(), 1);
@@ -211,7 +226,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let unscoped_where = Post::query()
         .unscope(Clause::Where)
         .order(Post::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(unscoped_where[0].comments().len(), 2);
     // `Model::all` starts from the plain query: plain rows, no accessor.
@@ -224,7 +240,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let bare: Vec<Post> = Post::query()
         .unscope_loads()
         .order(Post::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(bare.len(), 2);
 
@@ -232,7 +249,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(LivePost::query().count().on(db).await?, 1);
     assert_eq!(LivePost::unscoped().count().on(db).await?, 2);
     let titles: Vec<String> = LivePost::query()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.title)

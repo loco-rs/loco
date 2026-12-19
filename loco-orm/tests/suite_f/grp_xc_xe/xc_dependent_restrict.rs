@@ -35,22 +35,26 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     let locked = Yard::new()
         .set(Yard::name, "locked")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     Lock::new()
         .set(Lock::yard_id, locked.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let docked = Yard::new()
         .set(Yard::name, "docked")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     Dock::new()
         .set(Dock::yard_id, docked.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
 
@@ -86,11 +90,13 @@ async fn run(db: &Db, ddl: &[&str]) {
 
     // Without the dependents both go.
     Lock::filter(Lock::id.gt(Id::new(0)))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await
         .unwrap();
     Dock::filter(Dock::id.gt(Id::new(0)))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await
         .unwrap();
     assert!(locked.try_destroy().on(db).await.unwrap());
@@ -130,7 +136,8 @@ async fn postgres_restrict() {
     )
     .await;
     raw::execute("DROP TABLE xc_dr_locks, xc_dr_docks, xc_dr_yards")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

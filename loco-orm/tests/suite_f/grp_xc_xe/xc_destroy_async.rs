@@ -65,9 +65,19 @@ async fn setup(db: &Db, ddl: &[&str]) {
 }
 
 async fn yard_with_pegs(db: &Db, name: &str, n: usize) -> Yard {
-    let y = Yard::new().set(Yard::name, name).create().on(db).await.unwrap();
+    let y = Yard::new()
+        .set(Yard::name, name)
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     for _ in 0..n {
-        Peg::new().set(Peg::yard_id, y.id).create().on(db).await.unwrap();
+        Peg::new()
+            .set(Peg::yard_id, y.id)
+            .create()
+            .on(db)
+            .await
+            .unwrap();
     }
     y
 }
@@ -89,7 +99,8 @@ async fn run(url: &str, ddl: &[&str]) {
     let y = yard_with_pegs(&db, "queued", 3).await;
     y.destroy().on(&db).await.unwrap();
     assert!(!Yard::filter(Yard::name.eq("queued"))
-        .exists().on(&db)
+        .exists()
+        .on(&db)
         .await
         .unwrap());
     assert_eq!(
@@ -126,13 +137,15 @@ async fn run(url: &str, ddl: &[&str]) {
         let (id, name) = if answer {
             let owner = Allow::new()
                 .set(Allow::name, "allow")
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             for _ in 0..2 {
                 Peg::new()
                     .set(Peg::yard_id, Id::new(*owner.id.get()))
-                    .create().on(&db)
+                    .create()
+                    .on(&db)
                     .await
                     .unwrap();
             }
@@ -142,13 +155,15 @@ async fn run(url: &str, ddl: &[&str]) {
         } else {
             let owner = Keep::new()
                 .set(Keep::name, "keep")
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
             for _ in 0..2 {
                 Peg::new()
                     .set(Peg::yard_id, Id::new(*owner.id.get()))
-                    .create().on(&db)
+                    .create()
+                    .on(&db)
                     .await
                     .unwrap();
             }
@@ -162,14 +177,16 @@ async fn run(url: &str, ddl: &[&str]) {
         raw::execute(&format!(
             "INSERT INTO xc_da_yards (id, name) VALUES ({id}, '{name}')"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         for job in jobs {
             assert_eq!(job.run(&db).await.unwrap(), expected, "{name}");
         }
         raw::execute(&format!("DELETE FROM xc_da_pegs WHERE yard_id = {id}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -225,7 +242,8 @@ async fn postgres_destroy_async() {
     .await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE xc_da_pegs, xc_da_yards")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

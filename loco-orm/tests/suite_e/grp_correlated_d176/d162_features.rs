@@ -109,31 +109,38 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Note::author, "x")
         .set(Note::street, "Hickory")
         .set(Note::city, "Oslo")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let b = Note::new()
         .set(Note::title, "a")
         .set(Note::author, "y")
         .set(Note::street, "Elm")
         .set(Note::city, "Oslo")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let c = Note::new()
         .set(Note::title, "a")
         .set(Note::author, "z")
         .set(Note::street, None)
         .set(Note::city, None)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // `first` is `ORDER BY title, author, id`; `last` is that read backwards.
-    assert_eq!(Note::query().first().on(db).await?.map(|n| n.id), Some(b.id));
+    assert_eq!(
+        Note::query().first().on(db).await?.map(|n| n.id),
+        Some(b.id)
+    );
     assert_eq!(Note::query().last().on(db).await?.map(|n| n.id), Some(a.id));
     assert_eq!(Note::query().nth(1).on(db).await?.map(|n| n.id), Some(c.id));
     // An order of the query wins.
     assert_eq!(
         Note::query()
             .order(Note::id.desc())
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .map(|n| n.id),
         Some(c.id)
@@ -147,19 +154,29 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         street: "Elm".into(),
         city: "Oslo".into(),
     };
-    assert_eq!(Note::query().filter(home.matches()).all().on(db).await?.len(), 1);
+    assert_eq!(
+        Note::query()
+            .filter(home.matches())
+            .all()
+            .on(db)
+            .await?
+            .len(),
+        1
+    );
     let both = Note::query()
         .filter(Cond::any_of(
             [&home, &elm].into_iter().map(Composed::matches),
         ))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both.len(), 2);
     assert!(Note::query()
         .filter(Cond::any_of(
             Vec::<&Address>::new().into_iter().map(Composed::matches)
         ))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .is_empty());
     let blank = Note::query().filter(Address::blank()).all().on(db).await?;

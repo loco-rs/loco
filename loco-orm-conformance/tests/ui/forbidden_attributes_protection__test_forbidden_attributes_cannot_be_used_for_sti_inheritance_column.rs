@@ -15,7 +15,7 @@ fn params() -> HashMap<String, String> {
 }
 
 async fn f(db: &Db) {
-    let _ = Person::new(params()).create(db).await;
+    let _ = Person::new(params()).create().on(db).await;
 }
 
 fn main() {}

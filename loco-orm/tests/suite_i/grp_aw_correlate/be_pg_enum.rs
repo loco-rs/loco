@@ -39,7 +39,8 @@ async fn model_over_a_pg_enum_column() {
     let row = BpeEnum::new()
         .set(BpeEnum::current_mood, Some(Mood::Sad))
         .set(BpeEnum::good_mood, Mood::Happy)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.current_mood, Some(Mood::Sad));
@@ -49,7 +50,8 @@ async fn model_over_a_pg_enum_column() {
     let row = row
         .change()
         .set(BpeEnum::current_mood, Some(Mood::Happy))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -59,10 +61,22 @@ async fn model_over_a_pg_enum_column() {
     let row = row
         .change()
         .set(BpeEnum::current_mood, None)
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
-    assert_eq!(BpeEnum::find(row.id).on(&db).await.unwrap().current_mood, None);
-    raw::execute("DROP TABLE bpe_enums").run().on(&db).await.unwrap();
-    raw::execute("DROP TYPE bpe_mood").run().on(&db).await.unwrap();
+    assert_eq!(
+        BpeEnum::find(row.id).on(&db).await.unwrap().current_mood,
+        None
+    );
+    raw::execute("DROP TABLE bpe_enums")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    raw::execute("DROP TYPE bpe_mood")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }

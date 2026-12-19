@@ -44,7 +44,8 @@ async fn inheritance__test_eager_load_belongs_to_something_inherited() {
     let account = Account::query()
         .filter(Account::id.eq(Id::new(1)))
         .includes(Account::firm)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -58,7 +59,8 @@ async fn inheritance__test_alt_eager_loading() {
     let cabbage = RedCabbage::query()
         .filter(RedCabbage::id.eq(Id::new(4)))
         .includes(RedCabbage::seller)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -73,7 +75,8 @@ async fn inheritance__test_eager_load_belongs_to_primary_key_quoting() {
         Account::query()
             .filter(Account::id.eq(Id::new(1)))
             .includes(Account::firm)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     let hit = sql.statements.iter().any(|s| {
@@ -98,7 +101,9 @@ async fn inheritance__test_inherits_custom_primary_key() {
 async fn inheritance__test_inheritance_without_mapping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = SpecialSubscriber::find("webster132".to_owned(), &tx).await;
+    let found = SpecialSubscriber::find("webster132".to_owned())
+        .on(&tx)
+        .await;
     check(
         "L491",
         &serde_json::json!({ "__class": found.as_ref().map(|_| "SpecialSubscriber").unwrap_or("error") }),
@@ -106,7 +111,8 @@ async fn inheritance__test_inheritance_without_mapping() {
     let made = SpecialSubscriber::new()
         .set(SpecialSubscriber::nick, "roger".to_owned())
         .set(SpecialSubscriber::name, "And breaaaaathe!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L492", &made.is_ok());
 }
@@ -119,7 +125,8 @@ async fn inheritance__test_class_with_blank_sti_name() {
     // `company = Company.first; company = company.dup; company.update!(type: "  ")`
     let first = MiBlankCompany::query()
         .order(MiBlankCompany::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -127,10 +134,11 @@ async fn inheritance__test_class_with_blank_sti_name() {
         .set(MiBlankCompany::type_, "  ")
         .set(MiBlankCompany::firm_id, first.firm_id)
         .set(MiBlankCompany::name, first.name.clone())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = MiBlankCompany::find(dup.id, &tx).await.unwrap();
+    let found = MiBlankCompany::find(dup.id).on(&tx).await.unwrap();
     check("L51", &found.type_);
 }
 
@@ -140,7 +148,7 @@ async fn inheritance__test_becomes_and_change_tracking_for_inheritance_columns()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `cucumber = Vegetable.find(1); cabbage = cucumber.becomes!(Cabbage)`
-    let cucumber = Vegetable::find(Id::new(1), &tx).await.unwrap();
+    let cucumber = Vegetable::find(Id::new(1)).on(&tx).await.unwrap();
     let cabbage = cucumber.becomes_as_changes::<Cabbage>().unwrap();
     // `cabbage.custom_type_change`
     let (was, now) = cabbage.attribute_change(Cabbage::custom_type).unwrap();
@@ -177,34 +185,39 @@ async fn inheritance__test_complex_inheritance() {
     let tx = cx.tx().await;
     let very_special = VerySpecialClient::new()
         .set(VerySpecialClient::name, "veryspecial")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Each ancestor reads the one row, and `assert_equal record, found` compares the record.
     let by = VerySpecialClient::query()
         .filter(VerySpecialClient::name.eq("veryspecial"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L451", &company_record(&by));
     let by = SpecialClient::query()
         .filter(SpecialClient::name.eq("veryspecial"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L452", &company_record(&by));
     let by = Company::query()
         .filter(Company::name.eq("veryspecial"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L453", &company_record(&by));
     let by = Client::query()
         .filter(Client::name.eq("veryspecial"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -213,12 +226,14 @@ async fn inheritance__test_complex_inheritance() {
         "L455",
         &Client::query()
             .filter(Client::name.eq("Summit"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .len(),
     );
-    let found = Client::find(Id::new(very_special.id.into_inner()), &tx)
+    let found = Client::find(Id::new(very_special.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap();
     check("L456", &company_record(&found));
@@ -230,33 +245,38 @@ async fn inheritance__test_alt_complex_inheritance() {
     let tx = cx.tx().await;
     let king_cole = KingCole::new()
         .set(KingCole::name, "uniform heads")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let by = KingCole::query()
         .filter(KingCole::name.eq("uniform heads"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L461", &by);
     let by = GreenCabbage::query()
         .filter(GreenCabbage::name.eq("uniform heads"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L462", &by);
     let by = Cabbage::query()
         .filter(Cabbage::name.eq("uniform heads"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L463", &by);
     let by = Vegetable::query()
         .filter(Vegetable::name.eq("uniform heads"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -265,12 +285,14 @@ async fn inheritance__test_alt_complex_inheritance() {
         "L465",
         &Cabbage::query()
             .filter(Cabbage::name.eq("his cabbage"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .len(),
     );
-    let found = Cabbage::find(Id::new(king_cole.id.into_inner()), &tx)
+    let found = Cabbage::find(Id::new(king_cole.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap();
     check("L466", &found);
@@ -286,7 +308,8 @@ async fn inheritance__test_scope_inherited_properly() {
         .join_on::<Account, _, _>(Account::firm_id.eq(Company::id))
         .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
         .filter(Company::id.eq(Id::new(1)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .into_iter()
@@ -301,7 +324,8 @@ async fn inheritance__test_scope_inherited_properly() {
         )
         .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
         .filter(Client::id.eq(Id::new(1)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
@@ -316,7 +340,7 @@ async fn inheritance__test_inheritance_with_default_scope() {
     let tx = cx.tx().await;
     // `SelectedMembership`'s default scope is `select("'1' as foo")`: `count(:all)` ignores the
     // select list, so what is counted is the integer-discriminated subtype's rows.
-    check("L501", &EnSelectedMembership::query().count(&tx).await);
+    check("L501", &EnSelectedMembership::query().count().on(&tx).await);
 }
 
 // `Company.new(type: "Firm")` is `Firm::new()`: the kind is the model, and the class of a draft is
@@ -326,7 +350,10 @@ async fn inheritance__test_inheritance_with_default_scope() {
 async fn inheritance__test_inheritance_new_with_default_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L282", &class(&Company::new().create(&tx).await.unwrap()));
+    check(
+        "L282",
+        &class(&Company::new().create().on(&tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -334,7 +361,10 @@ async fn inheritance__test_inheritance_new_with_base_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `type: "Company"` is the base's own kind: no discriminator.
-    check("L287", &class(&Company::new().create(&tx).await.unwrap()));
+    check(
+        "L287",
+        &class(&Company::new().create().on(&tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -346,7 +376,8 @@ async fn inheritance__test_inheritance_new_with_subclass() {
         &class(
             &Firm::new()
                 .set(Firm::type_, WhichCompany::Firm)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         ),
@@ -358,7 +389,7 @@ async fn inheritance__test_where_new_with_subclass() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `where(type: "Firm").new` is the subtype's own create: it writes its kind.
-    check("L297", &class(&Firm::new().create(&tx).await.unwrap()));
+    check("L297", &class(&Firm::new().create().on(&tx).await.unwrap()));
 }
 
 #[tokio::test]
@@ -370,7 +401,8 @@ async fn inheritance__test_where_create_with_subclass() {
         &class(
             &Firm::new()
                 .set(Firm::name, "Basecamp")
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         ),
@@ -386,7 +418,8 @@ async fn inheritance__test_where_create_bang_with_subclass() {
         &class(
             &Firm::new()
                 .set(Firm::name, "Basecamp")
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         ),
@@ -399,12 +432,14 @@ async fn inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class() 
     let tx = cx.tx().await;
     let phone = ProductType::new()
         .set(ProductType::name, "Phone")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let saved = ShopProduct::new()
         .set(ShopProduct::type_id, phone.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L541", &saved.is_ok());
 }
@@ -417,18 +452,20 @@ async fn inheritance__test_different_namespace_subclass_should_load_correctly_wi
     // `with_store_full_sti_class`: the stored `type` is the full `Namespaced::Company`.
     let item = NamespacedCompany::new()
         .set(NamespacedCompany::name, "Wolverine 2")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Company.find(item.id)` answers the namespaced class; so does `Namespaced::Company.find`.
-    let base = Company::find(Id::new(item.id.into_inner()), &tx)
+    let base = Company::find(Id::new(item.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L119",
         &any_company_record(AnyCompany::from_base(base).unwrap()),
     );
-    let sub = NamespacedCompany::find(item.id, &tx).await.unwrap();
+    let sub = NamespacedCompany::find(item.id).on(&tx).await.unwrap();
     check("L120", &company_record(&sub));
 }
 
@@ -497,13 +534,14 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Company.new` without arguments, and with them: the default kind either way.
-    let (ty, class) = defaulted(DefaultedCompany::new().create(&tx).await.unwrap());
+    let (ty, class) = defaulted(DefaultedCompany::new().create().on(&tx).await.unwrap());
     check("L550", &ty);
     check("L551", &class);
     let (ty, class) = defaulted(
         DefaultedCompany::new()
             .set(DefaultedCompany::firm_name, "Shri Hans Plastic")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -512,7 +550,8 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default() {
     // `Client.new` is a client; `Company.new(type: "Client")` overwrites the default.
     let (ty, class) = defaulted(
         DefaultedClient::new()
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap()
             .becomes()
@@ -523,7 +562,8 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default() {
     let (ty, class) = defaulted(
         DefaultedCompany::new()
             .set(DefaultedCompany::type_, Some(DefaultedKind::Client))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -588,13 +628,14 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `attribute :type, :string, default: "..Startup"`: `Company.new` is a startup.
-    let (ty, class) = startup(StartupCompany::new().create(&tx).await.unwrap());
+    let (ty, class) = startup(StartupCompany::new().create().on(&tx).await.unwrap());
     check("L596", &ty);
     check("L597", &class);
     let (ty, class) = startup(
         StartupCompany::new()
             .set(StartupCompany::type_, Some(StartupKind::Empire))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap(),
     );

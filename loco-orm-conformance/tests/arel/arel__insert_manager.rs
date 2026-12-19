@@ -8,7 +8,8 @@ use loco_orm_conformance::prelude::*;
 // The PostgreSQL database outlives a test: leave `users` empty for the next insert.
 async fn clear(cx: &Cx) {
     User::filter(User::id.is_not_null())
-        .delete_all(cx.db())
+        .delete_all()
+        .on(cx.db())
         .await
         .expect("clear users");
 }
@@ -21,7 +22,8 @@ async fn arel__insert_manager__test_insert_takes_a_list_of_lists() {
         User::new()
             .set(User::id, Id::new(1))
             .set(User::name, "aaron")
-            .insert(cx.db()),
+            .insert()
+            .on(cx.db()),
     )
     .await;
     n.expect("insert");
@@ -37,7 +39,8 @@ async fn arel__insert_manager__test_insert_defaults_the_table() {
         User::new()
             .set(User::id, Id::new(1))
             .set(User::name, "aaron")
-            .insert(cx.db()),
+            .insert()
+            .on(cx.db()),
     )
     .await;
     n.expect("insert");
@@ -52,7 +55,7 @@ async fn arel__insert_manager__test_values_accepts_sql_literals() {
     // `DEFAULT VALUES` is a row with no column set. `users.id` has no default in the
     // arel schema, so the database refuses the row; the statement is what Rails
     // recorded, so the result is not unwrapped.
-    let (_n, sql) = capture(User::new().insert(cx.db())).await;
+    let (_n, sql) = capture(User::new().insert().on(cx.db())).await;
     check_sql("L194", &sql);
     clear(&cx).await;
 }
@@ -65,7 +68,7 @@ async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_or
         .map(|(id, name)| User::new().set(User::id, Id::new(id)).set(User::name, name));
     let (n, sql) = capture(
         cx.db()
-            .transaction(async |tx| User::insert_all(rows).run(tx).await),
+            .transaction(async |tx| User::insert_all(rows).run().on(tx).await),
     )
     .await;
     n.expect("insert");
@@ -89,7 +92,8 @@ async fn arel__insert_manager__test_insert_inserts_time() {
     let (_n, sql) = capture(
         UserStamp::new()
             .set(UserStamp::created_at, at)
-            .insert(cx.db()),
+            .insert()
+            .on(cx.db()),
     )
     .await;
     check_sql_pinned("L106", &sql);
@@ -101,7 +105,7 @@ async fn arel__insert_manager__test_insert_noop_for_empty_list() {
     let cx = Cx::arel().await;
     clear(&cx).await;
     // An empty second `insert []` adds nothing; the typed form is the one-column row.
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert(cx.db())).await;
+    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert().on(cx.db())).await;
     n.expect("insert");
     check_sql("L135", &sql);
     clear(&cx).await;

@@ -103,7 +103,8 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     set_boom(1);
     let saved = Note::new()
         .set(Note::body, "one")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(message(&saved), "before_commit raised");
@@ -115,7 +116,8 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     set_boom(2);
     let saved = Note::new()
         .set(Note::body, "two")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(message(&saved), "after_commit raised");
@@ -213,13 +215,16 @@ async fn sqlite_begin_takes_the_write_lock() -> Result<()> {
     let reader = a.begin().await?;
     let waiting = tokio::time::timeout(
         std::time::Duration::from_millis(300),
-        raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')").run().on(&b),
+        raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')")
+            .run()
+            .on(&b),
     )
     .await;
     assert!(waiting.is_err(), "the writer got through: {waiting:?}");
     reader.rollback().await?;
     raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')")
-        .run().on(&b)
+        .run()
+        .on(&b)
         .await?;
     std::fs::remove_file(&path).ok();
     Ok(())

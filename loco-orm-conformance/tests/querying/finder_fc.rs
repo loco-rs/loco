@@ -27,8 +27,8 @@ const GENERATED_BOOK: (i32, i32) = (737_290_635, 400_839_447);
 async fn finder__test_find_with_a_single_composite_primary_key() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find(FIRST_BOOK, &tx).await.unwrap();
-    let (found, sql) = capture(CpkBook::find(book.key(), &tx)).await;
+    let book = CpkBook::find(FIRST_BOOK).on(&tx).await.unwrap();
+    let (found, sql) = capture(CpkBook::find(book.key()).on(&tx)).await;
     check("L2067", &found);
     check_sql_tail("L2067", &sql);
 }
@@ -37,10 +37,10 @@ async fn finder__test_find_with_a_single_composite_primary_key() {
 async fn finder__test_find_with_a_single_composite_primary_key_wrapped_in_an_array() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find(FIRST_BOOK, &tx).await.unwrap();
+    let book = CpkBook::find(FIRST_BOOK).on(&tx).await.unwrap();
     // Rails sends `LIMIT 1` for a one-element `find([key])`; `find_many` sends a plain key
     // filter, so only the value is compared.
-    let found = CpkBook::find_many([book.key()], &tx).await;
+    let found = CpkBook::find_many([book.key()]).on(&tx).await;
     check("L2073", &found);
 }
 
@@ -50,7 +50,7 @@ async fn finder__test_find_with_an_empty_array_on_a_composite_primary_key() {
     let tx = cx.tx().await;
     // `assert_not_same empty_array, result`: the result is a new `Vec` by type.
     let none: [(i32, i32); 0] = [];
-    let found = CpkBook::find_many(none, &tx).await;
+    let found = CpkBook::find_many(none).on(&tx).await;
     check("L2079", &found);
 }
 
@@ -59,7 +59,7 @@ async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
     let ids = [FIRST_BOOK, SECOND_BOOK];
-    let (found, sql) = capture(CpkBook::find_many(ids, &tx)).await;
+    let (found, sql) = capture(CpkBook::find_many(ids).on(&tx)).await;
     let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
     check("L2088", &keys);
     check_sql_tail("L2088", &sql);
@@ -70,7 +70,12 @@ async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
     let ids = [FIRST_BOOK, SECOND_BOOK];
-    let (found, sql) = capture(CpkBook::filter(CpkBook::revision.eq(1)).find_many(ids, &tx)).await;
+    let (found, sql) = capture(
+        CpkBook::filter(CpkBook::revision.eq(1))
+            .find_many(ids)
+            .on(&tx),
+    )
+    .await;
     let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
     check("L2094", &keys);
     check_sql_tail("L2094", &sql);
@@ -85,7 +90,8 @@ async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped
     let (found, sql) = capture(
         CpkBook::query()
             .order(CpkBook::author_id.asc())
-            .find_many(ids, &tx),
+            .find_many(ids)
+            .on(&tx),
     )
     .await;
     let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
@@ -98,15 +104,14 @@ async fn finder__test_find_by_with_composite_primary_key() {
     // `Cpk::Review.find_by(book: book)`: `where(book:)` over the foreign key `(author_id, number)`.
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CrBook::find(
-        (Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1),
-        &tx,
-    )
-    .await
-    .unwrap();
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1))
+        .on(&tx)
+        .await
+        .unwrap();
     let review = CrReview::query()
         .filter(CrReview::book.is(&book).unwrap())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L2112", &review);
@@ -116,18 +121,17 @@ async fn finder__test_find_by_with_composite_primary_key() {
 async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CrBook::find(
-        (Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1),
-        &tx,
-    )
-    .await
-    .unwrap();
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1))
+        .on(&tx)
+        .await
+        .unwrap();
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
         let find = || async {
             CrReview::query()
                 .filter(CrReview::book.is(&book)?)
-                .first(&cache)
+                .first()
+                .on(&cache)
                 .await
         };
         find().await?;
@@ -139,16 +143,24 @@ async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
 
 /// `honda.tires.create!` and `zyke.tires.create!`: the tires the scope finders look for.
 async fn two_tires(tx: &Transaction<'_>) -> (Car, Tire, Car, Tire) {
-    let honda = Car::find(Id::new(fixtures::cars::HONDA), tx).await.unwrap();
-    let zyke = Car::find(Id::new(fixtures::cars::ZYKE), tx).await.unwrap();
+    let honda = Car::find(Id::new(fixtures::cars::HONDA))
+        .on(tx)
+        .await
+        .unwrap();
+    let zyke = Car::find(Id::new(fixtures::cars::ZYKE))
+        .on(tx)
+        .await
+        .unwrap();
     let tire = Tire::new()
         .set(Tire::car_id, honda.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let tire2 = Tire::new()
         .set(Tire::car_id, zyke.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     (honda, tire, zyke, tire2)
@@ -160,11 +172,11 @@ async fn finder__test_find_on_a_scope_does_not_perform_statement_caching() {
     let tx = cx.tx().await;
     let (honda, tire, zyke, tire2) = two_tires(&tx).await;
     // `honda.tires.custom_find(id)` is `find` on the owner's scope.
-    let (first, sql) = capture(honda.related(Car::tires).find(tire.id, &tx)).await;
+    let (first, sql) = capture(honda.related(Car::tires).find(tire.id).on(&tx)).await;
     check("L2004", &first);
     check_sql_tail("L2004", &sql);
     // The second owner's scope reads its own tire, not the first statement's bind.
-    let (second, sql) = capture(zyke.related(Car::tires).find(tire2.id, &tx)).await;
+    let (second, sql) = capture(zyke.related(Car::tires).find(tire2.id).on(&tx)).await;
     check("L2005", &second);
     check_sql("L2005", &sql);
 }
@@ -179,7 +191,8 @@ async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
         honda
             .related(Car::tires)
             .filter(Tire::id.eq(tire.id))
-            .take(&tx),
+            .take()
+            .on(&tx),
     )
     .await;
     check("L2014", &first);
@@ -187,7 +200,8 @@ async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
     let (second, sql) = capture(
         zyke.related(Car::tires)
             .filter(Tire::id.eq(tire2.id))
-            .take(&tx),
+            .take()
+            .on(&tx),
     )
     .await;
     check("L2015", &second);
@@ -201,7 +215,7 @@ async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
 async fn finder__test_find_with_bad_sql() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(raw::query::<Topic>("select 1 from badtable").all(&tx)).await;
+    let (rows, sql) = capture(raw::query::<Topic>("select 1 from badtable").all().on(&tx)).await;
     check_err("L1776", &rows);
     check_sql("L1776", &sql);
 }
@@ -211,7 +225,7 @@ async fn finder__test_select_value() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let tx = &tx;
-    let name = |text: &'static str| raw::query::<(String,)>(text).first(tx);
+    let name = |text: &'static str| raw::query::<(String,)>(text).first().on(tx);
     let (found, sql) = capture(name("SELECT name FROM companies WHERE id = 1")).await;
     check("L1820", &found.map(|row| row.map(|(n,)| n)));
     check_sql("L1820", &sql);
@@ -220,7 +234,7 @@ async fn finder__test_select_value() {
     check("L1821", &missing.map(|row| row.map(|(n,)| n)));
     check_sql("L1821", &sql);
     // `count_by_sql` is a one-column raw read.
-    let count = |text: &'static str| raw::query::<(i64,)>(text).one(tx);
+    let count = |text: &'static str| raw::query::<(i64,)>(text).one().on(tx);
     let (none, sql) = capture(count(
         "SELECT COUNT(*) FROM companies WHERE name = 'Halliburton'",
     ))
@@ -239,8 +253,12 @@ async fn finder__test_select_value() {
 async fn finder__test_select_values() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let (ids, sql) =
-        capture(raw::query::<(i64,)>("SELECT id FROM companies ORDER BY id").all(&tx)).await;
+    let (ids, sql) = capture(
+        raw::query::<(i64,)>("SELECT id FROM companies ORDER BY id")
+            .all()
+            .on(&tx),
+    )
+    .await;
     // `.map!(&:to_s)`
     check(
         "L1828",
@@ -251,8 +269,12 @@ async fn finder__test_select_values() {
         }),
     );
     check_sql("L1828", &sql);
-    let (names, sql) =
-        capture(raw::query::<(String,)>("SELECT name FROM companies ORDER BY id").all(&tx)).await;
+    let (names, sql) = capture(
+        raw::query::<(String,)>("SELECT name FROM companies ORDER BY id")
+            .all()
+            .on(&tx),
+    )
+    .await;
     check(
         "L1829",
         &names.map(|rows| rows.into_iter().map(|(n,)| n).collect::<Vec<_>>()),
@@ -269,7 +291,8 @@ async fn finder__test_select_rows() {
         raw::query::<(i64, Option<i64>, Option<i64>, String)>(
             "SELECT id, firm_id, client_of, name FROM companies WHERE id IN (1,2,3) ORDER BY id",
         )
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     let text = |n: Option<i64>| n.map(|n| n.to_string());
@@ -288,7 +311,8 @@ async fn finder__test_select_rows() {
         raw::query::<(i64, String)>(
             "SELECT id, name FROM companies WHERE id IN (1,2,3) ORDER BY id",
         )
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check(
@@ -332,7 +356,7 @@ async fn finder__test_find_by_doesn_t_have_implicit_ordering() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     // `find_by` is `take`: `LIMIT 1` with no `ORDER BY`.
-    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take(&tx)).await;
+    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take().on(&tx)).await;
     check("L1971", &found_without_order(&found, &sql));
     check_sql_tail("L1971", &sql);
 }
@@ -342,7 +366,10 @@ async fn finder__test_find_by_with_hash_conditions_returns_the_first_matching_re
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     // `find_by!`: the record, or `RecordNotFound`.
-    let found = Post::filter(Post::id.eq(eager_other())).take(&tx).await;
+    let found = Post::filter(Post::id.eq(eager_other()))
+        .take()
+        .on(&tx)
+        .await;
     check("L1975", &found);
 }
 
@@ -351,7 +378,7 @@ async fn finder__test_find_by_doesn_t_have_implicit_ordering_2() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     // `find_by!` is the same `LIMIT 1` read.
-    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take(&tx)).await;
+    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take().on(&tx)).await;
     check("L1987", &found_without_order(&found, &sql));
     check_sql_tail("L1987", &sql);
 }
@@ -377,7 +404,8 @@ async fn finder__test_find_with_nil_inside_set_passed_for_one_attribute() {
             & EnCompany::name.in_list(["37signals", "Summit", "Microsoft"]),
     )
     .order(EnCompany::client_of.desc())
-    .all(&tx)
+    .all()
+    .on(&tx)
     .await
     .unwrap();
     let client_of: Vec<Option<i64>> = rows.iter().map(|c| c.client_of).collect();
@@ -398,7 +426,8 @@ async fn finder__test_with_limiting_with_custom_select() {
         .order(j1::Post::id.asc())
         .limit(3)
         .select((j1::Post::id, j1::Author::id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1882", &rows.len());
@@ -420,7 +449,8 @@ async fn finder__test_exists_with_eager_load() {
         .eager_load_as::<RepliesTopics, _, _>(HmTopic::replies)
         .filter(RepliesTopics::col(HmTopic::approved).eq(true))
         .order(RepliesTopics::col(HmTopic::created_at).desc())
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L404", &exists);
@@ -440,7 +470,8 @@ async fn finder__test_find_with_order_on_included_associations_with_construct_fi
             .filter(j1::AuthorAddress::id.is_not_null())
             .order(j1::AuthorAddress::id.desc())
             .limit(2)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L1843", &first.unwrap().len());
@@ -461,7 +492,8 @@ async fn finder__test_find_with_order_on_included_associations_with_construct_fi
             .filter(AuthorAddressesAuthors::col(j1::AuthorAddress::id).is_not_null())
             .order(AuthorAddressesAuthors::col(j1::AuthorAddress::id).desc())
             .limit(3)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L1847", &second.unwrap().len());
@@ -475,7 +507,7 @@ async fn finder__test_find_one_message_with_custom_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `model.find "Hello World!"` on a `toys` model keyed on `name`
-    let (found, sql) = capture(MercedesCar::find("Hello World!".to_owned(), &tx)).await;
+    let (found, sql) = capture(MercedesCar::find("Hello World!".to_owned()).on(&tx)).await;
     check_err("L1918", &found);
     check_sql("L1918", &sql);
     check("L1921", &found.unwrap_err().to_string());
@@ -486,11 +518,8 @@ async fn finder__test_find_some_message_with_custom_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `model.find "Hello", "World!"`
-    let (found, sql) = capture(MercedesCar::find_many(
-        ["Hello".to_owned(), "World!".to_owned()],
-        &tx,
-    ))
-    .await;
+    let (found, sql) =
+        capture(MercedesCar::find_many(["Hello".to_owned(), "World!".to_owned()]).on(&tx)).await;
     check_err("L1928", &found);
     check_sql("L1928", &sql);
     check("L1931", &found.unwrap_err().to_string());
@@ -507,12 +536,13 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
             .select(upper(j1::Post::title))
             .order(j1::Post::id.asc())
     };
-    check("L1888", &posts().first(&tx).await.unwrap());
+    check("L1888", &posts().first().on(&tx).await.unwrap());
     check(
         "L1889",
         &posts()
             .includes(j1::Post::comments)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -520,7 +550,8 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
         "L1890",
         &posts()
             .eager_load(j1::Post::comments)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );

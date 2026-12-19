@@ -11,7 +11,7 @@ pub struct PostgresqlRange {
 }
 
 async fn make(db: &Db) -> Result<PostgresqlRange> {
-    PostgresqlRange::new().set(PostgresqlRange::int4_range, "").create(db).await
+    PostgresqlRange::new().set(PostgresqlRange::int4_range, "").create().on(db).await
 }
 
 fn main() {}

@@ -18,14 +18,15 @@ async fn base__test_limit_without_comma() {
         "L185",
         &Topic::query()
             .limit(limit("1"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .len(),
     );
     check(
         "L186",
-        &Topic::query().limit(1).all(&tx).await.unwrap().len(),
+        &Topic::query().limit(1).all().on(&tx).await.unwrap().len(),
     );
 }
 
@@ -37,7 +38,7 @@ async fn base__test_find_by_slug() {
     let id = cast::integer("1-meowmeow").unwrap();
     check(
         "L585",
-        &Topic::find(Id::new(id as i32 as _), &tx).await.unwrap(),
+        &Topic::find(Id::new(id as i32 as _)).on(&tx).await.unwrap(),
     );
 }
 
@@ -52,7 +53,8 @@ async fn base__test_out_of_range_slugs() {
         .filter_map(|s| cast::integer_for_write(s, 8).ok().flatten())
         .collect();
     let found = Topic::filter(Topic::id.in_list(ids.into_iter().map(|n| Id::new(n as _))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -71,11 +73,13 @@ async fn base__test_find_by_slug_with_array() {
             .map(|s| Id::new(cast::integer(s).unwrap() as _))
             .collect()
     };
-    let found = Topic::find_many(ids(["1-meowmeow", "2-hello"]), &tx)
+    let found = Topic::find_many(ids(["1-meowmeow", "2-hello"]))
+        .on(&tx)
         .await
         .unwrap();
     check("L593", &found);
-    let first = Topic::find_many(ids(["2-hello", "1-meowmeow"]), &tx)
+    let first = Topic::find_many(ids(["2-hello", "1-meowmeow"]))
+        .on(&tx)
         .await
         .unwrap();
     check("L594", &first.first().and_then(|t| t.title.clone()));
@@ -86,7 +90,10 @@ async fn base__test_utc_as_time_zone() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic.attributes = { "bonus_time" => "5:42:00AM" }`: a time of day on 2000-01-01, UTC.
-    let _topic = Topic::find(Id::new(topics::FIRST as _), &tx).await.unwrap();
+    let _topic = Topic::find(Id::new(topics::FIRST as _))
+        .on(&tx)
+        .await
+        .unwrap();
     let at = cast::time("5:42:00AM").unwrap();
     let stamp = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
         .unwrap()
@@ -98,7 +105,10 @@ async fn base__test_utc_as_time_zone() {
 async fn base__test_attributes_on_dummy_time_with_invalid_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _topic = Topic::find(Id::new(topics::FIRST as _), &tx).await.unwrap();
+    let _topic = Topic::find(Id::new(topics::FIRST as _))
+        .on(&tx)
+        .await
+        .unwrap();
     check("L927", &cast::time("not a time").map(|t| t.to_string()));
 }
 
@@ -108,8 +118,12 @@ async fn base__test_find_by_slug_with_range() {
     let tx = cx.tx().await;
     // `where(id: "1-meowmeow".."2-hello")`: both ends of a text range are cast to the key.
     let id = |slug: &str| Id::<Topic>::new(cast::integer(slug).unwrap());
-    let (rows, sql) =
-        capture(Topic::filter(Topic::id.between(id("1-meowmeow"), id("2-hello"))).all(&tx)).await;
+    let (rows, sql) = capture(
+        Topic::filter(Topic::id.between(id("1-meowmeow"), id("2-hello")))
+            .all()
+            .on(&tx),
+    )
+    .await;
     check_relation_sql("L598", &sql);
     rows.unwrap();
 }

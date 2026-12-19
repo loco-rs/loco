@@ -167,29 +167,41 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `keeper.hounds` through a join, a preload and `related` all read only the subtype.
 async fn guide_sti_associations(db: &Db) -> Result<()> {
-    let ann = Keeper::new().set(Keeper::name, "Ann").create().on(db).await?;
-    let bob = Keeper::new().set(Keeper::name, "Bob").create().on(db).await?;
+    let ann = Keeper::new()
+        .set(Keeper::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Keeper::new()
+        .set(Keeper::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     Hound::new()
         .set(Hound::name, "Rex")
         .set(Hound::keeper_id, ann.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Mutt::new()
         .set(Mutt::name, "Mix")
         .set(Mutt::keeper_id, ann.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Hound::new()
         .set(Hound::name, "Fido")
         .set(Hound::keeper_id, bob.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     // The preload of the subtype association skips the sibling's row.
     let keepers = Keeper::query()
         .includes(Keeper::hounds)
         .order(Keeper::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(keepers[0].hounds().len(), 1);
     assert_eq!(keepers[0].hounds()[0].name, "Rex");
@@ -197,7 +209,8 @@ async fn guide_sti_associations(db: &Db) -> Result<()> {
     let keepers = Keeper::query()
         .includes(Keeper::beasts)
         .order(Keeper::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(keepers[0].beasts().len(), 2);
     // A join counts only the subtype's rows.
@@ -212,11 +225,13 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     let tx = pool.begin().await?;
     let db = &tx;
     let made = Hound::query()
-        .create(Hound::new().set(Hound::name, "Via query")).on(db)
+        .create(Hound::new().set(Hound::name, "Via query"))
+        .on(db)
         .await?;
     assert_eq!(made.kind, Kind::Hound);
     Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")])
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     Hound::upsert(
         Hound::new()
@@ -225,19 +240,29 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     )
     .on_conflict(Hound::id)
     .update_all_columns()
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
-    let bulk = Mutt::query().filter(Mutt::name.eq("Bulk")).sole().on(db).await?;
+    let bulk = Mutt::query()
+        .filter(Mutt::name.eq("Bulk"))
+        .sole()
+        .on(db)
+        .await?;
     assert_eq!(bulk.kind, Kind::Mutt);
     let upserted = Hound::find(Id::new(900)).on(db).await?;
     assert_eq!(upserted.kind, Kind::Hound);
 
     // `widen` keeps the target's default scope: `Loud` hides the hound named "Quiet".
-    Hound::new().set(Hound::name, "Quiet").create().on(db).await?;
+    Hound::new()
+        .set(Hound::name, "Quiet")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(
         Hound::query()
             .filter(Hound::name.eq("Quiet"))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
@@ -248,7 +273,8 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
         .filter(Beast::id.eq(Id::<Beast>::new(made.id.into_inner())))
         .or(Mutt::query().widen::<Beast>())
         .order(Beast::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .iter()
         .map(|b| b.id.into_inner())
@@ -265,45 +291,62 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
 async fn unscoped_association(db: &Db) -> Result<()> {
     let tx = db.begin().await?;
     let keeper = Keeper::query()
-        .create(Keeper::new().set(Keeper::name, "K")).on(&tx)
+        .create(Keeper::new().set(Keeper::name, "K"))
+        .on(&tx)
         .await?;
     Loud::unscoped()
         .create(
             Loud::new()
                 .set(Loud::name, "Quiet")
                 .set(Loud::keeper_id, Some(keeper.id)),
-        ).on(&tx)
+        )
+        .on(&tx)
         .await?;
     assert!(Keeper::filter(Keeper::id.eq(keeper.id))
         .joins(Keeper::louds)
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .is_none());
     assert!(Keeper::filter(Keeper::id.eq(keeper.id))
         .join_unscoped(Keeper::louds)
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .is_some());
-    assert!(keeper.related(Keeper::louds).all().on(&tx).await?.is_empty());
+    assert!(keeper
+        .related(Keeper::louds)
+        .all()
+        .on(&tx)
+        .await?
+        .is_empty());
     assert_eq!(
-        keeper.related_unscoped(Keeper::louds).all().on(&tx).await?.len(),
+        keeper
+            .related_unscoped(Keeper::louds)
+            .all()
+            .on(&tx)
+            .await?
+            .len(),
         1
     );
     let kept = Keeper::filter(Keeper::id.eq(keeper.id))
         .includes(Keeper::louds)
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert!(kept.louds().is_empty());
     let kept = Keeper::filter(Keeper::id.eq(keeper.id))
         .includes(Keeper::louds.unscoped())
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert_eq!(kept.louds().len(), 1);
     let joined = Keeper::filter(Keeper::id.eq(keeper.id))
         .eager_load(Keeper::louds.unscoped())
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert_eq!(joined.louds().len(), 1);

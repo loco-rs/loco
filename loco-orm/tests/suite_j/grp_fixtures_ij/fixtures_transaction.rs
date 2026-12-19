@@ -34,13 +34,15 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxt_posts", "fxt_users"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxt_users (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxt_posts (id {pk}, user_id {int} NOT NULL REFERENCES fxt_users(id), title text NOT NULL)"
@@ -62,7 +64,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Post>("p:\n  user: a\n  title: T\n")?
         .refer(Post::user)
         .after_commit(hook.clone());
-    assert_eq!(fx.load_atomic(db).await?, 3);
+    assert_eq!(fx.load_atomic().on(db).await?, 3);
     assert_eq!(fired.load(Ordering::SeqCst), 1);
     assert_eq!(count(db).await?, 2);
     raw::execute("DELETE FROM fxt_posts").run().on(db).await?;
@@ -70,7 +72,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // In the caller's transaction: nothing fires until that commits.
     let tx = db.begin().await?;
-    fx.load_in(&tx).await?;
+    fx.load_atomic().on(&tx).await?;
     assert_eq!(fired.load(Ordering::SeqCst), 1, "not before the commit");
     tx.commit().await?;
     assert_eq!(fired.load(Ordering::SeqCst), 2);
@@ -79,7 +81,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // A rolled-back caller transaction fires nothing and keeps nothing.
     let tx = db.begin().await?;
-    fx.load_in(&tx).await?;
+    fx.load_atomic().on(&tx).await?;
     tx.rollback().await?;
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0);
@@ -90,7 +92,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<User>("a:\n  name: A\n")?
         .table::<Post>("p:\n  user_id: 999\n  title: T\n")?
         .after_commit(hook);
-    assert!(bad.load_atomic(db).await.is_err(), "dangling foreign key");
+    assert!(
+        bad.load_atomic().on(db).await.is_err(),
+        "dangling foreign key"
+    );
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0, "rolled back");
     Ok(())

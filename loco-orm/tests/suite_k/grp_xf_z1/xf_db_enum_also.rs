@@ -60,12 +60,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     raw::execute(
         "INSERT INTO xfa_vehicles (kind, name) VALUES ('Legacy', 'old'), ('Auto', 'older')",
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     let made = Vehicle::new()
         .set(Vehicle::kind, Some(Kind::Car))
         .set(Vehicle::name, "new")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         loco_orm::__private::DbEnum::as_db(&made.kind.unwrap()),

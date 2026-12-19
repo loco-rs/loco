@@ -1,7 +1,7 @@
 error[E0277]: `&str` is not a relation
   --> tests/ui/associations__left_outer_join_association__test_left_outer_joins_forbids_to_use_string_as_argument.rs:12:21
    |
-12 |     Author::query().left_joins("LEFT OUTER JOIN \"posts\" ON \"posts\".\"user_id\" = \"users\".\"id\"").all(db).await
+12 |     Author::query().left_joins("LEFT OUTER JOIN \"posts\" ON \"posts\".\"user_id\" = \"users\".\"id\"").all().on(db).await
    |                     ^^^^^^^^^^ not a relation constant
    |
    = help: the trait `Relation` is not implemented for `&str`

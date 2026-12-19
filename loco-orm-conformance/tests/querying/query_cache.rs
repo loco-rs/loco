@@ -24,7 +24,8 @@ macro_rules! new_post {
         Post::new()
             .set(Post::title, "a new post")
             .set(Post::body, "and a body")
-            .create($c)
+            .create()
+            .on($c)
     };
 }
 
@@ -38,9 +39,9 @@ async fn query_cache__test_execute_clear_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // `Post.first`, then `execute("SELECT 1")` empties the cache.
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     check("L48", &size(&cache));
-    let _ = raw::execute("SELECT 1").run(&cache).await;
+    let _ = raw::execute("SELECT 1").run().on(&cache).await;
     check("L51", &size(&cache));
 }
 
@@ -49,7 +50,7 @@ async fn query_cache__test_writes_should_always_clear_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     check("L80", &size(&cache));
     // `Post.lease_connection.uncached { Post.create!(..) }`: a write inside `uncached` still
     // empties the cache.
@@ -58,7 +59,8 @@ async fn query_cache__test_writes_should_always_clear_cache() {
             Post::new()
                 .set(Post::title, "a new post")
                 .set(Post::body, "and a body")
-                .create(c)
+                .create()
+                .on(c)
                 .await
         })
         .await;
@@ -71,9 +73,11 @@ async fn query_cache__test_reads_dont_clear_disabled_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     check("L99", &size(&cache));
-    let _ = cache.uncached(async |c| Post::query().count(c).await).await;
+    let _ = cache
+        .uncached(async |c| Post::query().count().on(c).await)
+        .await;
     check("L104", &size(&cache));
 }
 
@@ -83,8 +87,8 @@ async fn query_cache__test_find_queries() {
     let tx = cx.tx().await;
     // No cache: two finds, two statements.
     let (_, sql) = capture(async {
-        let _ = Task::query().find(1, &tx).await;
-        Task::query().find(1, &tx).await
+        let _ = Task::query().find(1).on(&tx).await;
+        Task::query().find(1).on(&tx).await
     })
     .await;
     check("L385", &queries(&sql));
@@ -96,8 +100,8 @@ async fn query_cache__test_find_queries_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Task::query().find(1, &cache).await;
-        Task::query().find(1, &cache).await
+        let _ = Task::query().find(1).on(&cache).await;
+        Task::query().find(1).on(&cache).await
     })
     .await;
     check("L390", &queries(&sql));
@@ -109,9 +113,9 @@ async fn query_cache__test_find_queries_with_cache_multi_record() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Task::query().find(1, &cache).await;
-        let _ = Task::query().find(1, &cache).await;
-        Task::query().find(2, &cache).await
+        let _ = Task::query().find(1).on(&cache).await;
+        let _ = Task::query().find(1).on(&cache).await;
+        Task::query().find(2).on(&cache).await
     })
     .await;
     check("L396", &queries(&sql));
@@ -124,15 +128,15 @@ async fn query_cache__test_find_queries_with_multi_cache_blocks() {
     let cache = Cached::new(&tx);
     // The inner `Task.cache` is the same cache: nothing is dropped when it ends.
     let (_, sql) = capture(cache.cached(async |c| {
-        let _ = Task::query().find(1, c).await;
-        Task::query().find(2, c).await
+        let _ = Task::query().find(1).on(c).await;
+        Task::query().find(2).on(c).await
     }))
     .await;
     check("L403", &queries(&sql));
     let (_, sql) = capture(async {
-        let _ = Task::query().find(1, &cache).await;
-        let _ = Task::query().find(1, &cache).await;
-        Task::query().find(2, &cache).await
+        let _ = Task::query().find(1).on(&cache).await;
+        let _ = Task::query().find(1).on(&cache).await;
+        Task::query().find(2).on(&cache).await
     })
     .await;
     check("L405", &queries(&sql));
@@ -144,8 +148,8 @@ async fn query_cache__test_count_queries_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Task::query().count(&cache).await;
-        Task::query().count(&cache).await
+        let _ = Task::query().count().on(&cache).await;
+        Task::query().count().on(&cache).await
     })
     .await;
     check("L411", &queries(&sql));
@@ -157,8 +161,8 @@ async fn query_cache__test_exists_queries_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Post::query().exists(&cache).await;
-        Post::query().exists(&cache).await
+        let _ = Post::query().exists().on(&cache).await;
+        Post::query().exists().on(&cache).await
     })
     .await;
     check("L417", &queries(&sql));
@@ -171,8 +175,8 @@ async fn query_cache__test_select_all_with_cache() {
     let cache = Cached::new(&tx);
     // `select_all(Post.all)`: the typed read of the whole relation.
     let (_, sql) = capture(async {
-        let _ = Post::query().all(&cache).await;
-        Post::query().all(&cache).await
+        let _ = Post::query().all().on(&cache).await;
+        Post::query().all().on(&cache).await
     })
     .await;
     check("L423", &queries(&sql));
@@ -185,8 +189,8 @@ async fn query_cache__test_select_one_with_cache() {
     let cache = Cached::new(&tx);
     // `select_one`: the first row of the relation, twice.
     let (_, sql) = capture(async {
-        let _ = Post::query().limit(1).all(&cache).await;
-        Post::query().limit(1).all(&cache).await
+        let _ = Post::query().limit(1).all().on(&cache).await;
+        Post::query().limit(1).all().on(&cache).await
     })
     .await;
     check("L431", &queries(&sql));
@@ -199,8 +203,18 @@ async fn query_cache__test_select_value_with_cache() {
     let cache = Cached::new(&tx);
     // `select_value`: one column of the first row.
     let (_, sql) = capture(async {
-        let _ = Post::query().select(Post::title).limit(1).all(&cache).await;
-        Post::query().select(Post::title).limit(1).all(&cache).await
+        let _ = Post::query()
+            .select(Post::title)
+            .limit(1)
+            .all()
+            .on(&cache)
+            .await;
+        Post::query()
+            .select(Post::title)
+            .limit(1)
+            .all()
+            .on(&cache)
+            .await
     })
     .await;
     check("L439", &queries(&sql));
@@ -212,8 +226,8 @@ async fn query_cache__test_select_values_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Post::query().select(Post::title).all(&cache).await;
-        Post::query().select(Post::title).all(&cache).await
+        let _ = Post::query().select(Post::title).all().on(&cache).await;
+        Post::query().select(Post::title).all().on(&cache).await
     })
     .await;
     check("L447", &queries(&sql));
@@ -227,11 +241,13 @@ async fn query_cache__test_select_rows_with_cache() {
     let (_, sql) = capture(async {
         let _ = Post::query()
             .select((Post::id, Post::title))
-            .all(&cache)
+            .all()
+            .on(&cache)
             .await;
         Post::query()
             .select((Post::id, Post::title))
-            .all(&cache)
+            .all()
+            .on(&cache)
             .await
     })
     .await;
@@ -245,9 +261,9 @@ async fn query_cache__test_query_cache_dups_results_correctly() {
     let cache = Cached::new(&tx);
     // A row read from the cache is the caller's own: Rust has no shared mutable result, so
     // the second read (`task.reload`) is the stored value again, not what was set locally.
-    let task = Task::query().find(1, &cache).await.unwrap();
+    let task = Task::query().find(1).on(&cache).await.unwrap();
     check("L465", &task.starting);
-    let again = Task::query().find(1, &cache).await.map(|t| t.starting);
+    let again = Task::query().find(1).on(&cache).await.map(|t| t.starting);
     check("L468", &again);
 }
 
@@ -257,8 +273,8 @@ async fn query_cache__test_cache_does_not_raise_exceptions() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (found, sql) = capture(async {
-        let first = Task::query().find(1, &cache).await;
-        let second = Task::query().find(1, &cache).await;
+        let first = Task::query().find(1).on(&cache).await;
+        let second = Task::query().find(1).on(&cache).await;
         first.and(second)
     })
     .await;
@@ -273,15 +289,15 @@ async fn query_cache__test_cache_is_flat() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Topic::query().find(1, &cache).await;
-        Topic::query().find(1, &cache).await
+        let _ = Topic::query().find(1).on(&cache).await;
+        Topic::query().find(1).on(&cache).await
     })
     .await;
     check("L523", &queries(&sql));
     // `ActiveRecord::Base.cache` and `Task.cache` are one cache: another model, the same block.
     let (_, sql) = capture(async {
-        let _ = Task::query().find(1, &cache).await;
-        Task::query().find(1, &cache).await
+        let _ = Task::query().find(1).on(&cache).await;
+        Task::query().find(1).on(&cache).await
     })
     .await;
     check("L527", &queries(&sql));
@@ -293,7 +309,7 @@ async fn query_cache__test_cache_does_not_wrap_results_in_arrays() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // `select_value("SELECT count(*) AS count_all FROM tasks")`.
-    let n = Task::query().count(&cache).await;
+    let n = Task::query().count().on(&cache).await;
     check("L533", &n);
 }
 
@@ -308,7 +324,8 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
             Task::query()
                 .filter(Task::id.eq(Id::new(1)))
                 .lock()
-                .all(&cache)
+                .all()
+                .on(&cache)
         };
         let first = lock().await.map(|rows| rows.len());
         first.and(lock().await.map(|rows| rows.len()))
@@ -323,8 +340,8 @@ async fn query_cache__test_cache_is_available_when_connection_is_connected() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Task::query().find(1, &cache).await;
-        Task::query().find(1, &cache).await
+        let _ = Task::query().find(1).on(&cache).await;
+        Task::query().find(1).on(&cache).await
     })
     .await;
     check("L550", &queries(&sql));
@@ -336,12 +353,12 @@ async fn query_cache__test_query_cache_executes_new_queries_within_block() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let titled = || Post::query().filter(Post::title.eq("test"));
-    let (n, sql) = capture(titled().all(&cache)).await;
+    let (n, sql) = capture(titled().all().on(&cache)).await;
     check("L576", &queries(&sql));
     let _ = n;
-    let (_, sql) = capture(titled().all(&cache)).await;
+    let (_, sql) = capture(titled().all().on(&cache)).await;
     check("L581", &queries(&sql));
-    let (_, sql) = capture(cache.uncached(async |c| titled().all(c).await)).await;
+    let (_, sql) = capture(cache.uncached(async |c| titled().all().on(c).await)).await;
     check("L587", &queries(&sql));
 }
 
@@ -351,24 +368,27 @@ async fn query_cache__test_query_cache_doesnt_leak_cached_results_of_rolled_back
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let rollback = || Post::query().filter(Post::title.eq("rollback"));
-    let post = Post::query().first(&cache).await.unwrap().unwrap();
+    let post = Post::query().first().on(&cache).await.unwrap().unwrap();
     for (inside, outside, plain) in [("L599", "L603", "L606"), ("L612", "L618", "L621")] {
         let seen = cache
             .transaction(async |sp| {
                 post.clone()
                     .change()
                     .set(Post::title, "rollback")
-                    .update(sp)
+                    .update()
+                    .on(sp)
                     .await?;
-                let n = rollback().count(sp).await?;
+                let n = rollback().count().on(sp).await?;
                 check(inside, &n);
                 // `raise ActiveRecord::Rollback` (first block) / `raise "broken"` (second).
                 Err::<(), _>(Error::Configuration("rollback".to_owned()))
             })
             .await;
         seen.unwrap_err();
-        check(outside, &rollback().count(&cache).await);
-        let direct = cache.uncached(async |c| rollback().count(c).await).await;
+        check(outside, &rollback().count().on(&cache).await);
+        let direct = cache
+            .uncached(async |c| rollback().count().on(c).await)
+            .await;
         check(plain, &direct);
     }
 }
@@ -380,8 +400,8 @@ async fn query_cache__test_query_cached_even_when_types_are_reset() {
     let cache = Cached::new(&tx);
     // Warm, then read again: column information is not a runtime cache here, so nothing
     // the test resets exists; the read is still answered from the cache.
-    let _ = Task::query().find(1, &cache).await;
-    let (_, sql) = capture(Task::query().find(1, &cache)).await;
+    let _ = Task::query().find(1).on(&cache).await;
+    let (_, sql) = capture(Task::query().find(1).on(&cache)).await;
     check("L638", &queries(&sql));
 }
 
@@ -390,7 +410,7 @@ async fn query_cache__test_query_cache_uncached_dirties() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     let before = size(&cache);
     let _ = cache.uncached_clean(async |c| new_post!(c).await).await;
     check("L794", &(size(&cache) - before));
@@ -407,7 +427,7 @@ async fn query_cache__test_query_cache_connection_uncached_dirties() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     let before = size(&cache);
     let _ = cache.uncached_clean(async |c| new_post!(c).await).await;
     check("L808", &(size(&cache) - before));
@@ -424,7 +444,7 @@ async fn query_cache__test_query_cache_uncached_dirties_disabled_with_nested_cac
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     // `uncached(dirties: false) { cache { create } }`: the inner `cache` dirties again.
     let held = size(&cache);
     let _ = cache
@@ -434,7 +454,7 @@ async fn query_cache__test_query_cache_uncached_dirties_disabled_with_nested_cac
         "L822",
         &serde_json::json!({ "from": held, "to": size(&cache) }),
     );
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     let held = size(&cache);
     let _ = cache
         .uncached_clean(async |c| c.cached(async |c| new_post!(c).await).await)
@@ -451,9 +471,9 @@ async fn query_cache__test_find() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // `Task.cache { find; Task.uncached { find } }` empties the cache once: when the block ends.
-    let _ = Task::query().find(1, &cache).await;
+    let _ = Task::query().find(1).on(&cache).await;
     let _ = cache
-        .uncached(async |c| Task::query().find(1, c).await)
+        .uncached(async |c| Task::query().find(1).on(c).await)
         .await;
     check("L991", &i64::try_from(cache.finish().clears).unwrap_or(-1));
 }
@@ -477,7 +497,7 @@ async fn query_cache__test_enable_disable() {
 /// How many times `cache` was emptied while `write` ran.
 async fn clears_during<E: Executor, T>(
     cache: &Cached<'_, E>,
-    write: impl std::future::Future<Output = T>,
+    write: impl std::future::IntoFuture<Output = T>,
 ) -> i64 {
     let before = cache.stats().clears;
     let _ = write.await;
@@ -490,10 +510,11 @@ async fn query_cache__test_update() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
-        let task = Task::query().find(1, &cache).await?;
+        let task = Task::query().find(1).on(&cache).await?;
         task.change()
             .set(Task::starting, tx.now().naive_utc())
-            .update(&cache)
+            .update()
+            .on(&cache)
             .await
     })
     .await;
@@ -506,8 +527,8 @@ async fn query_cache__test_destroy() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
-        let task = Task::query().find(1, &cache).await?;
-        task.destroy(&cache).await
+        let task = Task::query().find(1).on(&cache).await?;
+        task.destroy().on(&cache).await
     })
     .await;
     check("L1030", &n);
@@ -518,7 +539,7 @@ async fn query_cache__test_insert() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let n = clears_during(&cache, Task::new().create(&cache)).await;
+    let n = clears_during(&cache, Task::new().create().on(&cache)).await;
     check("L1038", &n);
 }
 
@@ -532,7 +553,8 @@ async fn query_cache__test_insert_all() {
         &cache,
         Task::insert_all([Task::new().set(Task::starting, now)])
             .on_conflict_ignore()
-            .run(&cache),
+            .run()
+            .on(&cache),
     )
     .await;
     check("L1048", &one);
@@ -540,7 +562,8 @@ async fn query_cache__test_insert_all() {
         &cache,
         Task::insert_all([Task::new().set(Task::starting, now)])
             .on_conflict_ignore()
-            .run(&cache),
+            .run()
+            .on(&cache),
     )
     .await;
     check("L1052", &many);
@@ -554,13 +577,17 @@ async fn query_cache__test_insert_all_bang() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::insert_all([Task::new().set(Task::starting, now)]).run(&cache),
+        Task::insert_all([Task::new().set(Task::starting, now)])
+            .run()
+            .on(&cache),
     )
     .await;
     check("L1060", &one);
     let many = clears_during(
         &cache,
-        Task::insert_all([Task::new().set(Task::starting, now)]).run(&cache),
+        Task::insert_all([Task::new().set(Task::starting, now)])
+            .run()
+            .on(&cache),
     )
     .await;
     check("L1064", &many);
@@ -577,7 +604,8 @@ async fn query_cache__test_upsert_all() {
         Task::upsert(Task::new().set(Task::starting, now))
             .on_conflict(Task::id)
             .update_all_columns()
-            .run(&cache),
+            .run()
+            .on(&cache),
     )
     .await;
     check("L1074", &one);
@@ -586,7 +614,8 @@ async fn query_cache__test_upsert_all() {
         Task::upsert_all([Task::new().set(Task::starting, now)])
             .on_conflict(Task::id)
             .update_all_columns()
-            .run(&cache),
+            .run()
+            .on(&cache),
     )
     .await;
     check("L1078", &many);
@@ -606,7 +635,7 @@ async fn query_cache__test_query_cache_lru_eviction() {
                 2 => "SELECT 2",
                 _ => "SELECT 3",
             };
-            raw::query::<(i64,)>(sql).all(cache).await
+            raw::query::<(i64,)>(sql).all().on(cache).await
         }
     };
     let (_, sql) = capture(async {
@@ -635,11 +664,12 @@ async fn query_cache__test_cache_is_expired_by_habtm_update() {
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
         let c = q2::Category::query()
-            .first(&cache)
+            .first()
+            .on(&cache)
             .await?
             .expect("a category");
-        let p = q2::Post::query().first(&cache).await?.expect("a post");
-        p.assoc(q2::Post::categories).push(&c, &cache).await
+        let p = q2::Post::query().first().on(&cache).await?.expect("a post");
+        p.assoc(q2::Post::categories).push(&c).on(&cache).await
     })
     .await;
     check("L1086", &n);
@@ -650,14 +680,14 @@ async fn query_cache__test_cache_is_expired_by_habtm_delete() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let p = q2::Post::query().find(1, &cache).await.unwrap();
+    let p = q2::Post::query().find(1).on(&cache).await.unwrap();
     check(
         "L1098",
-        &p.related(q2::Post::categories).exists(&cache).await,
+        &p.related(q2::Post::categories).exists().on(&cache).await,
     );
     // `p.categories.delete_all` is one DELETE on the join table.
     let join = CategoriesPost::query().filter(CategoriesPost::post_id.eq(1));
-    let n = clears_during(&cache, join.delete_all(&cache)).await;
+    let n = clears_during(&cache, join.delete_all().on(&cache)).await;
     check("L1096", &n);
 }
 
@@ -667,12 +697,13 @@ async fn query_cache__test_cache_passing_a_relation() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // `post.categories.select(:post_id)` through the cache.
-    let post = q2::Post::query().first(&cache).await.unwrap().unwrap();
+    let post = q2::Post::query().first().on(&cache).await.unwrap().unwrap();
     let read = cache
         .cached(async |c| {
             post.related(q2::Post::categories)
                 .select(q2::Category::id)
-                .all(c)
+                .all()
+                .on(c)
                 .await
         })
         .await;
@@ -686,11 +717,12 @@ async fn query_cache__test_cache_gets_cleared_after_migration() {
     let cache = Cached::new(&tx);
     // Warm the cache, change the schema through the cache's executor (DDL is a write, so it
     // empties the cache), read again.
-    let _ = Post::query().find(1, &cache).await;
+    let _ = Post::query().find(1).on(&cache).await;
     let _ = raw::execute("CREATE INDEX q2_posts_title ON posts (title)")
-        .run(&cache)
+        .run()
+        .on(&cache)
         .await;
-    let again = Post::query().find(1, &cache).await;
+    let again = Post::query().find(1).on(&cache).await;
     check("L984", &again);
 }
 
@@ -703,7 +735,7 @@ async fn query_cache__test_payload_without_open_transaction() {
     let sink = std::sync::Arc::clone(&seen);
     cache.on_hit(move |hit| sink.lock().unwrap().push(hit.in_transaction()));
     for _ in 0..2 {
-        let _ = Task::query().count(&cache).await;
+        let _ = Task::query().count().on(&cache).await;
     }
     let hits = seen.lock().unwrap().clone();
     check("L1158", &hits.first().copied().filter(|&open| open));
@@ -719,7 +751,7 @@ async fn query_cache__test_payload_with_open_transaction() {
     let sink = std::sync::Arc::clone(&seen);
     cache.on_hit(move |hit| sink.lock().unwrap().push(hit.in_transaction()));
     for _ in 0..2 {
-        let _ = Task::query().count(&cache).await;
+        let _ = Task::query().count().on(&cache).await;
     }
     let hits = seen.lock().unwrap().clone();
     // `assert_same expected_transaction, payload[:transaction]`: the event came from the cache
@@ -735,11 +767,12 @@ async fn query_cache__test_exec_query_clear_cache() {
     let cache = Cached::new(&tx);
     // `Post.first` fills the cache; `exec_query("SELECT 1")` reads, but is a write as far as
     // the cache goes.
-    let _ = Post::query().first(&cache).await;
+    let _ = Post::query().first().on(&cache).await;
     check("L64", &size(&cache));
     let _ = raw::select_all("SELECT 1")
         .dirties_cache()
-        .run(&cache)
+        .run()
+        .on(&cache)
         .await;
     check("L67", &size(&cache));
 }
@@ -779,16 +812,18 @@ async fn query_cache__test_query_serialized_string() {
         }
         OracleDialect::Postgres => "CREATE TABLE yaml_objs (id serial PRIMARY KEY, payload text)",
     };
-    raw::execute(ddl).run(&tx).await.unwrap();
+    raw::execute(ddl).run().on(&tx).await.unwrap();
     // `YAMLObj.create!(payload: "payload")`, then `YAMLObj.find_by!(payload: "payload")`: the
     // string is bound as its YAML text, both on the INSERT and in the WHERE.
     let _made = YamlObj::new()
         .set(YamlObj::payload, Coded::<YamlText>("payload".to_owned()))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = YamlObj::filter(YamlObj::payload.eq(Coded::<YamlText>("payload".to_owned())))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let record = |o: &YamlObj| {
@@ -818,8 +853,8 @@ async fn query_cache__test_middleware_caches() {
     let cache = Cached::new(&tx);
     let held = cache
         .cached(async |c| {
-            let _ = Task::query().find(1, c).await;
-            let _ = Task::query().find(1, c).await;
+            let _ = Task::query().find(1).on(c).await;
+            let _ = Task::query().find(1).on(c).await;
             size(c)
         })
         .await;
@@ -873,8 +908,8 @@ fn assert_cache<E: Executor>(cache: &Cached<'_, E>, state: State) {
 /// statements show it.
 async fn reads_cached<E: Executor>(e: &E) -> bool {
     let (_, sql) = capture(async {
-        Task::query().find(1, e).await.unwrap();
-        Task::query().find(1, e).await.unwrap();
+        Task::query().find(1).on(e).await.unwrap();
+        Task::query().find(1).on(e).await.unwrap();
     })
     .await;
     queries(&sql) < 2
@@ -1013,8 +1048,8 @@ async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_e
     assert_state(reads_cached(&tx).await, 0, State::Off);
     let cache = Cached::new(&tx);
     let run: loco_orm::Result<()> = async {
-        Task::query().find(1, &cache).await?;
-        Task::query().find(1, &cache).await?;
+        Task::query().find(1).on(&cache).await?;
+        Task::query().find(1).on(&cache).await?;
         // `assert_equal 1, query_cache.size` (a wrong size changes the error the oracle compares).
         let held = cache.len();
         Err(loco_orm::Error::Configuration(if held == 1 {
@@ -1055,17 +1090,20 @@ async fn query_cache__test_query_cache_handles_mutated_binds() {
     let cache = Cached::new(m.db());
     JsonObj::new()
         .set(JsonObj::payload, Some(Json(serde_json::json!({"a": 1}))))
-        .create(&cache)
+        .create()
+        .on(&cache)
         .await
         .unwrap();
     let mut search = serde_json::json!({"a": 1});
     let _ = JsonObj::filter(JsonObj::payload.eq(Json(search.clone())))
-        .first(&cache)
+        .first()
+        .on(&cache)
         .await
         .unwrap();
     search["b"] = serde_json::json!(2);
     let found = JsonObj::filter(JsonObj::payload.eq(Json(search.clone())))
-        .first(&cache)
+        .first()
+        .on(&cache)
         .await
         .unwrap();
     check("L908", &found.map(|o| i64::from(*o.id.get())));
@@ -1098,14 +1136,19 @@ async fn query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connecti
     assert_state(reads_cached(&tx).await, 0, State::Off);
     let main = Cached::new(&tx);
     assert_cache(&main, State::Clean);
-    let _ = Post::query().first(&main).await;
+    let _ = Post::query().first().on(&main).await;
     assert_cache(&main, State::Dirty);
     // The thread's request: its own cache over the shared connection.
     let thread = Cached::new(&tx);
     assert_cache(&thread, State::Clean);
-    let _ = Post::query().first(&thread).await;
+    let _ = Post::query().first().on(&thread).await;
     assert_cache(&thread, State::Dirty);
-    Post::query().all_rows().delete_all(&thread).await.unwrap();
+    Post::query()
+        .all_rows()
+        .delete_all()
+        .on(&thread)
+        .await
+        .unwrap();
     assert_cache(&thread, State::Clean);
     assert_cache(&main, State::Clean);
 }
@@ -1170,17 +1213,18 @@ async fn query_cache__test_clear_query_cache_is_called_on_all_connections() {
     let tx = cx.tx().await;
     let reading = Cached::new(&tx);
     let writing = Cached::new(&tx);
-    let topic = Topic::query().first(&reading).await.unwrap();
+    let topic = Topic::query().first().on(&reading).await.unwrap();
     check("L703", &topic.as_ref().map(rails_topic));
     let topic = topic
         .unwrap()
         .change()
         .set(Topic::title, "Topic title")
-        .update(&writing)
+        .update()
+        .on(&writing)
         .await
         .unwrap();
     check("L710", &topic.title);
-    let again = Topic::query().first(&reading).await.unwrap();
+    let again = Topic::query().first().on(&reading).await.unwrap();
     check("L714", &again.map(|t| t.title));
 }
 
@@ -1193,9 +1237,9 @@ async fn query_cache__test_cache_is_available_when_using_a_not_connected_connect
     // `assert_not_predicate Task, :connected?`: no connection is leased.
     check("L562", &(db.pool_status().busy() == 0));
     let cache = Cached::new(db);
-    let (_, sql) = capture(Task::query().find(1, &cache)).await;
+    let (_, sql) = capture(Task::query().find(1).on(&cache)).await;
     check("L565", &queries(&sql));
-    let (_, sql) = capture(Task::query().find(1, &cache)).await;
+    let (_, sql) = capture(Task::query().find(1).on(&cache)).await;
     check("L566", &queries(&sql));
 }
 
@@ -1291,8 +1335,8 @@ async fn query_cache__test_query_serialized_active_record() {
         }
         OracleDialect::Postgres => "CREATE TABLE yaml_objs (id serial PRIMARY KEY, payload text)",
     };
-    raw::execute(ddl).run(&tx).await.unwrap();
-    let mut topic = RtTopic::query().first(&tx).await.unwrap().unwrap();
+    raw::execute(ddl).run().on(&tx).await.unwrap();
+    let mut topic = RtTopic::query().first().on(&tx).await.unwrap().unwrap();
     check("L949", &shown_topic(&topic));
     // The document holds the whole topic under the key Rails' symbol `:topic` is shown as.
     let payload = |t: &RtTopic| {
@@ -1300,7 +1344,8 @@ async fn query_cache__test_query_serialized_active_record() {
     };
     YamlDocObj::new()
         .set(YamlDocObj::payload, payload(&topic))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let record = |o: &YamlDocObj| {
@@ -1310,7 +1355,8 @@ async fn query_cache__test_query_serialized_active_record() {
         })
     };
     let found = YamlDocObj::filter(YamlDocObj::payload.eq(payload(&topic)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L954", &found.as_ref().map(record));
@@ -1319,10 +1365,11 @@ async fn query_cache__test_query_serialized_active_record() {
     topic.title = Some("New Title".to_owned());
     check(
         "L958",
-        &relation.first(&tx).await.unwrap().as_ref().map(record),
+        &relation.first().on(&tx).await.unwrap().as_ref().map(record),
     );
     let again = YamlDocObj::filter(YamlDocObj::payload.eq(payload(&topic)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L960", &again.as_ref().map(record));

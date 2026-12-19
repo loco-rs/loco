@@ -35,7 +35,8 @@ fn t(s: &str) -> Time {
 
 async fn names(db: &Db, q: Query<Slot, Slot>) -> Vec<String> {
     q.order((Slot::at.asc(), Slot::id.asc()))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -56,7 +57,8 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         Slot::new()
             .set(Slot::name, n)
             .set(Slot::at, Some(t(at)))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     // Round trip and order: the same on both dialects.
@@ -87,18 +89,22 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         raw::execute(
             "INSERT INTO xf_times (name, at) VALUES ('rails', '2000-01-01 09:15:00.500000')",
         )
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
         raw::execute("INSERT INTO xf_times (name, at) VALUES ('bare', '10:00:00')")
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
         let rails = Slot::filter(Slot::name.eq("rails"))
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .unwrap();
         assert_eq!(rails.at.unwrap(), t("09:15:00.5"));
         let bare = Slot::filter(Slot::name.eq("bare"))
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .unwrap();
         assert_eq!(bare.at.unwrap(), t("10:00:00"));

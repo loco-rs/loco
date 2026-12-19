@@ -147,7 +147,8 @@ async fn guide_keyless_page(db: &Db) -> Result<()> {
         Edge::new()
             .set(Edge::source_id, source)
             .set(Edge::sink_id, sink)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let first = Edge::query().first_in_order(Edge::source_id).on(db).await?;
@@ -156,7 +157,8 @@ async fn guide_keyless_page(db: &Db) -> Result<()> {
     assert_eq!(last.map(|e| (e.source_id, e.sink_id)), Some((3, 1)));
     // A filter before the order still applies; the order is added to the query's own.
     let filtered = Edge::filter(Edge::source_id.gt(1))
-        .first_in_order(Edge::sink_id.desc()).on(db)
+        .first_in_order(Edge::sink_id.desc())
+        .on(db)
         .await?;
     assert_eq!(filtered.map(|e| (e.source_id, e.sink_id)), Some((2, 3)));
     Ok(())
@@ -169,11 +171,13 @@ async fn guide_through_page(db: &Db) -> Result<()> {
     owner.assoc(Owner::tags).push(&red).on(db).await?;
     let blue = owner
         .assoc(Owner::tags)
-        .create(Tag::new().set(Tag::label, "blue")).on(db)
+        .create(Tag::new().set(Tag::label, "blue"))
+        .on(db)
         .await?;
     let mut labels: Vec<String> = Owner::query()
         .includes(Owner::tags)
-        .sole().on(db)
+        .sole()
+        .on(db)
         .await?
         .tags()
         .iter()
@@ -199,7 +203,8 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
     Book::upsert(row("a", "second", 10))
         .on_conflict(Book::isbn)
         .update(Book::name)
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let book = Book::filter(Book::isbn.eq("a")).sole().on(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("second", 1));
@@ -207,7 +212,8 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
     Book::upsert(row("a", "third", 10))
         .on_conflict(Book::isbn)
         .set(Book::hits, Book::hits + loco_orm::excluded(Book::hits))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let book = Book::filter(Book::isbn.eq("a")).sole().on(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("second", 11));
@@ -216,7 +222,8 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
         .on_conflict(Book::isbn)
         .update(Book::name)
         .update(Book::hits)
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let book = Book::filter(Book::isbn.eq("a")).sole().on(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("fourth", 20));
@@ -224,7 +231,8 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
     let loose = Book::upsert(row("b", "x", 1))
         .on_conflict(Book::name)
         .update(Book::hits)
-        .run().on(db)
+        .run()
+        .on(db)
         .await;
     assert!(
         matches!(&loose, Err(Error::Configuration(m)) if m == "No unique index found for name"),
@@ -235,12 +243,14 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
     Book::upsert(row("c", "key", 1))
         .on_conflict(Book::id)
         .update(Book::name)
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     Book::upsert(row("a", "fifth", 1))
         .on_conflict(Book::isbn)
         .ignore()
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -251,11 +261,20 @@ async fn guide_foreign_key_page(db: &Db) -> Result<()> {
     Item::new()
         .set(Item::shop_ref, shop.id)
         .set(Item::name, "i")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let found = Shop::query().includes(Shop::items).sole().on(db).await?;
     assert_eq!(found.items().len(), 1);
-    assert_eq!(Shop::query().includes(Shop::items).all().on(db).await?.len(), 1);
+    assert_eq!(
+        Shop::query()
+            .includes(Shop::items)
+            .all()
+            .on(db)
+            .await?
+            .len(),
+        1
+    );
     Ok(())
 }
 
@@ -299,7 +318,8 @@ async fn postgres() -> Result<()> {
         "sa_edges",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

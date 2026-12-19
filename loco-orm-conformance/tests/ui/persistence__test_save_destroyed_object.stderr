@@ -3,9 +3,9 @@ error[E0382]: borrow of moved value: `topic`
    |
 12 | async fn save(topic: Topic, db: &Db) -> Result<Topic> {
    |               ----- move occurs because `topic` has type `Topic`, which does not implement the `Copy` trait
-13 |     topic.destroy(db).await?;
-   |           ----------- `topic` moved due to this method call
-14 |     topic.change().set(Topic::title, "New Topic").update(db).await
+13 |     topic.destroy().on(db).await?;
+   |           --------- `topic` moved due to this method call
+14 |     topic.change().set(Topic::title, "New Topic").update().on(db).await
    |     ^^^^^ value borrowed here after move
    |
 note: `destroy` takes ownership of the receiver `self`, which moves `topic`
@@ -15,5 +15,5 @@ note: `destroy` takes ownership of the receiver `self`, which moves `topic`
    |                   ^^^^
 help: you can `clone` the value and consume it, but this might not be your desired behavior
    |
-13 |     topic.clone().destroy(db).await?;
+13 |     topic.clone().destroy().on(db).await?;
    |          ++++++++

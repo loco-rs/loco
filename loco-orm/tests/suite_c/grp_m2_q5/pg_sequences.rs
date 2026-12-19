@@ -32,7 +32,8 @@ async fn setup(schema: &str) -> Option<Db> {
 
 async fn next(db: &Db, sequence: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT nextval('{sequence}')"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap()
@@ -76,7 +77,8 @@ async fn test_reset_pk_sequence() {
     };
     let sequence = format!("{schema}.unmatched_primary_key_default_value_seq");
     raw::query::<(i64,)>(&format!("SELECT setval('{sequence}', 123)"))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(next(&db, &sequence).await, 124);

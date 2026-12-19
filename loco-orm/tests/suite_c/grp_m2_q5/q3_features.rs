@@ -65,11 +65,13 @@ async fn distinct_aggregate_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let total: Option<i64> = Line::query().select(sum(Line::qty)).one().on(db).await?;
     let distinct_total: Option<i64> = Line::query()
         .select(sum_distinct(Line::qty))
-        .one().on(db)
+        .one()
+        .on(db)
         .await?;
     let distinct_mean: Option<f64> = Line::query()
         .select(avg_distinct(Line::qty))
-        .one().on(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(total, Some(14));
     assert_eq!(distinct_total, Some(12));
@@ -83,7 +85,8 @@ async fn count_values_checks(db: &Db) -> Result<()> {
     Line::new()
         .set(Line::qty, 8)
         .set(Line::note, "late")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // Rows 1..=4 have no note, row 5 has one.
     let window = |limit| {
@@ -103,7 +106,8 @@ async fn guide_distinct_aggregates(db: &Db) -> Result<()> {
     // Add up each quantity once, however often it was ordered.
     let once: Option<i64> = Line::query()
         .select(sum_distinct(Line::qty))
-        .one().on(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(once, Some(12));
     Ok(())

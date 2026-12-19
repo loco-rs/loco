@@ -64,7 +64,8 @@ async fn setup_change() -> Mig {
 /// `Rocket.first.name`.
 async fn first_rocket_name(m: &Mig) -> Option<String> {
     loco_orm::raw::query::<(String,)>("SELECT name FROM rockets ORDER BY id")
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("rocket: {e}"))
         .map(|r| r.0)

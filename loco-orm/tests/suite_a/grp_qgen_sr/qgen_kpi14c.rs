@@ -104,7 +104,12 @@ fn fresh_coded(rng: &mut Rng, c: String) -> loco_orm::Build<Item> {
 }
 
 async fn digest(db: &Db) -> String {
-    let rows = Item::query().order(Item::code.asc()).all().on(db).await.unwrap();
+    let rows = Item::query()
+        .order(Item::code.asc())
+        .all()
+        .on(db)
+        .await
+        .unwrap();
     let mut s = String::new();
     for r in rows {
         s += &format!(
@@ -127,26 +132,30 @@ async fn setup(db: &Db, dialect: Dialect) {
     };
     for t in ["qgc_items", "qgc_owners"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
     raw::execute(&format!(
         "CREATE TABLE qgc_owners (id {pk}, a {int} NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     raw::execute(&format!(
         "CREATE TABLE qgc_items (id {pk}, owner_id {int} NOT NULL, code TEXT NOT NULL UNIQUE, \
          v {int}, hits {int} NOT NULL, created_at {ts}, updated_at {ts})"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     for a in [0, 1, 2, 3, 5, 7] {
         raw::execute(&format!("INSERT INTO qgc_owners (a) VALUES ({a})"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -179,7 +188,11 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let r = db
                     .transaction(async |tx| {
                         if ignore {
-                            Item::insert_all(rows).on_conflict_ignore().run().on(tx).await
+                            Item::insert_all(rows)
+                                .on_conflict_ignore()
+                                .run()
+                                .on(tx)
+                                .await
                         } else {
                             Item::insert_all(rows).run().on(tx).await
                         }
@@ -194,7 +207,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                     .change()
                     .set(Item::v, Some(a))
                     .set(Item::hits, b)
-                    .update_all().on(db)
+                    .update_all()
+                    .on(db)
                     .await;
                 (format!("update v={a} hits={b}"), show(r))
             }
@@ -205,7 +219,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                     .change()
                     .set(Item::hits, Item::hits + a)
                     .set(Item::v, Item::v + a)
-                    .update_all().on(db)
+                    .update_all()
+                    .on(db)
                     .await;
                 (format!("update hits+{a}"), show(r))
             }
@@ -214,7 +229,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let r = Item::filter(c)
                     .change()
                     .set(Item::v, None::<i64>)
-                    .update_all().on(db)
+                    .update_all()
+                    .on(db)
                     .await;
                 ("update v=null".into(), show(r))
             }
@@ -224,7 +240,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let r = Item::filter(Item::owner_id.in_query(sub))
                     .change()
                     .set(Item::hits, a)
-                    .update_all().on(db)
+                    .update_all()
+                    .on(db)
                     .await;
                 (format!("update in_query hits={a}"), show(r))
             }
@@ -235,7 +252,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                     .filter(Owner::a.lt(k))
                     .change()
                     .set(Item::hits, joined::<Item, _>(Owner::a))
-                    .update_all().on(db)
+                    .update_all()
+                    .on(db)
                     .await;
                 (format!("update joined a<{k}"), show(r))
             }
@@ -248,7 +266,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let sub = owner_sub(&mut rng).select(Owner::id);
                 let c = cond(&mut rng, 1);
                 let r = Item::filter(Item::owner_id.in_query(sub) & c)
-                    .delete_all().on(db)
+                    .delete_all()
+                    .on(db)
                     .await;
                 ("delete_all in_query".into(), show(r))
             }
@@ -257,7 +276,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let r = Item::query()
                     .joins(Item::owner)
                     .filter(Owner::a.eq(k) & Item::hits.ge(rng.below(5) as i64))
-                    .delete_all().on(db)
+                    .delete_all()
+                    .on(db)
                     .await;
                 (format!("delete_all joined a={k}"), show(r))
             }
@@ -277,19 +297,22 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                     1 => up.update(Item::v).run().on(db).await,
                     2 => {
                         up.set(Item::hits, Item::hits + excluded(Item::hits))
-                            .run().on(db)
+                            .run()
+                            .on(db)
                             .await
                     }
                     3 => {
                         up.set(Item::v, None::<i64>)
                             .set(Item::hits, excluded(Item::hits))
-                            .run().on(db)
+                            .run()
+                            .on(db)
                             .await
                     }
                     4 => {
                         up.update_all_columns()
                             .filter(Item::hits.lt(5) & excluded(Item::hits).ge(2))
-                            .run().on(db)
+                            .run()
+                            .on(db)
                             .await
                     }
                     _ => up.ignore().run().on(db).await,
@@ -302,7 +325,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let ids: Vec<Id<Item>> = Item::filter(c)
                     .order(Item::code.asc())
                     .limit(3)
-                    .all().on(db)
+                    .all()
+                    .on(db)
                     .await
                     .unwrap()
                     .into_iter()
@@ -322,7 +346,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let r = Item::filter(c)
                     .batch_size(2)
                     .in_batches()
-                    .update_all(|c| c.set(Item::hits, a)).on(db)
+                    .update_all(|c| c.set(Item::hits, a))
+                    .on(db)
                     .await;
                 (format!("in_batches update hits={a}"), show(r))
             }
@@ -366,7 +391,8 @@ async fn random_bulk_writes_agree() {
     let pgr = round(&pg, Dialect::Postgres, ops(), base()).await;
     for t in ["qgc_items", "qgc_owners"] {
         raw::execute(&format!("DROP TABLE {t}"))
-            .run().on(&pg)
+            .run()
+            .on(&pg)
             .await
             .unwrap();
     }

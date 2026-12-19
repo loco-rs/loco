@@ -26,7 +26,8 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
     let tx = cx.tx().await;
     let aircraft = CountApplied::new()
         .set(CountApplied::name, "0")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L69", &aircraft.name);
@@ -34,7 +35,8 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
     let aircraft = aircraft
         .change()
         .set(CountApplied::name, "0")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L72", &aircraft.name);
@@ -53,7 +55,8 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
     let saved = aircraft
         .change()
         .set(CountApplied::name, "0")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L79", &saved.name);
@@ -90,10 +93,11 @@ async fn normalized_attribute__test_normalizes_json_attribute_changed_in_place_a
             NormalizedAdminUser::json_options,
             Some(loco_orm::types::Json(serde_json::json!({ "FOO": "bar" }))),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = NormalizedAdminUser::find(created.id, &tx).await.unwrap();
+    let found = NormalizedAdminUser::find(created.id).on(&tx).await.unwrap();
     // `admin_user.json_options["BAZ"] = "qux"`: the loaded document changed in place.
     let mut tracked = loco_orm::write::tracked::Tracked::new(found);
     if let Some(loco_orm::types::Json(serde_json::Value::Object(map))) =

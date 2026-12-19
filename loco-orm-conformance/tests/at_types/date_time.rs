@@ -20,12 +20,14 @@ async fn date_time__test_high_precision_current_timestamp() {
         }
     };
     let task = Task::new()
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let (starting,) = raw::query::<(chrono::NaiveDateTime,)>(sql)
         .bind(task.id.into_inner())
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check_in_delta("L26", chrono::Utc::now().naive_utc(), starting, 1.0);
@@ -41,10 +43,12 @@ async fn date_time__test_saves_both_date_and_time() {
         .unwrap_or_else(|| panic!("date"));
     let task = Task::new()
         .set(Task::starting, now)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = Task::find(task.id, &tx)
+    let found = Task::find(task.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L42", &found.starting);
@@ -69,9 +73,10 @@ async fn date_time__test_assign_in_local_timezone() {
         .and_utc();
     let task = LocalTask::new()
         .set(LocalTask::starting, now)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = LocalTask::find(task.id, &tx).await.unwrap();
+    let reloaded = LocalTask::find(task.id).on(&tx).await.unwrap();
     check("L79", &reloaded.starting);
 }

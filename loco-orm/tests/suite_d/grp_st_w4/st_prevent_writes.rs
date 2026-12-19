@@ -23,7 +23,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     // Model writes are refused, and nothing was stored.
     let created = Subscriber::new()
         .set(Subscriber::nick, "a")
-        .create().on(&guard)
+        .create()
+        .on(&guard)
         .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
@@ -33,14 +34,16 @@ async fn run(db: &Db, ddl: &[&str]) {
 
     let row = Subscriber::new()
         .set(Subscriber::nick, "138853948594")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let updated = row
         .clone()
         .change()
         .set(Subscriber::nick, "9989")
-        .update().on(&guard)
+        .update()
+        .on(&guard)
         .await;
     assert!(
         matches!(updated, Err(Error::ReadOnly { .. })),
@@ -48,7 +51,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     let deleted = Subscriber::query()
         .filter(Subscriber::nick.eq("138853948594"))
-        .delete_all().on(&guard)
+        .delete_all()
+        .on(&guard)
         .await;
     assert!(
         matches!(deleted, Err(Error::ReadOnly { .. })),
@@ -86,7 +90,8 @@ async fn run(db: &Db, ddl: &[&str]) {
         "-- some comment\n-- comment about INSERT\nSELECT * FROM st_subscribers",
     ] {
         raw::execute(sql)
-            .run().on(&guard)
+            .run()
+            .on(&guard)
             .await
             .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
     }

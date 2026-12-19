@@ -121,19 +121,29 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let first = Post::new().set(Post::title, "First").create().on(db).await?;
-    let second = Post::new().set(Post::title, "Second").create().on(db).await?;
+    let first = Post::new()
+        .set(Post::title, "First")
+        .create()
+        .on(db)
+        .await?;
+    let second = Post::new()
+        .set(Post::title, "Second")
+        .create()
+        .on(db)
+        .await?;
     for (post, body) in [(first.id, "a"), (first.id, "b"), (second.id, "c")] {
         Comment::new()
             .set(Comment::post_id, post)
             .set(Comment::body, body)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Profile::new()
         .set(Profile::post_id, first.id)
         .set(Profile::bio, "about first")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -161,7 +171,8 @@ async fn guide_inverse_of(db: &Db) -> Result<()> {
     let posts = Post::query()
         .includes(Post::comments)
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     for post in &posts {
         for comment in post.comments() {
@@ -181,7 +192,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .includes(Post::comments)
             .order(Post::id)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await?;
@@ -211,7 +223,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .includes(Post::profile)
             .order(Post::id)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await?;
@@ -236,7 +249,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Comment::query()
             .includes(Comment::post)
             .order(Comment::id)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     })
     .await?;
@@ -247,7 +261,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let posts = Post::query()
         .includes(Post::plain)
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(posts[0].plain().len(), 2);
     Ok(())

@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
   --> tests/ui/associations__join_model__test_adding_junk_to_has_many_through_should_raise_type_mismatch.rs:27:33
    |
-27 |     post.assoc(Post::tags).push(&"Uhh what now?", db).await
+27 |     post.assoc(Post::tags).push(&"Uhh what now?").on(db).await
    |                            ---- ^^^^^^^^^^^^^^^^ expected `&Tag`, found `&&str`
    |                            |
    |                            arguments to this method are incorrect

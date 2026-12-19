@@ -545,7 +545,8 @@ impl Callbacks for CountedComment {
     async fn after_write<E: Executor>(&self, _op: Op, db: &E) -> Result<()> {
         // `after_save { self.post_comments_count = post.comments.count }`
         let count = CountedComment::filter(CountedComment::post_id.eq(self.post_id))
-            .count(db)
+            .count()
+            .on(db)
             .await?;
         POST_COMMENTS_COUNT.store(count, Ordering::SeqCst);
         Ok(())

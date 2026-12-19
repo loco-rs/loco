@@ -74,7 +74,8 @@ async fn sqlite_paths_with_spaces_and_failures() {
     let db = Db::connect(&fresh).await.unwrap();
     assert_eq!(
         raw::query::<(i64,)>("SELECT COUNT(*) FROM foo")
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0,

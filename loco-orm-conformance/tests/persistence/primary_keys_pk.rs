@@ -15,7 +15,7 @@ async fn primary_keys__test_read_attribute_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic.read_attribute(:id)`; the deprecation assertion (L41) has no counterpart.
-    let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     check("L45", &topic.key());
 }
 
@@ -28,10 +28,11 @@ async fn primary_keys__test_read_attribute_with_composite_primary_key() {
     let book = CpkBook::new()
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = book.reload(&tx).await.unwrap();
+    let stored = book.reload().on(&tx).await.unwrap();
     check("L61", &stored.id);
 }
 
@@ -43,10 +44,11 @@ async fn primary_keys__test_assigning_a_composite_primary_key() {
     let book = CpkBook::new()
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = book.reload(&tx).await.unwrap();
+    let stored = book.reload().on(&tx).await.unwrap();
     check("L421", &vec![stored.author_id, stored.id]);
 }
 
@@ -54,9 +56,9 @@ async fn primary_keys__test_assigning_a_composite_primary_key() {
 async fn primary_keys__test_to_key_with_primary_key_after_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     // `topic.destroy` consumes the record in Rails too, short of its key.
-    topic.clone().destroy(&tx).await.unwrap();
+    topic.clone().destroy().on(&tx).await.unwrap();
     check("L67", &vec![topic.key()]);
 }
 
@@ -64,18 +66,19 @@ async fn primary_keys__test_to_key_with_primary_key_after_destroy() {
 async fn primary_keys__test_integer_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let first = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     check("L90", &first.author_name);
-    let second = Topic::find(Id::new(topics::SECOND), &tx).await.unwrap();
+    let second = Topic::find(Id::new(topics::SECOND)).on(&tx).await.unwrap();
     check("L92", &second.author_name);
     // `Topic.new; assert_nil topic.id` (L96): an unsaved record has no counterpart; the
     // create shape carries no key.
     let created = Topic::new()
         .set(Topic::title, "New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = Topic::find(created.key(), &tx).await.unwrap();
+    let reloaded = Topic::find(created.key()).on(&tx).await.unwrap();
     check("L101", &reloaded.title);
 }
 
@@ -83,14 +86,21 @@ async fn primary_keys__test_integer_key() {
 async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Keyboard::query().all_rows().delete_all(&tx).await.unwrap();
+    Keyboard::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
     let keyboard = Keyboard::new()
         .set(Keyboard::name, "HHKB")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = Keyboard::filter(Keyboard::name.eq("HHKB"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     // Rails compares the saved key with the found one (`assert_equal`).
@@ -113,10 +123,11 @@ async fn primary_keys__test_customized_string_primary_key_settable_before_save()
     // key is what was stored.
     let created = PkSubscriber::new()
         .set(PkSubscriber::nick, "webster123")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = created.reload(&tx).await.unwrap();
+    let stored = created.reload().on(&tx).await.unwrap();
     check("L120", &stored.key());
     check("L121", &stored.nick);
 }
@@ -127,17 +138,22 @@ async fn primary_keys__test_update_with_non_primary_key_id_column() {
     let tx = cx.tx().await;
     let first = PkSubscriber::query()
         .order(PkSubscriber::nick.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     first
         .change()
         .set(PkSubscriber::update_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = PkSubscriber::find(subscribers::FIRST, &tx).await.unwrap();
+    let reloaded = PkSubscriber::find(subscribers::FIRST)
+        .on(&tx)
+        .await
+        .unwrap();
     check("L128", &reloaded.update_count);
 }
 
@@ -147,18 +163,23 @@ async fn primary_keys__test_update_columns_with_non_primary_key_id_column() {
     let tx = cx.tx().await;
     let first = PkSubscriber::query()
         .order(PkSubscriber::nick.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     first
         .change()
         .set(PkSubscriber::plain_id, Some(1))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // The `id` column is written, the key is untouched.
-    let reloaded = PkSubscriber::find(subscribers::FIRST, &tx).await.unwrap();
+    let reloaded = PkSubscriber::find(subscribers::FIRST)
+        .on(&tx)
+        .await
+        .unwrap();
     check("L134", &reloaded.nick);
 }
 
@@ -166,18 +187,25 @@ async fn primary_keys__test_update_columns_with_non_primary_key_id_column() {
 async fn primary_keys__test_string_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = PkSubscriber::find(subscribers::FIRST, &tx).await.unwrap();
+    let first = PkSubscriber::find(subscribers::FIRST)
+        .on(&tx)
+        .await
+        .unwrap();
     check("L139", &first.name);
-    let second = PkSubscriber::find(subscribers::SECOND, &tx).await.unwrap();
+    let second = PkSubscriber::find(subscribers::SECOND)
+        .on(&tx)
+        .await
+        .unwrap();
     check("L141", &second.name);
     let created = PkSubscriber::new()
         .set(PkSubscriber::nick, "jdoe")
         .set(PkSubscriber::name, "John Doe")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L148", &created.key());
-    let reloaded = PkSubscriber::find("jdoe", &tx).await.unwrap();
+    let reloaded = PkSubscriber::find("jdoe").on(&tx).await.unwrap();
     check("L151", &reloaded.name);
 }
 
@@ -185,7 +213,8 @@ async fn primary_keys__test_string_key() {
 async fn primary_keys__test_find_with_more_than_one_string_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = PkSubscriber::find_many([subscribers::FIRST, subscribers::SECOND], &tx)
+    let found = PkSubscriber::find_many([subscribers::FIRST, subscribers::SECOND])
+        .on(&tx)
         .await
         .unwrap();
     check("L161", &found.len());
@@ -197,7 +226,8 @@ async fn primary_keys__test_delete_should_quote_pkey() {
     let tx = cx.tx().await;
     let (deleted, sql) = capture(
         MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
-            .delete_all(&tx),
+            .delete_all()
+            .on(&tx),
     )
     .await;
     check("L182", &deleted.unwrap());
@@ -215,7 +245,8 @@ async fn primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_
                 MixedCaseMonkey::flea_count,
                 coalesce(MixedCaseMonkey::flea_count, 0) + 99,
             )
-            .update_all(&tx),
+            .update_all()
+            .on(&tx),
     )
     .await;
     check("L186", &updated.unwrap());
@@ -226,7 +257,7 @@ async fn primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_
 async fn primary_keys__test_find_with_one_id_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx)).await;
+    let (found, sql) = capture(MixedCaseMonkey::find(mixed_case_monkeys::FIRST).on(&tx)).await;
     check("L190", &found.unwrap());
     check_sql("L190", &sql);
 }
@@ -235,10 +266,9 @@ async fn primary_keys__test_find_with_one_id_should_quote_pkey() {
 async fn primary_keys__test_find_with_multiple_ids_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(MixedCaseMonkey::find_many(
-        [mixed_case_monkeys::FIRST, mixed_case_monkeys::SECOND],
-        &tx,
-    ))
+    let (found, sql) = capture(
+        MixedCaseMonkey::find_many([mixed_case_monkeys::FIRST, mixed_case_monkeys::SECOND]).on(&tx),
+    )
     .await;
     check("L194", &found.unwrap());
     check_sql("L194", &sql);
@@ -248,7 +278,8 @@ async fn primary_keys__test_find_with_multiple_ids_should_quote_pkey() {
 async fn primary_keys__test_instance_update_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx)
+    let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST)
+        .on(&tx)
         .await
         .unwrap();
     // Rails' `save` of an unchanged record sends no `UPDATE`; the changed row is what
@@ -257,10 +288,11 @@ async fn primary_keys__test_instance_update_should_quote_pkey() {
         .clone()
         .change()
         .set(MixedCaseMonkey::flea_count, 7)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     // `save` answered `true`: the changed row is what is stored.
-    let stored = saved.unwrap().reload(&tx).await.unwrap();
+    let stored = saved.unwrap().reload().on(&tx).await.unwrap();
     check("L198", &(stored.flea_count == Some(7)));
 }
 
@@ -270,12 +302,16 @@ async fn primary_keys__test_instance_destroy_should_quote_pkey() {
     let tx = cx.tx().await;
     // `MixedCaseMonkey.find(1).destroy`: the find and the delete are one window.
     let (destroyed, sql) = capture(async {
-        let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await?;
-        monkey.clone().destroy(&tx).await?;
+        let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST)
+            .on(&tx)
+            .await?;
+        monkey.clone().destroy().on(&tx).await?;
         Ok::<_, Error>(monkey)
     })
     .await;
-    let gone = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await;
+    let gone = MixedCaseMonkey::find(mixed_case_monkeys::FIRST)
+        .on(&tx)
+        .await;
     // `destroy` returns the record it destroyed: here the delete worked and the row is gone.
     let destroyed = match (destroyed, gone) {
         (Ok(monkey), Err(Error::NotFound { .. })) => Some(monkey),
@@ -306,10 +342,10 @@ async fn primary_keys__test_primary_key_returns_nil_if_it_does_not_exist() {
 }
 
 async fn assert_auto_incremented(m: &Mig) {
-    let record1 = AutoIncrement::new().create(m.db()).await.unwrap();
+    let record1 = AutoIncrement::new().create().on(m.db()).await.unwrap();
     check("L323", &record1.id);
-    record1.clone().destroy(m.db()).await.unwrap();
-    let record2 = AutoIncrement::new().create(m.db()).await.unwrap();
+    record1.clone().destroy().on(m.db()).await.unwrap();
+    let record2 = AutoIncrement::new().create().on(m.db()).await.unwrap();
     check("L328", &record2.id);
     // `assert_operator record2.id, :>, record1.id`: the recorded value is `record2.id`.
     check("L329", &Some(record2.id).filter(|id| *id > record1.id));
@@ -352,7 +388,7 @@ async fn primary_keys__test_primary_key_with_serial_integer_are_automatically_nu
     m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
         .await
         .unwrap();
-    let widget = Widget::new().create(m.db()).await.unwrap();
+    let widget = Widget::new().create().on(m.db()).await.unwrap();
     check("L567", &widget.id);
 }
 
@@ -363,7 +399,7 @@ async fn primary_keys__test_primary_key_with_serial_integer_are_automatically_nu
 async fn primary_keys__test_to_key_with_default_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     check("L22", &vec![topic.key()]);
 }
 
@@ -371,10 +407,16 @@ async fn primary_keys__test_to_key_with_default_primary_key() {
 async fn primary_keys__test_to_key_with_customized_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Keyboard::query().all_rows().delete_all(&tx).await.unwrap();
+    Keyboard::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
     let keyboard = Keyboard::new()
         .set(Keyboard::name, "HHKB")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L29", &vec![keyboard.key_number]);
@@ -387,9 +429,10 @@ async fn primary_keys__test_to_key_with_composite_primary_key() {
     let book = CpkBook::new()
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = book.reload(&tx).await.unwrap();
+    let stored = book.reload().on(&tx).await.unwrap();
     check("L36", &vec![stored.author_id, stored.id]);
 }
