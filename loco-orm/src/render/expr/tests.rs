@@ -3,7 +3,9 @@
 //! sea-query until D142 S7; see `snap.rs`.
 
 use super::*;
-use crate::ast::{ConflictAction, ConflictAst, DeleteAst, InsertAst, OrderAst, UpdateAst};
+use crate::ast::{
+    ConflictAction, ConflictAst, DeleteAst, InsertAst, OrderAst, TruncUnit, UpdateAst,
+};
 use crate::render::dialect::{Postgres, Sqlite};
 use crate::render::dml;
 use crate::render::snap::Snap;
@@ -337,7 +339,26 @@ const DIGEST_INSERT_SELECT: u64 = 0xabfbf282bdbe9387;
 // ---- the prec table ----------------------------------------------------------------
 
 fn col(column: &'static str) -> Node {
-    Node::Column { table: "t", column }
+    column_of("t", column)
+}
+
+fn column_of(table: &'static str, column: &'static str) -> Node {
+    Node::Column { table, column }
+}
+
+/// `where_of` on SQLite is `sqlite`, on PostgreSQL `pg`.
+fn pinned(node: Node, sqlite: &str, pg: &str) {
+    assert_eq!(
+        where_of(Dialect::Sqlite, node.clone()).as_deref(),
+        Some(sqlite)
+    );
+    assert_eq!(where_of(Dialect::Postgres, node).as_deref(), Some(pg));
+}
+
+/// The SQL of `DELETE FROM "t" WHERE <left> = <right>`.
+fn eq_sql(d: Dialect, left: Node, right: Bind) -> String {
+    let ast = delete_of("t", left.binary(BinOp::Eq, Node::Bind(right)));
+    dml::delete(&ast, d).ok().unwrap().sql.into()
 }
 
 /// One node of every ported arm and flag combination whose class differs.
@@ -464,133 +485,84 @@ fn where_of(dialect: Dialect, filter: Node) -> Option<String> {
     Some(out)
 }
 
+type Wrap = fn(Node) -> Node;
+
 /// An outer expression around `node`: how to put it on a side, and which `Op` it is.
 struct Outer {
     op: Op,
-    left: Option<fn(Node) -> Node>,
-    right: Option<fn(Node) -> Node>,
-    operand: Option<fn(Node) -> Node>,
+    left: Option<Wrap>,
+    right: Option<Wrap>,
+    operand: Option<Wrap>,
 }
 
 fn z() -> Box<Node> {
     Box::new(col("z"))
 }
 
+fn like_of(expr: Box<Node>, pattern: Box<Node>, negated: bool) -> Node {
+    Node::Like {
+        expr,
+        pattern,
+        negated,
+        case_insensitive: false,
+        escape: None,
+    }
+}
+
+fn in_z(n: Node, negated: bool) -> Node {
+    Node::In {
+        expr: Box::new(n),
+        list: vec![col("z")],
+        negated,
+    }
+}
+
 fn outers() -> Vec<Outer> {
     let mut out = Vec::new();
-    macro_rules! bin {
-        ($op:ident, $b:ident) => {
+    macro_rules! outer {
+        ($op:expr, $left:expr, $right:expr, $operand:expr) => {
             out.push(Outer {
-                op: bin_op(BinOp::$b),
-                left: Some(|n| Node::Binary(Box::new(n), BinOp::$b, z())),
-                right: Some(|n| Node::Binary(z(), BinOp::$b, Box::new(n))),
-                operand: None,
-            });
+                op: $op,
+                left: $left,
+                right: $right,
+                operand: $operand,
+            })
         };
     }
-    bin!(eq, Eq);
-    bin!(ne, Ne);
-    bin!(gt, Gt);
-    bin!(ge, Ge);
-    bin!(lt, Lt);
-    bin!(le, Le);
-    bin!(and, And);
-    bin!(or, Or);
-    bin!(add, Add);
-    bin!(sub, Sub);
-    bin!(mul, Mul);
-    bin!(div, Div);
-    bin!(concat, Concat);
-    bin!(band, BitAnd);
-    bin!(bor, BitOr);
-    bin!(shl, ShiftLeft);
-    bin!(shr, ShiftRight);
-    type Wrap = fn(Node) -> Node;
-    let like = |negated| -> (Wrap, Wrap) {
-        if negated {
-            (
-                |n| Node::Like {
-                    expr: Box::new(n),
-                    pattern: z(),
-                    negated: true,
-                    case_insensitive: false,
-                    escape: None,
-                },
-                |n| Node::Like {
-                    expr: z(),
-                    pattern: Box::new(n),
-                    negated: true,
-                    case_insensitive: false,
-                    escape: None,
-                },
-            )
-        } else {
-            (
-                |n| Node::Like {
-                    expr: Box::new(n),
-                    pattern: z(),
-                    negated: false,
-                    case_insensitive: false,
-                    escape: None,
-                },
-                |n| Node::Like {
-                    expr: z(),
-                    pattern: Box::new(n),
-                    negated: false,
-                    case_insensitive: false,
-                    escape: None,
-                },
-            )
-        }
-    };
-    for (negated, op) in [(false, Op::Like), (true, Op::NotLike)] {
-        let (l, r) = like(negated);
-        out.push(Outer {
-            op,
-            left: Some(l),
-            right: Some(r),
-            operand: None,
-        });
+    macro_rules! bin {
+        ($($b:ident)*) => {$(
+            outer!(
+                bin_op(BinOp::$b),
+                Some(|n| Node::Binary(Box::new(n), BinOp::$b, z())),
+                Some(|n| Node::Binary(z(), BinOp::$b, Box::new(n))),
+                None
+            );
+        )*};
     }
+    bin!(Eq Ne Gt Ge Lt Le And Or Add Sub Mul Div Concat BitAnd BitOr ShiftLeft ShiftRight);
+    outer!(
+        Op::Like,
+        Some(|n| like_of(Box::new(n), z(), false)),
+        Some(|n| like_of(z(), Box::new(n), false)),
+        None
+    );
+    outer!(
+        Op::NotLike,
+        Some(|n| like_of(Box::new(n), z(), true)),
+        Some(|n| like_of(z(), Box::new(n), true)),
+        None
+    );
     // `IN` lists are written inside a tuple, so only the operand side is an `IN` operand.
-    out.push(Outer {
-        op: Op::In,
-        left: Some(|n| Node::In {
-            expr: Box::new(n),
-            list: vec![col("z")],
-            negated: false,
-        }),
-        right: None,
-        operand: None,
-    });
-    out.push(Outer {
-        op: Op::NotIn,
-        left: Some(|n| Node::In {
-            expr: Box::new(n),
-            list: vec![col("z")],
-            negated: true,
-        }),
-        right: None,
-        operand: None,
-    });
-    out.push(Outer {
-        op: Op::Is,
-        left: Some(|n| Node::IsNull(Box::new(n))),
-        right: None,
-        operand: None,
-    });
-    out.push(Outer {
-        op: Op::IsNot,
-        left: Some(|n| Node::IsNotNull(Box::new(n))),
-        right: None,
-        operand: None,
-    });
-    out.push(Outer {
-        op: Op::Not,
-        left: None,
-        right: None,
-        operand: Some(|n| Node::Not(Box::new(n))),
-    });
+    outer!(Op::In, Some(|n| in_z(n, false)), None, None);
+    outer!(Op::NotIn, Some(|n| in_z(n, true)), None, None);
+    outer!(Op::Is, Some(|n| Node::IsNull(Box::new(n))), None, None);
+    outer!(
+        Op::IsNot,
+        Some(|n| Node::IsNotNull(Box::new(n))),
+        None,
+        None
+    );
+    outer!(Op::Not, None, None, Some(|n| Node::Not(Box::new(n))));
     out
 }
 
@@ -612,29 +584,26 @@ fn prec_table_matches_written_parenthesisation() {
             let wrapped = format!("({alone})");
             for outer in outers() {
                 let sides = [
-                    (Side::Left, outer.left, true),
-                    (Side::Right, outer.right, false),
-                    (Side::Operand, outer.operand, false),
+                    (Side::Left, outer.left),
+                    (Side::Right, outer.right),
+                    (Side::Operand, outer.operand),
                 ];
-                for (side, make, at_start) in sides {
+                for (side, make) in sides {
                     let Some(make) = make else { continue };
                     let Some(got) = where_of(dialect, make(node.clone())) else {
                         continue;
                     };
-                    let (has, bare) = if side == Side::Left {
-                        (got.starts_with(&wrapped), got.starts_with(&alone))
-                    } else if side == Side::Operand {
-                        (
+                    let (has, bare) = match side {
+                        Side::Left => (got.starts_with(&wrapped), got.starts_with(&alone)),
+                        Side::Operand => (
                             got.starts_with(&format!("NOT {wrapped}")),
                             got.starts_with(&format!("NOT {alone}")),
-                        )
-                    } else {
-                        (
+                        ),
+                        Side::Right => (
                             got.contains(&format!(" {wrapped}")),
                             got.contains(&format!(" {alone}")),
-                        )
+                        ),
                     };
-                    let _ = at_start;
                     let expect = needs_parens(class, outer.op, side);
                     assert!(
                         (has || bare) && has == expect,
@@ -792,10 +761,7 @@ fn insert_quirks_are_pinned() {
 #[test]
 fn insert_expression_lists_are_pinned() {
     // D278: `RETURNING` expressions after the columns, and an expression conflict target.
-    let col = |n: &'static str| Node::Column {
-        table: "books",
-        column: n,
-    };
+    let col = |n| column_of("books", n);
     let lower = Node::Func(Func::Lower, vec![col("external_id")]);
     let upper = Node::Func(Func::Upper, vec![col("name")]);
     let mut ast = InsertAst {
@@ -828,41 +794,23 @@ fn insert_expression_lists_are_pinned() {
 #[test]
 fn date_function_is_pinned_per_dialect() {
     // D941: the calendar date of a timestamp.
-    let at = Node::Column {
-        table: "issues",
-        column: "closed_at",
-    };
-    let filter = Node::Func(Func::Date, vec![at]);
-    assert_eq!(
-        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
-        Some(r#"date("issues"."closed_at")"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, filter).as_deref(),
-        Some(r#"CAST("issues"."closed_at" AS DATE)"#)
+    pinned(
+        Node::Func(Func::Date, vec![column_of("issues", "closed_at")]),
+        r#"date("issues"."closed_at")"#,
+        r#"CAST("issues"."closed_at" AS DATE)"#,
     );
 }
 
 #[test]
 fn date_trunc_is_pinned_per_dialect() {
     // D944: a timestamp cut to the start of its unit.
-    let at = Node::Column {
-        table: "hits",
-        column: "at",
-    };
-    let hour = Node::Func(
-        Func::DateTrunc(crate::ast::TruncUnit::Hour),
-        vec![at.clone()],
+    let at = column_of("hits", "at");
+    pinned(
+        Node::Func(Func::DateTrunc(TruncUnit::Hour), vec![at.clone()]),
+        r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#,
+        r#"date_trunc('hour', "hits"."at")"#,
     );
-    assert_eq!(
-        where_of(Dialect::Sqlite, hour.clone()).as_deref(),
-        Some(r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, hour).as_deref(),
-        Some(r#"date_trunc('hour', "hits"."at")"#)
-    );
-    let month = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Month), vec![at]);
+    let month = Node::Func(Func::DateTrunc(TruncUnit::Month), vec![at]);
     assert_eq!(
         where_of(Dialect::Sqlite, month).as_deref(),
         Some(r#"strftime('%Y-%m-01 00:00:00', "hits"."at")"#)
@@ -872,18 +820,13 @@ fn date_trunc_is_pinned_per_dialect() {
 #[test]
 fn cast_to_decimal_is_pinned_per_dialect() {
     // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
-    let cents = Node::Column {
-        table: "products",
-        column: "cents",
-    };
-    let filter = Node::Cast(Box::new(cents), crate::types::LogicalType::Decimal);
-    assert_eq!(
-        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
-        Some(r#"CAST("products"."cents" AS REAL)"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, filter).as_deref(),
-        Some(r#"CAST("products"."cents" AS NUMERIC)"#)
+    pinned(
+        Node::Cast(
+            Box::new(column_of("products", "cents")),
+            LogicalType::Decimal,
+        ),
+        r#"CAST("products"."cents" AS REAL)"#,
+        r#"CAST("products"."cents" AS NUMERIC)"#,
     );
 }
 
@@ -934,13 +877,7 @@ fn insert_select_snapshot() {
 #[test]
 fn insert_subqueries_render() {
     use crate::ast::SelectAst;
-    let sub = SelectAst::new(
-        "posts",
-        vec![Node::Column {
-            table: "posts",
-            column: "id",
-        }],
-    );
+    let sub = SelectAst::new("posts", vec![column_of("posts", "id")]);
     let ast = InsertAst {
         table: "posts",
         columns: vec!["title"],
@@ -973,54 +910,14 @@ fn modulo_is_an_arithmetic_operator() {
 }
 
 #[test]
-fn rtrim_renders_on_both_dialects() {
-    let filter = Node::Func(
-        Func::RTrim,
-        vec![Node::Column {
-            table: "t",
-            column: "a",
-        }],
-    );
-    for d in [Dialect::Sqlite, Dialect::Postgres] {
-        let sql = dml::delete(
-            &delete_of(
-                "t",
-                filter
-                    .clone()
-                    .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
-            ),
-            d,
-        )
-        .ok()
-        .unwrap()
-        .sql;
-        assert!(sql.contains("RTRIM(\"t\".\"a\") = "), "{d:?}: {sql}");
-    }
-}
-
-#[test]
-fn ltrim_and_trim_render_on_both_dialects() {
-    for (func, name) in [(Func::LTrim, "LTRIM"), (Func::Trim, "TRIM")] {
-        let filter = Node::Func(
-            func,
-            vec![Node::Column {
-                table: "t",
-                column: "a",
-            }],
-        );
+fn trims_render_on_both_dialects() {
+    for (func, name) in [
+        (Func::RTrim, "RTRIM"),
+        (Func::LTrim, "LTRIM"),
+        (Func::Trim, "TRIM"),
+    ] {
         for d in [Dialect::Sqlite, Dialect::Postgres] {
-            let sql = dml::delete(
-                &delete_of(
-                    "t",
-                    filter
-                        .clone()
-                        .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
-                ),
-                d,
-            )
-            .ok()
-            .unwrap()
-            .sql;
+            let sql = eq_sql(d, Node::Func(func, vec![col("a")]), Bind::Text("x".into()));
             assert!(
                 sql.contains(&format!("{name}(\"t\".\"a\") = ")),
                 "{d:?}: {sql}"
@@ -1031,20 +928,8 @@ fn ltrim_and_trim_render_on_both_dialects() {
 
 #[test]
 fn days_between_renders_per_dialect() {
-    let col = |c| Node::Column {
-        table: "t",
-        column: c,
-    };
     let f = Node::Func(Func::DaysBetween, vec![col("a"), col("b")]);
-    let sql = |d| {
-        dml::delete(
-            &delete_of("t", f.clone().binary(BinOp::Eq, Node::Bind(Bind::I64(3)))),
-            d,
-        )
-        .ok()
-        .unwrap()
-        .sql
-    };
+    let sql = |d| eq_sql(d, f.clone(), Bind::I64(3));
     assert!(
         sql(Dialect::Sqlite).contains(
             "CAST(julianday(date(\"t\".\"a\")) - julianday(date(\"t\".\"b\")) AS INTEGER) = "
@@ -1063,51 +948,27 @@ fn days_between_renders_per_dialect() {
 #[test]
 fn seconds_between_is_pinned_per_dialect() {
     // D947: whole seconds between two timestamps.
-    let a = Node::Column {
-        table: "v",
-        column: "ended_at",
-    };
-    let b = Node::Column {
-        table: "v",
-        column: "started_at",
-    };
-    let node = Node::Func(Func::SecondsBetween, vec![a, b]);
-    assert_eq!(
-        where_of(Dialect::Sqlite, node.clone()).as_deref(),
-        Some(
-            r#"CAST(ROUND((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400000.0) / 1000 AS INTEGER)"#
-        )
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, node).as_deref(),
-        Some(r#"CAST(FLOOR(EXTRACT(EPOCH FROM ("v"."ended_at" - "v"."started_at"))) AS BIGINT)"#)
+    let (a, b) = (column_of("v", "ended_at"), column_of("v", "started_at"));
+    pinned(
+        Node::Func(Func::SecondsBetween, vec![a, b]),
+        r#"CAST(ROUND((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400000.0) / 1000 AS INTEGER)"#,
+        r#"CAST(FLOOR(EXTRACT(EPOCH FROM ("v"."ended_at" - "v"."started_at"))) AS BIGINT)"#,
     );
 }
 
 #[test]
 fn add_days_is_pinned_per_dialect() {
     // D948: a date moved by whole days.
-    let d = Node::Column {
-        table: "v",
-        column: "day",
-    };
-    let plus = Node::Func(Func::AddDays(1), vec![d.clone()]);
-    let minus = Node::Func(Func::AddDays(-3), vec![d]);
-    assert_eq!(
-        where_of(Dialect::Sqlite, plus.clone()).as_deref(),
-        Some(r#"date("v"."day", '+1 day')"#)
+    let d = column_of("v", "day");
+    pinned(
+        Node::Func(Func::AddDays(1), vec![d.clone()]),
+        r#"date("v"."day", '+1 day')"#,
+        r#"CAST("v"."day" + INTERVAL '1 day' AS DATE)"#,
     );
-    assert_eq!(
-        where_of(Dialect::Sqlite, minus.clone()).as_deref(),
-        Some(r#"date("v"."day", '-3 day')"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, plus).as_deref(),
-        Some(r#"CAST("v"."day" + INTERVAL '1 day' AS DATE)"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, minus).as_deref(),
-        Some(r#"CAST("v"."day" + INTERVAL '-3 day' AS DATE)"#)
+    pinned(
+        Node::Func(Func::AddDays(-3), vec![d]),
+        r#"date("v"."day", '-3 day')"#,
+        r#"CAST("v"."day" + INTERVAL '-3 day' AS DATE)"#,
     );
 }
 
