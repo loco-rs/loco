@@ -235,7 +235,7 @@ pub struct KeysetPage<T, C> {
     pub next: Option<C>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L, C: Clone + Send + Sync> KeysetQuery<M, S, L, C> {
     /// Only the rows strictly after this cursor. `None` is the first page, so the `next` of
     /// the previous page goes in as it is.

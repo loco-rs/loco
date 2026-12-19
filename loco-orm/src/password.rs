@@ -88,7 +88,7 @@ pub trait SecurePassword: Column<Type = String> {
 
 /// A `#[column(secure_password)]` column that has a reset token (every one, unless it says
 /// `reset_token = false`; Rails `has_secure_password reset_token: ..`).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait ResetsPassword: SecurePassword {
     /// The token's purpose (`password_reset`; `<attribute>_reset`).
     const RESET_NAME: &'static str;
@@ -233,7 +233,7 @@ impl<M: Model> Passwords<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S> Query<M, S, ()> {
     /// Rails `authenticate_by`: the record the conditions find whose every password matches.
     /// A NULL or empty password answers `None` without a query. A record that is not found

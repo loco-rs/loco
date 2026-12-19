@@ -56,7 +56,7 @@ async fn exec<E: Primary>(conn: &E, sql: &str, values: Vec<Arg>) -> Result<u64> 
             Arg::OptText(None) => stmt.bind_null::<String>(),
             Arg::Int(v) => stmt.bind(v),
         });
-    Ok(stmt.run(conn).await?)
+    Ok(stmt.run().on(conn).await?)
 }
 
 fn json(record: &Record) -> Result<String> {

@@ -31,13 +31,14 @@ pub use batches::{
 };
 pub use load_async::Loading;
 
+#[doc(hidden)]
+pub use crate::exec::Lockable;
 pub use alias::{correlate_alias, TableAlias};
 pub use compose::{
     aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite,
     Convert, ConvertNil, Correlated, InQuery, Locked, Part,
 };
-#[doc(hidden)]
-pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
+pub use compose::{Exact, Optional, Shaped, Subquery, ValuesOf};
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -250,7 +251,7 @@ impl<M: Model> RowStream<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model> Query<M, M, ()> {
     /// The matching records one at a time, read from a database cursor as they are asked for
     /// (Rails `find_each` without batching, D927). No `LIMIT`/key-order re-queries: one
@@ -927,7 +928,7 @@ pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
     ast.filter = lift_soft_node::<M>(ast.filter.take());
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
     /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
@@ -987,7 +988,7 @@ impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
     /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all` would do for
     /// a soft-delete model. Rows already soft-deleted stay unless the query says `with_deleted()`.
@@ -999,7 +1000,7 @@ impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model> Query<M, M, ()> {
     /// Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`. It reads at
     /// most eleven rows (fewer under a smaller `limit`), annotated `/* loading for inspect */`,
@@ -1108,7 +1109,7 @@ pub fn scoped<M: Model, S>(
     requery(scope(query))
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// The same query without its load list: what is read comes back as plain records, without
     /// the owner a relation's inverse would have seeded.
@@ -2769,7 +2770,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 }
 
 /// Bulk writes: only a model that can be written (not a `#[model(view)]`).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable, S, L> Query<M, S, L> {
     /// A changeset for every matching row (`UPDATE … WHERE`).
     pub fn change(self) -> M::Changes<ManyRows> {
@@ -2803,7 +2804,7 @@ impl<M: Writable, S, L> Query<M, S, L> {
 }
 
 /// Record-by-record deletes: each row is loaded and goes through its own `destroy`.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
@@ -2844,7 +2845,7 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> Query<M, S, L> {
     /// Hand the matching rows to `each` in batches of `size`, in key order
     /// (Rails `find_in_batches`, which is `in_batches(load: true)`): every batch is its own
@@ -3706,7 +3707,7 @@ pub struct Grouped<S, M = S, K = ()> {
 
 /// `update_all` over groups (D175): `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
 /// HAVING ..)`, as Rails rewrites a grouped relation.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<S, M: Writable, K> Grouped<S, M, K> {
     /// A changeset for every row of every group that survives `HAVING`.
     pub fn change(self) -> M::Changes<ManyRows> {
@@ -3725,7 +3726,7 @@ impl<S, M: Writable, K> Grouped<S, M, K> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
     /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
     /// `delete_all` as a `DELETE`, for a soft-delete model.
@@ -3737,7 +3738,7 @@ impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<S, M, K> Grouped<S, M, K> {
     /// Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one ..
     /// GROUP BY .. HAVING .. LIMIT 1`, the select list and order dropped.
@@ -4079,7 +4080,7 @@ impl<S, T> Select<S, T> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<S, T> Select<S, T> {
     #[doc(hidden)]
     pub(crate) fn into_ast(self) -> SelectAst {
@@ -4387,7 +4388,7 @@ impl<M: Model> ScopeForCreate<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable, S> Query<M, S, ()> {
     /// Values a row created through this query starts with (Rails `create_with`). Calls accumulate
     /// and a later value for a column replaces an earlier one; they take precedence over the
@@ -4557,7 +4558,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable + Keyed, S, L> Query<M, S, L> {
     /// The first matching row, or the row `new` creates through this query; `true` when
     /// it was created (Rails `first_or_create`, `find_or_create_by`). The row is the record
@@ -4575,7 +4576,7 @@ impl<M: Writable + Keyed, S, L> Query<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Load the matching rows and update each one through its own `update`, callbacks
     /// included (Rails `relation.update(attrs)`); `change` receives each row's changeset and

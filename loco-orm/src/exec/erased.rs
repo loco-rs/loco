@@ -194,7 +194,7 @@ pub struct AnyExec;
 /// [`Run`]'s marker for a write of kind `W`: only an executor that [`Suits`](super::Suits) it
 /// runs it (a `Connection` takes only one-statement writes).
 pub struct PrimaryOnly<W = super::SingleStatement>(PhantomData<W>);
-/// [`Run`]'s marker for a row-locking read: only a [`Lockable`](crate::Lockable) executor runs it.
+/// [`Run`]'s marker for a row-locking read: only a [`Lockable`](Lockable) executor runs it.
 pub struct Locking;
 
 impl<F: Future, K> Run<F, K> {
@@ -232,10 +232,7 @@ impl<F: Future, W> Run<F, PrimaryOnly<W>> {
 impl<F: Future> Run<F, Locking> {
     /// Run on `on` instead of the executor in scope; `on` must be able to take row locks.
     #[allow(private_interfaces)] // the scope's slot type; callers never name it
-    pub fn on<E: crate::Lockable>(
-        self,
-        on: &E,
-    ) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, Locking> {
+    pub fn on<E: Lockable>(self, on: &E) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, Locking> {
         self.scoped(on.__share())
     }
 }
@@ -273,3 +270,20 @@ impl Erased<'_> {
         self.exec().dyn_share()
     }
 }
+
+/// An executor that can take row locks: the primary, not a `Replica` (D71.5).
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot take row locks; `lock` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
+    label = "this executor reads a replica"
+)]
+pub trait Lockable: super::Executor {}
+
+impl Lockable for super::Db {}
+impl Lockable for super::Connection {}
+impl Lockable for super::Transaction<'_> {}
+impl Lockable for super::Savepoint<'_> {}
+impl<E: Lockable> Lockable for super::Cached<'_, E> {}
+impl<E: super::Executor> Lockable for super::AsPrimary<'_, E> {}
+impl<E: Lockable> Lockable for super::PreventWrites<'_, E> {}
+impl Lockable for super::Current {}

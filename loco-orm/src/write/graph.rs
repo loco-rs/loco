@@ -969,7 +969,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
     /// need a query (`unique`) run when the records are written.

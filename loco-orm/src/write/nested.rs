@@ -41,7 +41,7 @@ use crate::types::{Bind, SqlType};
 /// A model whose rows can arrive as nested attributes: `#[model(params)]` generates
 /// `<Model>Params` and this impl.
 #[doc(hidden)]
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait NestedModel: Keyed + Writable {
     /// The serde shape of one nested record.
     type Params: NestedParams;
@@ -423,7 +423,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R: NestedRel> Nested<R>
 where
     R::Target: NestedModel,
@@ -1185,7 +1185,7 @@ impl<M: Keyed + Writable, S, K> ScopedGraph<M, S, K> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     /// Insert a row: `new`'s values over the query's scope, then the nested entries, in one
     /// transaction (Rails `relation.create!`). Validations of both sides run.

@@ -206,7 +206,7 @@ macro_rules! spawn_or_lazy {
     };
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// Start loading the rows in the background (Rails `load_async`); read them with
     /// [`Loading::get`]. See the module docs for how this maps to Rails' promise.

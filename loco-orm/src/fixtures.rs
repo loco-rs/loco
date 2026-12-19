@@ -373,7 +373,7 @@ impl IntoIterator for Values {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl Fixtures {
     /// No tables yet.
     #[must_use]
@@ -1396,7 +1396,7 @@ pub struct FixtureCache {
     loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl FixtureCache {
     /// An empty cache.
     #[must_use]

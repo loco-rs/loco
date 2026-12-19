@@ -295,12 +295,12 @@ pub async fn truncate<M: Writable>(db: &Db) -> Result<u64>
 where
     Db: loco_orm::Writes<M>,
 {
-    Ok(M::query().all_rows().delete_all(db).await?)
+    Ok(M::query().all_rows().delete_all().on(db).await?)
 }
 
 /// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
-/// `M::insert_all(rows).run(db)`, then the key sequence moves past the largest key on
+/// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
 /// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
 ///
 /// # Errors
@@ -318,7 +318,7 @@ where
     if rows.is_empty() {
         return Ok(());
     }
-    loco_orm::InsertMany::<M>::new(rows).run(db).await?;
+    loco_orm::InsertMany::<M>::new(rows).run().on(db).await?;
     db.reset_key_sequence::<M>().await?;
     Ok(())
 }

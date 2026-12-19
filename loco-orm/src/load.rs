@@ -5792,7 +5792,7 @@ where
 }
 
 /// Methods on a relation constant.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait RelationOps: Relation {
     /// Load the relation together with a relation of its target.
     fn includes<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
@@ -6781,7 +6781,7 @@ impl<M: Model> Preloader<M, ()> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     /// Load a relation: a relation constant or an [`Include`]
     /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
@@ -6915,7 +6915,7 @@ impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Extending<M, Old, L> {
     /// Load the new relations; the old ones come back as they were, with no statement for them.
     ///
@@ -7018,7 +7018,7 @@ pub struct OverRows<M: Model, L: LoadSet<M>> {
     loads: L,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, L: LoadSet<M>> OverRows<M, L> {
     /// Load the plain rows; the loaded rows are returned untouched.
     ///
@@ -7087,7 +7087,7 @@ pub struct Group<A, B> {
     second: B,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<A: Participant, B: Participant> Group<A, B> {
     /// Load every member; includes with an equal statement shape send one statement.
     ///

@@ -8,7 +8,7 @@ use crate::ast::{
     BinOp, CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp,
 };
 use crate::error::{Error, Result};
-use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
+use crate::exec::{Dialect, Lockable};
 use crate::expr::{Compare, Cond, Expr, IntoCond, IntoExpr};
 use crate::load::LoadSet;
 use crate::model::{Column, Keyed, Model};
@@ -844,23 +844,6 @@ impl<S, T> Select<S, T> {
     }
 }
 
-/// An executor that can take row locks: the primary, not a `Replica` (D71.5).
-#[doc(hidden)]
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot take row locks; `lock` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
-    label = "this executor reads a replica"
-)]
-pub trait Lockable: Executor {}
-
-impl Lockable for Db {}
-impl Lockable for Connection {}
-impl Lockable for Transaction<'_> {}
-impl Lockable for Savepoint<'_> {}
-impl<E: Lockable> Lockable for crate::exec::Cached<'_, E> {}
-impl<E: crate::exec::Executor> Lockable for crate::exec::AsPrimary<'_, E> {}
-impl<E: Lockable> Lockable for crate::exec::PreventWrites<'_, E> {}
-impl Lockable for crate::exec::Current {}
-
 /// A query with a row lock (`lock`, `for_share`, …). Its terminals need a
 /// primary executor: on a `Replica` they are a compile error, on SQLite
 /// `Error::Unsupported`.
@@ -868,7 +851,7 @@ pub struct Locked<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Locked<M, S, L> {
     const fn wait(mut self, wait: LockWait) -> Self {
         if let Some(lock) = self.query.ast.lock.as_mut() {
@@ -948,7 +931,7 @@ impl<M: Model, S, L> Locked<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> Locked<M, S, L> {
     /// The row with this key, locked, or `Error::NotFound`.
     pub async fn find<E>(self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>

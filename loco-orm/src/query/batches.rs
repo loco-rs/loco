@@ -65,7 +65,7 @@ impl<M: Keyed> std::fmt::Debug for Batch<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed> Batch<M> {
     /// The relation of this batch: `key IN (..)`, or the key range, over the batched query's
     /// own conditions. Sorted and limited by nothing.
@@ -234,7 +234,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
     /// The batch size (`batch_size`).
     pub const fn batch_size(&self) -> u64 {
@@ -715,7 +715,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
     /// One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`).
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>

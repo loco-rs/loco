@@ -52,7 +52,7 @@ impl<M, S, L> Query<M, S, L> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L: Clone> Scoped<M, S, L> {
     /// The relation inside the block (Rails `Model.all`): start any finder from it.
     #[must_use]
