@@ -90,6 +90,15 @@ Every loco-orm query and write takes the connection as its last argument, so the
 
 `multi_db.get(name)` returns an error if that key isn't configured — no silent `None`/panic.
 
+## Reads from a replica, shards and migrations
+
+A `Db` is one database, and every call says which one it runs on, so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
+
+- **Read replicas.** `ConnectOptions::replica_url(..)` adds a replica pool to a `Db`; `db.replica()` is an executor that reads from it and does not compile for writes or row locks. Choose per call whether a read may be stale: `Post::count(&db.replica())` against `Post::count(&db)`. The `multi_db` initializer above opens plain `Db` values from config and has no replica key, so a `Db` with a replica is one you connect yourself.
+- **Sharding.** A shard is a `Db`: pick it with an ordinary value, such as `shards[tenant.shard]`.
+- **Migrations for a second database.** A `Db` never migrates on its own; apply a separate `migrations!` list with `Migrator::new(&analytics, analytics_migrations).up()`.
+- **Joins across databases.** A relation lives in one database. Load one side, then filter the other with `in_list(ids)`.
+
 ## Result
 
 `ctx.db` remains your app's primary connection (used for auto-migration, boot-time checks, etc.); the extra connection(s) arrive purely through the `MultiDb` axum `Extension` and only in handlers that ask for them.

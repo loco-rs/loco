@@ -60,7 +60,12 @@ async fn add_model_many_to_many() {
     let post = post(db, &u, "p").await;
     let tag = Tag::new().set(Tag::name, "rust").create(db).await.unwrap();
     post.assoc(Post::tags).push(&tag, db).await.unwrap();
-    let tags = post.related(Post::tags).order(Tag::name).all(db).await.unwrap();
+    let tags = post
+        .related(Post::tags)
+        .order(Tag::name)
+        .all(db)
+        .await
+        .unwrap();
     assert_eq!(tags.len(), 1);
     let tagged = Post::query()
         .joins(Post::tags)
@@ -100,10 +105,7 @@ async fn add_model_enum() {
         .unwrap();
     assert_eq!(not_archived, 1);
     assert_eq!(post.status.as_db(), "published");
-    assert!(matches!(
-        PostStatus::from_db("archived"),
-        Ok(PostStatus::Archived)
-    ));
+    assert_eq!(PostStatus::from_db("archived"), Some(PostStatus::Archived));
 }
 
 // associations.md §1-§3
@@ -286,7 +288,11 @@ async fn validations_and_callbacks() {
 
     // a unique column
     Tag::new().set(Tag::name, "rust").create(db).await.unwrap();
-    let dup = Tag::new().set(Tag::name, "rust").create(db).await.unwrap_err();
+    let dup = Tag::new()
+        .set(Tag::name, "rust")
+        .create(db)
+        .await
+        .unwrap_err();
     assert!(matches!(dup, orm::Error::Validation(_)));
 }
 
@@ -348,78 +354,93 @@ async fn query_scopes_and_batches() {
     assert_eq!(archived, 2);
 }
 
-// transactions-locking.md
+// validations-callbacks.md: callbacks that halt a write
 #[tokio::test]
 #[serial]
-async fn transactions_and_locking() {
+async fn callbacks_normalise_and_abort() {
     let boot = crate::support::boot_test().await.unwrap();
     let db = &boot.app_context.db;
-    let u = user(db).await;
 
-    // §1 commit
-    let post: Post = db
-        .transaction(async |tx| {
-            let post = Post::new()
-                .set(Post::user_id, u.id)
-                .set(Post::title, "Launch")
-                .create(tx)
-                .await?;
-            Comment::new()
-                .set(Comment::post_id, post.id)
-                .set(Comment::body, "First!")
-                .create(tx)
-                .await?;
-            Ok(post)
-        })
+    let tag = Tag::new()
+        .set(Tag::name, "  Rust ")
+        .create(db)
         .await
         .unwrap();
-    assert_eq!(post.related(Post::comments).count(db).await.unwrap(), 1);
+    assert_eq!(tag.name, "rust");
 
-    // §1 rollback
-    let failed: orm::Result<()> = db
-        .transaction(async |tx| {
-            Post::new()
-                .set(Post::user_id, u.id)
-                .set(Post::title, "Never stored")
-                .create(tx)
-                .await?;
-            Comment::new()
-                .set(Comment::post_id, post.id)
-                .set(Comment::body, "")
-                .create(tx)
-                .await?;
-            Ok(())
-        })
-        .await;
-    assert!(failed.is_err());
-    assert_eq!(Post::count(db).await.unwrap(), 1);
+    let err = Tag::new()
+        .set(Tag::name, "Admin")
+        .create(db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, orm::Error::Aborted { .. }));
+    assert_eq!(status_of(err), 422);
+    assert_eq!(Tag::count(db).await.unwrap(), 1);
+}
 
-    // §2 savepoint
+// transactions-locking.md §1
+async fn publish_with_first_comment(db: &Db, user_id: Id<User>) -> Result<Post> {
     db.transaction(async |tx| {
-        let inner: orm::Result<()> = tx
-            .transaction(async |sp| {
-                Comment::new()
-                    .set(Comment::post_id, post.id)
-                    .set(Comment::body, "")
-                    .create(sp)
-                    .await?;
-                Ok(())
-            })
-            .await;
-        assert!(inner.is_err());
-        Comment::new()
-            .set(Comment::post_id, post.id)
-            .set(Comment::body, "kept")
+        let post = Post::new()
+            .set(Post::user_id, user_id)
+            .set(Post::title, "Launch")
             .create(tx)
             .await?;
+        Comment::new()
+            .set(Comment::post_id, post.id)
+            .set(Comment::body, "First!")
+            .create(tx)
+            .await?;
+        Ok(post)
+    })
+    .await
+}
+
+// the same, but the comment is invalid so nothing is stored
+async fn publish_with_blank_comment(db: &Db, user_id: Id<User>) -> Result<Post> {
+    db.transaction(async |tx| {
+        let post = Post::new()
+            .set(Post::user_id, user_id)
+            .set(Post::title, "Never stored")
+            .create(tx)
+            .await?;
+        Comment::new()
+            .set(Comment::post_id, post.id)
+            .set(Comment::body, "")
+            .create(tx)
+            .await?;
+        Ok(post)
+    })
+    .await
+}
+
+// §2
+async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result<()> {
+    db.transaction(async |tx| {
+        let attempt: orm::Result<Comment> = tx
+            .transaction(async |savepoint| {
+                Comment::new()
+                    .set(Comment::post_id, post_id)
+                    .set(Comment::body, body)
+                    .create(savepoint)
+                    .await
+            })
+            .await;
+        if attempt.is_err() {
+            // Only the savepoint was rolled back: the transaction goes on.
+            Comment::new()
+                .set(Comment::post_id, post_id)
+                .set(Comment::body, "(empty)")
+                .create(tx)
+                .await?;
+        }
         Ok(())
     })
     .await
-    .unwrap();
-    assert_eq!(Comment::count(db).await.unwrap(), 2);
+}
 
-    // §3 row lock
-    let id = post.id;
+// §3
+async fn rename_locked(db: &Db, id: Id<Post>) -> Result<()> {
     db.transaction(async |tx| {
         let post = Post::filter(Post::id.eq(id)).lock().one(tx).await?;
         post.change()
@@ -429,43 +450,120 @@ async fn transactions_and_locking() {
         Ok(())
     })
     .await
-    .unwrap();
-    let claimed: Option<Post> = db
-        .transaction(async |tx| {
-            Post::filter(Post::status.eq(PostStatus::Draft))
-                .order(Post::id)
-                .limit(1)
-                .lock()
-                .skip_locked()
-                .first(tx)
-                .await
-        })
-        .await
-        .unwrap();
-    assert!(claimed.is_some());
+}
+
+async fn claim_next_draft(db: &Db) -> orm::Result<Option<Post>> {
+    db.transaction(async |tx| {
+        Post::filter(Post::status.eq(PostStatus::Draft))
+            .order(Post::id)
+            .limit(1)
+            .lock()
+            .skip_locked()
+            .first(tx)
+            .await
+    })
+    .await
+}
+
+async fn touch_up(db: &Db, id: Id<Post>) -> orm::Result<()> {
     db.transaction_with(TxOptions::new().immediate(), async |tx| {
         let post = Post::find(id, tx).await?;
-        post.change().set(Post::content, Some("x".to_string())).update(tx).await?;
+        post.change()
+            .set(Post::content, Some("Edited".to_string()))
+            .update(tx)
+            .await?;
         Ok(())
     })
     .await
-    .unwrap();
+}
 
-    // §4 optimistic
-    let first = Post::find(id, db).await.unwrap();
-    let second = Post::find(id, db).await.unwrap();
+#[tokio::test]
+#[serial]
+async fn transactions_and_locking() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+
+    let post = publish_with_first_comment(db, u.id).await.unwrap();
+    assert_eq!(post.related(Post::comments).count(db).await.unwrap(), 1);
+
+    assert!(publish_with_blank_comment(db, u.id).await.is_err());
+    assert_eq!(Post::count(db).await.unwrap(), 1);
+
+    comment_with_fallback(db, post.id, "").await.unwrap();
+    assert_eq!(Comment::count(db).await.unwrap(), 2);
+
+    rename_locked(db, post.id).await.unwrap();
+    assert_eq!(
+        Post::find(post.id, db).await.unwrap().title,
+        "Launch (edited)"
+    );
+    assert!(claim_next_draft(db).await.unwrap().is_some());
+    touch_up(db, post.id).await.unwrap();
+
+    // §4 optimistic locking
+    let first = Post::find(post.id, db).await.unwrap();
+    let second = Post::find(post.id, db).await.unwrap();
     first
         .change()
         .set(Post::title, "Mine")
         .update(db)
         .await
         .unwrap();
-    let lost = second
-        .change()
-        .set(Post::title, "Theirs")
-        .update(db)
-        .await;
+    let lost = second.change().set(Post::title, "Theirs").update(db).await;
     let err = lost.unwrap_err();
     assert!(matches!(err, orm::Error::Stale { .. }));
     assert_eq!(status_of(err), 409);
+}
+
+// model-tests.md: label fixtures
+#[tokio::test]
+#[serial]
+async fn label_fixtures() {
+    use loco_rs::orm::fixtures::Fixtures;
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+
+    let fixtures = Fixtures::new()
+        .table::<Tag>("rust:\n  name: rust\nweb:\n  name: web\n")
+        .unwrap()
+        .table::<Post>(
+            "welcome:\n  title: Welcome\n  user_id: %USER%\n  tags: [rust, web]\n"
+                .replace("%USER%", &u.id.to_string())
+                .as_str(),
+        )
+        .unwrap()
+        .habtm(Post::tags);
+
+    let tx = db.begin().await.unwrap();
+    fixtures.load(&tx).await.unwrap();
+    let welcome: Post = fixtures.get("welcome", &tx).await.unwrap();
+    assert_eq!(welcome.related(Post::tags).count(&tx).await.unwrap(), 2);
+    drop(tx); // rolled back: the rows are gone
+    assert_eq!(Post::count(db).await.unwrap(), 0);
+}
+
+// model-tests.md: refer(..) and multi-database.md: replica
+#[tokio::test]
+#[serial]
+async fn fixtures_refer_and_replica() {
+    use loco_rs::orm::fixtures::Fixtures;
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+
+    let fixtures = Fixtures::new()
+        .table::<User>("ann:\n  pid: 11111111-1111-1111-1111-111111111111\n  api_key: lo-ann\n  email: ann@example.com\n  password: x\n  name: Ann\n")
+        .unwrap()
+        .table::<Post>("welcome:\n  title: Welcome\n  user: ann\n")
+        .unwrap()
+        .refer(Post::user);
+    let tx = db.begin().await.unwrap();
+    fixtures.load(&tx).await.unwrap();
+    let welcome: Post = fixtures.get("welcome", &tx).await.unwrap();
+    let ann: User = fixtures.get("ann", &tx).await.unwrap();
+    assert_eq!(welcome.user_id, ann.id);
+    drop(tx);
+
+    assert_eq!(Post::count(&db.replica()).await.unwrap(), 0);
 }

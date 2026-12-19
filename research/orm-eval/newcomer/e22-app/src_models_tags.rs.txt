@@ -1,10 +1,32 @@
 use loco_rs::prelude::*;
 
-#[model(crate = loco_rs::orm, timestamps)]
+#[model(crate = loco_rs::orm, timestamps, callbacks)]
 #[has_and_belongs_to_many(posts: crate::models::posts::Post, join_table = "posts_tags")]
 #[derive(serde::Deserialize)]
 pub struct Tag {
     pub id: Id<Tag>,
     #[validate(presence, uniqueness)]
+    #[validate(length(maximum = 30))]
     pub name: String,
+}
+
+impl Callbacks for Tag {
+    // Normalise, or halt the write with `Err`.
+    fn before_create(new: &mut Draft<'_, Self>) -> orm::Result<()> {
+        let Some(name) = new.get(Tag::name) else {
+            return Ok(());
+        };
+        if name.trim().eq_ignore_ascii_case("admin") {
+            return Err(orm::Error::aborted::<Self>(Op::Create));
+        }
+        new.set(Tag::name, name.trim().to_lowercase());
+        Ok(())
+    }
+
+    // Runs once the transaction that wrote the row has committed.
+    fn after_commit(&self, op: Op) {
+        if matches!(op, Op::Create) {
+            tracing::info!(tag = %self.name, "tag created");
+        }
+    }
 }

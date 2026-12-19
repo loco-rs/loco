@@ -34,15 +34,17 @@ Docs pages are under `website/src/content/docs/docs/`. Guide sections are in `lo
 | connections, schema, query log (connections-and-schema.md) | missing | link |
 | UUID keys (basics §16) | reference/generators mentions uuid columns | link |
 
-## Status when stopped
+## Final state
 
-- Nothing is written on the docs site yet.
-- A test app is at `/home/user/scratch-e22/blog`. It is outside the repo and will be gone with the container. Recreate it as the task brief says. The model, migration and test drafts are copied in `e22-app/`. The models compile and migrate. `tests/models/docs_examples.rs` (one test per planned section) has never been compiled.
-- Gotchas found:
-  - In an app, `Query` from `loco_rs::prelude` is axum's extractor. A `#[scope]` fn must take and return `ModelQuery<Post>`, not `Query<Post>` as the guide shows.
-  - A model with a `#[polymorphic(..)]` field can't keep the generated `#[derive(serde::Deserialize)]`: the generated `Attachable` enum doesn't implement Deserialize. This may be a library gap.
-  - `generate migration AddXToPosts status:string!` and `lock_version:int!` write NOT NULL columns with no default, so the migration needs `.default(..)` added by hand. `comments_count:int!` gets `.default(0)` automatically.
-  - `t.morph("attachable")` has no generator field type, so it is added to the migration by hand.
-  - loco-rs maps loco-orm errors to HTTP statuses: Validation and Aborted give 422, Stale and UniqueViolation give 409, NotFound gives 404 (`src/controller/mod.rs` `orm_error_response`).
-- The sidebar is listed by hand in `website/astro.config.*` (around line 97). Add new how-to slugs there.
-- Guide links on the site are backticked repo paths, such as `loco-orm/docs/guide/associations-loading.md`, not URLs.
+Every row above is now covered. Pages: new `model-associations`, `model-validations-callbacks`, `transactions-locking`; new sections in `add-model` (§5 enums), `query-data` (§6 scopes, §7 batches), `model-tests` (§4 label fixtures), `multi-database` (replicas, shards, migrations, links to `basics.md` §14). The niche features (encryption, STI/delegated types, composite keys, JSON stores, soft delete, upsert, nested attributes, PostgreSQL types, connections/schema, UUID keys) are linked from `model-associations` §7 and `query-data`'s Next list, as guide paths. The sidebar lists the three new pages. `skills/loco/recipes/model-and-migration.md` and its template copy have a new "Relations, enums and locks" section (`diff -r` clean).
+
+Every code example runs in `e22-app/tests_models_docs_examples.rs.txt` (12 tests, 42 pass in the app).
+
+## Library issues found (for the coordinator)
+
+1. `#[polymorphic(..)]` generates an enum (`Attachable`) with no `Deserialize`, so a model with one cannot keep the generated `#[derive(serde::Deserialize)]`.
+2. `Db::transaction_with` requires `Er: AsDbError`, so a closure cannot return `loco_rs::Error` (it works with `orm::Result`); `Db::transaction` does accept `loco_rs::Error`.
+3. `generate migration AddXToPosts status:string!` / `lock_version:int!` write `NOT NULL` with no default (a table with rows fails to migrate); `comments_count:int!` gets `.default(0)`.
+4. `t.morph(..)` has no generator field type.
+5. Inside `#[model]` attributes, a relation target must be imported with `use` (a `super::x::Y` path in the attribute fails to resolve from the macro's inner module); the guide's `Query<Post>` in `#[scope]` examples must be `ModelQuery<Post>` in an app.
+6. `ConnectOptions::replica_url` has no `config/*.yaml` key, so a replica needs a hand-built `Db`.
