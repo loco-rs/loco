@@ -1440,6 +1440,26 @@ impl FixtureCache {
     }
 }
 
+/// Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is
+/// [`Fixtures::get`] with the model taken from the path, so the row's type needs no annotation.
+pub trait Fixture: Keyed<Key = Id<Self>> {
+    /// The row of this model labelled `label` ([`Fixtures::get`]).
+    fn fixture<'a>(
+        fixtures: &'a Fixtures,
+        label: &'a str,
+    ) -> crate::exec::Run<
+        impl core::future::IntoFuture<
+                Output = Result<Self>,
+                IntoFuture = impl core::future::Future<Output = Result<Self>> + Send + 'a,
+            > + 'a,
+        crate::exec::AnyExec,
+    > {
+        fixtures.get::<Self>(label)
+    }
+}
+
+impl<M: Keyed<Key = Id<M>>> Fixture for M {}
+
 /// Rails' generated fixture accessors (`users(:david)`), typed.
 ///
 /// ```

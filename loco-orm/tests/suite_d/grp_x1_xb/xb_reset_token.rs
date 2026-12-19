@@ -21,12 +21,10 @@ pub struct Member {
 
 #[tokio::test]
 async fn reset_token_is_per_column_and_ends_with_the_password() {
-    let db = Db::connect_with(
-        loco_orm::ConnectOptions::new("sqlite::memory:")
-            .message_verifiers(MessageVerifiers::new("secret").unwrap()),
-    )
-    .await
-    .unwrap();
+    MessageVerifiers::new("secret").unwrap().install();
+    let db = Db::connect_with(loco_orm::ConnectOptions::new("sqlite::memory:"))
+        .await
+        .unwrap();
     loco_orm::raw::execute("create table xb_reset_users (id integer primary key, email text not null, password_digest text, backup_digest text, pin_digest text)")
         .run().on(&db)
         .await
@@ -57,10 +55,7 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .on(&db)
         .await
         .unwrap();
-    let token = db
-        .scope(async { Member::password_digest.reset_token(&m) })
-        .await
-        .unwrap();
+    let token = Member::password_digest.reset_token(&m).unwrap();
     assert_eq!(
         Member::password_digest
             .find_by_reset_token(&token)
@@ -92,10 +87,7 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .await
         .unwrap()
         .is_none());
-    let fresh = db
-        .scope(async { Member::password_digest.reset_token(&m) })
-        .await
-        .unwrap();
+    let fresh = Member::password_digest.reset_token(&m).unwrap();
     assert!(
         Member::find_by_token_for::<ResetToken<member::password_digest>>(&fresh)
             .on(&db)
