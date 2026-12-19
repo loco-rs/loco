@@ -53,7 +53,7 @@ pub fn kind(e: &str) -> Option<Kind> {
 }
 
 async fn exec(db: &Db, sql: &str) {
-    raw::execute(sql).run(db).await.unwrap();
+    raw::execute(sql).run().on(db).await.unwrap();
 }
 
 pub async fn setup(db: &Db, d: Dialect, k: Kind) {
@@ -137,7 +137,8 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                 let r = raw::execute(&format!(
                     "INSERT INTO fx_race (id, k, who) VALUES ({id}, 1, {i})"
                 ))
-                .run(&db)
+                .run()
+                .on(&db)
                 .await
                 .map(|_| ());
                 note(r, &mut out);
@@ -147,14 +148,16 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                         raw::execute(&format!(
                             "INSERT INTO fx_race (id, k, who) VALUES ({id}, 1, {i})"
                         ))
-                        .run(t)
+                        .run()
+                        .on(t)
                         .await?;
                         raw::execute(&format!(
                             "INSERT INTO fx_race (id, k, who) VALUES ({}, {}, {i})",
                             id + 100,
                             1000 + id
                         ))
-                        .run(t)
+                        .run()
+                        .on(t)
                         .await?;
                         Ok(())
                     })
@@ -169,7 +172,7 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                 "INSERT INTO fx_race (id, k, who) VALUES {} ON CONFLICT (id) DO UPDATE SET who = excluded.who",
                 values.join(", ")
             );
-            let r = raw::execute(&sql).run(&db).await.map(|_| ());
+            let r = raw::execute(&sql).run().on(&db).await.map(|_| ());
             note(r, &mut out);
         }
         Kind::Fk => {
@@ -181,30 +184,32 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                 );
                 if tx {
                     db.transaction::<_, _, Error>(async move |t| {
-                        raw::execute(&sql).run(t).await.map(|_| ())
+                        raw::execute(&sql).run().on(t).await.map(|_| ())
                     })
                     .await
                 } else {
-                    raw::execute(&sql).run(&db).await.map(|_| ())
+                    raw::execute(&sql).run().on(&db).await.map(|_| ())
                 }
             } else if tx {
                 db.transaction::<_, _, Error>(async move |t| {
                     raw::execute("DELETE FROM fx WHERE id = 3000")
-                        .run(t)
+                        .run()
+                        .on(t)
                         .await
                         .map(|_| ())
                 })
                 .await
             } else {
                 raw::execute("DELETE FROM fx WHERE id = 3000")
-                    .run(&db)
+                    .run()
+                    .on(&db)
                     .await
                     .map(|_| ())
             };
             note(r, &mut out);
         }
         Kind::Stale => {
-            let cell = FxDoc::find(Id::new(1), &db).await;
+            let cell = FxDoc::find(Id::new(1)).on(&db).await;
             barrier.wait().await;
             match cell {
                 Err(e) => out.errs.push(e),
@@ -214,7 +219,8 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                         db.transaction::<_, _, Error>(async move |t| {
                             doc.change()
                                 .set(FxDoc::name, name)
-                                .update(t)
+                                .update()
+                                .on(t)
                                 .await
                                 .map(|_| ())
                         })
@@ -222,7 +228,8 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                     } else {
                         doc.change()
                             .set(FxDoc::name, name)
-                            .update(&db)
+                            .update()
+                            .on(&db)
                             .await
                             .map(|_| ())
                     };
@@ -244,18 +251,21 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                         let v = raw::query::<(i64,)>(&format!(
                             "SELECT n FROM fx_ctr WHERE id = 1{lock}"
                         ))
-                        .one(t)
+                        .one()
+                        .on(t)
                         .await?
                         .0;
                         raw::execute(&format!("UPDATE fx_ctr SET n = {} WHERE id = 1", v + 1))
-                            .run(t)
+                            .run()
+                            .on(t)
                             .await?;
                         Ok(())
                     })
                     .await
                 } else {
                     raw::execute("UPDATE fx_ctr SET n = n + 1 WHERE id = 1")
-                        .run(&db)
+                        .run()
+                        .on(&db)
                         .await
                         .map(|_| ())
                 };
@@ -269,11 +279,11 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                 let sql = claim_sql(d, i);
                 let r: std::result::Result<Option<(i64,)>, Error> = if tx {
                     db.transaction::<_, _, Error>(async move |t| {
-                        raw::query::<(i64,)>(&sql).first(t).await
+                        raw::query::<(i64,)>(&sql).first().on(t).await
                     })
                     .await
                 } else {
-                    raw::query::<(i64,)>(&sql).first(&db).await
+                    raw::query::<(i64,)>(&sql).first().on(&db).await
                 };
                 match r {
                     Ok(Some((id,))) => {
@@ -285,7 +295,8 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
                         let left = raw::query::<(i64,)>(
                             "SELECT count(*) FROM fx_queue WHERE claimed_by IS NULL",
                         )
-                        .one(&db)
+                        .one()
+                        .on(&db)
                         .await
                         .map_or(1, |r| r.0);
                         if left == 0 {
@@ -316,7 +327,8 @@ pub async fn verify(k: Kind, tx: bool, db: &Db, outs: &[Out]) -> Vec<String> {
     let oks: u64 = outs.iter().map(|o| o.oks).sum();
     let one = |sql: &'static str| async move {
         raw::query::<(i64,)>(sql)
-            .one(db)
+            .one()
+            .on(db)
             .await
             .map(|r| r.0)
             .unwrap_or(-1)

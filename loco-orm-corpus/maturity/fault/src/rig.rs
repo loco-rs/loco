@@ -152,7 +152,7 @@ fn panic_text(p: Box<dyn std::any::Any + Send>) -> String {
 pub async fn recovered(rig: &Rig, through: &Db) -> Result<(), String> {
     let q = tokio::time::timeout(
         Duration::from_secs(5),
-        raw::query::<(i64,)>("SELECT 1").one(through),
+        raw::query::<(i64,)>("SELECT 1").one().on(through),
     )
     .await;
     match q {
@@ -171,7 +171,8 @@ pub async fn idle_in_tx(rig: &Rig) -> Result<(), String> {
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
                  AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
             )
-            .one(&rig.direct)
+            .one()
+            .on(&rig.direct)
             .await
             .map_or(-1, |r| r.0);
             if left == 0 {
@@ -184,7 +185,9 @@ pub async fn idle_in_tx(rig: &Rig) -> Result<(), String> {
         // A leaked transaction on SQLite is a write lock nobody releases.
         let probe = tokio::time::timeout(
             Duration::from_secs(6),
-            raw::execute("UPDATE fx SET n = n WHERE id = 1").run(&rig.direct),
+            raw::execute("UPDATE fx SET n = n WHERE id = 1")
+                .run()
+                .on(&rig.direct),
         )
         .await;
         match probe {
