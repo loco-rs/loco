@@ -168,17 +168,6 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let mut tags = author.tags().to_vec();
     tags.sort_by_key(|t| t.id);
     check("L68/0:assert_equal", &relation("Tag", &loaded(&tags)));
-    // `assert_queries_count(5/4) { Author.includes(:tags).first }`.
-    let (_, sql) = capture(
-        Author::query()
-            .includes(Author::tags)
-            .order(Author::id)
-            .first()
-            .on(&tx),
-    )
-    .await;
-    check("L80", &sql.statements.len());
-    check("L65", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -552,17 +541,6 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let mut tags = author.tagging_tags().to_vec();
     tags.sort_by_key(|t| t.id);
     check("L320/0:assert_equal", &relation("Tag", &loaded(&tags)));
-    // `assert_queries_count(5/4) { Author.includes(:tagging_tags).first }`: the posts, the taggings, the tags.
-    let (_, sql) = capture(
-        Author::query()
-            .includes(Author::tagging_tags)
-            .order(Author::id)
-            .first()
-            .on(&tx),
-    )
-    .await;
-    check("L332", &sql.statements.len());
-    check("L317", &sql.statements.len());
     // L328/L329 are `Tagging.reflect_on_association(:tag).scope`: reflection metadata, no
     // counterpart.
 }

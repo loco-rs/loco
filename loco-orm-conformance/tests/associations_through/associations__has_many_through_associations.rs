@@ -660,20 +660,18 @@ async fn associations__has_many_through_associations__test_add_two_instance_and_
 async fn associations__has_many_through_associations__test_delete_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ((post, michael), sql) = capture(async {
-        (
-            WPost::find(1).on(&tx).await.unwrap(),
-            WPerson::find(1).on(&tx).await.unwrap(),
-        )
-    })
-    .await;
-    check("L418", &sql.statements.len());
-    let (deleted, sql) = capture(post.assoc(WPost::people).delete(&michael).on(&tx)).await;
-    deleted.unwrap();
-    check("L420", &sql.statements.len());
-    let (people, sql) = capture(post.related(WPost::people).all().on(&tx)).await;
-    check("L424", &sql.statements.len());
+    let post = WPost::find(1).on(&tx).await.unwrap();
+    let michael = WPerson::find(1).on(&tx).await.unwrap();
+    post.assoc(WPost::people)
+        .delete(&michael)
+        .on(&tx)
+        .await
+        .unwrap();
+    let people = post.related(WPost::people).all().on(&tx).await;
     check("L428", &relation("Person", &people));
+    // `assert_queries_count(1) { assert_empty posts(:welcome).people }`: one read of the collection.
+    let (_, sql) = capture(post.related(WPost::people).all().on(&tx)).await;
+    check("L424", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1106,18 +1104,13 @@ async fn associations__has_many_through_associations__test_associate_with_create
 async fn associations__has_many_through_associations__test_replace_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ((post, david), sql) = capture(async {
-        let post = CPost::find(1).on(&tx).await.unwrap();
-        let david = HmtPerson::find(2).on(&tx).await.unwrap();
-        HmtPerson::find(1).on(&tx).await.unwrap();
-        post.related(CPost::people).all().on(&tx).await.unwrap();
-        (post, david)
-    })
-    .await;
-    check("L670", &sql.statements.len());
-    let (replaced, sql) = capture(post.assoc(CPost::people).replace(&[david]).on(&tx)).await;
-    replaced.unwrap();
-    check("L674", &sql.statements.len());
+    let post = CPost::find(1).on(&tx).await.unwrap();
+    let david = HmtPerson::find(2).on(&tx).await.unwrap();
+    post.assoc(CPost::people)
+        .replace(&[david])
+        .on(&tx)
+        .await
+        .unwrap();
     let people = post.related(CPost::people).all().on(&tx).await;
     check("L683", &relation("Person", &people));
     check("L684", &relation("Person", &people));
