@@ -216,11 +216,6 @@ impl Terminal {
             }
         }
         wrapper.inputs = inputs;
-        if self.sends && sig.asyncness.is_none() {
-            // The original builds part of its future before it awaits, and may hold an argument
-            // only by reference there; the wrapper carries every argument into its future.
-            sendable(&mut wrapper, ty);
-        }
         let turbofish: Vec<Tokens> = sig
             .generics
             .params
@@ -246,6 +241,11 @@ impl Terminal {
                 .filter(|p| !matches!(p, WherePredicate::Type(t) if is_ident(&t.bounded_ty, ty)))
                 .cloned()
                 .collect();
+        }
+        if self.sends && sig.asyncness.is_none() {
+            // The original builds part of its future before it awaits, and may hold an argument
+            // only by reference there; the wrapper carries every argument into its future.
+            sendable(&mut wrapper, ty);
         }
         if !self.carried.is_empty() {
             let carried = &self.carried;
@@ -324,8 +324,17 @@ fn sendable(wrapper: &mut Signature, db: &Ident) {
             }
         }
     }
+    let mut rest = Vec::new();
+    for g in wrapper.generics.type_params_mut() {
+        if !held.contains(&g.ident) {
+        } else if g.bounds.is_empty() {
+            rest.push(g.ident.clone());
+        } else {
+            g.bounds.push(syn::parse_quote!(::core::marker::Send));
+        }
+    }
     let wc = wrapper.generics.make_where_clause();
-    for g in held {
+    for g in rest {
         wc.predicates
             .push(syn::parse_quote!(#g: ::core::marker::Send));
     }
