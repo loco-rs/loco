@@ -1236,6 +1236,19 @@ mod tests {
         Playground::command().debug_assert();
     }
 
+    #[cfg(loco_db)]
+    #[rstest]
+    #[case::after(&["loco", "db", "migrate", "--verbose"], true)]
+    #[case::before(&["loco", "db", "-v", "migrate"], true)]
+    #[case::absent(&["loco", "db", "migrate"], false)]
+    fn db_verbose_flag_parses_in_either_position(#[case] args: &[&str], #[case] want: bool) {
+        let cli = Cli::try_parse_from(args).expect("parses");
+        match cli.command {
+            Commands::Db { verbose, .. } => assert_eq!(verbose, want),
+            _ => panic!("expected db"),
+        }
+    }
+
     #[test]
     fn purge_without_status_never_targets_unfinished_jobs() {
         let statuses = default_purge_statuses();
