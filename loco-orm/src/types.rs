@@ -288,12 +288,20 @@ impl Bind {
 /// 1000-row insert). Anything outside the plain shape (year outside 0..=9999, leap-second nanos)
 /// goes through chrono.
 pub(crate) fn quoted_date(v: &NaiveDateTime) -> String {
+    quoted_date_buf(v).map_or_else(
+        |s| s,
+        |(b, n)| String::from_utf8_lossy(&b[..usize::from(n)]).into_owned(),
+    )
+}
+
+/// [`quoted_date`] without the allocation: the bytes and their length, or chrono's string.
+pub(crate) fn quoted_date_buf(v: &NaiveDateTime) -> Result<([u8; 26], u8), String> {
     use chrono::{Datelike, Timelike};
     let (year, nanos) = (v.year(), v.nanosecond());
     if !(0..=9999).contains(&year) || nanos >= 1_000_000_000 {
-        return v
+        return Err(v
             .format(if nanos < 1000 { "%F %T" } else { "%F %T%.6f" })
-            .to_string();
+            .to_string());
     }
     let mut out = [b'0'; 26];
     let mut put = |at: usize, width: usize, mut n: u32| {
@@ -315,10 +323,7 @@ pub(crate) fn quoted_date(v: &NaiveDateTime) -> String {
     out[13] = b':';
     out[16] = b':';
     out[19] = b'.';
-    // Every byte is ASCII: one bulk copy, not a push per char.
-    std::str::from_utf8(&out[..if nanos < 1000 { 19 } else { 26 }])
-        .map(str::to_owned)
-        .unwrap_or_default()
+    Ok((out, if nanos < 1000 { 19 } else { 26 }))
 }
 
 /// Rails' `quoted_time`: the time of day on 2000-01-01, as [`quoted_date`] writes it.
