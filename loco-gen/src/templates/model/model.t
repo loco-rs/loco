@@ -15,12 +15,9 @@ injections:
   content: "#[has_many({{plural_snake}}: crate::models::{{plural_snake}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
 {% endfor -%}
 ---
-{%- for r in references | sort(attribute="module") %}{% if r.module != plural_snake %}
-use super::{{r.module}}::{{r.model}};
-{%- endif %}{% endfor %}
-{%- for m in morphs %}{% for t in m.targets %}{% if t.module != plural_snake %}
-use super::{{t.module}}::{{t.model}};
-{%- endif %}{% endfor %}{% endfor %}
+{%- for i in imports %}
+use super::{{i.module}}::{{i.model}};
+{%- endfor %}
 use loco_rs::prelude::*;
 {%- for e in enums %}
 
@@ -34,7 +31,9 @@ pub enum {{e.enum_name}} {
 {%- endfor %}
 
 #[model(crate = loco_rs::orm{% if with_tz %}, timestamps{% endif %})]
+{%- if not morphs %}
 #[derive(serde::Deserialize)]
+{%- endif %}
 {%- for r in references %}
 #[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %})]
 {%- endfor %}

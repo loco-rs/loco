@@ -605,9 +605,11 @@ fn polymorphic_references_generate_morph_columns() {
     .expect("Generation failed");
     let comment = fs::read_to_string(tree_fs.root.join("src/models/comments.rs")).unwrap();
     assert!(
-        comment.contains("use super::posts::Post;\nuse super::articles::Article;\n"),
+        comment.contains("use super::articles::Article;\nuse super::posts::Post;\n"),
         "{comment}"
     );
+    // The generated `Commentable` enum is not `Deserialize`, so neither can the model derive it.
+    assert!(!comment.contains("serde::Deserialize"), "{comment}");
     assert!(
         comment.contains("    #[polymorphic(Post, Article)]\n    pub commentable: Commentable,\n}"),
         "{comment}"
