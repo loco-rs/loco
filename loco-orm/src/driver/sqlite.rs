@@ -1020,17 +1020,23 @@ pub(crate) struct DirectRow {
 }
 
 impl DirectRow {
-    #[inline]
+    #[inline(always)]
     fn cell(&self, index: usize) -> Result<CellRef<'_>> {
         let width = self.rows.width();
         if index >= width {
-            return Err(fail(
-                index,
-                format!("column index {index} out of bounds (len {width})"),
-            ));
+            return Err(out_of_bounds(index, width));
         }
         Ok(self.rows.get(self.at * width + index))
     }
+}
+
+#[cold]
+#[inline(never)]
+fn out_of_bounds(index: usize, width: usize) -> Error {
+    fail(
+        index,
+        format!("column index {index} out of bounds (len {width})"),
+    )
 }
 
 /// SQLite's integer prefix of a text (`sqlite3Atoi64`): blanks, a sign, digits; 0 when none.
