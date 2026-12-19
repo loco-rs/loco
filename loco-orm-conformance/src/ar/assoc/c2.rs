@@ -48,7 +48,10 @@ pub struct CReference {
     pub person_id: Option<i32>,
     pub job_id: Option<Id<CJob>>,
     pub favorite: Option<bool>,
+    /// Rails' `Reference` is optimistically locked (`lock_version` is in the schema): its
+    /// `update_all` moves the version.
     #[column(default)]
+    #[lock_version]
     pub lock_version: Option<i32>,
 }
 crate::ser_model!(CReference);
