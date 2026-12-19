@@ -136,6 +136,19 @@ def ar_env(target=""):
     else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
 
+def same(a, b):
+    """Equality where two floats agree to a relative 1e-12: an average near 1e9 has no digits left past that,
+    and the two sides convert the same double differently in the last place."""
+    if isinstance(a, float) or isinstance(b, float):
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+            return abs(a - b) <= 1e-12 * max(abs(a), abs(b), 1.0)
+        return False
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return a == b
+
 def canon(v, seq):
     if isinstance(v, dict) and "ok" in v and isinstance(v["ok"], list) and not seq:
         return {"ok": sorted(v["ok"], key=lambda x: json.dumps(x, sort_keys=True))}
@@ -271,7 +284,7 @@ def evaluate(trees, db):
         per.setdefault(i, {})[role] = a
         if role in ("base", "all", "p", "notp", "nullc"):
             seq = total(tr) if role == "base" else False
-            if canon(a, seq) != canon(b, seq) and not (("err" in a) and ("err" in b)):
+            if not same(canon(a, seq), canon(b, seq)) and not (("err" in a) and ("err" in b)):
                 fails.append({"kind": "qgen-ar", "tree": tr, "loco": a, "ar": b})
     if XDB:  # cross-dialect: the same trees through Loco on the other dialect's copy of the data
         other = run_side(loco_cmd(), XDB, list(trees))
@@ -279,7 +292,7 @@ def evaluate(trees, db):
             a, b = per[i]["base"], other[i]
             rule, seq = cross_rule(t)
             if rule and seq is None: continue
-            if canon(a, seq) != canon(b, seq) and not (("err" in a) and ("err" in b)):
+            if not same(canon(a, seq), canon(b, seq)) and not (("err" in a) and ("err" in b)):
                 fails.append({"kind": "qgen-dialect", "tree": t, "loco": a, "other": b})
     for i, res in per.items():
         m = check_meta(trees[i], res)
