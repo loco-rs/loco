@@ -1,4 +1,4 @@
-# has_many :through `delete_all(:nullify)` (`delete_records`, one `update_all`).
+# has_many :through `delete_all` (`delete_records`: the loaded collection, then one `update_all` or `delete_all` by key).
 
 [[equivalent]]
 test = "associations__has_many_through_associations__test_delete_all_for_with_dependent_option_nullify"
@@ -15,3 +15,4 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "UPDATE \"references\" SET \"job_id\" = ? , \"lock_version\" = COALESCE ( \"references\" . \"lock_version\" , 0 ) + ? WHERE \"references\" . \"person_id\" = ? AND \"references\" . \"job_id\" = ?"
 loco = "UPDATE \"references\" SET \"job_id\" = ? , \"lock_version\" = COALESCE ( \"references\" . \"lock_version\" , ? ) + ? WHERE \"references\" . \"person_id\" = ? AND \"references\" . \"job_id\" = ?"
+

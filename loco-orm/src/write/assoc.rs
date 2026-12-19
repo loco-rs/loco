@@ -2004,12 +2004,14 @@ fn unwatched<R: ThroughJoin>(how: Option<Dependent>) -> bool {
 }
 
 /// Rails' `delete_all` of the join rows (`collection.delete` / `clear` of a `through` with no
-/// `dependent: :destroy`): one `DELETE`, no read of the rows first. Answers how many went.
+/// `dependent: :destroy`): one `DELETE`, no read of the rows first, by the `targets` keys
+/// (`delete_records`, see [`records_query`]) or, for `None`, every join row of the owner.
+/// Answers how many went.
 async fn delete_join_rows<R, E>(
     to_join: &Hop,
     to_target: &Hop,
     owner: &R::Key,
-    targets: &[Bind],
+    targets: Option<&[Bind]>,
     db: &E,
 ) -> Result<u64>
 where
@@ -2017,7 +2019,10 @@ where
     E: Executor,
 {
     refuse_scope_joins([to_join, to_target], db)?;
-    let ast = join_query::<R>(to_join, to_target, owner, targets);
+    let ast = match targets {
+        Some(targets) => records_query::<R>(to_join, to_target, owner, targets),
+        None => join_query::<R>(to_join, to_target, owner, &[]),
+    };
     let statement = crate::render::delete(
         &DeleteAst {
             table: <R::Join as Model>::TABLE,
@@ -2056,12 +2061,7 @@ where
 {
     let keys: Vec<Bind> = match target {
         Some(bind) => vec![bind],
-        None => related_query::<R>(owner)
-            .__in_all(db)
-            .await?
-            .iter()
-            .map(|t| join_target_bind::<R>(&hops.1, t))
-            .collect::<Result<_>>()?,
+        None => loaded_keys::<R, E>(owner, &hops.1, db).await?,
     };
     if let Some(gone) = named {
         super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
@@ -2094,19 +2094,7 @@ where
     E: Executor,
 {
     refuse_scope_joins([to_join, to_target], db)?;
-    let mut ast = join_query::<R>(to_join, to_target, owner, targets);
-    if targets.is_empty() {
-        ast.and_filter(crate::load::in_keys(
-            to_target.source_node(to_join.to_table),
-            std::iter::empty(),
-        ));
-    }
-    if let Some((table, column, stored)) = to_join.extra {
-        ast.and_filter(
-            Node::column(table, column)
-                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-        );
-    }
+    let ast = records_query::<R>(to_join, to_target, owner, targets);
     let mut sets: Vec<(&'static str, Node)> = nullified_link_columns(to_join, to_target, true)
         .into_iter()
         .map(|column| (column, Node::Bind(null_bind::<R::Join>(column))))
@@ -2131,6 +2119,45 @@ where
         crate::ast::StatementKind::UpdateAll,
     );
     db.__execute(statement).await
+}
+
+/// The join rows Rails' `delete_records(records, ..)` writes: the through link's scope, the
+/// target keys (`=` for one, `IN` for several, `1=0` for none), then the through scope's own
+/// attributes again (`where(through_scope_attributes)`: the polymorphic type of an `as:` link).
+fn records_query<R>(to_join: &Hop, to_target: &Hop, owner: &R::Key, targets: &[Bind]) -> SelectAst
+where
+    R: ThroughJoin,
+{
+    let mut ast = join_query::<R>(to_join, to_target, owner, targets);
+    if targets.is_empty() {
+        ast.and_filter(crate::load::in_keys(
+            to_target.source_node(to_join.to_table),
+            std::iter::empty(),
+        ));
+    }
+    if let Some((table, column, stored)) = to_join.extra {
+        ast.and_filter(
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+        );
+    }
+    ast
+}
+
+/// The keys `clear` names its join rows by: Rails' `delete_or_nullify_all_records` loads the
+/// collection (`load_target`) and passes it to `delete_records`.
+async fn loaded_keys<R, E>(owner: &R::Key, to_target: &Hop, db: &E) -> Result<Vec<Bind>>
+where
+    R: ThroughJoin,
+    R::Target: Keyed,
+    E: Executor,
+{
+    related_query::<R>(owner)
+        .__in_all(db)
+        .await?
+        .iter()
+        .map(|t| join_target_bind::<R>(to_target, t))
+        .collect()
 }
 
 /// The join-row columns that link to the target: every component of a composite link, except one
@@ -2506,11 +2533,13 @@ where
             }
             let named = named.is_some();
             if unwatched::<R>(how) {
+                // `clear` names no target: every join row of the owner goes, unread (as Rails'
+                // `load_target` does over a collection the owner already holds).
                 let n = Box::pin(delete_join_rows::<R, E>(
                     &hops.0,
                     &hops.1,
                     owner,
-                    target.as_slice(),
+                    target.as_ref().map(std::slice::from_ref),
                     db,
                 ))
                 .await?;
@@ -2772,7 +2801,14 @@ where
                     move_counter::<R, E>(counted, rows.len(), how, db).await?;
                 }
                 None if !keys.is_empty() => {
-                    Box::pin(delete_join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db)).await?;
+                    Box::pin(delete_join_rows::<R, E>(
+                        &hops.0,
+                        &hops.1,
+                        owner,
+                        Some(&keys),
+                        db,
+                    ))
+                    .await?;
                 }
                 None => {}
             }
