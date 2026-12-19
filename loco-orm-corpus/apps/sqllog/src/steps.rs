@@ -125,7 +125,7 @@ fn pg() -> bool {
 /// L01 reads: the log line of a find, a string bind, exists, count, pluck, an IN list, a miss.
 async fn l01(db: &Db) -> Value {
     arm(db);
-    let _ = Item::find(Id::new(1)).await;
+    let _ = Item::find(Id::new(1)).on(db).await;
     let _ = Item::filter(Item::title.eq("alpha")).all().await;
     let _ = Item::filter(Item::title.eq("it's \"quoted\""))
         .exists()
@@ -199,8 +199,8 @@ async fn l03(db: &Db) -> Value {
 async fn l04(db: &Db) -> Value {
     arm(db);
     db.cached(async |db| {
-        let _ = Item::find(Id::new(1)).await;
-        let _ = Item::find(Id::new(1)).await;
+        let _ = Item::find(Id::new(1)).on(db).await;
+        let _ = Item::find(Id::new(1)).on(db).await;
     })
     .await;
     let seen = take_seen();

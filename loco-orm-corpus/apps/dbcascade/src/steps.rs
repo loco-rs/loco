@@ -172,6 +172,7 @@ async fn d08(db: &Db) -> Value {
         KidRestrict::new()
             .set(KidRestrict::parent_id, Id::new(555))
             .create()
+            .on(conn)
             .await?;
         Ok(())
     })

@@ -255,7 +255,7 @@ async fn tenant_db(url: &str, schema: &str) -> Db {
 
 async fn show_path(db: &impl Executor) -> String {
     raw::query::<(String,)>("show search_path")
-        .one()
+        .one().on(db)
         .await
         .unwrap()
         .0

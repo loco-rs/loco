@@ -238,6 +238,7 @@ async fn r11(db: &Db) -> Value {
                 .set(Item::name, "tx")
                 .set(Item::qty, 1)
                 .create()
+                .on(tx)
                 .await?;
             Ok::<_, Error>(n)
         })
