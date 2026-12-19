@@ -243,7 +243,7 @@ async fn p10(_db: &Db) -> Value {
     let again: Subject = serde_json::from_str(&text).unwrap();
     let title = match loaded.subject() {
         SubjectRecord::Photo(p) => p.title.clone(),
-        other => subject_label(&other),
+        other => subject_label(other),
     };
     json!({"created": [back.body, stored[0].0, stored[0].1],
            "json_round_trip": again == back.subject,
