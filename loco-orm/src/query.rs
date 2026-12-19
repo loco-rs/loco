@@ -1929,7 +1929,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The values of columns or expressions, one per matching row, without building records
-    /// (Rails `pluck`): `Post::query().pluck(Post::title, db)` is `Vec<String>`, a tuple
+    /// (Rails `pluck`): `Post::query().pluck(Post::title).on(&db)` is `Vec<String>`, a tuple
     /// reads several. The query's order, limit and grouping stay.
     pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
@@ -1952,7 +1952,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
     /// into it (Rails `select(:a, :b)`, as a type of its own, D1336):
-    /// `Book::query().select_as::<BookLine>().all(db)`.
+    /// `Book::query().select_as::<BookLine>().all().on(&db)`.
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
@@ -2702,7 +2702,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Any one aggregate over the matching rows (Rails `calculate(:sum, :votes)`):
-    /// `calculate(sum(Post::votes), db)`, `calculate(count(), db)`. The order goes, a limit
+    /// `calculate(sum(Post::votes)).on(&db)`, `calculate(count()).on(&db)`. The order goes, a limit
     /// or offset bounds the single aggregate row as in Rails, and a query that can match no
     /// row sends no statement and is `None`.
     pub async fn calculate<Sc, T, N, I, E>(
@@ -2777,7 +2777,7 @@ impl<M: Writable, S, L> Query<M, S, L> {
     }
 
     /// Delete the rows matching a condition in one statement, without loading them or running
-    /// hooks (Rails `delete_by`): `filter(condition).delete_all(db)`.
+    /// hooks (Rails `delete_by`): `filter(condition).delete_all().on(&db)`.
     pub async fn delete_by<C, I, E>(self, condition: C, db: &E) -> Result<u64>
     where
         C: IntoCond<S, I>,
