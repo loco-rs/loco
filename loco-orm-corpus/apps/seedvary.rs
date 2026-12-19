@@ -177,7 +177,12 @@ async fn synth_table(
                     1 + (seed + k as u64) % 27
                 ))
             } else {
-                qy.bind(format!("s{seed}r{k}"))
+                // Short: the column may be a `varchar(20)` that PostgreSQL enforces.
+                let v = format!("s{:x}r{k}", seed & 0xF_FFFF);
+                qy.bind(match declared_len(&ty) {
+                    Some(m) => v.chars().take(m).collect::<String>(),
+                    None => v,
+                })
             };
         }
         let _ = qy.execute(&mut *c).await;
@@ -222,6 +227,16 @@ pub async fn vary_tables(url: &str, only: &[&str]) -> Result<(), sqlx::Error> {
         let _ = vary_table(&mut c, &t, seed, &mut rng).await;
     }
     Ok(())
+}
+
+/// The `N` of a declared `varchar(N)` / `character varying(N)` / `char(N)` column type.
+fn declared_len(ty: &str) -> Option<usize> {
+    let open = ty.find('(')?;
+    let close = ty[open..].find(')')? + open;
+    if !(ty.contains("char") || ty.contains("text")) {
+        return None;
+    }
+    ty[open + 1..close].split(',').next()?.trim().parse().ok()
 }
 
 async fn vary_table(
@@ -305,6 +320,7 @@ async fn vary_table(
         }
         let donor = ids[rng.below(ids.len())].clone();
         let owner = ids[rng.below(ids.len())].clone();
+        let tbl = t;
         let names: Vec<String> = cols.iter().map(|c| q(&c.0)).collect();
         let exprs: Vec<String> = cols
             .iter()
@@ -328,8 +344,28 @@ async fn vary_table(
                         || t.contains("floa")
                     {
                         format!("b.{qn} + {}", 1000 * (k as i64 + 1) + (seed % 997) as i64)
+                    } else if t.contains("date") || t.contains("time") {
+                        // A text suffix is not a date on PostgreSQL: shift it instead.
+                        let days = 1 + (seed % 5) as usize + k;
+                        if t.contains("datetime") || t.contains("timestamp") || t.contains("time") {
+                            format!("datetime(b.{qn}, '+{days} days')")
+                        } else {
+                            format!("date(b.{qn}, '+{days} days')")
+                        }
                     } else {
-                        format!("b.{qn} || '~s{seed}n{k}'")
+                        // `varchar(N)` is enforced on PostgreSQL, but the SQLite type may not say N (a migration's
+                        // `limit`), so stay within the longest value already stored (or the declared N): a short
+                        // suffix, the original value cut to fit. A column too narrow for a suffix keeps its value
+                        // (the INSERT OR IGNORE then adds nothing unless another unique column differs).
+                        let suffix = format!("~{:x}{k}", seed & 0xF_FFFF);
+                        let n = suffix.len();
+                        let cap = match declared_len(&t) {
+                            Some(m) => format!("{m}"),
+                            None => format!("(SELECT MAX(length({qn})) FROM {})", q(tbl)),
+                        };
+                        format!(
+                            "CASE WHEN {cap} > {n} THEN substr(b.{qn}, 1, {cap} - {n}) || '{suffix}' ELSE b.{qn} END"
+                        )
                     }
                 } else {
                     format!("b.{qn}")

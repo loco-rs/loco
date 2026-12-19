@@ -2,7 +2,6 @@
 
 use crate::scratch;
 
-mod kill_e17b;
 mod xc_allow_retry;
 mod xc_autosave_validate_false;
 mod xc_callback_order;
@@ -34,6 +33,7 @@ mod xc_routed_reads;
 mod xc_routed_roles;
 mod xc_serialize_store;
 mod xc_upsert_stamps;
+mod kill_e17b;
 mod xc_validate_options;
 mod xd_array_funcs;
 mod xe_callback_order;

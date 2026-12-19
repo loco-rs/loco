@@ -72,7 +72,8 @@ fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
 
 async fn by_title(db: &Db, title: &str) -> Entry {
     Entry::filter(Entry::title.eq(title))
-        .sole(db)
+        .sole()
+        .on(db)
         .await
         .unwrap()
 }
@@ -82,7 +83,7 @@ async fn s01(db: &Db) -> Value {
     let e = Entry::new()
         .set(Entry::title, "third")
         .set(Entry::hits, 0)
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"created": row(&e), "reloaded": row(&by_title(db, "third").await)})
@@ -95,7 +96,8 @@ async fn s02(_: &Db) -> Value {
     let e = e
         .change()
         .set(Entry::title, "third!")
-        .update(&later)
+        .update()
+        .on(&later)
         .await
         .unwrap();
     json!({"updated": row(&e), "reloaded": row(&by_title(&later, "third!").await)})
@@ -109,7 +111,8 @@ async fn s03(_: &Db) -> Value {
         .change()
         .set(Entry::hits, 5)
         .no_touch()
-        .update(&later)
+        .update()
+        .on(&later)
         .await
         .unwrap();
     json!({"saved": row(&e), "reloaded": row(&by_title(&later, "third!").await)})
@@ -122,7 +125,8 @@ async fn s04(_: &Db) -> Value {
     Entry::filter(Entry::id.eq(id))
         .change()
         .set(Entry::hits, 7)
-        .update_all(&later)
+        .update_all()
+        .on(&later)
         .await
         .unwrap();
     json!(row(&by_title(&later, "third!").await))
@@ -135,7 +139,8 @@ async fn s05(_: &Db) -> Value {
         Entry::new().set(Entry::title, "a").set(Entry::hits, 1),
         Entry::new().set(Entry::title, "b").set(Entry::hits, 2),
     ])
-    .run(&later)
+    .run()
+    .on(&later)
     .await
     .unwrap();
     Entry::insert_all([
@@ -143,7 +148,8 @@ async fn s05(_: &Db) -> Value {
         Entry::new().set(Entry::title, "d").set(Entry::hits, 4),
     ])
     .record_timestamps(false)
-    .run(&later)
+    .run()
+    .on(&later)
     .await
     .unwrap();
     let mut out = Vec::new();
@@ -163,7 +169,8 @@ async fn s06(_: &Db) -> Value {
     ])
     .on_conflict(Entry::title)
     .update_all_columns()
-    .run(&later)
+    .run()
+    .on(&later)
     .await
     .unwrap();
     let mut out = Vec::new();
@@ -178,8 +185,8 @@ async fn s06(_: &Db) -> Value {
 }
 
 /// S07 every row, in id order.
-async fn s07(db: &Db) -> Value {
-    let rows = Entry::query().order(Entry::id.asc()).all(db).await.unwrap();
+async fn s07(_db: &Db) -> Value {
+    let rows = Entry::query().order(Entry::id.asc()).all().await.unwrap();
     json!(rows
         .iter()
         .map(|e| match e.title.as_str() {

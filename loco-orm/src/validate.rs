@@ -831,16 +831,10 @@ pub trait Valid {
     type Model: crate::model::Model;
     /// Rails `valid?`: the failures of the record's own rules. Any type may implement this
     /// (Rails' duck-typed associated object, D249): it only has to name the model it stands for.
-    ///
-    /// # Errors
-    /// The rules that failed.
     fn check(&self) -> Result<(), crate::error::ValidationErrors>;
 
     /// [`check`](Self::check) in the custom context `name` (Rails `valid?(:name)`); the default
     /// ignores it, as a duck-typed object does.
-    ///
-    /// # Errors
-    /// The rules that failed.
     fn check_in(&self, context: Option<ContextName>) -> Result<(), crate::error::ValidationErrors> {
         let _ = context;
         self.check()

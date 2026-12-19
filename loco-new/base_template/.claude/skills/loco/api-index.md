@@ -24,6 +24,7 @@ since they restate the trait's own API.
 
 - `type` **Result** — Application results options list
 - `enum` **VersionCheckError**
+- `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 
 ### `VersionCheckError`
 
@@ -1340,10 +1341,10 @@ since they restate the trait's own API.
 - `fn` **migrator**`(db: &Db) -> Migrator` — The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO
 - `fn` **redo**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations and apply them again
 - `fn` **reset**`(db: &Db) -> Result<()>` — Drop every table, then apply every migration
-- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + Keyed + DeserializeOwned + NewRow<M>, M::Key: KeyType, M::Key::Raw: Into<i64>, Db: Writes<M>` — Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
+- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + Keyed + DeserializeOwned + NewRow<M>, M::Key: KeyType, M::Key::Raw: Into<i64>, Db: Writes<M>, Current: Writes<M>` — Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
 - `fn` **status**`(db: &Db) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
 - `fn` **status_table**`(db: &Db) -> Result<String>` — The table `cargo loco db status` prints: `Migrator::status_table`
-- `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
+- `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>, Current: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
 
 ### `MultiDb`
 
@@ -2043,7 +2044,7 @@ since they restate the trait's own API.
 
 - `const` **BASE_FIELD** — The key [`ModelValidationErrors::messages`] reports errors that belong to
 - `struct` **ModelValidationErrors**` { errors: BTreeMap<String, Vec<ValidationError>> }`
-- `trait` **Validatable** — Implement `Validatable` for `ActiveModel` when you want it to have a
+- `trait` **Validatable** — Implement `Validatable` for a model or params struct when you want it to
 - `struct` **ValidationError**` { code: String, message: Option<String>, params: HashMap<String, Value> }` — One failed rule on one field: its code, an optional message and the rule's
 - `trait` **ValidatorTrait** — A type that can be validated with a normalized error type
 - `fn` **not_blank**`(value: &str) -> Result<(), ValidationError>` — A `validator` custom rule: fails a string that is empty or only whitespace

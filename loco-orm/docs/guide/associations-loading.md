@@ -287,8 +287,9 @@ let cooking = Author::query().joins(Author::tags).filter(Tag::name.eq("cooking")
 # Ok(()) }
 ```
 
-`has_and_belongs_to_many` names its join table by a string and has no join model. `attach` and
-`detach` write the join rows, and deleting a record deletes its own join rows.
+`has_and_belongs_to_many` names its join table by a string and has no join model.
+`assoc(..).push` and `assoc(..).delete` write and remove the join rows, and deleting a record
+deletes its own join rows.
 
 ```rust
 # fn main() {}

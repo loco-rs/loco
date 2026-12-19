@@ -61,19 +61,17 @@ impl Change for Migration {
 `post:references` became a required `post_id` column with a foreign key to `posts`. There is one `change`, not an `up`/`down` pair: the migrator works out how to reverse it. The model side is just as direct. `src/models/comments.rs` is a plain struct, and that struct *is* the model — there's no generated entity layer behind it:
 
 ```rust
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
     pub content: Option<String>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
 }
 ```
 
-The generator also added `#[has_many(comments: crate::models::comments::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
+`timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added `#[has_many(comments: crate::models::comments::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
 
 ## Controllers: a generated one, and one you wire by hand
 
@@ -117,11 +115,11 @@ impl From<Comment> for CommentResponse {
     }
 }
 
-async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+async fn create(Json(params): Json<Params>) -> Result<Response> {
     let item = Comment::new()
         .set(Comment::content, params.content)
         .set(Comment::post_id, Id::new(params.post_id))
-        .create(&ctx.db)
+        .create()
         .await?;
 
     Ok((StatusCode::CREATED, Json(CommentResponse::from(item))).into_response())
@@ -129,8 +127,8 @@ async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Re
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/comments/")
-        .add("/", post(create))
+        .prefix("/api/comments")
+        .post("/", create)
 }
 ```
 
@@ -140,15 +138,12 @@ Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (gene
 // add to the existing imports
 use crate::{controllers::comments::CommentResponse, models::comments::Comment};
 
-async fn comments_for_post(
-    Path(id): Path<i64>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+async fn comments_for_post(Path(id): Path<i64>) -> Result<Response> {
     // A missing post is an `Err(NotFound)`, which `?` turns into a 404.
-    let post = Post::find(Id::new(id), &ctx.db).await?;
+    let post = Post::find(Id::new(id)).await?;
     let comments = Comment::filter(Comment::post_id.eq(post.id))
         .order(Comment::id)
-        .all(&ctx.db)
+        .all()
         .await?;
 
     format::json(comments.into_iter().map(CommentResponse::from).collect::<Vec<_>>())
@@ -157,12 +152,13 @@ async fn comments_for_post(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
-        .add("/{id}/comments", get(comments_for_post))
+        .get("/", list)
+        .post("/", create)
+        .get("/{id}", get_one)
+        .put("/{id}", update)
+        .patch("/{id}", update)
+        .delete("/{id}", remove)
+        .get("/{id}/comments", comments_for_post)
 }
 ```
 
@@ -225,7 +221,7 @@ async fn create(State(ctx): State<AppContext>, Json(params): Json<CreatePost>) -
     let item = Post::new()
         .set(Post::title, params.title)
         .set(Post::content, params.content)
-        .create(&ctx.db)
+        .create()
         .await?;
 
     crate::workers::notifier::Worker::perform_later(
@@ -267,7 +263,7 @@ impl Task for PostsReport {
         }
     }
     async fn run(&self, app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
-        let posts = Post::query().all(&app_context.db).await?;
+        let posts = Post::query().all().await?;
         for post in &posts {
             println!("- {}", post.title);
         }

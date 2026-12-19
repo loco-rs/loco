@@ -360,9 +360,6 @@ impl<M: Model> KeyedRows<M> {
 #[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`).
-    ///
-    /// # Errors
-    /// The read failed.
     pub async fn load_keyed<E: Executor>(self, db: &E) -> Result<KeyedRows<M>>
     where
         L: crate::load::LoadSet<M, Output = M>,
@@ -501,9 +498,6 @@ macro_rules! collection_cache_api {
 
         /// [`cache_key`](Self::cache_key) over another timestamp column of the model
         /// (Rails `cache_key(:written_on)`). A column of another model does not compile.
-        ///
-        /// # Errors
-        /// The statement failed.
         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
         where
             C: Column<Model = M>,

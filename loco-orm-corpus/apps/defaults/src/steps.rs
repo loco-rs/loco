@@ -66,20 +66,20 @@ fn item_view(i: &Item) -> Value {
     )
 }
 
-async fn raw_row(db: &Db, id: i64) -> Value {
+async fn raw_row(_db: &Db, id: i64) -> Value {
     let r = raw::query::<(Option<i64>, Option<String>, Option<String>, Option<i64>, Option<i64>, Option<i64>)>(&format!(
         "select qty, status, note, cast(token is not null as integer), cast(stamped_at is not null as integer), total from items where id = {id}"
     ))
-    .one(db)
+    .one()
     .await
     .unwrap();
     json!([r.0, r.1, r.2, r.3, r.4, r.5])
 }
 
 /// F01 new: schema defaults are there, function defaults and generated columns are not.
-async fn f01(db: &Db) -> Value {
+async fn f01(_db: &Db) -> Value {
     TICKETS.store(0, Ordering::Relaxed);
-    let before = Item::query().count(db).await.unwrap();
+    let before = Item::query().count().await.unwrap();
     let built = Item::query().build(Item::new());
     let mut v = view(
         &built.get(Item::name),
@@ -93,14 +93,14 @@ async fn f01(db: &Db) -> Value {
     v["color"] = json!(built.get(Item::color));
     v["ticket"] = json!(built.get(Item::ticket));
     v["persisted"] = json!(false);
-    v["count"] = json!(Item::query().count(db).await.unwrap() - before + before);
+    v["count"] = json!(Item::query().count().await.unwrap() - before + before);
     v
 }
 
 /// F02 create: schema defaults apply, function defaults and generated columns come back.
 async fn f02(db: &Db) -> Value {
-    let i = Item::new().set(Item::name, "a").create(db).await.unwrap();
-    let again = Item::find(i.id, db).await.unwrap();
+    let i = Item::new().set(Item::name, "a").create().await.unwrap();
+    let again = Item::find(i.id).await.unwrap();
     json!({"created": item_view(&i), "reread": item_view(&again), "raw": raw_row(db, *i.id.get()).await})
 }
 
@@ -110,7 +110,7 @@ async fn f03(db: &Db) -> Value {
         .set(Item::name, "b")
         .set(Item::qty, None)
         .set(Item::status, None)
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"created": item_view(&i), "raw": raw_row(db, *i.id.get()).await})
@@ -121,7 +121,7 @@ async fn f04(db: &Db) -> Value {
     let n = BigItem::query().build(BigItem::new());
     let b = BigItem::new()
         .set(BigItem::name, "c")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"new_qty": n.get(BigItem::qty), "created": [b.qty, b.status, b.total], "raw": raw_row(db, *b.id.get()).await})
@@ -132,23 +132,23 @@ async fn f05(db: &Db) -> Value {
     let i = Item::new()
         .set(Item::name, "d")
         .set(Item::qty, Some(3))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let before = i.total;
-    let updated = i.change().set(Item::qty, Some(4)).update(db).await.unwrap();
+    let updated = i.change().set(Item::qty, Some(4)).update().await.unwrap();
     let stale = updated.total;
-    let reloaded = Item::find(updated.id, db).await.unwrap();
+    let reloaded = Item::find(updated.id).await.unwrap();
     json!({"before": before, "after_update": stale, "after_reload": reloaded.total, "raw": raw_row(db, *reloaded.id.get()).await})
 }
 
 /// F06 new does not save; save does.
-async fn f06(db: &Db) -> Value {
-    let n0 = Item::query().count(db).await.unwrap();
+async fn f06(_db: &Db) -> Value {
+    let n0 = Item::query().count().await.unwrap();
     let draft = Item::new().set(Item::name, "e");
-    let n1 = Item::query().count(db).await.unwrap();
-    let i = draft.create(db).await.unwrap();
-    let n2 = Item::query().count(db).await.unwrap();
+    let n1 = Item::query().count().await.unwrap();
+    let i = draft.create().await.unwrap();
+    let n2 = Item::query().count().await.unwrap();
     json!({"before": n1 - n0, "after": n2 - n0, "persisted": true, "view": item_view(&i)})
 }
 

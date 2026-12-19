@@ -1133,7 +1133,7 @@ since they restate the trait's own API.
 
 ### `EncryptedDocument<T, S>`
 
-- `fn` **new**`(value: T) -> Self` — Wrap a document for a write
+- `fn` **new**`(value: T) -> Self` — Wrap a value for a write
 
 ### `EncryptedJson<T, S>`
 
@@ -1142,8 +1142,8 @@ since they restate the trait's own API.
 ### `EncryptedRecord`
 
 - `fn` **ciphertext_for**`(self: &Self, attribute: &str) -> Option<String>` — The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when the…
-- `fn` **decrypt**`(self: &Self, db: &E) -> impl Trait` — Rewrite every encrypted column of this row as plaintext (Rails `decrypt`)
-- `fn` **encrypt**`(self: &Self, db: &E) -> impl Trait` — Rewrite every encrypted column of this row as ciphertext, without callbacks or validation (Rails…
+- `fn` **decrypt**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>` — Rewrite every encrypted column of this row as plaintext (Rails `decrypt`)
+- `fn` **encrypt**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>` — Rewrite every encrypted column of this row as ciphertext, without callbacks or validation (Rails…
 
 ### `EncryptedSerialized<T, S>`
 
@@ -1239,6 +1239,7 @@ since they restate the trait's own API.
 - `enum` **Dialect** — The SQL dialect an executor talks
 - `enum` **Error** — Every failure loco-orm reports
 - `enum` **ErrorKind** — Why a validation rule failed: Rails' error `type` (`errors.add(:title, :blank)`)
+- `struct` **FxHasher** — The Fx hasher
 - `struct` **KeyLookup**` { columns: Vec<&str>, ids: Vec<String>, found: usize, conditions: Option<String> }` — The key a `find` looked for and found nothing under (D249)
 - `struct` **Messages** — The messages one column carries ([`ValidationErrors::on`]): a list that also iterates
 - `enum` **MethodKind** — Which of an association's methods was called (the `Method` context of a report)
@@ -1492,6 +1493,7 @@ since they restate the trait's own API.
 - `field` **sqlstate** — The class-level SQLSTATE: `01000` for a `WARNING`, `00000` for a `NOTICE`
 ## `exec`
 
+- `struct` **AnyExec** — [`Run`]'s marker for a read: any executor runs it
 - `trait` **AsDbError** — The error type of a [`Db::transaction_with`](crate::Db::transaction_with) block can say whether it…
 - `trait` **AsyncDestroyer** — Where a `destroy_async` job goes (Rails' Active Job queue adapter)
 - `struct` **Base** — A family of models that share one `connects_to` (a Rails abstract class such as `PrimaryBase`)
@@ -1528,6 +1530,7 @@ since they restate the trait's own API.
 - `struct` **InstantiationEvent** — A result set turned into records (Rails `instantiation.active_record`, D235): the model and how…
 - `enum` **Isolation** — A transaction isolation level (Rails `isolation: :read_committed`, ..)
 - `const` **LOG_TARGET** — The tracing target of the SQL log; enable it with `loco_orm::sql=debug`
+- `struct` **Locking** — [`Run`]'s marker for a row-locking read: only a [`Lockable`](Lockable) executor runs it
 - `const` **MASK** — What a filtered value shows as (Rails `[FILTERED]`)
 - `struct` **MessageVerifier** — Rails' `ActiveSupport::MessageVerifier`: signs a JSON message and checks it again
 - `struct` **MessageVerifiers** — The verifiers a pool signs with (Rails' `ActiveRecord.message_verifiers`, which holds one verifier…
@@ -1538,6 +1541,7 @@ since they restate the trait's own API.
 - `struct` **PoolStatus**` { size: u32, idle: usize, waiting: usize }` — Pool counters
 - `struct` **PreventWrites** — `ActiveRecord::Base.while_preventing_writes { .. }` as a value: every statement that changes data…
 - `trait` **Primary** — An executor that reaches the primary database and may write through the typed API (D54)
+- `struct` **PrimaryOnly** — [`Run`]'s marker for a write of kind `W`: only an executor that [`Suits`](super::Suits) it runs it…
 - `trait` **Purpose** — A signing purpose, declared as a type with [`purpose!`](crate::purpose): a purpose is never a stray…
 - `enum` **QueryCacheSetting** — The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache off…
 - `struct` **RawConnection** — What `raw_connection` answers: the connection an executor runs on, as a handle that runs a…
@@ -1549,6 +1553,7 @@ since they restate the trait's own API.
 - `struct` **RoleConfig**` { name: String, database: Option<String> }` — What a role of a registered database was opened from (Rails `pool.db_config`): its configuration's…
 - `struct` **RoleDb** — An executor bound to a [`Role`]; see [`Db::connected_to`]
 - `struct` **Routed** — The executor a [`Registry`] resolved for one base: the writing pool, or the replica pool when the…
+- `struct` **Run** — A statement waiting to run: `.await` runs it on the executor in scope ([`Current`]: the enclosing…
 - `struct` **Savepoint** — An open savepoint inside a transaction
 - `struct` **Scope** — An immutable stack of role, shard and `preventing_writes` swaps
 - `trait` **Sealed**
@@ -1745,6 +1750,7 @@ since they restate the trait's own API.
 
 ### `Current`
 
+- `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to; in a transaction scope, the pool behind it
 - `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database…
 
 ### `DatabaseSelector`
@@ -1778,7 +1784,7 @@ since they restate the trait's own API.
 - **pool_id**`(self: &Self, role: Role) -> u64`
 - **query_cache**`(self: &Self) -> Cached<Self>`
 - **reset_column_information**`(self: &Self, table: impl Trait)`
-- **scope**`(self: &Self, fut: F) -> F::Output`
+- **scope**`(self: &Self, fut: F) -> impl Trait`
 - **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
 - **set_default**`(self: &Self)`
 - **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
@@ -1841,6 +1847,7 @@ since they restate the trait's own API.
 - **schema_cache_loaded**`(self: &Self) -> bool`
 - **schema_cache_size**`(self: &Self) -> usize`
 - **schema_cache_version**`(self: &Self) -> Result<i64>`
+- **scope_with**`(self: &Self, make: impl Trait) -> impl Trait`
 - **set_action_on_strict_loading_violation**`(self: &Self, action: StrictLoadingAction)`
 - **set_error_on_ignored_order**`(self: &Self, on: bool)`
 - **set_message_verifiers**`(self: &Self, verifiers: MessageVerifiers)`
@@ -2056,6 +2063,18 @@ since they restate the trait's own API.
 - `fn` **role**`(self: &Self) -> Role` — The role it resolved to
 - `fn` **shard**`(self: &Self) -> ShardKey` — The shard it resolved to
 - `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Rails `connected_to(role: :reading) { Model.transaction { .. } }`: a transaction on the role's pool…
+
+### `Run<F, AnyExec>`
+
+- `fn` **on**`(self: Self, on: &E) -> Run<On<F>>` — Run on `on` instead of the executor in scope
+
+### `Run<F, Locking>`
+
+- `fn` **on**`(self: Self, on: &E) -> Run<On<F>, Locking>` — Run on `on` instead of the executor in scope; `on` must be able to take row locks
+
+### `Run<F, PrimaryOnly<W>>`
+
+- `fn` **on**`(self: Self, on: &E) -> Run<On<F>, PrimaryOnly<W>>` — Run on `on` instead of the executor in scope
 
 ### `Savepoint`
 
@@ -2555,7 +2574,7 @@ since they restate the trait's own API.
 ### `FixtureCache`
 
 - `fn` **invalidate**`(self: &Self)` — Forget every loaded set; the next [`load`](Self::load) writes again
-- `fn` **load**`(self: &Self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>>` — Load `fixtures` unless this cache has already loaded this exact set
+- `fn` **load**`(self: &Self, fixtures: &Fixtures) -> Run<impl Trait, PrimaryOnly>` — Load `fixtures` unless this cache has already loaded this exact set
 - `fn` **loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
 - `fn` **new**`() -> Self` — An empty cache
 
@@ -2569,16 +2588,15 @@ since they restate the trait's own API.
 ### `Fixtures`
 
 - **after_commit**`(self: Self, hook: impl Trait) -> Self`
-- **clear**`(self: &Self, db: &E) -> Result<()>`
+- **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly>`
 - **encrypted**`(self: Self, column: impl Trait) -> Self`
 - **enum_names**`(self: Self, _column: C, names: &[(&str, E)]) -> Self`
 - **fingerprint**`(self: &Self) -> u64`
 - **join_source_ref**`(self: Self, relation: R, key: &str) -> Self`
 - **join_table**`(self: Self, relation: R, yaml: &str) -> Result<Self>`
 - **join_target_ref**`(self: Self, relation: R, key: &str) -> Self`
-- **load**`(self: &Self, db: &E) -> Result<usize>`
-- **load_atomic**`(self: &Self, db: &Db) -> Result<usize>`
-- **load_in**`(self: &Self, tx: &Transaction) -> Result<usize>`
+- **load**`(self: &Self) -> Run<impl Trait, PrimaryOnly>`
+- **load_atomic**`(self: &Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>`
 - **table**`(self: Self, yaml: &str) -> Result<Self>`
 - **table_file**`(self: Self, path: impl Trait) -> Result<Self>`
 - **table_in**`(self: Self, dir: impl Trait) -> Result<Self>`
@@ -2587,7 +2605,7 @@ since they restate the trait's own API.
 
 #### `impl`
 
-- **all**`(self: &Self, db: &E) -> Result<Vec<M>>`
+- **all**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **at**`(self: Self, now: Timestamp) -> Self`
 - **chunk_bytes**`(self: Self, bytes: usize) -> Self`
 - **chunk_rows**`(self: Self, rows: usize) -> Self`
@@ -2596,9 +2614,9 @@ since they restate the trait's own API.
 - **encrypted_document**`(self: Self, _column: impl Trait) -> Self`
 - **enum_names_bool**`(self: Self, _column: C, names: &[(&str, bool)]) -> Self`
 - **enum_names_nullable**`(self: Self, _column: C, names: &[(&str, Option<E>)]) -> Self`
-- **get**`(self: &Self, label: &str, db: &E) -> Result<M>`
-- **get_all**`(self: &Self, labels: &[&str], db: &E) -> Result<Vec<M>>`
-- **get_composite**`(self: &Self, label: &str, db: &E) -> Result<M>`
+- **get**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>`
+- **get_all**`(self: &Self, labels: &[&str]) -> Run<impl Trait, AnyExec>`
+- **get_composite**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>`
 - **habtm**`(self: Self, relation: R) -> Self`
 - **join_table_in**`(self: Self, relation: R, dir: impl Trait) -> Result<Self>`
 - **labels**`(self: &Self) -> Vec<&str>`
@@ -2618,14 +2636,13 @@ since they restate the trait's own API.
 ### `InsertSelect<M>`
 
 - `fn` **on_conflict_ignore**`(self: Self) -> Self` — Skip the rows that hit a unique constraint: `ON CONFLICT DO NOTHING`
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run the statement: the number of rows inserted
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — Run the statement: the number of rows inserted
 - `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL `run` sends, for logs and tests
 ## `inspect`
 
 - `trait` **Inspect** — What a model changes in its `inspect` text
 - `struct` **InspectList** — The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that was set…
 - `fn` **attribute**`(field: &str, bind: &Bind) -> String` — Rails' `format_for_inspect`: a string longer than 50 characters is cut to 50 and `...`; a NULL is…
-- `fn` **class**`(db: &E) -> Result<String>` — Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or…
 - `fn` **float**`(v: f64) -> String` — Ruby's `Float#inspect`
 - `fn` **literal**`(bind: &Bind) -> String` — `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)` text
 - `fn` **record**`(binds: &[Bind]) -> String` — Rails' `inspect` of a record: `#<Topic id: 1, title: "..">`, the columns…
@@ -2752,7 +2769,7 @@ since they restate the trait's own API.
 ### `Group<A, B>`
 
 - `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Add another member
-- `fn` **run**`(self: Self, db: &E) -> Result<(A::Output, B::Output)>` — Load every member; includes with an equal statement shape send one statement
+- `fn` **run**`(self: Self) -> Run<impl Trait, AnyExec>` — Load every member; includes with an equal statement shape send one statement
 
 ### `Include`
 
@@ -2790,14 +2807,14 @@ since they restate the trait's own API.
 ### `OverRows<M, L>`
 
 - `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's (see [`Preloader::also`])
-- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the plain rows; the loaded rows are returned untouched
+- `fn` **run**`(self: Self) -> Run<impl Trait, AnyExec>` — Load the plain rows; the loaded rows are returned untouched
 
 ### `Preloader`
 
 - `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's: includes that read the same target, key…
 - `fn` **includes**`(self: Self, preload: P) -> Preloader<M, (P::Spec, L)>` — Load a relation: a relation constant or an [`Include`] (`Post::author.available(authors)`)
 - `fn` **over**`(self: Self, rows: Vec<Row<M, L>>) -> OverRows<M, L>` — Preload for `rows`, of which some already carry every relation of this preloader (Rails'…
-- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the relations: one statement per relation, none for a relation whose keys the `available` rows…
+- `fn` **run**`(self: Self) -> Run<impl Trait, AnyExec>` — Load the relations: one statement per relation, none for a relation whose keys the `available` rows…
 
 ### `Preloader<M, ()>`
 
@@ -2810,7 +2827,7 @@ since they restate the trait's own API.
 - `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's: includes that read the same target, key…
 - `fn` **includes**`(self: Self, preload: P) -> Preloader<M, (P::Spec, L)>` — Load a relation: a relation constant or an [`Include`] (`Post::author.available(authors)`)
 - `fn` **over**`(self: Self, rows: Vec<Row<M, L>>) -> OverRows<M, L>` — Preload for `rows`, of which some already carry every relation of this preloader (Rails'…
-- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the relations: one statement per relation, none for a relation whose keys the `available` rows…
+- `fn` **run**`(self: Self) -> Run<impl Trait, AnyExec>` — Load the relations: one statement per relation, none for a relation whose keys the `available` rows…
 
 ### `RelColumn`
 
@@ -2828,8 +2845,8 @@ since they restate the trait's own API.
 
 - `fn` **any**`(self: Self, condition: C) -> Cond<Self::Source>` — Source rows that have at least one related row matching a condition
 - `fn` **available**`(self: Self, pool: P) -> Include<Self, ()>` — Target rows already in hand, used instead of read ([`Include::available`], D207)
-- `fn` **count_for**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait` — The number of related rows of each of `parents`, in one grouped statement per chunk of parents and…
-- `fn` **count_for_keyed**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait` — [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the list…
+- `fn` **count_for**`(self: Self, parents: &[Self::Source]) -> Run<impl Trait, AnyExec>` — The number of related rows of each of `parents`, in one grouped statement per chunk of parents and…
+- `fn` **count_for_keyed**`(self: Self, parents: &[Self::Source]) -> Run<impl Trait, AnyExec>` — [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the list…
 - `fn` **eager_load**`(self: Self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>` — Also join a relation of the target into the same `eager_load` statement…
 - `fn` **exists**`(self: Self) -> Cond<Self::Source>` — Source rows that have at least one related row (Rails `where.associated`)
 - `fn` **filter**`(self: Self, condition: C) -> Include<Self, ()>` — Load only the target rows matching a condition
@@ -3206,7 +3223,6 @@ since they restate the trait's own API.
 - **check_target_version**`(version: Option<&str>) -> Result<()>`
 - **collation**`(config: &DbConfig) -> Result<Option<String>>`
 - **create**`(config: &DbConfig) -> Result<()>`
-- **create_with**`(self: &Self, config: &DbConfig) -> Result<()>`
 - **drop**`(config: &DbConfig) -> Result<()>`
 - **migrate**`(self: &Self, db: &Db, migrations: &Migrations, options: &MigrateOptions) -> Result<MigrateOutcome>`
 - **purge**`(config: &DbConfig) -> Result<()>`
@@ -3227,6 +3243,7 @@ since they restate the trait's own API.
 - **create_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
 - **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
 - **create_reported**`(config: &DbConfig) -> Result<TaskMessage>`
+- **create_with**`(self: &Self, config: &DbConfig) -> Result<()>`
 - **db_dir**`(self: &Self) -> &Path`
 - **drop_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
 - **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
@@ -4152,9 +4169,9 @@ since they restate the trait's own API.
 
 ### `GeneratesTokens`
 
-- `fn` **find_by_token_for**`(token: &str, db: &E) -> impl Trait` — `Model.find_by_token_for(:purpose, token)`
-- `fn` **find_by_token_for_or_fail**`(token: &str, db: &E) -> impl Trait` — `Model.find_by_token_for!(:purpose, token)`
-- `fn` **generate_token_for**`(self: &Self, db: &E) -> Result<String>` — `record.generate_token_for(:purpose)`
+- `fn` **find_by_token_for**`(token: &str) -> Run<impl Trait, AnyExec>` — `Model.find_by_token_for(:purpose, token)`
+- `fn` **find_by_token_for_or_fail**`(token: &str) -> Run<impl Trait, AnyExec>` — `Model.find_by_token_for!(:purpose, token)`
+- `fn` **generate_token_for**`(self: &Self) -> Result<String>` — `record.generate_token_for(:purpose)`
 
 ### `Instantiable`
 
@@ -4162,10 +4179,10 @@ since they restate the trait's own API.
 
 ### `Keyed`
 
-- `fn` **find**`(key: impl Trait, db: &E) -> impl Trait` — The row with this key, or `Error::NotFound`
-- `fn` **find_many**`(keys: impl Trait, db: &E) -> impl Trait` — The rows with these keys, in the order given
-- `fn` **find_present**`(keys: impl Trait, db: &E) -> impl Trait` — The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an…
-- `fn` **ids**`(db: &E) -> impl Trait` — The key of every row
+- `fn` **find**`(key: impl Trait) -> Run<impl Trait, AnyExec>` — The row with this key, or `Error::NotFound`
+- `fn` **find_many**`(keys: impl Trait) -> Run<impl Trait, AnyExec>` — The rows with these keys, in the order given
+- `fn` **find_present**`(keys: impl Trait) -> Run<impl Trait, AnyExec>` — The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an…
+- `fn` **ids**`() -> Run<impl Trait, AnyExec>` — The key of every row
 - `fn` **key**`(self: &Self) -> Self::Key` — This record's key
 - `fn` **query_constraints_list**`() -> Option<&[&str]>` — The columns rows are addressed by when they are not the primary key (Rails…
 
@@ -4174,9 +4191,9 @@ since they restate the trait's own API.
 - `const` **DATABASE** — `#[model(database = "name")]` (Rails `establish_connection` / `connects_to` on the class): the…
 - **attribute_inspect**`(self: &Self, _column: C) -> String`
 - **attributes_for_inspect**`() -> Option<Vec<ColumnRef<Self>>>`
-- **count_for**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
-- **destroy_all**`(db: &E) -> impl Trait`
-- **find_or_create_by**`(new: N, db: &E) -> impl Trait`
+- **count_for**`(relation: A, parents: &[Self]) -> Run<impl Trait, AnyExec>`
+- **destroy_all**`() -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **find_or_create_by**`(new: N) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **left_joins**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
 - **pretty_print**`(self: &Self) -> String`
 - **query**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
@@ -4185,54 +4202,54 @@ since they restate the trait's own API.
 #### `trait Model`
 
 - **abstract_class**`() -> bool`
-- **all**`(db: &E) -> impl Trait`
+- **all**`() -> Run<impl Trait, AnyExec>`
 - **attribute_for_inspect**`(self: &Self, column: C) -> String`
-- **average**`(expr: X, db: &E) -> impl Trait`
+- **average**`(expr: X) -> Run<impl Trait, AnyExec>`
 - **base_class**`() -> bool`
 - **base_class_name**`() -> &str`
 - **becomes**`(self: &Self) -> Result<T>`
 - **becomes_as**`(self: &Self) -> Result<T>`
 - **becomes_as_changes**`(self: &Self) -> Result<T::Changes>`
 - **column_named**`(name: &str) -> Option<DynColumn<Self>>`
-- **count**`(db: &E) -> impl Trait`
-- **count_for_keyed**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
+- **count**`() -> Run<impl Trait, AnyExec>`
+- **count_for_keyed**`(relation: A, parents: &[Self]) -> Run<impl Trait, AnyExec>`
 - **counter_cache_columns**`() -> Vec<&str>`
-- **create**`(new: N, db: &E) -> impl Trait`
+- **create**`(new: N) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **declared_query_constraints**`() -> Option<&[&str]>`
-- **delete_by**`(condition: C, db: &E) -> impl Trait`
+- **delete_by**`(condition: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **descends_from_base**`() -> bool`
-- **destroy_by**`(condition: C, db: &E) -> impl Trait`
+- **destroy_by**`(condition: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **deterministic_encrypted_attributes**`() -> Vec<&str>`
 - **encrypted_attributes**`() -> Vec<&str>`
-- **exists**`(db: &E) -> impl Trait`
-- **fifth**`(db: &E) -> impl Trait`
+- **exists**`() -> Run<impl Trait, AnyExec>`
+- **fifth**`() -> Run<impl Trait, AnyExec>`
 - **filter**`(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
 - **filter_attributes**`() -> Vec<String>`
-- **find_by**`(condition: C, db: &E) -> impl Trait`
-- **first**`(db: &E) -> impl Trait`
-- **fourth**`(db: &E) -> impl Trait`
+- **find_by**`(condition: C) -> Run<impl Trait, AnyExec>`
+- **first**`() -> Run<impl Trait, AnyExec>`
+- **fourth**`() -> Run<impl Trait, AnyExec>`
 - **full_inspect**`(self: &Self) -> String`
 - **group**`(keys: G) -> Grouped<Self::QueryScope, Self, G::Output>`
 - **has_attribute**`(name: &str) -> bool`
 - **inspect**`(self: &Self) -> String`
-- **inspect_class**`(db: &E) -> impl Trait`
+- **inspect_class**`() -> Run<impl Trait, AnyExec>`
 - **joins**`(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>`
-- **last**`(db: &E) -> impl Trait`
+- **last**`() -> Run<impl Trait, AnyExec>`
 - **left_outer_joins**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
-- **maximum**`(expr: X, db: &E) -> impl Trait`
-- **minimum**`(expr: X, db: &E) -> impl Trait`
+- **maximum**`(expr: X) -> Run<impl Trait, AnyExec>`
+- **minimum**`(expr: X) -> Run<impl Trait, AnyExec>`
 - **none**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
-- **paginate**`(page: u64, page_size: u64, db: &E) -> impl Trait`
+- **paginate**`(page: u64, page_size: u64) -> Run<impl Trait, AnyExec>`
 - **routed**`(registry: &Registry, scope: &Scope) -> Result<Routed>`
-- **second**`(db: &E) -> impl Trait`
-- **second_to_last**`(db: &E) -> impl Trait`
+- **second**`() -> Run<impl Trait, AnyExec>`
+- **second_to_last**`() -> Run<impl Trait, AnyExec>`
 - **set_attributes_for_inspect_all**`() -> InspectList<Self>`
-- **sole**`(db: &E) -> impl Trait`
+- **sole**`() -> Run<impl Trait, AnyExec>`
 - **sti_name**`() -> String`
-- **sum**`(expr: X, db: &E) -> impl Trait`
-- **take_n**`(n: u64, db: &E) -> impl Trait`
-- **third**`(db: &E) -> impl Trait`
-- **third_to_last**`(db: &E) -> impl Trait`
+- **sum**`(expr: X) -> Run<impl Trait, AnyExec>`
+- **take_n**`(n: u64) -> Run<impl Trait, AnyExec>`
+- **third**`() -> Run<impl Trait, AnyExec>`
+- **third_to_last**`() -> Run<impl Trait, AnyExec>`
 - **unscoped**`() -> Query<Self>`
 - **validators**`() -> &[RuleInfo]`
 - **validators_on**`(_column: C) -> Vec<&RuleInfo>`
@@ -4248,25 +4265,26 @@ since they restate the trait's own API.
 ### `Record`
 
 - **change**`(self: &Self) -> Self::Changes`
-- **destroy**`(self: Self, db: &E) -> impl Trait`
+- **destroy**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **increment**`(self: &Self, column: C, by: i64) -> Result<Self::Changes>`
-- **increment_now**`(self: &Self, column: C, by: i64, db: &E) -> impl Trait`
-- **lock**`(self: &Self, db: &E) -> impl Trait`
-- **regenerate**`(self: &Self, column: C, db: &E) -> impl Trait`
+- **increment_now**`(self: &Self, column: C, by: i64) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **lock**`(self: &Self) -> Run<impl Trait, Locking>`
+- **regenerate**`(self: &Self, column: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **related**`(self: &Self, relation: R) -> R::Card::RowsIn`
 - **toggle**`(self: &Self, column: C) -> Self::Changes`
-- **touch**`(self: &Self, db: &E) -> impl Trait`
-- **touch_columns**`(self: &Self, columns: C, db: &E) -> impl Trait`
-- **valid**`(self: &Self) -> Result<(), ValidationErrors>`
+- **touch**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **touch_columns**`(self: &Self, columns: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **valid**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **valid_in**`(self: &Self, context: impl Trait) -> Result<(), ValidationErrors>`
+- **valid_without_queries**`(self: &Self) -> Result<(), ValidationErrors>`
 
 #### `trait Record`
 
 - **assoc**`(self: &Self, _relation: R) -> R::Proxy`
 - **decrement**`(self: &Self, column: C, by: i64) -> Result<Self::Changes>`
-- **decrement_now**`(self: &Self, column: C, by: i64, db: &E) -> impl Trait`
-- **delete**`(self: Self, db: &E) -> impl Trait`
-- **destroy_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait`
+- **decrement_now**`(self: &Self, column: C, by: i64) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **delete**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **destroy_with**`(self: Self, _relation: R, parent: &R::Target) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **into_change**`(self: Self) -> Self::Changes`
 - **is_strict_loading**`(self: &Self) -> bool`
 - **is_strict_loading_all**`(self: &Self) -> bool`
@@ -4274,22 +4292,22 @@ since they restate the trait's own API.
 - **readonly**`(self: Self) -> Readonly<Self>`
 - **related_through**`(self: &Self, relation: R) -> Query<R::Target, R::Scope, LazyLoads<R>>`
 - **related_unscoped**`(self: &Self, relation: R) -> R::Card::RowsIn`
-- **reload**`(self: &Self, db: &E) -> impl Trait`
-- **reload_unscoped**`(self: &Self, db: &E) -> impl Trait`
+- **reload**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **reload_unscoped**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **strict_loading**`(self: Self) -> Self::Loaded`
 - **strict_loading_n_plus_one**`(self: Self) -> NPlusOneRecord<Self::Loaded>`
 - **strict_loading_off**`(self: Self) -> Self::Loaded`
-- **toggle_now**`(self: &Self, column: C, db: &E) -> impl Trait`
-- **touch_at**`(self: &Self, time: Timestamp, db: &E) -> impl Trait`
-- **touch_columns_at**`(self: &Self, columns: C, time: Timestamp, db: &E) -> impl Trait`
-- **touch_columns_later**`(self: &Self, columns: C, db: &E) -> impl Trait`
-- **touch_later**`(self: &Self, db: &E) -> impl Trait`
-- **touch_saved**`(self: &Self, db: &E) -> impl Trait`
-- **try_destroy**`(self: &Self, db: &E) -> impl Trait`
-- **update**`(self: &Self, changes: C, db: &E) -> impl Trait`
+- **toggle_now**`(self: &Self, column: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **touch_at**`(self: &Self, time: Timestamp) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **touch_columns_at**`(self: &Self, columns: C, time: Timestamp) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **touch_columns_later**`(self: &Self, columns: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **touch_later**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **touch_saved**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **try_destroy**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **update**`(self: &Self, changes: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
 - **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
-- **with_lock**`(self: &Self, db: &Db, f: F) -> impl Trait`
+- **with_lock**`(self: &Self, f: F) -> Run<impl Trait, PrimaryOnly>`
 
 ### `Required`
 
@@ -4297,17 +4315,17 @@ since they restate the trait's own API.
 
 ### `SignedId`
 
-- `fn` **find_signed**`(token: &str, db: &E) -> impl Trait` — `Model.find_signed(token)`: the record, or `None` for a token that does not verify or a record that…
-- `fn` **find_signed_or_fail**`(token: &str, db: &E) -> impl Trait` — `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify…
-- `fn` **find_signed_or_fail_with**`(token: &str, options: Signing, db: &E) -> impl Trait` — `Model.find_signed!(token, purpose: .., on_rotation: ..)`
-- `fn` **find_signed_with**`(token: &str, options: Signing, db: &E) -> impl Trait` — `Model.find_signed(token, purpose: .., on_rotation: ..)`
-- `fn` **signed_id**`(self: &Self, db: &E) -> Result<String>` — `record.signed_id`: a token for this record's key
-- `fn` **signed_id_with**`(self: &Self, db: &E, options: Signing) -> Result<String>` — `record.signed_id(purpose: .., expires_in: .., expires_at: ..)`
+- `fn` **find_signed**`(token: &str) -> Run<impl Trait, AnyExec>` — `Model.find_signed(token)`: the record, or `None` for a token that does not verify or a record that…
+- `fn` **find_signed_or_fail**`(token: &str) -> Run<impl Trait, AnyExec>` — `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify…
+- `fn` **find_signed_or_fail_with**`(token: &str, options: Signing) -> Run<impl Trait, AnyExec>` — `Model.find_signed!(token, purpose: .., on_rotation: ..)`
+- `fn` **find_signed_with**`(token: &str, options: Signing) -> Run<impl Trait, AnyExec>` — `Model.find_signed(token, purpose: .., on_rotation: ..)`
+- `fn` **signed_id**`(self: &Self) -> Result<String>` — `record.signed_id`: a token for this record's key, signed with the verifiers of the database in…
+- `fn` **signed_id_with**`(self: &Self, options: Signing) -> Result<String>` — `record.signed_id(purpose: .., expires_in: .., expires_at: ..)`
 
 ### `SoftDelete`
 
-- `fn` **force_destroy**`(self: Self, db: &E) -> impl Trait` — Really delete the row (paranoia's `really_destroy!`): `destroy` on a plain model (hooks…
-- `fn` **restore**`(self: Self, db: &E) -> impl Trait` — Clear the deletion marker and set `updated_at`, as an update: its hooks run, no validation does
+- `fn` **force_destroy**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>` — Really delete the row (paranoia's `really_destroy!`): `destroy` on a plain model (hooks…
+- `fn` **restore**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>` — Clear the deletion marker and set `updated_at`, as an update: its hooks run, no validation does
 
 ### `TokenFor`
 
@@ -4383,9 +4401,9 @@ since they restate the trait's own API.
 
 ### `ResetsPassword`
 
-- `fn` **find_by_reset_token**`(self: Self, token: &str, db: &E) -> impl Trait` — Rails `Model.find_by_password_reset_token(token)`: the record, or `None` for a bad, expired or…
-- `fn` **find_by_reset_token_or_fail**`(self: Self, token: &str, db: &E) -> impl Trait` — Rails `Model.find_by_password_reset_token!(token)`
-- `fn` **reset_token**`(self: Self, record: &Self::Model, db: &E) -> Result<String>` — Rails `record.password_reset_token`
+- `fn` **find_by_reset_token**`(self: Self, token: &str) -> Run<impl Trait, AnyExec>` — Rails `Model.find_by_password_reset_token(token)`: the record, or `None` for a bad, expired or…
+- `fn` **find_by_reset_token_or_fail**`(self: Self, token: &str) -> Run<impl Trait, AnyExec>` — Rails `Model.find_by_password_reset_token!(token)`
+- `fn` **reset_token**`(self: Self, record: &Self::Model) -> Result<String>` — Rails `record.password_reset_token`
 
 ### `Secret`
 
@@ -4456,8 +4474,8 @@ since they restate the trait's own API.
 - `fn` **aggregate_of**`() -> AggregateInfo` — Rails' `Model.reflect_on_aggregation(:name)` for the value type `V`
 - `fn` **correlate_alias**`() -> Correlated<O, (A, O)>` — A correlated subquery over the table of alias `A`, read under the alias's name, that may also read…
 - `fn` **exists**`(query: Q) -> Cond<Q::Out>` — `EXISTS (subquery)`: a query, a select, or a correlated subquery (`Query::correlate`)
-- `fn` **explain_collected**`(registry: &ExplainRegistry, db: &E) -> Result<String>` — The database's plan for every statement `registry` collected (Rails `relation.explain.count`…
-- `fn` **explain_collected_with**`(registry: &ExplainRegistry, db: &E, options: &ExplainOptions) -> Result<String>` — [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every collected…
+- `fn` **explain_collected**`(registry: &ExplainRegistry) -> Run<impl Trait>` — The database's plan for every statement `registry` collected (Rails `relation.explain.count`…
+- `fn` **explain_collected_with**`(registry: &ExplainRegistry, options: &ExplainOptions) -> Run<impl Trait>` — [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every collected…
 - `fn` **loaded_batches**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, order: BatchOrder) -> Vec<Vec<M>>` — In-memory batching of rows already loaded (Rails `loaded_relation.in_batches`): no statement is sent
 - `fn` **loaded_batches_by**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, orders: &[BatchOrder]) -> Vec<Vec<M>>` — [`loaded_batches`] for a composite key walked with a direction per key column (…
 - `fn` **not_exists**`(query: Q) -> Cond<Q::Out>` — `NOT EXISTS (subquery)`
@@ -4471,8 +4489,8 @@ since they restate the trait's own API.
 
 ### `Batch<M>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<M>>` — The batch's rows: the loaded ones with no query, else one `SELECT`
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — `relation.delete_all`: one `DELETE` of the batch; returns the rows deleted
+- `fn` **all**`(self: Self) -> Run<impl Trait, AnyExec>` — The batch's rows: the loaded ones with no query, else one `SELECT`
+- `fn` **delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — `relation.delete_all`: one `DELETE` of the batch; returns the rows deleted
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether the batch holds no rows (never true for a yielded batch)
 - `fn` **len**`(self: &Self) -> u64` — How many rows the batch holds
 - `fn` **loaded**`(self: &Self) -> bool` — Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`)
@@ -4535,34 +4553,34 @@ since they restate the trait's own API.
 
 #### `impl`
 
-- **average**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>`
-- **count**`(self: Self, db: &E) -> Result<HashMap<K, i64>>`
-- **exists**`(self: Self, db: &E) -> Result<bool>`
+- **average**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
+- **count**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **exists**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **group_values**`(self: &Self) -> Vec<String>`
 - **having**`(self: Self, condition: C) -> Self`
-- **is_empty**`(self: Self, db: &E) -> Result<bool>`
+- **is_empty**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **limit**`(self: Self, n: u64) -> Self`
-- **maximum**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>`
-- **minimum**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>`
+- **maximum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
+- **minimum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
 - **offset**`(self: Self, n: u64) -> Self`
 - **order**`(self: Self, order: O) -> Self`
 - **records**`(self: Self) -> Query<M, S>`
 - **regroup**`(self: Self, keys: G) -> Grouped<S, M, G::Output>`
 - **select**`(self: Self, projection: P) -> Select<S, P::Output>`
 - **select_as**`(self: Self) -> Select<S, T>`
-- **sum**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type::Sum>>>`
+- **sum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
 - **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>`
 - **unscope**`(self: Self, what: U) -> Self`
 - **unscope_group**`(self: Self) -> Query<M, S>`
 
 #### `impl where M: SoftDelete + Writable`
 
-- **force_delete_all**`(self: Self, db: &E) -> Result<u64>`
+- **force_delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 #### `impl where M: Writable`
 
 - **change**`(self: Self) -> M::Changes`
-- **delete_all**`(self: Self, db: &E) -> Result<u64>`
+- **delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 ### `Grouped<S, S, K>`
 
@@ -4570,9 +4588,9 @@ since they restate the trait's own API.
 
 ### `InBatches`
 
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`)
-- `fn` **each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every batch to `each`; answers how many batches ran (`in_batches { .. }`)
-- `fn` **each_record**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every row to `each`, loading a batch at a time (`each_record`); answers how many rows were…
+- `fn` **delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`)
+- `fn` **each**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>` — Hand every batch to `each`; answers how many batches ran (`in_batches { .. }`)
+- `fn` **each_record**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>` — Hand every row to `each`, loading a batch at a time (`each_record`); answers how many rows were…
 - `fn` **error_on_ignore**`(self: Self, error: bool) -> Self` — Fail with `Error::Configuration` ("Scoped order is ignored") when the query has an order of its…
 
 ### `InBatches<M, S, L, C>`
@@ -4580,23 +4598,23 @@ since they restate the trait's own API.
 
 #### `impl where M: Keyed + Writable, L: Send + Sync, C: Cursor<M> + Send + Sync`
 
-- **delete_all**`(self: Self, db: &E) -> Result<u64>`
-- **destroy_all**`(self: Self, db: &E) -> Result<u64>`
-- **touch_all**`(self: Self, time: Option<Timestamp>, db: &E) -> Result<u64>`
-- **update_all**`(self: Self, db: &E, set: F) -> Result<u64>`
+- **delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **destroy_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **touch_all**`(self: Self, time: Option<Timestamp>) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **update_all**`(self: Self, set: F) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 #### `impl where M: Keyed, L: Send + Sync, C: Cursor<M> + Send + Sync`
 
-- **all**`(self: Self, db: &E) -> Result<Vec<Batch<M>>>`
+- **all**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **batch_size**`(self: &Self) -> u64`
 - **cursor**`(self: Self, _columns: C2) -> InBatches<M, S, L, C2>`
-- **each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
-- **each_record**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
+- **each**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
+- **each_record**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
 - **error_on_ignore**`(self: Self, error: bool) -> Self`
 - **finish**`(self: Self, key: impl Trait) -> Self`
 - **finish_at**`(self: &Self) -> Option<&C::Key>`
-- **first**`(self: Self, db: &E) -> Result<Option<Batch<M>>>`
-- **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<Batch<M>>>`
+- **first**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **first_n**`(self: Self, n: u64) -> Run<impl Trait, AnyExec>`
 - **load**`(self: Self, load: bool) -> Self`
 - **order**`(self: Self, order: BatchOrder) -> Self`
 - **orders**`(self: Self, orders: impl Trait) -> Self`
@@ -4618,10 +4636,10 @@ since they restate the trait's own API.
 ### `KeysetQuery<M, S, L, C>`
 
 - `fn` **after**`(self: Self, cursor: impl Trait) -> Self` — Only the rows strictly after this cursor
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — The rows after the cursor, in order, without a next cursor
+- `fn` **all**`(self: Self) -> Run<impl Trait, AnyExec>` — The rows after the cursor, in order, without a next cursor
 - `fn` **into_query**`(self: Self) -> Query<M, S, L>` — The ordinary query this stands for
 - `fn` **limit**`(self: Self, n: u64) -> Self` — At most `n` rows (`page` reads one more to know whether a next page exists)
-- `fn` **page**`(self: Self, db: &E, cursor_of: impl Trait) -> Result<KeysetPage<L::Output, C>>` — One page: the rows and the cursor of the next page
+- `fn` **page**`(self: Self, cursor_of: impl Trait) -> Run<impl Trait, AnyExec>` — One page: the rows and the cursor of the next page
 
 ### `Loaded<M>`
 
@@ -4677,13 +4695,13 @@ since they restate the trait's own API.
 
 ### `Locked<M, S, L>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — The matching rows, locked
-- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output>` — The row with this key, locked, or `Error::NotFound`
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<L::Output>>` — The first row, locked; primary-key order when the query has none
+- `fn` **all**`(self: Self) -> Run<impl Trait, Locking>` — The matching rows, locked
+- `fn` **find**`(self: Self, key: impl Trait) -> Run<impl Trait, Locking>` — The row with this key, locked, or `Error::NotFound`
+- `fn` **first**`(self: Self) -> Run<impl Trait, Locking>` — The first row, locked; primary-key order when the query has none
 - `fn` **locked**`(self: &Self) -> bool` — Whether the query carries a row lock (Rails `locked?`)
 - `fn` **merge**`(self: Self, other: Query<M, S2, L2>) -> Locked<M, S, L::Out>` — Merge another query into this locked one; the lock stays (Rails `lock.merge(..)`)
 - `fn` **nowait**`(self: Self) -> Self` — `NOWAIT`: fail at once instead of waiting for a held row
-- `fn` **one**`(self: Self, db: &E) -> Result<L::Output>` — Exactly one row, locked
+- `fn` **one**`(self: Self) -> Run<impl Trait, Locking>` — Exactly one row, locked
 - `fn` **skip_locked**`(self: Self) -> Self` — `SKIP LOCKED`: leave out rows another transaction holds
 - `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL this locked query sends
 - `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The SQL this locked query sends, with the values bound to its placeholders
@@ -4731,21 +4749,21 @@ since they restate the trait's own API.
 - **annotate**`(self: Self, note: A) -> Self`
 - **batch_size**`(self: Self, n: u64) -> Self`
 - **build**`(self: &Self, new: N) -> Built<M>`
-- **cache_key**`(self: &Self, db: &E) -> Result<String>`
-- **create**`(self: Self, new: N, db: &E) -> Result<M>`
+- **cache_key**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **create**`(self: Self, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **create_with_nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, ())>`
 - **cte**`(select: Select<S, R>) -> Self`
 - **derived**`(select: Select<S, R>) -> Self`
 - **descendants_of**`(key: K, parent: P, root: V) -> Self`
-- **destroy_all**`(self: Self, db: &E) -> Result<Vec<M>>`
-- **explain**`(self: Self, db: &E) -> Result<String>`
-- **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
+- **destroy_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **explain**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **explain_with**`(self: Self, options: &ExplainOptions) -> Run<impl Trait, AnyExec>`
 - **extending**`(self: Self) -> Self`
-- **find_in_batches**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
-- **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
-- **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
-- **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
-- **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>>`
+- **find_in_batches**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
+- **find_or_create_by**`(self: Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **first_in_order**`(self: Self, order: O) -> Run<impl Trait, AnyExec>`
+- **first_n**`(self: Self, n: u64) -> Run<impl Trait, AnyExec>`
+- **first_or_initialize**`(self: Self, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
 - **from_raw**`(self: Self, source: &str) -> Self`
 - **from_text**`(self: Self, source: impl Trait) -> Self`
@@ -4761,22 +4779,22 @@ since they restate the trait's own API.
 - **keyset**`(self: Self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C>`
 - **left_join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
 - **left_joins**`(self: Self, relation: J) -> Query<M, J::Outer, L>`
-- **load_async**`(self: Self, db: &E) -> Loading<Vec<L::Output>>`
-- **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>>`
+- **load_async**`(self: Self) -> Run<impl Trait>`
+- **load_now**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>`
 - **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self`
-- **nth**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
-- **nth_last**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
+- **nth**`(self: Self, index: u64) -> Run<impl Trait, AnyExec>`
+- **nth_last**`(self: Self, index: u64) -> Run<impl Trait, AnyExec>`
 - **or**`(self: Self, other: Query<M, S2, L2>) -> Self`
 - **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>`
 - **scope_for_create**`(self: &Self) -> ScopeForCreate<M>`
 - **scoping**`(self: Self) -> Scoped<M, S, L>`
 - **select**`(self: Self, projection: P) -> Select<S, P::Output>`
 - **skip_query_cache**`(self: Self) -> Self`
-- **stream**`(self: Self, db: &E) -> Result<RowStream<M>>`
+- **stream**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
 - **unscope**`(self: Self, what: U) -> Self`
-- **update**`(self: Self, db: &E, change: F) -> Result<Vec<M>>`
+- **update**`(self: Self, change: F) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **with_count**`(self: Self, relation: A) -> Query<M, S, (WithCount<A::Rel>, L)>`
 
 ### `Query<M, M, ()>`
@@ -4787,12 +4805,12 @@ since they restate the trait's own API.
 - `fn` **cte_not_materialized**`(select: Select<S, R>) -> Self` — [`cte`](Self::cte) with `AS NOT MATERIALIZED (..)`: the planner may inline the common table
 - `fn` **derived**`(select: Select<S, R>) -> Self` — Read the rows of a select as a derived table with columns of its own (Rails…
 - `fn` **descendants_of**`(key: K, parent: P, root: V) -> Self` — The row with key `root` and every row below it (Rails `acts_as_tree` / `closure_tree`…
-- `fn` **inspect**`(self: Self, db: &E) -> Result<String>` — Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`
+- `fn` **inspect**`(self: Self) -> Run<impl Trait, AnyExec>` — Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`
 - `fn` **new**`() -> Self` — A query over every row of `M`, with the model's default scope (D109)
-- `fn` **pretty_print**`(self: Self, db: &E) -> Result<String>` — Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows, annotated…
+- `fn` **pretty_print**`(self: Self) -> Run<impl Trait, AnyExec>` — Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows, annotated…
 - `fn` **recursive_cte**`(base: Select<S, M::Row>, step: F) -> Self` — `WITH RECURSIVE`: the rows of `base`, then `UNION ALL` the rows `step` selects from the table so…
 - `fn` **recursive_cte_distinct**`(base: Select<S, M::Row>, step: F) -> Self` — `WITH RECURSIVE … UNION …`: as `recursive_cte`, but a row the table already holds is not added…
-- `fn` **stream**`(self: Self, db: &E) -> Result<RowStream<M>>` — The matching records one at a time, read from a database cursor as they are asked for (Rails…
+- `fn` **stream**`(self: Self) -> Run<impl Trait, AnyExec>` — The matching records one at a time, read from a database cursor as they are asked for (Rails…
 - `fn` **widen**`(self: Self) -> Query<N, N, ()>` — This query read as another model over the same table, conditions, order and limits kept (Rails…
 
 ### `Query<M, S, ()>`
@@ -4800,12 +4818,12 @@ since they restate the trait's own API.
 
 #### `impl where M: Keyed`
 
-- **authenticate_by**`(self: Self, conditions: C, passwords: Passwords<M>, db: &E) -> Result<Option<M>>`
+- **authenticate_by**`(self: Self, conditions: C, passwords: Passwords<M>) -> Run<impl Trait, AnyExec>`
 
 #### `impl where M: Keyed, M::Key: Serialize + DeserializeOwned`
 
-- **find_by_token_for**`(self: Self, token: &str, db: &E) -> Result<Option<M>>`
-- **find_by_token_for_or_fail**`(self: Self, token: &str, db: &E) -> Result<M>`
+- **find_by_token_for**`(self: Self, token: &str) -> Run<impl Trait, AnyExec>`
+- **find_by_token_for_or_fail**`(self: Self, token: &str) -> Run<impl Trait, AnyExec>`
 
 #### `impl where M: Model`
 
@@ -4815,8 +4833,8 @@ since they restate the trait's own API.
 
 - **build**`(self: &Self, new: N) -> Built<M>`
 - **build_many**`(self: &Self, rows: I) -> Vec<Built<M>>`
-- **create**`(self: Self, new: N, db: &E) -> Result<M>`
-- **create_all**`(self: Self, rows: I, db: &E) -> Result<Vec<M>>`
+- **create**`(self: Self, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **create_all**`(self: Self, rows: I) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **create_with**`(self: Self, defaults: N) -> Self`
 - **create_with_nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, ())>`
 - **insert_all**`(self: Self, rows: I) -> InsertMany<M>`
@@ -4828,16 +4846,16 @@ since they restate the trait's own API.
 
 #### `impl where M: Writable + Keyed`
 
-- **create_or_find_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
-- **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
-- **find_or_initialize_by**`(self: Self, condition: C, new: N, db: &E) -> Result<OrNew<M>>`
-- **first_or_create_many**`(self: Self, rows: I, db: &E) -> Result<Vec<M>>`
-- **first_or_create_with**`(self: Self, build: F, db: &E) -> Result<(M, bool)>`
-- **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>>`
-- **first_or_initialize_with**`(self: Self, new: impl Trait, db: &E) -> Result<OrNew<M>>`
-- **try_update**`(self: Self, db: &E, change: F) -> Result<Vec<(M, Result<M>)>>`
-- **update**`(self: Self, db: &E, change: F) -> Result<Vec<M>>`
-- **update_ids**`(self: Self, db: &E, keys: K, change: F) -> Result<Vec<M>>`
+- **create_or_find_by**`(self: Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **find_or_create_by**`(self: Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **find_or_initialize_by**`(self: Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **first_or_create_many**`(self: Self, rows: I) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **first_or_create_with**`(self: Self, build: F) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **first_or_initialize**`(self: Self, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **first_or_initialize_with**`(self: Self, new: impl Trait) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **try_update**`(self: Self, change: F) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **update**`(self: Self, change: F) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **update_ids**`(self: Self, keys: K, change: F) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 ### `Query<M, S, L>`
 
@@ -4852,42 +4870,42 @@ since they restate the trait's own API.
 
 #### `impl where M: Keyed`
 
-- **contains**`(self: Self, key: impl Trait, db: &E) -> Result<bool>`
+- **contains**`(self: Self, key: impl Trait) -> Run<impl Trait, AnyExec>`
 - **excluding**`(self: Self, records: impl Trait) -> Self`
 - **excluding_query**`(self: Self, other: Query<M, S2, L2>) -> Self`
 - **filter_keys**`(self: Self, keys: impl Trait) -> Self`
-- **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output>`
-- **find_each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
-- **find_in_batches**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
-- **find_many**`(self: Self, wanted: I, db: &E) -> Result<Vec<L::Output>>`
-- **first_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
-- **ids**`(self: Self, db: &E) -> Result<Vec<M::Key>>`
-- **ids_async**`(self: Self, db: &E) -> Result<Loading<Vec<M::Key>>>`
+- **find**`(self: Self, key: impl Trait) -> Run<impl Trait, AnyExec>`
+- **find_each**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
+- **find_in_batches**`(self: Self, each: impl Trait) -> Run<impl Trait, AnyExec>`
+- **find_many**`(self: Self, wanted: I) -> Run<impl Trait, AnyExec>`
+- **first_or_fail**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **ids**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **ids_async**`(self: Self) -> Run<impl Trait>`
 - **in_batches**`(self: Self) -> InBatches<M, S, L>`
-- **last_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
-- **take_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
+- **last_or_fail**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **take_or_fail**`(self: Self) -> Run<impl Trait, AnyExec>`
 
 #### `impl where M: Keyed, M::Key: Serialize + DeserializeOwned`
 
-- **find_signed**`(self: Self, token: &str, db: &E) -> Result<Option<L::Output>>`
-- **find_signed_or_fail**`(self: Self, token: &str, db: &E) -> Result<L::Output>`
-- **find_signed_or_fail_with**`(self: Self, token: &str, options: Signing, db: &E) -> Result<L::Output>`
-- **find_signed_with**`(self: Self, token: &str, options: Signing, db: &E) -> Result<Option<L::Output>>`
+- **find_signed**`(self: Self, token: &str) -> Run<impl Trait, AnyExec>`
+- **find_signed_or_fail**`(self: Self, token: &str) -> Run<impl Trait, AnyExec>`
+- **find_signed_or_fail_with**`(self: Self, token: &str, options: Signing) -> Run<impl Trait, AnyExec>`
+- **find_signed_with**`(self: Self, token: &str, options: Signing) -> Run<impl Trait, AnyExec>`
 
 #### `impl where M: Model`
 
-- **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>`
-- **all_with**`(self: Self, projection: P, db: &E) -> Result<Vec<(L::Output, P::Output)>>`
+- **all**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **all_with**`(self: Self, projection: P) -> Run<impl Trait, AnyExec>`
 - **and**`(self: Self, other: Query<M, S2, L2>) -> Self`
 - **annotate**`(self: Self, note: A) -> Self`
-- **average**`(self: Self, expr: X, db: &E) -> Result<Option<f64>>`
-- **average_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<f64>>>`
+- **average**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
+- **average_async**`(self: Self, expr: X) -> Run<impl Trait>`
 - **bare_select**`(self: Self) -> Self`
 - **batch_size**`(self: Self, n: u64) -> Self`
-- **calculate**`(self: Self, aggregate: Expr<Agg<Sc>, T, N>, db: &E) -> Result<Option<T>>`
+- **calculate**`(self: Self, aggregate: Expr<Agg<Sc>, T, N>) -> Run<impl Trait, AnyExec>`
 - **correlate**`(self: Self) -> Correlated<O, S::Plus>`
-- **count**`(self: Self, db: &E) -> Result<i64>`
-- **count_async**`(self: Self, db: &E) -> Result<Loading<i64>>`
+- **count**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **count_async**`(self: Self) -> Run<impl Trait>`
 - **create_with_values**`(self: &Self) -> Vec<(&str, Bind)>`
 - **delete_all_dot**`(self: &Self) -> String`
 - **distinct**`(self: Self) -> Self`
@@ -4895,24 +4913,24 @@ since they restate the trait's own API.
 - **eager_load**`(self: Self, spec: E) -> Query<M, E::Inner, E::Out>`
 - **eager_load_as**`(self: Self, _relation: R) -> Query<M, S::Plus, (Include<R, ()>, L)>`
 - **eager_loading**`(self: &Self) -> bool`
-- **exactly_one**`(self: Self, db: &E) -> Result<bool>`
+- **exactly_one**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **except**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
-- **exists**`(self: Self, db: &E) -> Result<bool>`
-- **exists_async**`(self: Self, db: &E) -> Result<Loading<bool>>`
-- **explain**`(self: Self, db: &E) -> Result<String>`
-- **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
-- **fifth**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **exists**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **exists_async**`(self: Self) -> Run<impl Trait>`
+- **explain**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **explain_with**`(self: Self, options: &ExplainOptions) -> Run<impl Trait, AnyExec>`
+- **fifth**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **filter**`(self: Self, condition: C) -> Self`
 - **filter_link**`(self: Self, condition: Cond<K>) -> Self`
-- **find_by**`(self: Self, condition: C, db: &E) -> Result<Option<L::Output>>`
-- **find_sole_by**`(self: Self, condition: C, db: &E) -> Result<L::Output>`
-- **first**`(self: Self, db: &E) -> Result<Option<L::Output>>`
-- **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
-- **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
+- **find_by**`(self: Self, condition: C) -> Run<impl Trait, AnyExec>`
+- **find_sole_by**`(self: Self, condition: C) -> Run<impl Trait, AnyExec>`
+- **first**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **first_in_order**`(self: Self, order: O) -> Run<impl Trait, AnyExec>`
+- **first_n**`(self: Self, n: u64) -> Run<impl Trait, AnyExec>`
 - **for_key_share**`(self: Self) -> Locked<M, S, L>`
 - **for_no_key_update**`(self: Self) -> Locked<M, S, L>`
 - **for_share**`(self: Self) -> Locked<M, S, L>`
-- **fourth**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **fourth**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **from_alias**`(self: Self) -> Self`
 - **from_cte**`(self: Self, cte: &Query<N, S2, L2>) -> Self`
 - **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
@@ -4921,9 +4939,9 @@ since they restate the trait's own API.
 - **from_text**`(self: Self, source: impl Trait) -> Self`
 - **full_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
 - **group**`(self: Self, keys: G) -> Grouped<S, M, G::Output>`
-- **group_by_relation**`(self: Self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>>`
+- **group_by_relation**`(self: Self, _relation: R) -> Run<impl Trait, AnyExec>`
 - **group_records**`(self: Self, keys: G) -> Self`
-- **has_none**`(self: Self, db: &E) -> Result<bool>`
+- **has_none**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **having**`(self: Self, condition: C) -> Self`
 - **in_order_of**`(self: Self, column: X, values: V) -> Self`
 - **in_order_of_unfiltered**`(self: Self, column: X, values: V) -> Self`
@@ -4931,7 +4949,7 @@ since they restate the trait's own API.
 - **insert_dot**`(self: &Self) -> String`
 - **intersect**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
 - **invert_where**`(self: Self) -> Self`
-- **is_empty**`(self: Self, db: &E) -> Result<bool>`
+- **is_empty**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **is_empty_scope**`(self: &Self) -> bool`
 - **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
 - **join_alias_from**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
@@ -4944,9 +4962,9 @@ since they restate the trait's own API.
 - **joins_sql**`(self: Self, text: &str) -> Self`
 - **joins_text**`(self: Self, text: &str) -> Result<Self>`
 - **keyset**`(self: Self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C>`
-- **last**`(self: Self, db: &E) -> Result<Option<L::Output>>`
-- **last_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
-- **last_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
+- **last**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **last_in_order**`(self: Self, order: O) -> Run<impl Trait, AnyExec>`
+- **last_n**`(self: Self, n: u64) -> Run<impl Trait, AnyExec>`
 - **left_join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
 - **left_join_alias_from**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
 - **left_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
@@ -4959,25 +4977,25 @@ since they restate the trait's own API.
 - **limit**`(self: Self, n: u64) -> Self`
 - **limit_per**`(self: Self, partition: P, order: O, n: u64) -> Self`
 - **limit_value**`(self: &Self) -> Option<u64>`
-- **load**`(self: Self, db: &E) -> Result<Loaded<L::Output>>`
-- **load_async**`(self: Self, db: &E) -> Loading<Vec<L::Output>>`
-- **load_keyed**`(self: Self, db: &E) -> Result<KeyedRows<M>>`
-- **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>>`
+- **load**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **load_async**`(self: Self) -> Run<impl Trait>`
+- **load_keyed**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **load_now**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **lock**`(self: Self) -> Locked<M, S, L>`
-- **many**`(self: Self, db: &E) -> Result<bool>`
-- **maximum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type>>`
-- **maximum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type>>>`
+- **many**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **maximum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
+- **maximum_async**`(self: Self, expr: X) -> Run<impl Trait>`
 - **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>`
 - **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self`
 - **merge_joined_loading**`(self: Self, _relation: R, other: Query<R::Target, S2, L2>) -> Query<M, S, (Include<R, L2>, L)>`
 - **merge_none**`(self: Self, other: &Query<N, S2, L2>) -> Self`
 - **merge_with**`(self: Self, scope: impl Trait) -> R`
-- **minimum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type>>`
-- **minimum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type>>>`
+- **minimum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
+- **minimum_async**`(self: Self, expr: X) -> Run<impl Trait>`
 - **narrow_select**`(self: Self, projection: P) -> Self`
 - **none**`(self: Self) -> Self`
-- **nth**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
-- **nth_last**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
+- **nth**`(self: Self, index: u64) -> Run<impl Trait, AnyExec>`
+- **nth_last**`(self: Self, index: u64) -> Run<impl Trait, AnyExec>`
 - **offset**`(self: Self, n: u64) -> Self`
 - **offset_value**`(self: &Self) -> Option<u64>`
 - **only**`(self: Self, keep: [Clause; N]) -> Self`
@@ -4985,11 +5003,11 @@ since they restate the trait's own API.
 - **or**`(self: Self, other: Query<M, S2, L2>) -> Self`
 - **order**`(self: Self, order: O) -> Self`
 - **order_values**`(self: &Self, dialect: Dialect) -> Result<Vec<String>>`
-- **paginate**`(self: Self, page: u64, page_size: u64, db: &E) -> Result<Page<L::Output>>`
-- **pick**`(self: Self, projection: P, db: &E) -> Result<Option<P::Output>>`
-- **pluck**`(self: Self, projection: P, db: &E) -> Result<Vec<P::Output>>`
+- **paginate**`(self: Self, page: u64, page_size: u64) -> Run<impl Trait, AnyExec>`
+- **pick**`(self: Self, projection: P) -> Run<impl Trait, AnyExec>`
+- **pluck**`(self: Self, projection: P) -> Run<impl Trait, AnyExec>`
 - **preload**`(self: Self, preload: P) -> Query<M, S, P::Out>`
-- **preload_onto**`(self: Self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>`
+- **preload_onto**`(self: Self, rows: Vec<M>) -> Run<impl Trait, AnyExec>`
 - **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>`
 - **readonly_value**`(self: &Self) -> Option<bool>`
 - **reads_alias**`(self: Self) -> Query<M, S::Plus, L>`
@@ -5002,23 +5020,23 @@ since they restate the trait's own API.
 - **right_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
 - **scope**`(self: Self, scope: impl Trait) -> Self`
 - **scope_opt**`(self: Self, scope: impl Trait) -> Self`
-- **second**`(self: Self, db: &E) -> Result<Option<L::Output>>`
-- **second_to_last**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **second**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **second_to_last**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **select**`(self: Self, projection: P) -> Select<S, P::Output>`
 - **select_as**`(self: Self) -> Select<S, T>`
-- **size**`(self: Self, db: &E) -> Result<usize>`
+- **size**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **skip_query_cache**`(self: Self) -> Self`
 - **skips_query_cache**`(self: &Self) -> bool`
-- **sole**`(self: Self, db: &E) -> Result<L::Output>`
+- **sole**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **source_text**`(self: &Self) -> Option<&str>`
 - **strict_loading**`(self: Self) -> Query<M, S, (StrictMark, L::Out)>`
 - **strict_loading_off**`(self: Self) -> Query<M, S, (LooseMark, L)>`
-- **sum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type::Sum>>`
-- **sum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type::Sum>>>`
-- **take**`(self: Self, db: &E) -> Result<Option<L::Output>>`
-- **take_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
-- **third**`(self: Self, db: &E) -> Result<Option<L::Output>>`
-- **third_to_last**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **sum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
+- **sum_async**`(self: Self, expr: X) -> Run<impl Trait>`
+- **take**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **take_n**`(self: Self, n: u64) -> Run<impl Trait, AnyExec>`
+- **third**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **third_to_last**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **to_dot**`(self: &Self) -> String`
 - **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
 - **to_sql_inline**`(self: &Self, dialect: Dialect) -> Result<String>`
@@ -5041,15 +5059,15 @@ since they restate the trait's own API.
 
 #### `impl where M: Model, S: Sync, L: Sync`
 
-- **cache_key**`(self: &Self, db: &E) -> Result<String>`
-- **cache_key_with**`(self: &Self, _column: C, db: &E) -> Result<String>`
-- **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>`
-- **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>`
+- **cache_key**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **cache_key_with**`(self: &Self, _column: C) -> Run<impl Trait, AnyExec>`
+- **cache_key_with_version**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **cache_version**`(self: &Self) -> Run<impl Trait, AnyExec>`
 
 #### `impl where M: Record + Writable`
 
-- **destroy_all**`(self: Self, db: &E) -> Result<Vec<M>>`
-- **destroy_by**`(self: Self, condition: C, db: &E) -> Result<Vec<M>>`
+- **destroy_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **destroy_by**`(self: Self, condition: C) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 #### `impl where M: SoftDelete`
 
@@ -5058,18 +5076,18 @@ since they restate the trait's own API.
 
 #### `impl where M: SoftDelete + Writable`
 
-- **force_delete_all**`(self: Self, db: &E) -> Result<u64>`
+- **force_delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 #### `impl where M: Writable`
 
 - **all_rows**`(self: Self) -> Self`
 - **change**`(self: Self) -> M::Changes`
-- **delete_all**`(self: Self, db: &E) -> Result<u64>`
-- **delete_by**`(self: Self, condition: C, db: &E) -> Result<u64>`
+- **delete_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **delete_by**`(self: Self, condition: C) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 #### `impl where M: Writable + Keyed`
 
-- **first_or_create**`(self: Self, new: N, db: &E) -> Result<(M, bool)>`
+- **first_or_create**`(self: Self, new: N) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 
 ### `ReadAsAttribute`
 
@@ -5093,11 +5111,11 @@ since they restate the trait's own API.
 
 ### `ReadonlyQuery<M, S, L>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<Readonly<L::Output>>>` — The matching rows, readonly
-- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<Readonly<L::Output>>` — The row with this key, readonly, or `Error::NotFound`
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<Readonly<L::Output>>>` — The first row, readonly; primary-key order when the query has none
-- `fn` **last**`(self: Self, db: &E) -> Result<Option<Readonly<L::Output>>>` — The last row, readonly
-- `fn` **one**`(self: Self, db: &E) -> Result<Readonly<L::Output>>` — Exactly one row, readonly
+- `fn` **all**`(self: Self) -> Run<impl Trait, AnyExec>` — The matching rows, readonly
+- `fn` **find**`(self: Self, key: impl Trait) -> Run<impl Trait, AnyExec>` — The row with this key, readonly, or `Error::NotFound`
+- `fn` **first**`(self: Self) -> Run<impl Trait, AnyExec>` — The first row, readonly; primary-key order when the query has none
+- `fn` **last**`(self: Self) -> Run<impl Trait, AnyExec>` — The last row, readonly
+- `fn` **one**`(self: Self) -> Run<impl Trait, AnyExec>` — Exactly one row, readonly
 - `fn` **readonly_value**`(self: &Self) -> Option<bool>` — Rails `readonly_value`: `Some(true)`
 - `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The statement the query sends; a readonly query sends the plain `SELECT`
 - `fn` **writable**`(self: Self) -> Query<M, S, L>` — Rails `readonly(false)`: the rows are plain again
@@ -5122,60 +5140,60 @@ since they restate the trait's own API.
 
 - `fn` **all**`(self: &Self) -> Query<M, S, L>` — The relation inside the block (Rails `Model.all`): start any finder from it
 - `fn` **apply**`(self: &Self, query: Query<M, S2, L2>) -> Query<M, S2, L2>` — An association read made inside the block: the scope is merged into it only when it applies to all…
-- `fn` **delete**`(self: &Self, record: &M, db: &E) -> Result<()>` — Rails `record.delete` inside the block: one `DELETE`, with the scope in it when it applies to all…
-- `fn` **reload**`(self: &Self, record: &M, db: &E) -> Result<M>` — Rails `record.reload` inside the block: the scope is part of the read only when it applies to all…
+- `fn` **delete**`(self: &Self, record: &M) -> Run<impl Trait, AnyExec>` — Rails `record.delete` inside the block: one `DELETE`, with the scope in it when it applies to all…
+- `fn` **reload**`(self: &Self, record: &M) -> Run<impl Trait, AnyExec>` — Rails `record.reload` inside the block: the scope is part of the read only when it applies to all…
 - `fn` **scoping**`(self: &Self, inner: Query<M, S2, L2>) -> Scoped<M, S, L::Out>` — A nested `inner.scoping`: `inner` merged over this scope, so conditions add up and a `limit`…
 - `fn` **scoping_with**`(self: &Self, inner: Query<M, S2, L2>, all_queries: bool) -> Result<Scoped<M, S, L::Out>>` — A nested `inner.scoping(all_queries: ..)`
 - `fn` **unscoped**`(self: &Self) -> Query<M>` — The model without any scope (Rails `Model.unscoped`): what a finder sees inside…
 
 ### `Select`
 
-- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one statement…
-- `fn` **explain**`(self: Self, db: &E) -> Result<String>` — The database's plan for this select (Rails `relation.select(:id).explain`), as [`Query::explain`]…
+- `fn` **cache_key**`(self: &Self) -> Run<impl Trait, AnyExec>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one statement…
+- `fn` **explain**`(self: Self) -> Run<impl Trait, AnyExec>` — The database's plan for this select (Rails `relation.select(:id).explain`), as [`Query::explain`]…
 - `fn` **includes**`(self: Self, _relation: R) -> Self` — Preload a relation under a projection (Rails…
 - `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL this select sends, for logs and tests
 - `fn` **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self` — A common table named by SQL text with no column list, defined here and read by the text of the…
 
 ### `Select<M, T>`
 
-- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one statement…
-- `fn` **cache_key_with**`(self: &Self, _column: C, db: &E) -> Result<String>` — [`cache_key`](Self::cache_key) over another timestamp column of the model (Rails…
-- `fn` **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key_with_version`: the key with its size and timestamp, whatever the…
-- `fn` **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>` — Rails `relation.cache_version`: `"<size>-<timestamp>"` with…
+- `fn` **cache_key**`(self: &Self) -> Run<impl Trait, AnyExec>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one statement…
+- `fn` **cache_key_with**`(self: &Self, _column: C) -> Run<impl Trait, AnyExec>` — [`cache_key`](Self::cache_key) over another timestamp column of the model (Rails…
+- `fn` **cache_key_with_version**`(self: &Self) -> Run<impl Trait, AnyExec>` — Rails `relation.cache_key_with_version`: the key with its size and timestamp, whatever the…
+- `fn` **cache_version**`(self: &Self) -> Run<impl Trait, AnyExec>` — Rails `relation.cache_version`: `"<size>-<timestamp>"` with…
 
 ### `Select<S, T>`
 
 
 #### `impl`
 
-- **all**`(self: Self, db: &E) -> Result<Vec<T>>`
+- **all**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **annotate**`(self: Self, note: &str) -> Self`
-- **count**`(self: Self, db: &E) -> Result<i64>`
-- **count_values**`(self: Self, db: &E) -> Result<i64>`
+- **count**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **count_values**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **distinct**`(self: Self) -> Self`
 - **eager_load**`(self: Self, spec: E) -> Select<S::Plus, T>`
-- **exactly_one**`(self: Self, db: &E) -> Result<bool>`
+- **exactly_one**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **except**`(self: Self, other: Select<S2, T2>) -> Self`
-- **exists**`(self: Self, db: &E) -> Result<bool>`
-- **explain**`(self: Self, db: &E) -> Result<String>`
-- **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
+- **exists**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **explain**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **explain_with**`(self: Self, options: &ExplainOptions) -> Run<impl Trait, AnyExec>`
 - **filter**`(self: Self, condition: C) -> Self`
-- **first**`(self: Self, db: &E) -> Result<Option<T>>`
+- **first**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **includes**`(self: Self, _relation: R) -> Self`
 - **intersect**`(self: Self, other: Select<S2, T2>) -> Self`
-- **is_empty**`(self: Self, db: &E) -> Result<bool>`
+- **is_empty**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **limit**`(self: Self, n: u64) -> Self`
-- **many**`(self: Self, db: &E) -> Result<bool>`
+- **many**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **merge_select**`(self: Self, other: Select<S2, T2>) -> Select<S, (T, T2)>`
 - **offset**`(self: Self, n: u64) -> Self`
-- **one**`(self: Self, db: &E) -> Result<T>`
+- **one**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **order**`(self: Self, order: O) -> Self`
 - **preload**`(self: Self, relation: R) -> Self`
 - **reselect**`(self: Self, projection: P) -> Select<S, P::Output>`
 - **reverse_order**`(self: Self) -> Self`
 - **scalar**`(self: Self) -> Expr<(), Self::Type, Nullable>`
 - **select_values**`(self: &Self) -> Vec<String>`
-- **size**`(self: Self, db: &E) -> Result<usize>`
+- **size**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **to_cte**`(self: &Self, name: &str) -> Result<Cte>`
 - **to_dot**`(self: &Self) -> String`
 - **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
@@ -5183,15 +5201,15 @@ since they restate the trait's own API.
 - **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>`
 - **union**`(self: Self, other: Select<S2, T2>) -> Self`
 - **union_all**`(self: Self, other: Select<S2, T2>) -> Self`
-- **with_related**`(self: Self, _relation: R, key: impl Trait, db: &E) -> Result<Vec<(T, Option<R::Target>)>>`
+- **with_related**`(self: Self, _relation: R, key: impl Trait) -> Run<impl Trait, AnyExec>`
 - **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self`
 - **with_text_cte_recursive**`(self: Self, name: &str, select: Select<S2, T2>) -> Self`
 - **with_text_cte_sql**`(self: Self, name: &str, sql: &str) -> Self`
 
 #### `impl where S: Send, T: Send`
 
-- **first_async**`(self: Self, db: &E) -> Result<Loading<Option<T>>>`
-- **load_async**`(self: Self, db: &E) -> Result<Loading<Vec<T>>>`
+- **first_async**`(self: Self) -> Run<impl Trait>`
+- **load_async**`(self: Self) -> Run<impl Trait>`
 
 ### `TableAlias`
 
@@ -5221,14 +5239,14 @@ since they restate the trait's own API.
 
 - `struct` **Captured**` { queries: Vec<String>, all: Vec<String> }` — The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers…
 - `trait` **QueryMatch** — What matches a statement's SQL (Rails' `match === sql`): a `&str` is a substring, a closure any test
-- `fn` **assert_any_queries**`(db: &Db, fut: impl Trait) -> T` — Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one…
-- `fn` **assert_no_queries**`(db: &Db, fut: impl Trait) -> T` — Rails `assert_no_queries { .. }`
-- `fn` **assert_no_queries_match**`(db: &Db, matcher: impl Trait, fut: impl Trait) -> T` — Rails `assert_no_queries_match(pattern) { .. }`
-- `fn` **assert_queries_count**`(db: &Db, count: usize, fut: impl Trait) -> T` — Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements
-- `fn` **assert_queries_match**`(db: &Db, matcher: impl Trait, count: Option<usize>, fut: impl Trait) -> T` — Rails `assert_queries_match(pattern, count: ..) { .. }`: panics unless `count` statements (at least…
-- `fn` **capture_queries**`(db: &Db, fut: impl Trait) -> (T, Captured)` — Run `fut` and return its output with the statements it sent
-- `fn` **check_queries_count**`(db: &Db, count: Option<usize>, include_schema: bool, fut: impl Trait) -> (T, Result<(), String>)` — [`assert_queries_count`] as a value: `Err` holds Rails' message (…
-- `fn` **check_queries_match**`(db: &Db, matcher: impl Trait, count: Option<usize>, include_schema: bool, fut: impl Trait) -> (T, Result<(), String>)` — [`assert_queries_match`] as a value
+- `fn` **assert_any_queries**`(fut: impl Trait) -> Run<impl Trait>` — Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one…
+- `fn` **assert_no_queries**`(fut: impl Trait) -> Run<impl Trait>` — Rails `assert_no_queries { .. }`
+- `fn` **assert_no_queries_match**`(matcher: impl Trait, fut: impl Trait) -> Run<impl Trait>` — Rails `assert_no_queries_match(pattern) { .. }`
+- `fn` **assert_queries_count**`(count: usize, fut: impl Trait) -> Run<impl Trait>` — Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements
+- `fn` **assert_queries_match**`(matcher: impl Trait, count: Option<usize>, fut: impl Trait) -> Run<impl Trait>` — Rails `assert_queries_match(pattern, count: ..) { .. }`: panics unless `count` statements (at least…
+- `fn` **capture_queries**`(fut: impl Trait) -> Run<impl Trait>` — Run `fut` and return its output with the statements it sent
+- `fn` **check_queries_count**`(count: Option<usize>, include_schema: bool, fut: impl Trait) -> Run<impl Trait>` — [`assert_queries_count`] as a value: `Err` holds Rails' message (…
+- `fn` **check_queries_match**`(matcher: impl Trait, count: Option<usize>, include_schema: bool, fut: impl Trait) -> Run<impl Trait>` — [`assert_queries_match`] as a value
 
 ### `QueryMatch`
 
@@ -5368,7 +5386,7 @@ since they restate the trait's own API.
 ### `ExecQuery`
 
 - `fn` **bind**`(self: Self, value: V) -> Self` — Bind the next placeholder
-- `fn` **run**`(self: Self, db: &E) -> Result<ResultSet>` — Run it
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly>` — Run it
 
 ### `Fragments`
 
@@ -5420,7 +5438,7 @@ since they restate the trait's own API.
 - `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `V` to the next placeholder
 - `fn` **named**`(self: Self, name: &str) -> Self` — Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement…
 - `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect; they are numbered `$1..` for PostgreSQL when…
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run the statement and return the number of affected rows
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly>` — Run the statement and return the number of affected rows
 
 ### `RawInsert`
 
@@ -5431,24 +5449,24 @@ since they restate the trait's own API.
 - `fn` **read_back**`(self: Self, table: &str, pk: &str) -> Self` — The adapter with `insert_returning: false`: the id is read after the insert from the connection's…
 - `fn` **returning**`(self: Self, pk: &str) -> Self` — Ask the database for column `pk` of the new row (`RETURNING "pk"`, the adapter's default)
 - `fn` **returning_primary_key**`(self: Self) -> Self` — `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema…
-- `fn` **run**`(self: Self, db: &E) -> Result<Option<i64>>` — Run it and answer the new id
-- `fn` **run_value**`(self: Self, db: &E) -> Result<Option<Cast>>` — [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of)…
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly>` — Run it and answer the new id
+- `fn` **run_value**`(self: Self) -> Run<impl Trait, PrimaryOnly>` — [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of)…
 
 ### `RawInsertValues`
 
 - `fn` **columns**`(self: Self, names: impl Trait) -> Self` — The columns every row names (none: `INSERT INTO t VALUES (..)`)
 - `fn` **row**`(self: Self, values: impl Trait) -> Self` — Append a row
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run it and answer the number of rows inserted
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly>` — Run it and answer the number of rows inserted
 - `fn` **select_sql**`(self: Self, text: &str) -> Self` — Take the rows from a `SELECT` written as SQL text, in place of `VALUES` (Arel…
 - `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The statement and the values bound to its placeholders, without running it
 
 ### `RawQuery<T>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<T>>` — Every row the statement returns
+- `fn` **all**`(self: Self) -> Run<impl Trait, AnyExec>` — Every row the statement returns
 - `fn` **bind**`(self: Self, value: V) -> Self` — Bind the next placeholder
 - `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `V` to the next placeholder
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<T>>` — The first row the statement returns
-- `fn` **one**`(self: Self, db: &E) -> Result<T>` — Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more
+- `fn` **first**`(self: Self) -> Run<impl Trait, AnyExec>` — The first row the statement returns
+- `fn` **one**`(self: Self) -> Run<impl Trait, AnyExec>` — Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more
 - `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect; they are numbered `$1..` for PostgreSQL when…
 
 ### `RawSelect`
@@ -5475,7 +5493,7 @@ since they restate the trait's own API.
 - `fn` **key_sql**`(self: Self, text: &str) -> Self` — The key column the update selects its rows by (Rails `UpdateManager#key`): with an order or a limit…
 - `fn` **limit**`(self: Self, n: u64) -> Self` — `LIMIT n` (Rails `UpdateManager#take`)
 - `fn` **order_sql**`(self: Self, text: &str) -> Self` — An ordering written as SQL text (Rails `UpdateManager#order`); several are joined with `, `
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run it and answer the number of rows changed
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly>` — Run it and answer the number of rows changed
 - `fn` **set_sql**`(self: Self, text: &str) -> Self` — An assignment written as is; several are joined with `, `
 - `fn` **to_sql**`(self: &Self) -> String` — The statement, without running it
 - `fn` **try_to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — [`to_sql`](Self::to_sql), refusing a statement with no table (Rails' `UpdateManager` that never had…
@@ -5592,11 +5610,11 @@ since they restate the trait's own API.
 
 ### `StatementCache`
 
-- `fn` **execute**`(self: &Self, args: A, db: &E) -> Result<Vec<M>>` — Run the statement with `args` in its slots: the rows it finds, decoded as `M`
+- `fn` **execute**`(self: &Self, args: A) -> Run<impl Trait, AnyExec>` — Run the statement with `args` in its slots: the rows it finds, decoded as `M`
 
 ### `StatementCache<M, A>`
 
-- `fn` **execute**`(self: &Self, args: A, db: &E) -> Result<Vec<M>>` — Run the statement with `args` in its slots: the rows it finds, decoded as `M`
+- `fn` **execute**`(self: &Self, args: A) -> Run<impl Trait, AnyExec>` — Run the statement with `args` in its slots: the rows it finds, decoded as `M`
 - `fn` **new**`(build: impl Trait) -> Self` — Build the cached query
 - `fn` **renders**`(self: &Self) -> usize` — How many times the SQL was rendered: once per dialect it ran on, however many statements it sent
 ## `structure`
@@ -5876,8 +5894,8 @@ since they restate the trait's own API.
 
 ### `UpsertOn<M, S, Bulk>`
 
-- `fn` **returning**`(self: Self, db: &E) -> Result<Vec<M>>` — Send the rows and return the rows the database stored, in input order
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Send the rows and return how many were inserted or updated
+- `fn` **returning**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Send the rows and return the rows the database stored, in input order
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Send the rows and return how many were inserted or updated
 
 ### `UpsertOn<M, S, R>`
 
@@ -5891,8 +5909,8 @@ since they restate the trait's own API.
 
 ### `UpsertOn<M, S, Single>`
 
-- `fn` **returning**`(self: Self, db: &E) -> Result<Option<M>>` — Send the row and return it as stored, or `None` when a conflict skipped it (`ignore`, or a `filter`…
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Send the row and return how many rows were inserted or updated (0 or 1)
+- `fn` **returning**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — Send the row and return it as stored, or `None` when a conflict skipped it (`ignore`, or a `filter`…
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — Send the row and return how many rows were inserted or updated (0 or 1)
 ## `validate`
 
 - `trait` **Blank** — What Rails calls `blank?`
@@ -5972,7 +5990,7 @@ since they restate the trait's own API.
 - `trait` **ChangeSet** — A model's changeset type: a [`Changes`] behind a newtype that carries the column setters
 - `trait` **ChangeSetMany** — The changeset of every row a query matches (`PostChangeset<ManyRows>`)
 - `trait` **ChangeSetOne** — The changeset of one stored record (`PostChangeset<OneRow>`)
-- `struct` **Collection** — A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`
+- `struct` **Collection** — A collection read into memory on purpose: `post.assoc(Post::comments).load().await?`
 - `trait` **CounterCache** — `update_counters`, `increment_counter`, `decrement_counter` and `reset_counters`, which Rails…
 - `trait` **CounterReset** — The counters to reset from a count of related rows: `()` (none), a has-many relation that names its…
 - `struct` **Counters** — A counter update of the rows with some keys; see the module
@@ -6026,18 +6044,18 @@ since they restate the trait's own API.
 ### `BelongsToOf`
 
 - `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — `comment.build_post(..)`: a create shape for the target
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
+- `fn` **set**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Source::Write>>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
 
 ### `BelongsToOf<R>`
 
 - `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — `comment.build_post(..)`: a create shape for the target
 - `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — [`build`](Self::build) that reports the use of a deprecated association (`build_deprecated_car`…
-- `fn` **clear**`(self: &Self, db: &E) -> Result<R::Source>` — `comment.post = nil; comment.save`: clear the foreign key (an optional `belongs_to` only)
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<(R::Source, R::Target)>` — `comment.create_post(..)`: insert `new`, point the owner at it and save the owner
-- `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `comment.reload_post`: the owner's current target, read again (`None` when the key is null or…
+- `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Source::Write>>` — `comment.post = nil; comment.save`: clear the foreign key (an optional `belongs_to` only)
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Source::Write>>` — `comment.create_post(..)`: insert `new`, point the owner at it and save the owner
+- `fn` **reload**`(self: &Self) -> Run<impl Trait, AnyExec>` — `comment.reload_post`: the owner's current target, read again (`None` when the key is null or…
 - `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `comment.reset_post`: forget the cached target
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
-- `fn` **set_saved**`(self: &Self, target: &R::Target, db: &E) -> Result<Saved<R::Source>>` — [`set`](Self::set), and the result also says what the write changed (Rails `saved_changes`…
+- `fn` **set**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Source::Write>>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
+- `fn` **set_saved**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Source::Write>>` — [`set`](Self::set), and the result also says what the write changed (Rails `saved_changes`…
 
 ### `Build`
 
@@ -6055,9 +6073,9 @@ since they restate the trait's own API.
 - **attribute_was_key**`(self: &Self, key: Key<M, T, V>) -> Option<V>`
 - **changes**`(self: &Self) -> Vec<AttributeChange<M>>`
 - **context**`(self: Self, context: impl Trait) -> Self`
-- **create**`(self: Self, db: &E) -> Result<M>`
-- **create_saved**`(self: Self, db: &E) -> Result<Saved<M>>`
-- **insert**`(self: Self, db: &E) -> Result<u64>`
+- **create**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **create_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **insert**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **predicate**`(self: &Self, column: C) -> bool`
 - **present**`(self: &Self, column: C) -> bool`
 - **set**`(self: Self, key: K, value: V) -> Self`
@@ -6065,14 +6083,14 @@ since they restate the trait's own API.
 - **validate**`(self: &Self) -> Result<(), ValidationErrors>`
 - **validate_children**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
 - **validate_children_in**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
-- **validate_with**`(self: &Self, db: &E) -> Result<()>`
+- **validate_with**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **will_change**`(self: Self, column: C) -> Self`
 - **will_save_change_to**`(self: &Self, column: C) -> bool`
 - **will_save_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool`
 
 ### `Built<M>`
 
-- `fn` **create**`(self: Self, db: &E) -> Result<M>` — Insert the row and return it as stored
+- `fn` **create**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — Insert the row and return it as stored
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row holds for the column (Rails reading an attribute of a record from `new`)…
 - `fn` **read**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row reads for the column, as Rails reads an attribute of a record from `new`…
 - `fn` **to_param**`(self: &Self) -> Option<String>` — Rails `to_param` of a record from `new`: `None` until every key column is set
@@ -6093,9 +6111,9 @@ since they restate the trait's own API.
 - `fn` **keep_version**`(self: Self) -> Self` — Leave the lock version where it is in this `update_all`: Rails' string form (…
 - `fn` **rekey_with**`(self: Self, expr: X) -> Self` — `SET key = <expr>` on every row of the query (Rails `update_all("id = id + 1")`): a single-column…
 - `fn` **touch**`(self: Self) -> Self` — Also stamp every `#[timestamp(updated)]` column in this `update_all` (Rails…
-- `fn` **touch_all**`(self: Self, time: Option<Timestamp>, db: &E) -> impl Trait` — `touch_all`: the managed `updated_at` columns to `time` or the clock, in one `UPDATE … WHERE`
-- `fn` **touch_all_columns**`(self: Self, columns: C, time: Option<Timestamp>, db: &E) -> impl Trait` — `touch_all(:created_at, time:)`: the named timestamp columns too
-- `fn` **update_all**`(self: Self, db: &E) -> impl Trait` — One `UPDATE … WHERE`; returns the number of rows written
+- `fn` **touch_all**`(self: Self, time: Option<Timestamp>) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>` — `touch_all`: the managed `updated_at` columns to `time` or the clock, in one `UPDATE … WHERE`
+- `fn` **touch_all_columns**`(self: Self, columns: C, time: Option<Timestamp>) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>` — `touch_all(:created_at, time:)`: the named timestamp columns too
+- `fn` **update_all**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>` — One `UPDATE … WHERE`; returns the number of rows written
 
 ### `ChangeSetOne`
 
@@ -6121,11 +6139,11 @@ since they restate the trait's own API.
 - **restore**`(self: Self, column: C) -> Self`
 - **restore_all**`(self: Self) -> Self`
 - **skip_validation**`(self: Self) -> Self`
-- **touch_saved**`(self: &Self, db: &E) -> impl Trait`
-- **update**`(self: Self, db: &E) -> impl Trait`
-- **update_columns**`(self: Self, db: &E) -> impl Trait`
-- **update_in_hook**`(self: Self, db: &E) -> impl Trait`
-- **update_saved**`(self: Self, db: &E) -> impl Trait`
+- **touch_saved**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
+- **update**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
+- **update_columns**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
+- **update_in_hook**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **update_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
 - **validate**`(self: &Self) -> Result<(), ValidationErrors>`
 - **will_change**`(self: Self, column: C) -> Self`
 - **will_save_change_to**`(self: &Self, column: C) -> bool`
@@ -6135,7 +6153,7 @@ since they restate the trait's own API.
 
 - `fn` **build**`(self: &mut Self, new: N) -> &Built<R::Target>` — `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's target…
 - `fn` **insert_all**`(self: &Self, rows: I) -> InsertMany<R::Target>` — Rails `collection.insert_all!(rows)`: the rows carry this owner's key
-- `fn` **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>` — Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded or…
+- `fn` **nth**`(self: &mut Self, n: usize) -> Run<impl Trait, AnyExec>` — Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded or…
 - `fn` **upsert_all**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk>` — Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see…
 - `fn` **write**`(self: &mut Self, write: W, db: &E) -> Result<Written<W::Output>>` — Send a bulk write built by [`insert_all`](Self::insert_all) / [`upsert_all`](Self::upsert_all) the…
 
@@ -6147,7 +6165,7 @@ since they restate the trait's own API.
 - **build**`(self: &mut Self, new: N) -> &Built<R::Target>`
 - **contains_built**`(self: &Self, shape: &Built<R::Target>) -> bool`
 - **insert_all**`(self: &Self, rows: I) -> InsertMany<R::Target>`
-- **save_built**`(self: &mut Self, db: &E) -> Result<usize>`
+- **save_built**`(self: &mut Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **upsert_all**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk>`
 - **write**`(self: &mut Self, write: W, db: &E) -> Result<Written<W::Output>>`
 
@@ -6157,26 +6175,26 @@ since they restate the trait's own API.
 - **as_slice**`(self: &Self) -> &[R::Target]`
 - **built**`(self: &Self) -> &[Built<R::Target>]`
 - **contains**`(self: &Self, child: &R::Target) -> bool`
-- **empty**`(self: &Self, db: &E) -> Result<bool>`
+- **empty**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **first**`(self: &Self) -> Option<&R::Target>`
 - **ids**`(self: &Self) -> Vec<R::Target::Key>`
-- **ids_with_built**`(self: &Self, db: &E) -> Result<Vec<Option<R::Target::Key>>>`
+- **ids_with_built**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **into_vec**`(self: Self) -> Vec<R::Target>`
 - **is_empty**`(self: &Self) -> bool`
 - **iter**`(self: &Self) -> Iter<R::Target>`
 - **last**`(self: &Self) -> Option<&R::Target>`
-- **last_entry**`(self: &mut Self, db: &E) -> Result<Option<Entry<R::Target>>>`
+- **last_entry**`(self: &mut Self) -> Run<impl Trait, AnyExec>`
 - **len**`(self: &Self) -> usize`
-- **load**`(self: &mut Self, db: &E) -> Result<&[R::Target]>`
+- **load**`(self: &mut Self) -> Run<impl Trait, AnyExec>`
 - **loaded**`(self: &Self) -> bool`
-- **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>`
-- **reload**`(self: &mut Self, db: &E) -> Result<&[R::Target]>`
+- **nth**`(self: &mut Self, n: usize) -> Run<impl Trait, AnyExec>`
+- **reload**`(self: &mut Self) -> Run<impl Trait, AnyExec>`
 - **remove**`(self: &mut Self, child: &R::Target)`
 - **replace_in_memory**`(self: &mut Self, incoming: Vec<R::Target>)`
 - **reset**`(self: &mut Self)`
-- **size**`(self: &Self, db: &E) -> Result<usize>`
+- **size**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **stale_target**`(self: &Self, owner: &R::Source) -> bool`
-- **take**`(self: &mut Self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>`
+- **take**`(self: &mut Self, n: usize) -> Run<impl Trait, AnyExec>`
 - **target**`(self: &Self) -> impl Trait`
 
 ### `CounterCache`
@@ -6190,7 +6208,7 @@ since they restate the trait's own API.
 - `fn` **touch**`(self: Self) -> Self` — Also set `updated_at` (`touch: true`)
 - `fn` **touch_at**`(self: Self, time: Timestamp) -> Self` — Touch with this time instead of the clock (`touch: { time: .. }`)
 - `fn` **touch_columns**`(self: Self, columns: C) -> Self` — Also set `updated_at` and these timestamp columns (`touch: :written_on`)
-- `fn` **update**`(self: Self, db: &E) -> Result<u64>` — Send the update; returns the rows written
+- `fn` **update**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>` — Send the update; returns the rows written
 
 ### `Dependent`
 
@@ -6216,9 +6234,9 @@ since they restate the trait's own API.
 - `fn` **belongs_to**`(self: Self, _relation: R, parent: G) -> Graph<M, (Belongs<R, G::Child>, K)>` — Attach the record a `belongs_to` points at: it is saved first and its key becomes the parent's…
 - `fn` **belongs_to_morph**`(self: Self, _field: F, parent: G) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)>` — Attach the record a polymorphic `#[polymorphic]` field points at (…
 - `fn` **create**`(shape: N) -> Self` — A new record: its create shape (a `belongs_to` key or an owner key may be left unset when the graph…
-- `fn` **load_target**`(self: &Self, relation: R, db: &E) -> Result<LoadedTarget<R::Target>>` — The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the owner)…
+- `fn` **load_target**`(self: &Self, relation: R) -> Run<impl Trait, AnyExec>` — The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the owner)…
 - `fn` **of**`(record: &M) -> Self` — A stored record without changes of its own (Rails `post.save` after building children)
-- `fn` **save**`(self: Self, db: &E) -> Result<M>` — Save the record and what is attached, atomically: a transaction on a pool, a savepoint inside an…
+- `fn` **save**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Save the record and what is attached, atomically: a transaction on a pool, a savepoint inside an…
 - `fn` **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self` — Hand the record this graph saves to `sibling`, so another attachment of the same owner can refer to…
 - `fn` **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>` — Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the row is…
 - `fn` **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>` — Attach a record to a `has_many … through` over one plain link (D209): the target is saved as…
@@ -6264,11 +6282,11 @@ since they restate the trait's own API.
 - **includes**`(self: &Self, _relation: R, record: &R::Target) -> bool`
 - **inverse_loaded**`(self: &Self, relation: R) -> bool`
 - **inverse_size**`(self: &Self, relation: R) -> usize`
-- **load_target**`(self: &Self, relation: R, db: &E) -> Result<LoadedTarget<R::Target>>`
+- **load_target**`(self: &Self, relation: R) -> Run<impl Trait, AnyExec>`
 - **morph_target**`(self: &Self, _field: F) -> Option<Attached<T>>`
-- **save**`(self: Self, db: &E) -> Result<M>`
-- **save_ref**`(self: &Self, db: &E) -> Result<M>`
-- **save_saved**`(self: Self, db: &E) -> Result<Saved<M>>`
+- **save**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>`
+- **save_ref**`(self: &Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>`
+- **save_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>`
 - **targets**`(self: &Self, _relation: R) -> Vec<Attached<R::Target>>`
 - **through_targets**`(self: &Self, _relation: R) -> Vec<Attached<R::Target>>`
 - **validate**`(self: &Self) -> Result<(), ValidationErrors>`
@@ -6277,33 +6295,33 @@ since they restate the trait's own API.
 
 ### `HabtmOf`
 
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
+- `fn` **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
 
 ### `HabtmOf<R>`
 
 - `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`project.developers.build`) with the collection's `before_add` /…
-- `fn` **clear**`(self: &Self, db: &E) -> Result<u64>` — Unlink every target (`collection.clear`, `delete_all`, `destroy_all`; a habtm destroys its join…
+- `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Unlink every target (`collection.clear`, `delete_all`, `destroy_all`; a habtm destroys its join…
 - `fn` **collection**`(self: &Self) -> Collection<R>` — A collection not read yet (`post.comments` before anything touched it): a [`Collection`] with no…
-- `fn` **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within the owner's children
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target (`developer.projects.create(..)`) and the join row that links it
-- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>` — Unlink `target` (`collection.delete`): its join rows go, the row stays
-- `fn` **delete_all_of**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Unlink every target in the list
-- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target matching `condition`, or a new one made from `new`…
-- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target, or a new one made from `new` (`comments.first_or_create`)
-- `fn` **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>` — The keys of the children (`comment_ids`)
-- `fn` **load**`(self: &Self, db: &E) -> Result<Collection<R>>` — Read the collection into a [`Collection`] value (`post.comments.load`)
-- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<()>` — Link `target` (`developer.projects << project`): one join row, as many times as asked
-- `fn` **push_all**`(self: &Self, targets: &[R::Target], db: &E) -> Result<()>` — Link every target (`developer.projects.concat(a, b)`): one join row each, one statement
+- `fn` **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within the owner's children
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the target (`developer.projects.create(..)`) and the join row that links it
+- `fn` **delete**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Unlink `target` (`collection.delete`): its join rows go, the row stays
+- `fn` **delete_all_of**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Unlink every target in the list
+- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — The first target matching `condition`, or a new one made from `new`…
+- `fn` **first_or_create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — The first target, or a new one made from `new` (`comments.first_or_create`)
+- `fn` **ids**`(self: &Self) -> Run<impl Trait, AnyExec>` — The keys of the children (`comment_ids`)
+- `fn` **load**`(self: &Self) -> Run<impl Trait, AnyExec>` — Read the collection into a [`Collection`] value (`post.comments.load`)
+- `fn` **push**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Link `target` (`developer.projects << project`): one join row, as many times as asked
+- `fn` **push_all**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Link every target (`developer.projects.concat(a, b)`): one join row each, one statement
 - `fn` **query**`(self: &Self) -> Query<R::Target>` — The collection as a query, for an extension trait implemented on the proxy (Rails'…
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
-- `fn` **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64>` — `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and…
+- `fn` **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
+- `fn` **set_ids**`(self: &Self, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and…
 
 ### `HasManyOf`
 
 - `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`post.comments.build`); nothing is written
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert a child of this owner (`post.comments.create(..)`): the shape plus the key
-- `fn` **destroy**`(self: &Self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>` — Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own delete…
-- `fn` **replace**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>` — Make the collection exactly `children` (`post.comments = [..]`): the current ones that are not in…
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert a child of this owner (`post.comments.create(..)`): the shape plus the key
+- `fn` **destroy**`(self: &Self, child: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own delete…
+- `fn` **replace**`(self: &Self, children: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Make the collection exactly `children` (`post.comments = [..]`): the current ones that are not in…
 
 ### `HasManyOf<R>`
 
@@ -6312,22 +6330,22 @@ since they restate the trait's own API.
 
 - **build**`(self: &Self, new: N) -> Built<R::Target>`
 - **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>`
-- **clear**`(self: &Self, db: &E) -> Result<u64>`
-- **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>`
-- **create_all**`(self: &Self, rows: I, db: &E) -> Result<Vec<R::Target>>`
-- **delete**`(self: &Self, child: &R::Target, db: &E) -> Result<u64>`
-- **delete_all**`(self: &Self, how: Dependent, db: &E) -> Result<u64>`
-- **delete_many**`(self: &Self, children: &[R::Target], db: &E) -> Result<u64>`
-- **destroy**`(self: &Self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>`
-- **destroy_all**`(self: &Self, db: &E) -> Result<Vec<R::Target>>`
-- **destroy_many**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>`
-- **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>`
-- **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>`
+- **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **create_all**`(self: &Self, rows: I) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete**`(self: &Self, child: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete_all**`(self: &Self, how: Dependent) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete_many**`(self: &Self, children: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **destroy**`(self: &Self, child: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **destroy_all**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **destroy_many**`(self: &Self, children: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **find_or_create_by**`(self: &Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **first_or_create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **insert_all**`(self: &Self, rows: I) -> InsertMany<R::Target>`
-- **push**`(self: &Self, child: &R::Target, db: &E) -> Result<R::Target>`
-- **replace**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>`
-- **replace_with**`(self: &Self, children: &[R::Target], new: I, db: &E) -> Result<Vec<R::Target>>`
-- **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64>`
+- **push**`(self: &Self, child: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **replace**`(self: &Self, children: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **replace_with**`(self: &Self, children: &[R::Target], new: I) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **set_ids**`(self: &Self, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **upsert_all**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk>`
 
 #### `impl where R: Relation`
@@ -6338,34 +6356,34 @@ since they restate the trait's own API.
 #### `impl where R: Relation, R::Target: Keyed`
 
 - **collection**`(self: &Self) -> Collection<R>`
-- **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>`
-- **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>`
-- **load**`(self: &Self, db: &E) -> Result<Collection<R>>`
+- **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>`
+- **ids**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **load**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **query**`(self: &Self) -> Query<R::Target>`
 - **scoped**`(self: Self, narrow: impl Trait) -> ScopedMany<R>`
-- **size**`(self: &Self, db: &E) -> Result<i64>`
+- **size**`(self: &Self) -> Run<impl Trait, AnyExec>`
 
 ### `HasOneOf`
 
 - `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and the current…
-- `fn` **clear**`(self: &Self, db: &E) -> Result<bool>` — `firm.account = nil`: the current target leaves as `dependent` says
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Target>` — Make `target` this owner's one (`firm.account = account`): the current target, when it is another…
+- `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `firm.account = nil`: the current target leaves as `dependent` says
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…
+- `fn` **set**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Make `target` this owner's one (`firm.account = account`): the current target, when it is another…
 
 ### `HasOneOf<R>`
 
 - `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and the current…
 - `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — [`build`](Self::build) that reports the use of a deprecated association (`build_account` on a…
-- `fn` **clear**`(self: &Self, db: &E) -> Result<bool>` — `firm.account = nil`: the current target leaves as `dependent` says
-- `fn` **clear_over**`(self: &Self, held: Option<&R::Target>, db: &E) -> Result<bool>` — [`clear`](Self::clear) for an owner that already holds its target (`firm.account` loaded): `held`…
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…
-- `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `firm.reload_account`: the owner's current target, read again (`None` when it has none)
+- `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `firm.account = nil`: the current target leaves as `dependent` says
+- `fn` **clear_over**`(self: &Self, held: Option<&R::Target>) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — [`clear`](Self::clear) for an owner that already holds its target (`firm.account` loaded): `held`…
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…
+- `fn` **reload**`(self: &Self) -> Run<impl Trait, AnyExec>` — `firm.reload_account`: the owner's current target, read again (`None` when it has none)
 - `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `firm.reset_account`: forget the cached target
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Target>` — Make `target` this owner's one (`firm.account = account`): the current target, when it is another…
-- `fn` **set_counted**`(self: &Self, target: &R::Target, db: &E) -> Result<(R::Target, R::Source)>` — [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count columns the…
-- `fn` **set_new**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves as…
-- `fn` **set_over**`(self: &Self, held: Option<&R::Target>, target: &R::Target, db: &E) -> Result<R::Target>` — [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded): `held` is…
-- `fn` **set_tracked**`(self: &Self, target: &mut Tracked<R::Target>, db: &E) -> Result<()>` — `pirate.ship = ship` for a `ship` changed in place (Rails saves the dirty record with the…
+- `fn` **set**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Make `target` this owner's one (`firm.account = account`): the current target, when it is another…
+- `fn` **set_counted**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count columns the…
+- `fn` **set_new**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves as…
+- `fn` **set_over**`(self: &Self, held: Option<&R::Target>, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded): `held` is…
+- `fn` **set_tracked**`(self: &Self, target: &mut Tracked<R::Target>) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `pirate.ship = ship` for a `ship` changed in place (Rails saves the dirty record with the…
 
 ### `InsertMany<M>`
 
@@ -6373,10 +6391,10 @@ since they restate the trait's own API.
 - `fn` **new**`(rows: R) -> Self` — A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or whole records)
 - `fn` **on_conflict_ignore**`(self: Self) -> Self` — Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`) instead of failing…
 - `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: stamp (or do not stamp) the managed timestamps of these rows…
-- `fn` **returning**`(self: Self, db: &E) -> Result<Vec<M>>` — Insert the rows and return them as the database stored them, in input order (rows skipped by…
-- `fn` **returning_keys**`(self: Self, db: &E) -> Result<Vec<M::Key>>` — Insert the rows and return their keys, in input order (rows skipped by `on_conflict_ignore` are…
-- `fn` **returning_with**`(self: Self, projection: P, db: &E) -> Result<Vec<P::Output>>` — Insert the rows and return expressions over what was stored, in input order (…
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Insert the rows and return how many were inserted
+- `fn` **returning**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Insert the rows and return them as the database stored them, in input order (rows skipped by…
+- `fn` **returning_keys**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Insert the rows and return their keys, in input order (rows skipped by `on_conflict_ignore` are…
+- `fn` **returning_with**`(self: Self, projection: P) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Insert the rows and return expressions over what was stored, in input order (…
+- `fn` **run**`(self: Self) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Insert the rows and return how many were inserted
 
 ### `JoinHooks`
 
@@ -6430,9 +6448,9 @@ since they restate the trait's own API.
 
 ### `ScopedGraph<M, S, K>`
 
-- `fn` **create**`(self: Self, new: N, db: &E) -> Result<M>` — Insert a row: `new`'s values over the query's scope, then the nested entries, in one transaction…
+- `fn` **create**`(self: Self, new: N) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — Insert a row: `new`'s values over the query's scope, then the nested entries, in one transaction…
 - `fn` **filter**`(self: Self, condition: C) -> Self` — Keep the rows matching a condition: the query's scope, as for `Query::filter`
-- `fn` **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>` — The first row matching `condition`, else the row `new` creates with the nested entries; `true` when…
+- `fn` **find_or_create_by**`(self: Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<MultiStatement>>` — The first row matching `condition`, else the row `new` creates with the nested entries; `true` when…
 - `fn` **nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, K)>` — Nested attributes for one more relation (Rails calling `create_with` again)
 
 ### `ScopedMany<R>`
@@ -6457,10 +6475,10 @@ since they restate the trait's own API.
 ### `ThroughManyOf`
 
 - `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`post.people.build`) with the relation's `before_add` / `after_add`…
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target (`post.tags.create(..)`), then the join row that links it
-- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>` — Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken out as…
-- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join>` — Link `target` to this owner (`post.tags << tag`): insert the join row and answer it
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that are not in…
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the target (`post.tags.create(..)`), then the join row that links it
+- `fn` **delete**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>` — Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken out as…
+- `fn` **push**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>` — Link `target` to this owner (`post.tags << tag`): insert the join row and answer it
+- `fn` **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>` — Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that are not in…
 
 ### `ThroughManyOf<R>`
 
@@ -6468,39 +6486,39 @@ since they restate the trait's own API.
 #### `impl where R: Relation, R::Target: Keyed`
 
 - **collection**`(self: &Self) -> Collection<R>`
-- **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>`
-- **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>`
-- **load**`(self: &Self, db: &E) -> Result<Collection<R>>`
+- **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>`
+- **ids**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **load**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **query**`(self: &Self) -> Query<R::Target>`
 
 #### `impl where R: ThroughJoin, R::Source: Keyed, R::Target: Keyed + Writable, R::Join: Keyed`
 
-- **build_through**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>`
+- **build_through**`(self: &Self, new: N) -> Run<impl Trait, AnyExec>`
 
 #### `impl where R: ThroughJoin, R::Via: ThroughSource, R::Source: Keyed + Writable, R::Target: Keyed + Writable`
 
 - **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>`
-- **clear**`(self: &Self, db: &E) -> Result<u64>`
-- **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>`
-- **create_with**`(self: &Self, new: N, join: J, db: &E) -> Result<R::Target>`
-- **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>`
-- **delete_all**`(self: &Self, how: Dependent, db: &E) -> Result<u64>`
-- **destroy**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>`
+- **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **create_with**`(self: &Self, new: N, join: J) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **delete_all**`(self: &Self, how: Dependent) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **destroy**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **discard_built**`(self: &Self, built: &Built<R::Target>) -> Result<()>`
-- **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>`
-- **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>`
-- **push**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join>`
-- **push_with**`(self: &Self, target: &R::Target, join: N, db: &E) -> Result<R::Join>`
-- **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>`
-- **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64>`
-- **set_ids_by**`(self: &Self, column: C, ids: impl Trait, db: &E) -> Result<u64>`
+- **find_or_create_by**`(self: &Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **first_or_create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **push**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **push_with**`(self: &Self, target: &R::Target, join: N) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **set_ids**`(self: &Self, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **set_ids_by**`(self: &Self, column: C, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 
 ### `ThroughOneOf<R>`
 
-- `fn` **clear**`(self: &Self, db: &E) -> Result<bool>` — `member.club = nil`: the join row is destroyed (Rails)
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target, then link it (`member.create_club(..)`)
-- `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `member.reload_club`: the owner's current target through its join row, read again
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join>` — Point the owner's join row at `target` (`member.club = club`): an existing join row is updated (so…
+- `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>` — `member.club = nil`: the join row is destroyed (Rails)
+- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the target, then link it (`member.create_club(..)`)
+- `fn` **reload**`(self: &Self) -> Run<impl Trait, AnyExec>` — `member.reload_club`: the owner's current target through its join row, read again
+- `fn` **set**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>` — Point the owner's join row at `target` (`member.club = club`): an existing join row is updated (so…
 
 ### `Unsaved`
 

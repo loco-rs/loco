@@ -57,7 +57,7 @@ async fn v01(db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::books)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded = selects(db) - before;
@@ -74,24 +74,24 @@ async fn v01(db: &Db) -> Value {
 
 /// V02 no inverse (Rails `inverse_of: false`): each read of the parent is its own statement.
 async fn v02(db: &Db) -> Value {
-    let author = Author::find(Id::new(1), db).await.unwrap();
+    let author = Author::find(Id::new(1)).await.unwrap();
     let before = selects(db);
-    let books = author.related(Author::plain_books).all(db).await.unwrap();
+    let books = author.related(Author::plain_books).all().await.unwrap();
     let mut names = vec![];
     for b in &books {
-        names.push(b.related(Book::author).sole(db).await.unwrap().name);
+        names.push(b.related(Book::author).sole().await.unwrap().name);
     }
     json!({"books": books.len(), "parents": names, "statements": selects(db) - before, "has_inverse": has_inverse(Author::plain_books)})
 }
 
 /// V03 a lazily read has_many with an inverse: the parent is in hand for every child.
 async fn v03(db: &Db) -> Value {
-    let author = Author::find(Id::new(2), db).await.unwrap();
+    let author = Author::find(Id::new(2)).await.unwrap();
     let before = selects(db);
     let books = author
         .related(Author::books)
         .order(Book::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let names: Vec<String> = books.iter().map(|b| b.author().name.clone()).collect();
@@ -99,11 +99,11 @@ async fn v03(db: &Db) -> Value {
 }
 
 /// V04 the other direction is not filled (no `has_many_inversing`): `book.author` does not load `author.books`.
-async fn v04(db: &Db) -> Value {
+async fn v04(_db: &Db) -> Value {
     let books = Book::query()
         .includes(Book::author)
         .order(Book::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"author_of_first": books[0].author().name, "has_inverse": has_inverse(Book::author),
@@ -116,7 +116,7 @@ async fn v05(db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::profile)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded = selects(db) - before;
@@ -129,18 +129,18 @@ async fn v05(db: &Db) -> Value {
 
 /// V06 a scope disables the automatic inverse; an explicit `inverse_of` brings it back.
 async fn v06(db: &Db) -> Value {
-    let author = Author::find(Id::new(1), db).await.unwrap();
+    let author = Author::find(Id::new(1)).await.unwrap();
     let before = selects(db);
-    let recent = author.related(Author::recent_books).all(db).await.unwrap();
+    let recent = author.related(Author::recent_books).all().await.unwrap();
     let mut lazily = vec![];
     for b in &recent {
-        lazily.push(b.related(Book::author).sole(db).await.unwrap().name);
+        lazily.push(b.related(Book::author).sole().await.unwrap().name);
     }
     let scoped_no_inverse = selects(db) - before;
     let before = selects(db);
     let with_inverse = author
         .related(Author::scoped_inverse_books)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let names: Vec<String> = with_inverse
@@ -158,7 +158,7 @@ async fn v07(db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::notes)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded = selects(db) - before;
@@ -183,11 +183,11 @@ async fn v07(db: &Db) -> Value {
         })
         .collect();
     // and lazily, through `related`
-    let ann = Author::find(Id::new(1), db).await.unwrap();
+    let ann = Author::find(Id::new(1)).await.unwrap();
     let lazy = ann
         .related(Author::notes)
         .order(Note::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let lazy_subjects: Vec<String> = lazy
@@ -211,7 +211,7 @@ async fn v08(_db: &Db) -> Value {
 
 /// V09 building a child through the parent: the key is the parent's, no statement.
 async fn v09(db: &Db) -> Value {
-    let author = Author::find(Id::new(2), db).await.unwrap();
+    let author = Author::find(Id::new(2)).await.unwrap();
     let before = selects(db);
     let built = author
         .assoc(Author::books)

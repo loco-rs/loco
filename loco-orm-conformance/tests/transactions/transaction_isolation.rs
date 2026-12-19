@@ -1,14 +1,15 @@
 //! `transaction_isolation_test.rb` (unit TO, D216, guide §116).
 //!
 //! `Tag.transaction(isolation: ..) { .. }` is `db.transaction_with(TxOptions::new()
-//! .isolation(..), async |tx| ..)`; `Tag2` is the same pool on another connection (`db`
-//! itself, outside the block). `Tag.lease_connection.current_transaction.isolation` is
+//! .isolation(..), async |tx| ..)`; `Tag2` is the same table on a connection the block
+//! cannot join. `Tag.lease_connection.current_transaction.isolation` is
 //! `tx.isolation()`; `pool_transaction_isolation_level` and the global
 //! `ActiveRecord.with_transaction_isolation_level` are a handle that carries a default
 //! (`db.with_default_isolation(..)`), because Loco keeps no ambient state. Where Rails
 //! raises `TransactionIsolationError` for a level that does not exist or for a default set
-//! inside an open transaction, the Rust program does not compile (ui probes). Rails'
-//! second pool (`arunit2`, `Dog`) is a second handle on the same database.
+//! inside an open transaction, the Rust program does not compile (ui probes). Where Rails'
+//! `Tag2` and `Dog` use a pool of their own on the same database, so does the port
+//! ([`Cx::second_pool`]): a statement named on the block's own pool joins the block, as in AR.
 //!
 //! A write through a handle that carries a default isolation level runs in a transaction at
 //! that level (Rails' implicit transaction around `create!`); a handle without one sends a
@@ -57,9 +58,11 @@ async fn transaction_isolation__test_read_uncommitted() {
     }
     let cx = Cx::isolated(NONE).await;
     let db = cx.db();
+    // `Tag2`: the same table on a connection of its own. `.on(db)` in the block would join it.
+    let tag2 = db.acquire().await.unwrap();
     db.transaction_with(level(Isolation::ReadUncommitted), async |tx| {
         check("L54", &tags(tx).await?);
-        Tag::new().create().on(db).await?;
+        Tag::new().create().on(&tag2).await?;
         check("L56", &tags(tx).await?);
         Ok::<_, Error>(())
     })
@@ -74,10 +77,12 @@ async fn transaction_isolation__test_read_committed() {
     }
     let cx = Cx::isolated(NONE).await;
     let db = cx.db();
+    let tag2 = db.acquire().await.unwrap();
     db.transaction_with(level(Isolation::ReadCommitted), async |tx| {
         check("L64", &tags(tx).await?);
         // `Tag2.transaction { Tag2.create; Tag.count }`: another connection, not yet committed.
-        db.transaction::<_, _, Error>(async |other| {
+        // A `db.transaction` here would join this block.
+        tag2.transaction(async |other| {
             Tag::new().create().on(other).await?;
             check("L68", &tags(tx).await?);
             Ok(())
@@ -147,11 +152,12 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
         return;
     }
     let cx = Cx::isolated(NONE).await;
-    // Tag's pool and Dog's pool: two handles, neither with a default.
+    // Tag's pool and Dog's pool (a pool of its own on the same database), neither with a default.
     let tag_pool = cx.db().clone();
-    let dog_pool = cx.db().clone();
+    let dog_pool = cx.second_pool().await;
     check("L122", &tag_pool.default_isolation());
     let events = record(cx.db());
+    let dog_events = record(&dog_pool);
     check("L129", &tag_pool.default_isolation());
     check("L130", &dog_pool.default_isolation());
     // `ActiveRecord.with_transaction_isolation_level(:read_committed) { .. }` reaches every
@@ -177,7 +183,11 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
     // Leaving the block puts the pools back: the plain handles never had one.
     check("L144", &cx.db().default_isolation());
     check("L145", &cx.db().default_isolation());
-    check("L298", &begins_with(&events, "READ COMMITTED"));
+    // Rails' notifications see both pools.
+    check(
+        "L298",
+        &(begins_with(&events, "READ COMMITTED") + begins_with(&dog_events, "READ COMMITTED")),
+    );
 }
 
 #[tokio::test]
@@ -270,14 +280,15 @@ async fn transaction_isolation__test_repeatable_read() {
         .on(db)
         .await
         .unwrap();
+    let tag2 = cx.second_pool().await;
     db.transaction_with(level(Isolation::RepeatableRead), async |tx| {
         Tag::find(tag.id).on(tx).await?;
-        let other = Tag::find(tag.id).on(db).await?;
-        other
-            .change()
+        // `Tag2`: the same table through a pool of its own, which the block cannot join.
+        let row = Tag::find(tag.id).on(&tag2).await?;
+        row.change()
             .set(Tag::name, "emily")
             .update()
-            .on(db)
+            .on(&tag2)
             .await?;
         let seen = Tag::find(tag.id).on(tx).await?;
         check("L236", &seen.name);
