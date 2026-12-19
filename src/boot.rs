@@ -215,7 +215,7 @@ pub async fn run_task<H: Hooks>(
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
         let _guard = task_span.enter();
         app_context
-            .run_scoped(|| tasks.run(app_context, task, vars))
+            .db_scope(|| tasks.run(app_context, task, vars))
             .await?;
     } else {
         let list = tasks.list();

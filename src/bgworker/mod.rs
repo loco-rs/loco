@@ -1186,7 +1186,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                         tokio::time::sleep(wait).await;
                     }
                     let run = || async { Self::build(&dx).perform(args).await };
-                    if let Err(err) = dx.run_scoped(run).await {
+                    if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1244,7 +1244,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 let dx = ctx.clone();
                 tokio::spawn(async move {
                     let run = || async { Self::build(&dx).perform(args).await };
-                    if let Err(err) = dx.run_scoped(run).await {
+                    if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1331,7 +1331,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                         let dx = ctx.clone();
                         tokio::spawn(async move {
                             let run = || async { Self::build(&dx).perform(args).await };
-                            if let Err(err) = dx.run_scoped(run).await {
+                            if let Err(err) = dx.db_scope(run).await {
                                 tracing::error!(
                                     err = err.to_string(),
                                     "worker failed to perform job"
