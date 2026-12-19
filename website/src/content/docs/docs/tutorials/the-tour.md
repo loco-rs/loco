@@ -61,19 +61,17 @@ impl Change for Migration {
 `post:references` became a required `post_id` column with a foreign key to `posts`. There is one `change`, not an `up`/`down` pair: the migrator works out how to reverse it. The model side is just as direct. `src/models/comments.rs` is a plain struct, and that struct *is* the model — there's no generated entity layer behind it:
 
 ```rust
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
     pub content: Option<String>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
 }
 ```
 
-The generator also added `#[has_many(comments: crate::models::comments::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
+`timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added `#[has_many(comments: crate::models::comments::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
 
 ## Controllers: a generated one, and one you wire by hand
 
@@ -129,8 +127,8 @@ async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Re
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/comments/")
-        .add("/", post(create))
+        .prefix("/api/comments")
+        .post("/", create)
 }
 ```
 
@@ -157,12 +155,13 @@ async fn comments_for_post(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
-        .add("/{id}/comments", get(comments_for_post))
+        .get("/", list)
+        .post("/", create)
+        .get("/{id}", get_one)
+        .put("/{id}", update)
+        .patch("/{id}", update)
+        .delete("/{id}", remove)
+        .get("/{id}/comments", comments_for_post)
 }
 ```
 

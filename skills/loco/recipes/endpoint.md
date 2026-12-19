@@ -133,9 +133,9 @@ async fn create(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(show))
+        .get("/", list)
+        .post("/", create)
+        .get("/{id}", show)
 }
 ```
 
