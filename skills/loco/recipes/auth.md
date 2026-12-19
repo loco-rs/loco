@@ -129,7 +129,7 @@ yourself.
 
 ## Sessions, OAuth sign-in and remember me
 
-The `auth` feature gives `Session`, `CurrentUser<U>` and `MaybeCurrentUser<U>`; `oauth` adds `/auth/{provider}` routes (`cargo loco generate oauth github`). `auth.session.store` is `cookie` (default), `database` or `redis`, and handler code is identical on all three. Pick a server-side store when sessions must be revocable.
+The `auth` feature gives `Session`, `CurrentUser<U>` and `MaybeCurrentUser<U>`; `oauth` adds `/auth/{provider}` routes (`cargo loco generate oauth github`). `auth.session.store` is `cookie` (default), `database` or `redis`, and handler code is identical on all three. Pick a server-side store when sessions must be revocable. The `database` store writes on a connection of its own, like the `Database` cache (see `cache.md`): a sign-in or sign-out inside a `db.transaction(..)` block is not undone when the block rolls back, and where no second connection can work it fails at once.
 
 ```rust no-syntax-check="handler body fragments using `?`, shown side by side"
 // sign in: renew() rotates the id (fixation); remember()? sets the long-lived cookie
