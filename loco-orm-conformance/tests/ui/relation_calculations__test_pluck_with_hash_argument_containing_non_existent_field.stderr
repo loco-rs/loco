@@ -10,6 +10,6 @@ error[E0599]: no associated function or constant named `non_existent` found for 
 help: there is an associated function `exists` with a similar name
   --> $WORKSPACE/loco-orm/src/model.rs
    |
-   | #[crate::terminals]
-   | ^^^^^^^^^^^^^^^^^^^
-   = note: this error originates in the attribute macro `crate::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)
+   | #[loco_orm_macros::terminals]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `loco_orm_macros::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)

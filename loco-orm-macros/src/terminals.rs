@@ -5,8 +5,8 @@
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote, ToTokens};
 use syn::{
-    Attribute, FnArg, GenericParam, Ident, ImplItem, Item, Pat, ReturnType, Signature, TraitItem,
-    Type, TypeParamBound, WherePredicate,
+    Attribute, Block, FnArg, GenericParam, Ident, ImplItem, Item, Pat, ReturnType, Signature,
+    TraitItem, Type, TypeParamBound, Visibility, WherePredicate,
 };
 
 pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
@@ -15,77 +15,63 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
     } else {
         let arg: syn::MetaNameValue = syn::parse2(args)?;
         if !arg.path.is_ident("crate") {
-            return Err(syn::Error::new_spanned(
-                arg.path,
-                "#[terminals] takes only `crate = path`",
-            ));
+            let msg = "#[terminals] takes only `crate = path`";
+            return Err(syn::Error::new_spanned(arg.path, msg));
         }
         crate::args::crate_path(&arg.value)?
     };
-    let mut out = Tokens::new();
-    match syn::parse2::<Item>(input)? {
+    // Each terminal: its wrapper, then the original renamed (hidden when the wrapper is there).
+    let expand = |attrs: &mut Vec<Attribute>,
+                  vis: &Visibility,
+                  sig: &mut Signature,
+                  block: Option<Block>,
+                  wrap: bool| {
+        let t = Terminal::of(sig)?;
+        let out = wrap.then(|| t.wrapper(attrs, vis, sig, &p, block));
+        sig.ident = format_ident!("__in_{}", sig.ident);
+        if wrap {
+            attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("must_use"));
+            attrs.push(syn::parse_quote!(#[doc(hidden)]));
+        }
+        out
+    };
+    let out = match syn::parse2::<Item>(input)? {
         Item::Impl(mut block) => {
             let renaming = block.trait_.is_some();
             let mut items = Vec::new();
-            for item in block.items.drain(..) {
-                let ImplItem::Fn(mut f) = item else {
-                    items.push(item);
-                    continue;
-                };
-                let public = renaming || matches!(f.vis, syn::Visibility::Public(_));
-                match Terminal::of(&f.sig).filter(|_| public) {
-                    Some(t) => {
-                        if !renaming {
-                            let inline = f.sig.asyncness.is_some().then_some(&f.block);
-                            let (sig, body) = t.wrapper(&f.sig, &p, inline);
-                            let attrs = &f.attrs;
-                            let vis = &f.vis;
-                            items.push(syn::parse2(quote!(#(#attrs)* #vis #sig { #body }))?);
-                        }
-                        hide(&mut f.attrs, &mut f.sig, !renaming);
-                        items.push(ImplItem::Fn(f));
+            for mut item in block.items.drain(..) {
+                if let ImplItem::Fn(f) = &mut item {
+                    if renaming || matches!(f.vis, Visibility::Public(_)) {
+                        let body = f.sig.asyncness.is_some().then(|| f.block.clone());
+                        let vis = f.vis.clone();
+                        let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
+                        items.extend(wrapper.map(syn::parse2).transpose()?);
                     }
-                    None => items.push(ImplItem::Fn(f)),
                 }
+                items.push(item);
             }
             block.items = items;
-            block.to_tokens(&mut out);
+            block.into_token_stream()
         }
         Item::Trait(mut block) => {
             let mut items = Vec::new();
-            for item in block.items.drain(..) {
-                let TraitItem::Fn(mut f) = item else {
-                    items.push(item);
-                    continue;
-                };
-                if let Some(t) = Terminal::of(&f.sig) {
-                    let (sig, body) = t.wrapper(&f.sig, &p, None);
-                    let attrs = &f.attrs;
-                    items.push(syn::parse2(quote!(#(#attrs)* #sig { #body }))?);
-                    hide(&mut f.attrs, &mut f.sig, true);
+            for mut item in block.items.drain(..) {
+                if let TraitItem::Fn(f) = &mut item {
+                    let inherited = Visibility::Inherited;
+                    let wrapper = expand(&mut f.attrs, &inherited, &mut f.sig, None, true);
+                    items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
-                items.push(TraitItem::Fn(f));
+                items.push(item);
             }
             block.items = items;
-            block.to_tokens(&mut out);
+            block.into_token_stream()
         }
         other => {
-            return Err(syn::Error::new_spanned(
-                other,
-                "#[terminals] goes on an impl or a trait",
-            ))
+            let msg = "#[terminals] goes on an impl or a trait";
+            return Err(syn::Error::new_spanned(other, msg));
         }
-    }
+    };
     Ok(out)
-}
-
-/// Rename to `__in_<name>`; out of the docs when it sits next to its wrapper.
-fn hide(attrs: &mut Vec<Attribute>, sig: &mut Signature, twin: bool) {
-    sig.ident = format_ident!("__in_{}", sig.ident);
-    if twin {
-        attrs.retain(|a| !a.path().is_ident("doc") && !a.path().is_ident("must_use"));
-        attrs.push(syn::parse_quote!(#[doc(hidden)]));
-    }
 }
 
 /// A method that takes `db: &E`, `E` a generic of its own used nowhere else, and returns a
@@ -188,10 +174,12 @@ impl Terminal {
     /// call to the twin.
     fn wrapper(
         &self,
+        attrs: &[Attribute],
+        vis: &Visibility,
         sig: &Signature,
         p: &syn::Path,
-        inline: Option<&syn::Block>,
-    ) -> (Signature, Tokens) {
+        inline: Option<Block>,
+    ) -> Tokens {
         let mut wrapper = sig.clone();
         wrapper.asyncness = None;
         let ty = &self.ty;
@@ -284,27 +272,22 @@ impl Terminal {
                 #p::exec::#kind,
             >
         };
-        if let Some(block) = inline {
-            let body = quote! {
-                #p::exec::Run::__lazy(move || async move {
-                    #[allow(dead_code)]
-                    type #ty = #p::Current;
-                    let __db = #p::Current::get()?;
-                    #(#binds)*
-                    let __out: #output = #block;
-                    __out
-                })
-            };
-            return (wrapper, body);
-        }
         let twin = format_ident!("__in_{}", sig.ident);
-        let body = quote! {
-            #p::exec::Run::__lazy(move || async move {
+        let body = match inline {
+            Some(block) => quote! {
+                #[allow(dead_code)]
+                type #ty = #p::Current;
+                let __db = #p::Current::get()?;
+                #(#binds)*
+                let __out: #output = #block;
+                __out
+            },
+            None => quote! {
                 let __db = #p::Current::get()?;
                 Self::#twin::<#(#turbofish),*>(#(#args),*).await
-            })
+            },
         };
-        (wrapper, body)
+        quote!(#(#attrs)* #vis #wrapper { #p::exec::Run::__lazy(move || async move { #body }) })
     }
 }
 

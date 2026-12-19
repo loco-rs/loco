@@ -12,6 +12,6 @@ error[E0599]: no associated function or constant named `find_by_title` found for
 help: there is an associated function `find_by` with a similar name
  --> src/model.rs
   |
-  | #[crate::terminals]
-  | ^^^^^^^^^^^^^^^^^^^
-  = note: this error originates in the attribute macro `crate::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)
+  | #[loco_orm_macros::terminals]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: this error originates in the attribute macro `loco_orm_macros::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)
