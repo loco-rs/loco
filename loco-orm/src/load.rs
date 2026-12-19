@@ -4705,7 +4705,9 @@ fn distinct_by<T, K: Hash + Eq>(
     let items = items.into_iter();
     let mut seen =
         FxHashSet::with_capacity_and_hasher(items.size_hint().1.unwrap_or(0), <_>::default());
-    items.filter(|item| seen.insert(key(item))).collect()
+    let mut out = Vec::with_capacity(items.size_hint().1.unwrap_or(0));
+    out.extend(items.filter(|item| seen.insert(key(item))));
+    out
 }
 
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
@@ -5176,11 +5178,13 @@ where
                         walk_stages::<R>(&hops, &owners, fetched, start, k).unwrap_or_default();
                     &walked.1
                 };
-                let keys: Vec<Bind> = keys
-                    .iter()
-                    .filter(|key| k + 1 < hops.len() || !pool_keys.contains(&bkey(key)))
-                    .cloned()
-                    .collect();
+                let mut kept = Vec::with_capacity(keys.len());
+                kept.extend(
+                    keys.iter()
+                        .filter(|key| k + 1 < hops.len() || !pool_keys.contains(&bkey(key)))
+                        .cloned(),
+                );
+                let keys = kept;
                 if keys.is_empty() {
                     stage.store(hops.len(), Ordering::SeqCst);
                     return;
@@ -5286,8 +5290,9 @@ where
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
         // Every target the last stage read (a pooled key's row stands in for them), by key.
         let pooled = self.pool_by_key(&hops[last]);
-        let mut items: Vec<(usize, usize, R::Target)> = Vec::new();
         let shape = stage_select(t, &hops, last, None);
+        let mut items: Vec<(usize, usize, R::Target)> =
+            Vec::with_capacity(fetched.rows(&shape).count() + pooled.len());
         for (index, row) in fetched.rows(&shape).enumerate() {
             if let Some(key) = decode_last(row, width)?.map(|key| bkey(&key))
                 && !pooled.contains_key(&key)
@@ -5379,12 +5384,14 @@ where
     }
 
     fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
-        let mut seen = crate::error::fx::FxHashSet::default();
-        let mut unique: Vec<R::Key> = parents
-            .iter()
-            .filter_map(R::source_key)
-            .filter(|k| seen.insert(k.clone()))
-            .collect();
+        let mut seen = FxHashSet::with_capacity_and_hasher(parents.len(), <_>::default());
+        let mut unique: Vec<R::Key> = Vec::with_capacity(parents.len());
+        unique.extend(
+            parents
+                .iter()
+                .filter_map(R::source_key)
+                .filter(|k| seen.insert(k.clone())),
+        );
         let mut pooled: crate::error::fx::FxHashMap<R::Key, R::Target> = Default::default();
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
@@ -5599,7 +5606,8 @@ where
                 }
                 _ => self.nested.load(&targets, db).await?,
             };
-            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
+            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> =
+                FxHashMap::with_capacity_and_hasher(keys.len(), <_>::default());
             // Each owner's rows start at the average size, so a group is not grown 4, 8, 16, ...
             let average = (targets.len() / keys.len().max(1)).max(1);
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
@@ -5612,7 +5620,8 @@ where
             }
             // The last parent that holds a key takes its rows by move; only a key two parents
             // share is cloned (every cloned row costs an allocation per `String` in it).
-            let mut last: crate::error::fx::FxHashMap<&R::Key, usize> = Default::default();
+            let mut last: crate::error::fx::FxHashMap<&R::Key, usize> =
+                FxHashMap::with_capacity_and_hasher(keys.len(), <_>::default());
             for (at, key) in keys.iter().enumerate() {
                 if let Some(key) = key {
                     last.insert(key, at);
