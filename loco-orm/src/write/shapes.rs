@@ -58,7 +58,7 @@ pub(super) fn shape<M: Model>(
     let mut mask = 0u64;
     let mut last: Option<usize> = None;
     for name in columns {
-        let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+        let at = crate::model::column_index(M::COLUMNS, name)?;
         if at >= 64 || last.is_some_and(|last| at <= last) {
             return None;
         }

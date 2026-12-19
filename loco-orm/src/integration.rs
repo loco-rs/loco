@@ -388,10 +388,8 @@ fn default_stamp<M: Model>() -> Result<(&'static str, LogicalType)> {
             M::NAME
         ))
     })?;
-    let logical = M::COLUMNS
-        .iter()
-        .find(|c| c.name == name)
-        .map_or(LogicalType::Timestamp, |c| c.logical);
+    let logical =
+        crate::model::column_info(M::COLUMNS, name).map_or(LogicalType::Timestamp, |c| c.logical);
     Ok((name, logical))
 }
 
