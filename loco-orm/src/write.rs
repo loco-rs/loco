@@ -777,24 +777,25 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
         M::__validate(draft, &mut errors);
     }
     if let Some(chain) = chain {
-        let op = if draft.record().is_none() {
-            Op::Create
-        } else {
-            Op::Update
-        };
+        let op = op_of(draft);
         chain.validate_all(draft, op, &mut errors);
     }
     validation_result(errors)
 }
 
-/// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
-/// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
-fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
-    let op = if draft.record().is_none() {
+/// The hooks' name for a draft's write: a create without a stored row.
+const fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
+    if draft.record().is_none() {
         Op::Create
     } else {
         Op::Update
-    };
+    }
+}
+
+/// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
+/// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
+fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
+    let op = op_of(draft);
     let chain = if M::HOOKED { M::__chain() } else { None };
     if let Some(chain) = chain
         && chain.run_before_validation(draft, op).is_err()
@@ -816,11 +817,7 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
 /// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
 /// are the model's chain (none for a model without hooks).
 async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
-    let op = if draft.record().is_none() {
-        Op::Create
-    } else {
-        Op::Update
-    };
+    let op = op_of(draft);
     let chain = if M::HOOKED { M::__chain() } else { None };
     if M::DEFAULTS {
         M::__defaults(draft, db).await?;
@@ -875,11 +872,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         return Ok(());
     }
     if let Some(chain) = chain {
-        let op = if draft.record().is_none() {
-            Op::Create
-        } else {
-            Op::Update
-        };
+        let op = op_of(draft);
         chain.validate_all(draft, op, &mut errors);
     }
     M::__validate_ordered(draft, db, &mut errors).await?;
@@ -2291,9 +2284,7 @@ pub(crate) fn stored_row_hinted<M: Model>(
         values.len() == hint.names.len()
             && values.iter().zip(&hint.names).all(|((n, _), h)| same(n, h))
     });
-    let slots = if again.is_some() {
-        again
-    } else {
+    let slots = again.or_else(|| {
         // A `#[transient]` value is read by the validations and stored nowhere.
         values.retain(|(name, _)| !name.starts_with('~'));
         hint.explicit.clear();
@@ -2311,12 +2302,13 @@ pub(crate) fn stored_row_hinted<M: Model>(
             hint.names.extend(values.iter().map(|(n, _)| *n));
         }
         at
-    };
+    });
     if let Some(at) = slots {
         // Every name is a column set once: each value moves straight to its column.
+        let width = again.map_or(M::COLUMNS.len(), |_| columns.len()); // a repeat shape: its width
         columns.clear();
-        columns.reserve(M::COLUMNS.len());
-        let mut binds = Vec::with_capacity(M::COLUMNS.len());
+        columns.reserve(width);
+        let mut binds = Vec::with_capacity(width);
         for (info, &slot) in M::COLUMNS.iter().zip(&at) {
             if let Some(slot) = values.get_mut(usize::from(slot)) {
                 columns.push(slot.0);

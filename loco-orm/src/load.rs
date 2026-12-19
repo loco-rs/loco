@@ -118,7 +118,7 @@ impl Plan {
                 self.entries.push(PlanEntry {
                     tag: tag.to_owned(),
                     shape,
-                    keys: Vec::new(),
+                    keys: Vec::with_capacity(keys.len()),
                     seen: FxHashSet::with_capacity_and_hasher(keys.len(), <_>::default()),
                     build,
                     ran: false,
@@ -176,7 +176,9 @@ impl Plan {
                     let ast = (entry.build)(chunk);
                     if !ast.is_empty_set() {
                         let statement = crate::render::select(&ast, db.dialect())?;
-                        rows.extend(db.__fetch(statement).await?);
+                        let mut read = db.__fetch(statement).await?;
+                        read.splice(..0, rows);
+                        rows = read;
                     }
                 }
                 fetched.entries.push((entry.shape.clone(), rows));
@@ -4721,16 +4723,14 @@ fn walk_stages<R: Relation>(
     {
         return Ok(walk.4.clone());
     }
-    let mut keys: Vec<Bind> = owners.to_vec();
-    let mut levels = Vec::new();
+    let mut index: FxHashMap<BindKey, usize> = owners.iter().map(bkey).zip(0..).collect();
+    let (mut keys, mut levels) = (None, Vec::new());
     for (k, shape) in (from..).zip(&shapes) {
-        let wanted: FxHashSet<BindKey> = keys.iter().map(bkey).collect();
         let decode_match = hops[k].key.ok_or_else(no_decoder)?;
         let decode_next = hops[k + 1].key.ok_or_else(no_decoder)?;
-        let mut pairs = Vec::new();
-        let mut next: Vec<Bind> = Vec::new();
-        let (mut seen, mut taken) = (FxHashSet::default(), FxHashSet::default());
-        seen.reserve(keys.len());
+        let (mut pairs, mut next) = (Vec::new(), Vec::new());
+        let mut found = FxHashMap::with_capacity_and_hasher(index.len(), <_>::default());
+        let mut taken = FxHashSet::default();
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
         for row in fetched.rows(shape) {
@@ -4748,23 +4748,24 @@ fn walk_stages<R: Relation>(
             else {
                 continue;
             };
-            let (m, key) = (bkey(&m), bkey(&n));
-            if wanted.contains(&m) {
-                // A `has_one` link hands one row per owner on (the first of its order).
-                if hops[k].scope.first && !taken.insert(m.clone()) {
-                    continue;
-                }
-                if seen.insert(key.clone()) {
-                    next.push(n);
-                }
-                pairs.push((m, key));
+            let Some(&m) = index.get(&bkey(&m)) else {
+                continue;
+            };
+            // A `has_one` link hands one row per owner on (the first of its order).
+            if hops[k].scope.first && !taken.insert(m) {
+                continue;
             }
+            let n = *found.entry(bkey(&n)).or_insert_with(|| {
+                next.push(n);
+                next.len() - 1
+            });
+            pairs.push((m, n));
         }
-        pairs.sort_by(|a, b| a.0.cmp(&b.0));
+        pairs.sort_by_key(|pair| pair.0);
         levels.push(pairs);
-        keys = next;
+        (keys, index) = (Some(next), found);
     }
-    let walked = Arc::new((levels, keys));
+    let walked = Arc::new((levels, keys.unwrap_or_else(|| owners.to_vec())));
     walks.push((
         at,
         owners.to_vec(),
@@ -4776,12 +4777,12 @@ fn walk_stages<R: Relation>(
 }
 
 /// Call `found` with each key `key` reaches through `levels` (pairs sorted by from key), in walk order.
-fn reach(levels: &[Vec<(BindKey, BindKey)>], key: &BindKey, found: &mut dyn FnMut(&BindKey)) {
+fn reach(levels: &[Vec<(usize, usize)>], key: usize, found: &mut dyn FnMut(usize)) {
     let Some((pairs, rest)) = levels.split_first() else {
         return found(key);
     };
-    let at = pairs.partition_point(|(m, _)| m < key);
-    for (_, n) in pairs[at..].iter().take_while(|(m, _)| m == key) {
+    let at = pairs.partition_point(|pair| pair.0 < key);
+    for &(_, n) in pairs[at..].iter().take_while(|pair| pair.0 == key) {
         reach(rest, n, found);
     }
 }
@@ -5140,9 +5141,8 @@ where
         }
         let pooled = self.pool_by_key(&hops[hops.len() - 1]);
         let pool_keys: crate::error::fx::FxHashSet<BindKey> = pooled.keys().cloned().collect();
-        let (start, first_keys) = self
-            .middle_start(&owners)
-            .unwrap_or_else(|| (0, owners.clone()));
+        let skipped = self.middle_start(&owners);
+        let (start, first_keys) = skipped.unwrap_or((0, owners));
         let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
         let ask = {
             let hops = hops.clone();
@@ -5154,21 +5154,21 @@ where
                 if k >= hops.len() {
                     return;
                 }
-                let keys = if k == start {
-                    owners.clone()
+                let walked;
+                let keys: &[Bind] = if k == start {
+                    &owners
                 } else {
                     let Some(fetched) = fetched else { return };
                     // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
-                    let walked = walk_stages::<R>(&hops, &owners, fetched, start, k);
-                    walked.map(|walked| walked.1.clone()).unwrap_or_default()
+                    walked =
+                        walk_stages::<R>(&hops, &owners, fetched, start, k).unwrap_or_default();
+                    &walked.1
                 };
-                let keys: Vec<Bind> = if k + 1 == hops.len() {
-                    keys.into_iter()
-                        .filter(|key| !pool_keys.contains(&bkey(key)))
-                        .collect()
-                } else {
-                    keys
-                };
+                let keys: Vec<Bind> = keys
+                    .iter()
+                    .filter(|key| k + 1 < hops.len() || !pool_keys.contains(&bkey(key)))
+                    .cloned()
+                    .collect();
                 if keys.is_empty() {
                     stage.store(hops.len(), Ordering::SeqCst);
                     return;
@@ -5241,11 +5241,9 @@ where
     /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
     fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, _) = self.split_pool(parents);
-        let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
-            .into_iter()
-            .map(|(key, target)| (target, Some(key)))
-            .collect();
-        rows.extend(self.hop_rows(parents, fetched)?);
+        let mut rows = self.hop_rows(parents, fetched)?;
+        let pooled = pooled.into_iter().map(|(key, target)| (target, Some(key)));
+        rows.splice(..0, pooled);
         if <R::Card as Cardinality>::SINGLE {
             let mut seen = FxHashSet::default();
             rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
@@ -5266,44 +5264,48 @@ where
         let owner_keys = distinct_by(keyed, |(bind, _)| bkey(bind));
         let owners: Vec<Bind> = owner_keys.iter().map(|(bind, _)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
-        let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
-        let walked = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
+        let start = skipped.as_ref().map_or(0, |s| s.0);
+        let first_keys = skipped.as_ref().map_or(&owners[..], |s| &s.1);
+        let walked = walk_stages::<R>(&hops, first_keys, fetched, start, last)?;
+        let place: FxHashMap<BindKey, usize> = walked.1.iter().map(bkey).zip(0..).collect();
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
         let t = TargetMeta::of::<R::Target>();
         let width = target_slot(t, hops[last].to_table, hops[last].to_col)
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
         // Every target the last stage read (a pooled key's row stands in for them), by key.
         let pooled = self.pool_by_key(&hops[last]);
-        let mut items: Vec<(BindKey, usize, R::Target)> = Vec::new();
+        let mut items: Vec<(usize, usize, R::Target)> = Vec::new();
         let shape = stage_select(t, &hops, last, None);
         for (index, row) in fetched.rows(&shape).enumerate() {
             if let Some(key) = decode_last(row, width)?.map(|key| bkey(&key))
                 && !pooled.contains_key(&key)
+                && let Some(&at) = place.get(&key)
             {
-                items.push((key, index, <R::Target as Model>::__found(row, 0)?));
+                items.push((at, index, <R::Target as Model>::__found(row, 0)?));
             }
         }
-        items.extend(pooled.into_iter().map(|(key, row)| (key, 0, row)));
-        items.sort_by(|a, b| a.0.cmp(&b.0));
+        let pooled = pooled.into_iter();
+        items.extend(pooled.filter_map(|(key, row)| Some((*place.get(&key)?, 0, row))));
+        items.sort_by_key(|item| item.0);
         // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
         // returned them when the scope has an order (`through_association.rb:33`).
         let scope = &hops[last].scope;
         let mut rows = Vec::with_capacity(owner_keys.len());
         let (mut mine, mut seen) = (Vec::new(), FxHashSet::default());
-        for (bind, key) in owner_keys {
-            let name = bkey(&bind);
-            let mut reached = |start: &BindKey| {
+        for (at, (bind, key)) in owner_keys.into_iter().enumerate() {
+            let mut reached = |start: usize| {
                 reach(&walked.0, start, &mut |n| {
-                    let at = items.partition_point(|item| item.0 < *n);
-                    mine.extend(items[at..].iter().take_while(|item| item.0 == *n));
+                    let at = items.partition_point(|item| item.0 < n);
+                    mine.extend(items[at..].iter().take_while(|item| item.0 == n));
                 });
             };
             match (&skipped, &self.middle) {
                 (Some(_), Some((_, pairs))) => pairs
                     .iter()
-                    .filter(|(k, _)| bkey(k) == name)
-                    .for_each(|(_, n)| reached(&bkey(n))),
-                _ => reached(&name),
+                    .filter(|(k, _)| bkey(k) == bkey(&bind))
+                    .filter_map(|(_, n)| first_keys.iter().position(|f| bkey(f) == bkey(n)))
+                    .for_each(reached),
+                _ => reached(at),
             }
             if scope.distinct {
                 // `records.uniq!`: one entry per row the target statement returned.
@@ -5544,7 +5546,9 @@ where
                     .await?,
                 );
             } else if let (Some(fetched), true) = (fetched, self.hop_mode()) {
-                rows.extend(self.hop_rows(parents, fetched)?);
+                let mut hop = self.hop_rows(parents, fetched)?;
+                hop.splice(..0, rows);
+                rows = hop;
             } else if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.
@@ -6703,6 +6707,15 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     load_by_keys_scoped::<M, E>(keys, |q| q, db).await
 }
 
+/// A polymorphic key `k`'s row: moved out of `m` when each key was asked for once (`o`), else cloned.
+#[doc(hidden)]
+pub fn morph_take<K: Hash + Eq, M: Clone, S: std::hash::BuildHasher>(
+    (o, m): &mut (bool, std::collections::HashMap<K, M, S>),
+    k: &K,
+) -> Option<M> {
+    m.get(k).filter(|_| !*o).cloned().or_else(|| m.remove(k))
+}
+
 /// [`load_by_keys`] through a `#[polymorphic(.., scope = f)]` scope on the target query.
 #[doc(hidden)]
 pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
@@ -7365,8 +7378,9 @@ type Grouped<R, N> = Vec<(
     <N as LoadSet<<R as Relation>::Target>>::Values,
 )>;
 
-/// Per-hop `(from, to)` key pairs of a walk (by from key, in walk order), and the keys it ended on.
-type Walked = (Vec<Vec<(BindKey, BindKey)>>, Vec<Bind>);
+/// Per-hop `(from, to)` pairs of a walk (by from key, in walk order; a key as its place in its
+/// stage's keys), and the keys it ended on.
+type Walked = (Vec<Vec<(usize, usize)>>, Vec<Bind>);
 
 /// The database a polymorphic target model is read from when the executor routes by a registry
 /// ([`Db::routed_by`](crate::Db::routed_by)); `None` reads it from the executor itself.
