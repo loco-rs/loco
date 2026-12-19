@@ -719,12 +719,6 @@ mod tests {
             .0
     }
 
-    /// The error a call fails fast with where a second connection cannot work.
-    fn refused(err: &CacheError) -> bool {
-        err.to_string()
-            .contains("cannot run inside a transaction block on the same database")
-    }
-
     /// `block` runs inside a transaction that writes an app row and then
     /// rolls back; returns what `block` returned and how long it took.
     async fn in_rolled_back_block<T: Send>(
@@ -748,111 +742,184 @@ mod tests {
         out.unwrap()
     }
 
-    /// A pool that can hand out a second connection: cache writes inside the
-    /// app's block run on it and stay when the block rolls back, the table
-    /// the first of them created stays too, and later calls keep working.
-    async fn writes_in_a_rolled_back_block_persist(db: Db) {
+    /// Like [`in_rolled_back_block`], but the block commits.
+    async fn in_committed_block<T: Send>(
+        db: &Db,
+        block: impl AsyncFnOnce() -> T + Send,
+    ) -> (T, Duration) {
+        let mut out = None;
+        let result: Result<(), CacheError> = db
+            .transaction(async |_tx| {
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                let started = std::time::Instant::now();
+                let value = block().await;
+                out = Some((value, started.elapsed()));
+                Ok(())
+            })
+            .await;
+        result.unwrap();
+        assert_eq!(app_rows(db).await, 1, "the app's block committed");
+        out.unwrap()
+    }
+
+    /// Cache writes inside a block that rolls back are rolled back with it:
+    /// the entry is gone, the counter starts over, the lock can be taken again.
+    async fn writes_roll_back_with_the_block(db: Db) {
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1000, 10);
+        // The table exists before the block, so only the rows are at stake.
+        assert_eq!(cache.get("a").await.unwrap(), None);
+        let ttl = Duration::from_secs(60);
+        let (results, _) = in_rolled_back_block(&db, async || {
+            cache.insert("a", "1").await?;
+            let n = cache.increment("hits", 1, None).await?;
+            let taken = cache.try_lock("job", "t1", ttl).await?;
+            Ok::<_, CacheError>((n, taken))
+        })
+        .await;
+        assert_eq!(results.unwrap(), (1, true));
+        assert_eq!(cache.get("a").await.unwrap(), None);
+        assert_eq!(cache.get("hits").await.unwrap(), None);
+        assert_eq!(cache.increment("hits", 1, None).await.unwrap(), 1);
+        assert!(cache.try_lock("job", "t2", ttl).await.unwrap());
+    }
+
+    /// Cache writes inside a committed block persist.
+    async fn writes_persist_with_a_committed_block(db: Db) {
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1000, 10);
+        assert_eq!(cache.get("a").await.unwrap(), None);
+        let ttl = Duration::from_secs(60);
+        let (results, _) = in_committed_block(&db, async || {
+            cache.insert("a", "1").await?;
+            let n = cache.increment("hits", 1, None).await?;
+            let taken = cache.try_lock("job", "t1", ttl).await?;
+            Ok::<_, CacheError>((n, taken))
+        })
+        .await;
+        assert_eq!(results.unwrap(), (1, true));
+        assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("1"));
+        assert_eq!(cache.increment("hits", 1, None).await.unwrap(), 2);
+        assert!(!cache.try_lock("job", "t2", ttl).await.unwrap());
+    }
+
+    /// A driver whose table does not exist yet runs its lazy `CREATE` inside
+    /// the block, which then rolls it back: `ready` must not claim a table
+    /// that is gone, and the next call makes it again.
+    async fn first_use_in_a_rolled_back_block(db: Db) {
         app_table(&db).await;
         let cache = Database::new(db.clone(), 1, 10);
         let (inserted, _) = in_rolled_back_block(&db, async || cache.insert("a", "1").await).await;
         inserted.unwrap();
+        assert!(!cache.ready.load(Ordering::Acquire));
+        assert_eq!(cache.get("a").await.unwrap(), None);
+        assert_eq!(count(&cache).await, 0);
         assert!(cache.ready.load(Ordering::Acquire));
-        assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("1"));
-        cache.insert("b", "2").await.unwrap();
-        assert_eq!(cache.get("b").await.unwrap().as_deref(), Some("2"));
-        // A restart (a fresh driver) finds the table the block did not take with it.
-        let fresh = Database::new(db.clone(), 1, 10);
-        assert_eq!(fresh.get("a").await.unwrap().as_deref(), Some("1"));
-
-        // Counters and locks are not undone by a failed request either.
-        let (n, _) =
-            in_rolled_back_block(&db, async || cache.increment("hits", 1, None).await).await;
-        assert_eq!(n.unwrap(), 1);
-        assert_eq!(cache.increment("hits", 1, None).await.unwrap(), 2);
-        let ttl = Duration::from_secs(60);
-        let (taken, _) =
-            in_rolled_back_block(&db, async || cache.try_lock("job", "t1", ttl).await).await;
-        assert!(taken.unwrap());
-        assert!(!cache.try_lock("job", "t2", ttl).await.unwrap());
-    }
-
-    /// Where a second connection cannot work, a cache call inside the app's
-    /// block fails at once (not after `acquire_timeout` or `busy_timeout`),
-    /// leaves the block alone, and the cache works once the block is over.
-    async fn refused_in_a_block_then_works(db: Db, access: Access) {
-        app_table(&db).await;
-        let cache = Database::new(db.clone(), 1, 10);
-        if access == Access::Read {
-            cache.insert("a", "1").await.unwrap();
-        }
-        let (got, elapsed) = in_rolled_back_block(&db, async || match access {
-            Access::Read => cache.get("a").await.map(|_| ()),
-            Access::Write => cache.insert("a", "1").await,
-        })
-        .await;
-        let err = got.unwrap_err();
-        assert!(refused(&err), "{err}");
-        assert!(
-            elapsed < Duration::from_millis(250),
-            "failed fast: {elapsed:?}"
-        );
         cache.insert("a", "2").await.unwrap();
         assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("2"));
     }
 
-    // The case that used to break the cache for good: the first insert ran
-    // inside the app's block and joined it, the block rolled the CREATE TABLE
-    // back, and every later call failed with "no such table".
+    /// On a pool of one connection a block's cache calls join it: no second
+    /// connection to wait for, so no deadlock and no timeout.
+    async fn one_connection_pool_joins_the_block(db: Db) {
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1, 10);
+        let (results, elapsed) = in_rolled_back_block(&db, async || {
+            cache.insert("a", "1").await?;
+            let got = cache.get("a").await?;
+            let n = cache.increment("hits", 5, None).await?;
+            Ok::<_, CacheError>((got, n))
+        })
+        .await;
+        let (got, n) = results.unwrap();
+        assert_eq!(got.as_deref(), Some("1"));
+        assert_eq!(n, 5);
+        assert!(
+            elapsed < Duration::from_millis(250),
+            "no deadlock, no timeout: {elapsed:?}"
+        );
+        assert_eq!(cache.get("a").await.unwrap(), None);
+        cache.insert("a", "2").await.unwrap();
+        assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("2"));
+    }
+
+    #[tokio::test]
+    async fn sqlite_writes_roll_back_with_the_block() {
+        let (db, _tree) = sqlite_pool("rollback", 5).await;
+        writes_roll_back_with_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_writes_roll_back_with_the_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_roll_back_with_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_writes_persist_with_a_committed_block() {
+        let (db, _tree) = sqlite_pool("commit", 5).await;
+        writes_persist_with_a_committed_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_writes_persist_with_a_committed_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_persist_with_a_committed_block(db).await;
+    }
+
     #[tokio::test]
     async fn sqlite_first_use_inside_a_rolled_back_block_keeps_the_cache_working() {
-        let (db, _tree) = sqlite_pool("first_use", 1).await;
-        refused_in_a_block_then_works(db, Access::Write).await;
+        let (db, _tree) = sqlite_pool("first_use", 5).await;
+        first_use_in_a_rolled_back_block(db).await;
     }
 
     #[tokio::test]
-    async fn sqlite_writes_inside_a_block_are_refused_on_any_pool() {
-        let (db, _tree) = sqlite_pool("writes", 5).await;
-        refused_in_a_block_then_works(db, Access::Write).await;
-    }
-
-    #[tokio::test]
-    async fn sqlite_reads_inside_a_block_need_a_second_connection() {
-        let (db, _tree) = sqlite_pool("reads_one", 1).await;
-        refused_in_a_block_then_works(db, Access::Read).await;
-
-        let (db, _tree) = sqlite_pool("reads_five", 5).await;
-        app_table(&db).await;
-        let cache = Database::new(db.clone(), 1, 10);
-        cache.insert("a", "1").await.unwrap();
-        let (got, _) = in_rolled_back_block(&db, async || cache.get("a").await).await;
-        assert_eq!(got.unwrap().as_deref(), Some("1"));
-    }
-
-    #[tokio::test]
-    async fn postgres_writes_inside_a_rolled_back_block_persist() {
+    async fn postgres_first_use_inside_a_rolled_back_block_keeps_the_cache_working() {
         let (db, _guard) = postgres_pool(5).await;
-        writes_in_a_rolled_back_block_persist(db).await;
+        first_use_in_a_rolled_back_block(db).await;
     }
 
     #[tokio::test]
-    async fn postgres_one_connection_pool_refuses_inside_a_block() {
+    async fn sqlite_one_connection_pool_joins_the_block() {
+        let (db, _tree) = sqlite_pool("pool_one", 1).await;
+        one_connection_pool_joins_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_one_connection_pool_joins_the_block() {
         let (db, _guard) = postgres_pool(1).await;
-        refused_in_a_block_then_works(db.clone(), Access::Write).await;
-        refused_in_a_block_then_works(db, Access::Read).await;
+        one_connection_pool_joins_the_block(db).await;
     }
 
-    // On Postgres a failed statement aborts the transaction it runs in. The
-    // cache's runs in none of the app's, so the app's block carries on.
+    // A sweep that fails inside the app's block runs in a savepoint, so the
+    // block is not aborted: the write succeeds, the app's next statement
+    // succeeds, and the block commits.
     #[tokio::test]
-    async fn postgres_failed_cache_statement_does_not_abort_the_block() {
+    async fn postgres_failed_sweep_does_not_abort_the_block() {
         let (db, _guard) = postgres_pool(5).await;
         app_table(&db).await;
         let cache = Database::new(db.clone(), 1, 10);
-        cache.insert("big", &i64::MAX.to_string()).await.unwrap();
+        assert_eq!(cache.get("k").await.unwrap(), None);
+        for sql in [
+            "CREATE FUNCTION loco_test_boom() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN \
+             RAISE EXCEPTION 'boom'; END $$",
+            "CREATE TRIGGER loco_test_boom BEFORE DELETE ON loco_cache FOR EACH ROW \
+             EXECUTE FUNCTION loco_test_boom()",
+        ] {
+            raw::execute(sql).run().on(&db).await.unwrap();
+        }
+        // Already expired: every sweep now has a row to delete, and fails on it.
+        cache
+            .insert_with_expiry("old", "x", Duration::ZERO)
+            .await
+            .unwrap();
+        assert!(cache.sweep().await.is_err(), "the sweep fails by itself");
+
         let result: Result<(), CacheError> = db
             .transaction(async |_tx| {
-                let err = cache.increment("big", 1, None).await.unwrap_err();
-                assert!(matches!(err, CacheError::NotAnInteger(_)), "{err}");
+                cache.insert("k", "v").await?;
                 raw::execute("INSERT INTO app_rows (id) VALUES (1)")
                     .run()
                     .await?;
@@ -861,6 +928,112 @@ mod tests {
             .await;
         result.unwrap();
         assert_eq!(app_rows(&db).await, 1);
+        assert_eq!(cache.get("k").await.unwrap().as_deref(), Some("v"));
+    }
+
+    async fn expired_rows(cache: &Database) -> i64 {
+        raw::query::<(i64,)>(&format!(
+            "SELECT COUNT(*) FROM {TABLE} WHERE \"key\" = 'old'"
+        ))
+        .one()
+        .on(&cache.db)
+        .await
+        .unwrap()
+        .0
+    }
+
+    /// The app opens its own savepoint inside its block and rolls it back:
+    /// what the cache wrote in it (a row and the sweep's delete) goes with it;
+    /// what the cache wrote in the outer block commits with it.
+    async fn app_savepoint_inside_the_block(db: Db) {
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1, 10);
+        assert_eq!(cache.get("x").await.unwrap(), None);
+        // Already expired, put in raw so that no write of the cache sweeps it
+        // before the block starts.
+        raw::execute(&format!(
+            "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+             VALUES ('old', ?, 1, 1)"
+        ))
+        .portable()
+        .bind(vec![1u8])
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+        assert_eq!(expired_rows(&cache).await, 1);
+
+        let mut after_inner = None;
+        let result: Result<(), CacheError> = db
+            .transaction(async |tx| {
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                let inner: Result<(), CacheError> = tx
+                    .transaction(async |_sp| {
+                        cache.insert("inner", "1").await?;
+                        raw::execute("INSERT INTO app_rows (id) VALUES (2)")
+                            .run()
+                            .await?;
+                        Err(CacheError::Any("the savepoint rolls back".into()))
+                    })
+                    .await;
+                assert!(inner.is_err());
+                // The inner sweep's delete went with the savepoint.
+                after_inner = Some(expired_rows(&cache).await);
+                cache.insert("outer", "2").await?;
+                Ok(())
+            })
+            .await;
+        result.unwrap();
+        assert_eq!(after_inner, Some(1), "the inner sweep was rolled back");
+        assert_eq!(app_rows(&db).await, 1, "only the outer app row stays");
+        assert_eq!(cache.get("inner").await.unwrap(), None);
+        assert_eq!(cache.get("outer").await.unwrap().as_deref(), Some("2"));
+        // The outer write's own sweep ran in the block that committed.
+        assert_eq!(expired_rows(&cache).await, 0);
+    }
+
+    #[tokio::test]
+    async fn sqlite_app_savepoint_inside_the_block() {
+        let (db, _tree) = sqlite_pool("savepoint", 5).await;
+        app_savepoint_inside_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_app_savepoint_inside_the_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        app_savepoint_inside_the_block(db).await;
+    }
+
+    // The other side of joining: on Postgres a failed statement that is
+    // returned to the caller aborts the app's transaction, as any failed
+    // statement of the app's own would.
+    #[tokio::test]
+    async fn postgres_failed_cache_statement_aborts_the_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        app_table(&db).await;
+        let cache = Database::new(db.clone(), 1000, 10);
+        cache.insert("big", &i64::MAX.to_string()).await.unwrap();
+        let mut increment_err = None;
+        let result: Result<(), CacheError> = db
+            .transaction(async |_tx| {
+                increment_err = cache.increment("big", 1, None).await.err();
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                Ok(())
+            })
+            .await;
+        let err = increment_err.expect("the increment error is returned");
+        assert!(matches!(err, CacheError::NotAnInteger(_)), "{err}");
+        assert!(result.is_err(), "the aborted block fails");
+        assert_eq!(app_rows(&db).await, 0);
+        // The failed statement cleared `ready`; the cache recovers after the block.
+        assert_eq!(
+            cache.get("big").await.unwrap().as_deref(),
+            Some(i64::MAX.to_string().as_str())
+        );
     }
 
     mod sqlite_contract {

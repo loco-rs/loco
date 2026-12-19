@@ -829,11 +829,6 @@ mod in_a_transaction_block {
     use crate::tests_cfg::config::{get_database_config, get_sqlite_test_config};
     use crate::tests_cfg::postgres::{setup_postgres_database, TestPostgres};
 
-    fn refused(err: &crate::Error) -> bool {
-        err.to_string()
-            .contains("cannot run inside a transaction block on the same database")
-    }
-
     async fn postgres_pool(max: u32) -> (Db, TestPostgres) {
         let (url, guard) = setup_postgres_database().await;
         let mut config = get_database_config();
@@ -905,119 +900,129 @@ mod in_a_transaction_block {
         )
     }
 
-    #[tokio::test]
-    async fn postgres_writes_persist_when_the_block_rolls_back() {
-        let (db, _guard) = postgres_pool(5).await;
+    /// Like [`in_rolled_back_block`], but the block commits.
+    async fn in_committed_block<T: Send>(
+        db: &Db,
+        block: impl AsyncFnOnce() -> T + Send,
+    ) -> (T, Duration) {
+        let mut out = None;
+        let result: Result<(), crate::Error> = db
+            .transaction(async |_tx| {
+                raw::execute("INSERT INTO app_rows (id) VALUES (1)")
+                    .run()
+                    .await?;
+                let started = Instant::now();
+                let value = block().await;
+                out = Some((value, started.elapsed()));
+                Ok(())
+            })
+            .await;
+        result.unwrap();
+        assert_eq!(app_rows(db).await, 1, "the app's block committed");
+        out.unwrap()
+    }
+
+    /// A session insert, a remember insert and `revoke_user`, all inside one
+    /// block; returns the remember cookie.
+    async fn writes_in_a_block(store: &SessionStore) -> crate::Result<String> {
+        put(store, "bob-sid", "bob").await;
+        let (op, cookie) = store.new_remember("bob");
+        store.apply(vec![op]).await?;
+        assert_eq!(store.revoke_user("carol").await?, 1);
+        Ok(cookie)
+    }
+
+    async fn restore(store: &SessionStore, cookie: &str) -> Restored {
+        let (series, token) = cookie.split_once('.').unwrap();
+        store.restore(series, token).await.unwrap()
+    }
+
+    /// The block rolls back: the writes go with it.
+    async fn writes_roll_back_with_the_block(db: Db) {
         app_table(&db).await;
         let store = database_store(&db).await;
         put(&store, "carol-sid", "carol").await;
 
-        let (cookie, _) = in_rolled_back_block(&db, async || {
-            put(&store, "bob-sid", "bob").await;
-            let (op, cookie) = store.new_remember("bob");
-            store.apply(vec![op]).await?;
-            assert_eq!(store.revoke_user("carol").await?, 1);
-            Ok::<_, crate::Error>(cookie)
-        })
-        .await;
+        let (cookie, _) = in_rolled_back_block(&db, async || writes_in_a_block(&store).await).await;
+        let cookie = cookie.unwrap();
+
+        assert!(store.load("bob-sid").await.unwrap().is_none());
+        assert!(store.load("carol-sid").await.unwrap().is_some());
+        assert!(matches!(restore(&store, &cookie).await, Restored::Rejected));
+        put(&store, "later", "dave").await;
+        assert!(store.load("later").await.unwrap().is_some());
+    }
+
+    /// The block commits: the writes stay.
+    async fn writes_persist_with_a_committed_block(db: Db) {
+        app_table(&db).await;
+        let store = database_store(&db).await;
+        put(&store, "carol-sid", "carol").await;
+
+        let (cookie, _) = in_committed_block(&db, async || writes_in_a_block(&store).await).await;
         let cookie = cookie.unwrap();
 
         assert!(store.load("bob-sid").await.unwrap().is_some());
         assert!(store.load("carol-sid").await.unwrap().is_none());
-        let (series, token) = cookie.split_once('.').unwrap();
         assert!(matches!(
-            store.restore(series, token).await.unwrap(),
+            restore(&store, &cookie).await,
             Restored::Ok { .. }
         ));
-        put(&store, "later", "dave").await;
-        assert!(store.load("later").await.unwrap().is_some());
     }
 
-    #[tokio::test]
-    async fn postgres_one_connection_pool_refuses_inside_a_block() {
-        let (db, _guard) = postgres_pool(1).await;
-        app_table(&db).await;
-        let store = database_store(&db).await;
-        put(&store, "kept", "carol").await;
-
-        let (results, elapsed) = in_rolled_back_block(&db, async || {
-            let insert = store
-                .apply(vec![Op::Insert {
-                    id: "sid".to_string(),
-                    record: store.record(data("bob")),
-                }])
-                .await;
-            let (op, _) = store.new_remember("bob");
-            let remember = store.apply(vec![op]).await;
-            let revoke = store.revoke_user("carol").await.map(|_| ());
-            [insert, remember, revoke]
-        })
-        .await;
-        for result in results {
-            let err = result.unwrap_err();
-            assert!(refused(&err), "{err}");
-        }
-        assert!(
-            elapsed < Duration::from_millis(250),
-            "failed fast: {elapsed:?}"
-        );
-
-        assert!(store.load("kept").await.unwrap().is_some());
-        put(&store, "later", "dave").await;
-        assert!(store.load("later").await.unwrap().is_some());
-    }
-
-    async fn sqlite_write_is_refused_then_works(db: Db) {
+    /// A pool of one connection: the store joins the block, so a write and a
+    /// load inside it need no second connection.
+    async fn one_connection_pool_joins_the_block(db: Db) {
         app_table(&db).await;
         let store = database_store(&db).await;
         let (got, elapsed) = in_rolled_back_block(&db, async || {
-            store
-                .apply(vec![Op::Insert {
-                    id: "sid".to_string(),
-                    record: store.record(data("bob")),
-                }])
-                .await
+            put(&store, "sid", "bob").await;
+            store.load("sid").await
         })
         .await;
-        let err = got.unwrap_err();
-        assert!(refused(&err), "{err}");
+        assert!(got.unwrap().is_some());
         assert!(
             elapsed < Duration::from_millis(250),
-            "failed fast: {elapsed:?}"
+            "no deadlock, no timeout: {elapsed:?}"
         );
         assert!(store.load("sid").await.unwrap().is_none());
-        put(&store, "sid", "bob").await;
-        assert!(store.load("sid").await.unwrap().is_some());
+        put(&store, "later", "dave").await;
+        assert!(store.load("later").await.unwrap().is_some());
     }
 
     #[tokio::test]
-    async fn sqlite_writes_inside_a_block_are_refused_on_any_pool() {
-        let (db, _tree) = sqlite_pool("session_writes_one", 1).await;
-        sqlite_write_is_refused_then_works(db).await;
-        let (db, _tree) = sqlite_pool("session_writes_five", 5).await;
-        sqlite_write_is_refused_then_works(db).await;
+    async fn sqlite_writes_roll_back_with_the_block() {
+        let (db, _tree) = sqlite_pool("session_rollback", 5).await;
+        writes_roll_back_with_the_block(db).await;
     }
 
     #[tokio::test]
-    async fn sqlite_reads_inside_a_block_need_a_second_connection() {
-        let (db, _tree) = sqlite_pool("session_reads_five", 5).await;
-        app_table(&db).await;
-        let store = database_store(&db).await;
-        put(&store, "sid", "bob").await;
-        let (got, _) = in_rolled_back_block(&db, async || store.load("sid").await).await;
-        assert!(got.unwrap().is_some());
+    async fn postgres_writes_roll_back_with_the_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_roll_back_with_the_block(db).await;
+    }
 
-        let (db, _tree) = sqlite_pool("session_reads_one", 1).await;
-        app_table(&db).await;
-        let store = database_store(&db).await;
-        put(&store, "sid", "bob").await;
-        let (got, elapsed) = in_rolled_back_block(&db, async || store.load("sid").await).await;
-        let err = got.unwrap_err();
-        assert!(refused(&err), "{err}");
-        assert!(
-            elapsed < Duration::from_millis(250),
-            "failed fast: {elapsed:?}"
-        );
-        assert!(store.load("sid").await.unwrap().is_some());
+    #[tokio::test]
+    async fn sqlite_writes_persist_with_a_committed_block() {
+        let (db, _tree) = sqlite_pool("session_commit", 5).await;
+        writes_persist_with_a_committed_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_writes_persist_with_a_committed_block() {
+        let (db, _guard) = postgres_pool(5).await;
+        writes_persist_with_a_committed_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_one_connection_pool_joins_the_block() {
+        let (db, _tree) = sqlite_pool("session_pool_one", 1).await;
+        one_connection_pool_joins_the_block(db).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_one_connection_pool_joins_the_block() {
+        let (db, _guard) = postgres_pool(1).await;
+        one_connection_pool_joins_the_block(db).await;
     }
 }
