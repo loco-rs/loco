@@ -36,12 +36,13 @@ fn invariants() -> Vec<(String, String)> {
 }
 
 /// Every invariant returns zero rows; the number of failing ones is returned.
-async fn broken(_db: &Db) -> Vec<String> {
+async fn broken(db: &Db) -> Vec<String> {
     let mut bad = vec![];
     for (id, sql) in invariants() {
         let sql = sql.trim().trim_end_matches(';').to_owned();
         let (n,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM ({sql}) q"))
             .one()
+            .on(db)
             .await
             .expect("invariant query");
         if n != 0 {
@@ -51,9 +52,10 @@ async fn broken(_db: &Db) -> Vec<String> {
     bad
 }
 
-async fn appointments(_db: &Db) -> i64 {
+async fn appointments(db: &Db) -> i64 {
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM appointments")
         .one()
+        .on(db)
         .await
         .expect("count");
     n
@@ -90,9 +92,10 @@ async fn insert(
     Ok(*a.id.get())
 }
 
-async fn first_patient(_db: &Db) -> i64 {
+async fn first_patient(db: &Db) -> i64 {
     *Patient::filter(Patient::id.gt(Id::new(0)))
         .first()
+        .on(db)
         .await
         .unwrap()
         .expect("seeded patient")
@@ -161,14 +164,15 @@ async fn f1(url: &str, db: &Db) -> Value {
 }
 
 /// Delete the fault-run appointment at `hour` so the next scenario starts clean.
-async fn remove(_db: &Db, hour: u32) {
+async fn remove(db: &Db, hour: u32) {
     let start: Timestamp = format!("2026-06-01T{hour:02}:00:00Z").parse().unwrap();
     let row = Appointment::filter(Appointment::starts_at.eq(start))
         .first()
+        .on(db)
         .await
         .expect("find")
         .expect("fault row");
-    row.destroy().await.expect("cleanup");
+    row.destroy().on(db).await.expect("cleanup");
 }
 
 /// F2 the commit itself fails: the booking row refers to a patient that does not exist and
@@ -180,6 +184,7 @@ async fn f2(db: &Db) -> Value {
     if pg {
         raw::execute("ALTER TABLE appointments ALTER CONSTRAINT fk_appointments_patient_id DEFERRABLE INITIALLY DEFERRED")
             .run()
+            .on(db)
             .await
             .expect("defer fk");
     }
@@ -205,6 +210,7 @@ async fn f2(db: &Db) -> Value {
             "ALTER TABLE appointments ALTER CONSTRAINT fk_appointments_patient_id NOT DEFERRABLE",
         )
         .run()
+        .on(db)
         .await
         .expect("restore fk");
     }
@@ -277,9 +283,10 @@ async fn f3(url: &str) -> Value {
 }
 
 /// A schema-only database (PG tier) has no rows: give it one provider and one patient.
-async fn fixtures(_db: &Db) {
+async fn fixtures(db: &Db) {
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM providers")
         .one()
+        .on(db)
         .await
         .unwrap();
     if n == 0 {
@@ -287,10 +294,12 @@ async fn fixtures(_db: &Db) {
             "INSERT INTO providers (id, name, specialty, active) VALUES (1, 'Fault P', 'gp', true)",
         )
         .run()
+        .on(db)
         .await
         .unwrap();
         raw::execute("INSERT INTO patients (id, mrn, name, born_on, created_at, updated_at) VALUES (1, 'F-1', 'Fault Q', '1990-01-01', '2026-03-01 12:00:00', '2026-03-01 12:00:00')")
             .run()
+            .on(db)
             .await
             .unwrap();
     }

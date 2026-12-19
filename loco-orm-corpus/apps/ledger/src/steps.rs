@@ -808,9 +808,10 @@ async fn g25(db: &Db) -> Value {
     json!({"jan": jan, "feb": feb})
 }
 
-pub(crate) async fn wallet<E: Executor>(_db: &E, book: i64, code: &str) -> Account {
+pub(crate) async fn wallet<E: Executor>(db: &E, book: i64, code: &str) -> Account {
     Account::filter(Account::book_id.eq(book) & Account::code.eq(code))
         .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap()
