@@ -64,12 +64,15 @@ async fn l02(db: &Db) -> Value {
                 .all()
                 .on(tx)
                 .await?;
+            // A separate pool connection, like AR's `Thread` + `with_connection`: `.on(db)`
+            // inside the open transaction would run in it and see its own locks.
+            let other = db.acquire().await?;
             let rows: Vec<Item> = Item::query()
                 .order(Item::id)
                 .lock()
                 .skip_locked()
                 .all()
-                .on(db)
+                .on(&other)
                 .await?;
             Ok::<_, Error>(rows.into_iter().map(|r| r.id).collect::<Vec<_>>())
         })
