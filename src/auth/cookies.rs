@@ -70,9 +70,7 @@ pub fn derive_key(secret: &str) -> Key {
 /// Whether `config` leaves the session secret at its development default.
 #[must_use]
 pub fn uses_default_secret(config: &Config) -> bool {
-    session_config(config)
-        .and_then(|s| s.secret.as_deref())
-        .is_none_or(|s| s.is_empty() || s == DEV_SESSION_SECRET)
+    crate::config::uses_default_session_secret(config)
 }
 
 fn session_config(config: &Config) -> Option<&SessionConfig> {

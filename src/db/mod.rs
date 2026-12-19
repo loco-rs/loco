@@ -78,23 +78,41 @@ impl MultiDb {
 /// process-wide verifiers that signed ids and `generate_token_for` sign with, keyed off
 /// `auth.session.secret`, so token code needs no database in scope. Returns whether it did.
 ///
-/// With the secret unset, empty or left at the development default, in any environment, it
-/// installs nothing: signing then answers a configuration error naming `auth.session.secret`,
-/// rather than minting tokens anyone could forge.
+/// With the secret unset, empty or left at the development default, it follows the cookie
+/// policy (`auth::cookies::key_for`'s): outside production it installs verifiers built from
+/// the development default and warns once; in production it installs nothing, so signing
+/// answers a configuration error naming `auth.session.secret` rather than minting tokens
+/// anyone could forge.
 ///
 /// # Errors
 ///
 /// When the verifiers cannot be built from the secret.
-pub(crate) fn install_message_verifiers(config: &config::Config) -> Result<bool> {
-    let secret = config
-        .auth
-        .as_ref()
-        .and_then(|auth| auth.session.as_ref())
-        .and_then(|session| session.secret.as_deref())
-        .filter(|secret| !secret.is_empty() && *secret != config::DEV_SESSION_SECRET);
-    let Some(secret) = secret else {
-        tracing::warn!("auth.session.secret is not set; signed ids and generated tokens are off");
-        return Ok(false);
+pub(crate) fn install_message_verifiers(
+    config: &config::Config,
+    environment: &crate::environment::Environment,
+) -> Result<bool> {
+    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    let secret = if config::uses_default_session_secret(config) {
+        if *environment == crate::environment::Environment::Production {
+            tracing::warn!(
+                "auth.session.secret is not set; signed ids and generated tokens are off"
+            );
+            return Ok(false);
+        }
+        WARNED.get_or_init(|| {
+            tracing::warn!(
+                "auth.session.secret is not set; signing ids and tokens with the development \
+                 default"
+            );
+        });
+        config::DEV_SESSION_SECRET
+    } else {
+        config
+            .auth
+            .as_ref()
+            .and_then(|auth| auth.session.as_ref())
+            .and_then(|session| session.secret.as_deref())
+            .unwrap_or(config::DEV_SESSION_SECRET)
     };
     loco_orm::MessageVerifiers::new(secret)?.install();
     Ok(true)
@@ -534,7 +552,10 @@ mod progress_tests {
 
 #[cfg(test)]
 mod verifier_tests {
-    use crate::config::{Auth, SessionConfig, DEV_SESSION_SECRET};
+    use crate::{
+        config::{Auth, SessionConfig, DEV_SESSION_SECRET},
+        environment::Environment,
+    };
 
     fn with_secret(secret: Option<&str>) -> crate::config::Config {
         let mut config = crate::tests_cfg::config::test_config();
@@ -549,13 +570,26 @@ mod verifier_tests {
     }
 
     #[test]
-    fn no_secret_installs_no_verifiers() {
+    fn verifiers_follow_the_cookie_secret_policy() {
         let mut bare = crate::tests_cfg::config::test_config();
         bare.auth = None;
-        assert!(!super::install_message_verifiers(&bare).unwrap());
-        for secret in [None, Some(""), Some(DEV_SESSION_SECRET)] {
-            assert!(!super::install_message_verifiers(&with_secret(secret)).unwrap());
+        let defaults = [None, Some(""), Some(DEV_SESSION_SECRET)];
+        for env in [Environment::Development, Environment::Test] {
+            assert!(super::install_message_verifiers(&bare, &env).unwrap());
+            for secret in defaults {
+                assert!(super::install_message_verifiers(&with_secret(secret), &env).unwrap());
+            }
         }
-        assert!(super::install_message_verifiers(&with_secret(Some("an app secret"))).unwrap());
+        let production = Environment::Production;
+        assert!(!super::install_message_verifiers(&bare, &production).unwrap());
+        for secret in defaults {
+            assert!(!super::install_message_verifiers(&with_secret(secret), &production).unwrap());
+        }
+        for env in [Environment::Development, Environment::Production] {
+            assert!(
+                super::install_message_verifiers(&with_secret(Some("an app secret")), &env)
+                    .unwrap()
+            );
+        }
     }
 }
