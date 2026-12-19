@@ -1847,15 +1847,10 @@ where
             for child in &children {
                 // Rails sets `destroyed_by_association` for a has_one / has_many dependent only; a
                 // belongs_to `dependent: :destroy` destroys its target as itself (belongs_to_association.rb).
-                // Boxed: a cascade is recursive (owner, children, grandchildren), and in a debug build
-                // each level's inline future outgrew a 2 MB stack (D2305).
-                Box::pin(delete_mode::<R::Target, E>(
-                    child,
-                    db,
-                    really,
-                    Some(R::KIND != "belongs_to"),
-                ))
-                .await?;
+                // `delete_mode` boxes: a cascade is recursive (owner, children, grandchildren), and in
+                // a debug build each level's inline future outgrew a 2 MB stack (D2305).
+                delete_mode::<R::Target, E>(child, db, really, Some(R::KIND != "belongs_to"))
+                    .await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -4266,13 +4261,15 @@ fn soft_deleting<S: Model, E: Executor>(db: &E) -> bool {
 // level of the model graph, and in a debug build the inline futures of five levels outgrow a 2 MB test stack (D2004).
 //
 // The steps run on an `Erased` executor: one copy per model, whatever executor the delete was handed.
-async fn delete_mode<M: Keyed, E: Executor>(
-    record: &M,
-    db: &E,
+// The box is a `dyn Future + Send`: a boxed concrete future still names the next level's future, and
+// proving a deep cascade `Send` would walk every level and overflow the caller's recursion limit.
+fn delete_mode<'a, M: Keyed, E: Executor>(
+    record: &'a M,
+    db: &'a E,
     force: bool,
     assoc: Option<bool>,
-) -> Result<()> {
-    Box::pin(delete_erased::<M>(record, Erased::new(db), force, assoc)).await
+) -> std::pin::Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
+    Box::pin(delete_erased::<M>(record, Erased::new(db), force, assoc))
 }
 
 async fn delete_erased<M: Keyed>(
