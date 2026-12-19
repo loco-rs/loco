@@ -17,7 +17,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     for (id, title) in [(1, "first"), (2, "second")] {
         sqlx::query(
             "INSERT INTO entries (id, title, hits, created_at, updated_at, created_on, updated_on) \
-             VALUES (?, ?, 0, '2026-02-01 08:00:00.000000', '2026-02-01 08:00:00.000000', '2026-02-01', '2026-02-01')",
+             VALUES (?, ?, 0, '2026-02-01 08:00:00', '2026-02-01 08:00:00', '2026-02-01', '2026-02-01')",
         )
         .bind(id)
         .bind(title)

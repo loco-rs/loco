@@ -490,6 +490,17 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
     });
+    let tail = scalar_enum_impls(
+        &p,
+        name,
+        &name_text,
+        logical,
+        to_bind,
+        quote!(#from_text => <#name as #p::DbEnum>::from_db(text)),
+        label,
+        quote!(<#name as #p::DbEnum>::from_db(&text)),
+        "text",
+    );
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
@@ -512,6 +523,26 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
 
+        #tail
+    })
+}
+
+/// The `SqlType` impl and operand impls of a scalar enum: `fetch` reads the stored value as an
+/// option, `parse` turns the fetched `bound` into the variant.
+#[allow(clippy::too_many_arguments)]
+fn scalar_enum_impls(
+    p: &Tokens,
+    name: &syn::Ident,
+    name_text: &str,
+    logical: Tokens,
+    to_bind: Tokens,
+    from_bind_arm: Tokens,
+    fetch: Tokens,
+    parse: Tokens,
+    bound: &str,
+) -> Tokens {
+    let bound = syn::Ident::new(bound, proc_macro2::Span::call_site());
+    quote! {
         impl #p::SqlType for #name {
             fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
                 #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
@@ -522,31 +553,29 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
             fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
                 match bind {
-                    #from_text => <#name as #p::DbEnum>::from_db(text),
+                    #from_bind_arm,
                     _ => ::core::option::Option::None,
                 }
             }
             fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                match #label {
+                match #fetch {
                     ::core::option::Option::None => {
                         ::core::result::Result::Ok(::core::option::Option::None)
                     }
-                    ::core::option::Option::Some(text) => {
-                        match <#name as #p::DbEnum>::from_db(&text) {
-                            ::core::option::Option::Some(value) => {
-                                ::core::result::Result::Ok(::core::option::Option::Some(value))
-                            }
-                            ::core::option::Option::None => {
-                                ::core::result::Result::Err(#p::Error::Decode {
-                                    model: "",
-                                    column: ::std::format!("#{}", index),
-                                    message: ::std::format!(
-                                        "`{}` is not a value of `{}`", text, #name_text
-                                    ),
-                                })
-                            }
+                    ::core::option::Option::Some(#bound) => match #parse {
+                        ::core::option::Option::Some(value) => {
+                            ::core::result::Result::Ok(::core::option::Option::Some(value))
                         }
-                    }
+                        ::core::option::Option::None => {
+                            ::core::result::Result::Err(#p::Error::Decode {
+                                model: "",
+                                column: ::std::format!("#{}", index),
+                                message: ::std::format!(
+                                    "`{}` is not a value of `{}`", #bound, #name_text
+                                ),
+                            })
+                        }
+                    },
                 }
             }
         }
@@ -565,7 +594,7 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
                 #p::SqlType::to_bind(&self)
             }
         }
-    })
+    }
 }
 
 /// `#[db_enum(int)]`: a unit-variant enum stored in an integer column. Every variant names
@@ -598,6 +627,17 @@ pub(crate) fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
         values.push(value);
         variants.push(variant.ident.clone());
     }
+    let tail = scalar_enum_impls(
+        p,
+        name,
+        &name_text,
+        quote!(#p::LogicalType::Integer),
+        quote!(#p::Bind::I32(#p::DbIntEnum::as_int(self))),
+        quote!(#p::Bind::I32(value) => <#name as #p::DbIntEnum>::from_int(*value)),
+        quote!(row.get_i32(index)?),
+        quote!(<#name as #p::DbIntEnum>::from_int(stored)),
+        "stored",
+    );
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
@@ -617,59 +657,7 @@ pub(crate) fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
             }
         }
 
-        impl #p::SqlType for #name {
-            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
-            }
-            const LOGICAL: #p::LogicalType = #p::LogicalType::Integer;
-            fn to_bind(&self) -> #p::Bind {
-                #p::Bind::I32(#p::DbIntEnum::as_int(self))
-            }
-            fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
-                match bind {
-                    #p::Bind::I32(value) => <#name as #p::DbIntEnum>::from_int(*value),
-                    _ => ::core::option::Option::None,
-                }
-            }
-            fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                match row.get_i32(index)? {
-                    ::core::option::Option::None => {
-                        ::core::result::Result::Ok(::core::option::Option::None)
-                    }
-                    ::core::option::Option::Some(stored) => {
-                        match <#name as #p::DbIntEnum>::from_int(stored) {
-                            ::core::option::Option::Some(value) => {
-                                ::core::result::Result::Ok(::core::option::Option::Some(value))
-                            }
-                            ::core::option::Option::None => {
-                                ::core::result::Result::Err(#p::Error::Decode {
-                                    model: "",
-                                    column: ::std::format!("#{}", index),
-                                    message: ::std::format!(
-                                        "`{}` is not a value of `{}`", stored, #name_text
-                                    ),
-                                })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        impl<X, T> #p::Present<X, T> for #name {}
-        impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
-            type Out = X::Scope;
-            type Null = #p::NotNull;
-            fn operand_node(self) -> #p::Fragment {
-                #p::Fragment::from(#p::SqlType::to_bind(&self))
-            }
-        }
-
-        impl<X> #p::Value<X, #name> for #name {
-            fn into_bind(self) -> #p::Bind {
-                #p::SqlType::to_bind(&self)
-            }
-        }
+        #tail
     })
 }
 
@@ -714,6 +702,17 @@ pub(crate) fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
         values.push(value);
         variants.push(variant.ident.clone());
     }
+    let tail = scalar_enum_impls(
+        p,
+        name,
+        &name_text,
+        quote!(#p::LogicalType::Double),
+        quote!(#p::Bind::F64(#p::DbFloatEnum::as_float(self))),
+        quote!(#p::Bind::F64(value) => <#name as #p::DbFloatEnum>::from_float(*value)),
+        quote!(row.get_f64(index)?),
+        quote!(<#name as #p::DbFloatEnum>::from_float(stored)),
+        "stored",
+    );
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
@@ -731,59 +730,7 @@ pub(crate) fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
             }
         }
 
-        impl #p::SqlType for #name {
-            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
-            }
-            const LOGICAL: #p::LogicalType = #p::LogicalType::Double;
-            fn to_bind(&self) -> #p::Bind {
-                #p::Bind::F64(#p::DbFloatEnum::as_float(self))
-            }
-            fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
-                match bind {
-                    #p::Bind::F64(value) => <#name as #p::DbFloatEnum>::from_float(*value),
-                    _ => ::core::option::Option::None,
-                }
-            }
-            fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                match row.get_f64(index)? {
-                    ::core::option::Option::None => {
-                        ::core::result::Result::Ok(::core::option::Option::None)
-                    }
-                    ::core::option::Option::Some(stored) => {
-                        match <#name as #p::DbFloatEnum>::from_float(stored) {
-                            ::core::option::Option::Some(value) => {
-                                ::core::result::Result::Ok(::core::option::Option::Some(value))
-                            }
-                            ::core::option::Option::None => {
-                                ::core::result::Result::Err(#p::Error::Decode {
-                                    model: "",
-                                    column: ::std::format!("#{}", index),
-                                    message: ::std::format!(
-                                        "`{}` is not a value of `{}`", stored, #name_text
-                                    ),
-                                })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        impl<X, T> #p::Present<X, T> for #name {}
-        impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
-            type Out = X::Scope;
-            type Null = #p::NotNull;
-            fn operand_node(self) -> #p::Fragment {
-                #p::Fragment::from(#p::SqlType::to_bind(&self))
-            }
-        }
-
-        impl<X> #p::Value<X, #name> for #name {
-            fn into_bind(self) -> #p::Bind {
-                #p::SqlType::to_bind(&self)
-            }
-        }
+        #tail
     })
 }
 

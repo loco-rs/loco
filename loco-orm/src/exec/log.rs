@@ -201,8 +201,8 @@ fn show(value: &Value, dialect: Dialect) -> String {
         Value::F32(n) => n.to_string(),
         Value::F64(n) => n.to_string(),
         Value::Date(d) => format!("\"{d}\""),
-        Value::Timestamp(t) => format!("\"{}\"", rails_time(&t.naive_utc())),
-        Value::NaiveDateTime(t) => format!("\"{}\"", rails_time(t)),
+        Value::Timestamp(t) => format!("\"{}\"", crate::types::quoted_date(&t.naive_utc())),
+        Value::NaiveDateTime(t) => format!("\"{}\"", crate::types::quoted_date(t)),
         Value::Time(t) => format!("\"{}\"", t.format("%H:%M:%S")),
         Value::Uuid(u) => format!("\"{u}\""),
         Value::Decimal(d) => show_decimal(d, dialect),
@@ -293,16 +293,6 @@ fn array_item(item: &str) -> String {
         item.to_owned()
     } else {
         format!("\"{}\"", item.replace('\\', "\\\\").replace('"', "\\\""))
-    }
-}
-
-/// `2026-03-01 12:00:00`, with `.ffffff` when the microseconds are not zero (Rails `quoted_date`).
-fn rails_time(t: &chrono::NaiveDateTime) -> String {
-    let micros = t.and_utc().timestamp_subsec_micros();
-    if micros == 0 {
-        t.format("%Y-%m-%d %H:%M:%S").to_string()
-    } else {
-        format!("{}.{micros:06}", t.format("%Y-%m-%d %H:%M:%S"))
     }
 }
 

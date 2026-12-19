@@ -51,7 +51,7 @@ let (tag, created): (Tag, bool) = Tag::query()
 Both return `(Tag, bool)`; the bool says whether the row is new.
 
 Rails `find_or_initialize_by` has no counterpart: Loco has no unsaved record. Keep
-the create shape (`Tag::new().name("rust")`) in a variable instead.
+the create shape (`Tag::new().set(Tag::name, "rust")`) in a variable instead.
 
 ## 28. Inserting without reading back
 
@@ -191,7 +191,7 @@ Graph::of(&hook)
 ## 59. Dirty tracking and `create_with`
 
 A record never changes in place, so "dirty" lives on the changeset that would change it.
-`record.change().title("x")` knows what differs from the stored row; nothing is sent until
+`record.change().set(Record::title, "x")` knows what differs from the stored row; nothing is sent until
 `update`. Columns are the typed constants; a setter that gives a column the value it
 already has is not a change.
 
@@ -1172,7 +1172,7 @@ zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on Postgr
 ## 450. A record that is not stored yet (SX, D1111-D1113)
 
 A new owner has no key, so a read through it reaches nothing. Build the shape and read the relation: with
-no key set the read is empty and sends no statement; with the key set (`Subscriber::new().nick("x")`)
+no key set the read is empty and sends no statement; with the key set (`Subscriber::new().set(Subscriber::nick, "x")`)
 it is the one statement Rails sends. What the owner collects before its save is a `Graph::create(..)`:
 
 ```rust

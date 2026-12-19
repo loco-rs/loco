@@ -20,7 +20,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             1,
             "2020-01-02",
             true,
-            "2026-03-01 12:00:00.000000",
+            "2026-03-01 12:00:00",
             Some("n1"),
         ),
         (
@@ -29,7 +29,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             2,
             "2021-02-03",
             false,
-            "2026-03-02 12:00:00.000000",
+            "2026-03-02 12:00:00",
             None,
         ),
         (
@@ -38,7 +38,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             3,
             "2022-03-04",
             true,
-            "2026-03-03 12:00:00.000000",
+            "2026-03-03 12:00:00",
             Some("n3"),
         ),
         (
@@ -47,7 +47,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             5,
             "2023-04-05",
             false,
-            "2026-03-04 12:00:00.000000",
+            "2026-03-04 12:00:00",
             None,
         ),
         (
@@ -56,7 +56,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             9,
             "2024-05-06",
             true,
-            "2026-03-05 12:00:00.000000",
+            "2026-03-05 12:00:00",
             Some("n5"),
         ),
     ] {

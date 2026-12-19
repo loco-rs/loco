@@ -27,9 +27,10 @@ STEPS["01"] = lambda do
   end
 end
 
-
 NOW = "2025-07-01 00:00:00.000000"
-ISO = DIALECT == :postgres ? %q{to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')} : "replace(p.created_at, ' ', 'T') || 'Z'"
+# The '.000000' pad only normalises this harness's output text to match the
+# Loco side; the stored SQLite text of a whole-second time has no fraction.
+ISO = DIALECT == :postgres ? %q{to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')} : "replace(p.created_at, ' ', 'T') || CASE WHEN length(p.created_at) = 19 THEN '.000000' ELSE '' END || 'Z'"
 DAY = DIALECT == :postgres ? "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')" : "substr(created_at, 1, 10)"
 def norm(v) = v == true ? 1 : v == false ? 0 : v
 def bi(cond) = "(CASE WHEN #{cond} THEN 1 ELSE 0 END)"
@@ -70,7 +71,8 @@ end
 
 def home_page(v, limit, cursor)
   cur = cursor ? " AND (t.created_at < ? OR (t.created_at = ? AND t.post_id < ?))" : ""
-  binds = cursor ? [cursor[0], cursor[0], cursor[1]] : []
+  at = cursor && cursor[0].delete_suffix(".000000") # the stored text of a whole-second time
+  binds = cursor ? [at, at, cursor[1]] : []
   sql = "SELECT p.id, u.username, p.body, #{ISO}, p.repost_of_id, p.quote_of_id, p.likes_count, " \
         "#{bi("EXISTS (SELECT 1 FROM likes l WHERE l.user_id = #{v} AND l.post_id = p.id)")} " \
         "+ 2 * #{bi("EXISTS (SELECT 1 FROM posts rp WHERE rp.author_id = #{v} AND rp.repost_of_id = p.id AND rp.deleted_at IS NULL)")} " \

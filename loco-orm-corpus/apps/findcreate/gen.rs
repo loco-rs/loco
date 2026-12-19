@@ -5,7 +5,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-const NOW: &str = "2025-01-01 00:30:00.000000";
+const NOW: &str = "2025-01-01 00:30:00";
 /// (email, name, role, age, logins)
 const USERS: &[(&str, &str, &str, Option<i32>, i32)] = &[
     ("ada@x.io", "Ada", "admin", Some(36), 5),

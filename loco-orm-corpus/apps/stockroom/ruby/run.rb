@@ -12,16 +12,6 @@ DIALECT = ar_connect(path, timeout_ms: 5000)
 ActiveRecord.run_after_transaction_callbacks_in_order_defined = true # Rails 8.1 new-app default; loco-orm's pool default (D2108)
 IS_PG = DIALECT == :postgres
 
-unless IS_PG
-  module ActiveRecord::ConnectionAdapters::Quoting
-    def quoted_date(value)
-      value = value.getutc if value.acts_like?(:time) && !value.utc?
-      result = value.to_fs(:db)
-      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
-    end
-  end
-end
-
 NOW = Time.utc(2025, 1, 1, 0, 30, 0)
 class << Time
   def now(**) = NOW.dup

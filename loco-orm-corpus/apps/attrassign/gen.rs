@@ -5,7 +5,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-const NOW: &str = "2025-01-01 00:30:00.000000";
+const NOW: &str = "2025-01-01 00:30:00";
 /// (name, email, nickname, bio, age, active, score)
 type Row = (
     &'static str,

@@ -1168,7 +1168,7 @@ pub struct Ranked { pub post_id: Id<Post>, pub author_id: Id<User>, pub rank: i6
 let ranked = Ranked::from(
     Post::query().select((
         Post::id, Post::author_id,
-        row_number().over(Window::new().partition_by(Post::author_id).order_by(Post::views.desc())),
+        row_number().over(Window::new().partition_by(Post::author_id).order(Post::views.desc())),
     )));
 let top: Vec<Ranked> = ranked.filter(Ranked::rank.le(2)).all(&db).await?;
 ```
@@ -3159,7 +3159,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `where.missing`, `where.associated` / `doesntHave`, `has` | `rel.missing()`, `rel.exists()` | shipped |  |
 | — / `whereHas` | `rel.any(cond)` | shipped |  |
 | `where("x LIKE ?")` / `whereLike` | `like`, `starts_with`, `ends_with`, `contains` | shipped | escaped helpers |
-| `order`, `in_order_of` / `orderBy` | `.order_by(..)`, `in_order_of(..)` | shipped |  |
+| `order`, `in_order_of` / `orderBy` | `.order(..)`, `in_order_of(..)` | shipped |  |
 | `reorder`, `reverse_order` / `reorder` | same names | shipped |  |
 | `limit`, `offset` / `take`, `skip` | `.limit(n)`, `.offset(n)` | shipped |  |
 | `select`, `pluck`, `pick` / `select`, `pluck`, `value` | `.select(..).all / .first` | shipped | typed tuple or `#[projection]` |

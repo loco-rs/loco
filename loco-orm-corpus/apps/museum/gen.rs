@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const OLD: &str = "2024-06-01 12:00:00.000000";
+pub const OLD: &str = "2024-06-01 12:00:00";
 
 /// (name, floor)
 const GALLERIES: &[(&str, i32)] = &[("Impressionists", 1), ("Moderns", 2), ("Annex", 3)];

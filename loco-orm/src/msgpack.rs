@@ -18,6 +18,7 @@ use crate::driver::Row;
 use crate::encryption::Encryptor;
 use crate::encryption_context::{self, Mode};
 use crate::error::{Error, Result};
+use crate::expr::bind_operand;
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::key_provider::KeyProvider;
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
@@ -359,21 +360,6 @@ impl<S: BinaryScheme> SqlType for EncryptedBinary<S> {
     }
 }
 
-impl<X, S: BinaryScheme> Operand<X, Self> for EncryptedBinary<S>
-where
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-
-impl<X, S: BinaryScheme> Value<X, Self> for EncryptedBinary<S> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([S: BinaryScheme] EncryptedBinary<S>);
 
 impl<X, T, S: BinaryScheme> Present<X, T> for EncryptedBinary<S> {}

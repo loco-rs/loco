@@ -483,7 +483,7 @@ checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (`update` moves the
 `.no_touch()`, `update_all` never does).
 
 `change()` borrows the record (the changeset keeps its own copy), so the old values stay
-readable in the same expression, `book.change().year_published(book.year_published + 1)`, and
+readable in the same expression, `book.change().set(Book::year_published, book.year_published + 1)`, and
 `update` returns the new record.
 
 Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
@@ -704,7 +704,7 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
 
-`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().x(..).update_all(db)`.
+`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
 not an `i64`; to match by key across tables use `.joins(Copy::book)`.
 
@@ -1169,6 +1169,28 @@ db.transaction(async |tx| {
 An operation that sends several statements (`dependent`, counter caches,
 `first_or_create`) only accepts an executor that is `InTransaction`, so calling it
 on the bare pool is a compile error that says to open a transaction.
+
+Code with no executor in hand runs on `Current`: `Current::get()` resolves to the
+transaction or database of the enclosing block (`db.scope(..)`, or a `db.transaction(..)`
+block, which scopes its own transaction), else the default database (the first pool
+`Db::connect` opened, or `db.set_default()`'s), else `Error::Configuration`. A Loco app
+runs every request, task and worker job inside `ctx.db`'s scope, so a handler, and any
+helper it calls, gets one with `Current::get()?`. A `Current` is an executor like `db` or `tx`; resolve it once
+and pass `&Current` down. `loco_orm::transaction(async |cur| ..)` opens a transaction on it
+(joining the open one inside a block) and hands the closure a `&Current`; `Current::db()`
+is the pool behind it. Do not keep a `Current` taken inside a transaction block past the
+block: it holds the transaction, and ending it fails.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+async fn cheapest() -> Result<Option<Book>> {
+    Book::query().order(Book::price).first(&Current::get()?).await
+}
+# async fn run(db: &Db) -> Result<()> {
+let book = db.scope(cheapest()).await?; // the same call inside db.transaction(..) reads in it
+# let _ = book;
+# Ok(()) }
+```
 
 ## 11. Connecting
 
@@ -1939,7 +1961,7 @@ let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count(db).await?;
 Rails' *composite key parameters* and *forms* belong to the controller and the view: a
 Loco handler deserializes the two numbers of its path (`/orders/{order_id}/lines/{line_no}`)
 into a tuple and calls `find`. *Fixtures* with composite keys are not a thing here: a test inserts its rows with the typed
-create shapes (`OrderLine::new().order_id(7).line_no(1).sku(..).create(db)`), whose key
+create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create(db)`), whose key
 components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
 on both databases.
 
@@ -2204,7 +2226,7 @@ if let Error::Validation(errors) = err {
 ```
 
 **`change` borrows the record; `delete` consumes it.** After `change` the fields stay readable,
-and `account.change().balance(account.balance - amount)` is one expression. A deleted record
+and `account.change().set(Account::balance, account.balance - amount)` is one expression. A deleted record
 is gone (Rails freezes it), so keep what you need from it before `delete`.
 
 ```rust

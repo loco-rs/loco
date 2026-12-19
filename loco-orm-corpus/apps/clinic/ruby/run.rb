@@ -11,16 +11,6 @@ require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 IS_PG = DIALECT == :postgres
 
-# AR quotes a Time with zero microseconds without the fraction; Loco and the seed write six digits
-# and text keys compare byte-wise (same shim as booking).
-module AlwaysFraction
-  def quoted_date(value)
-    out = super
-    value.respond_to?(:usec) && out !~ /\.\d+\z/ ? "#{out}.000000" : out
-  end
-end
-ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(AlwaysFraction) if DIALECT == :sqlite
-
 class Provider < ActiveRecord::Base; end
 class Patient < ActiveRecord::Base
   has_many :appointments

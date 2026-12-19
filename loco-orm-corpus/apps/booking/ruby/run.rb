@@ -21,16 +21,6 @@ end
 ActiveRecord::Base.singleton_class.prepend(FrozenNow)
 
 
-# AR quotes a Time with zero microseconds without the fraction ("... 15:00:00"), while Loco and the
-# seed write "... 15:00:00.000000". Text keys compare byte-wise, so always append the fraction.
-module AlwaysFraction
-  def quoted_date(value)
-    out = super
-    value.respond_to?(:usec) && out !~ /\.\d+\z/ ? "#{out}.000000" : out
-  end
-end
-ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(AlwaysFraction) if DIALECT == :sqlite
-
 class Location < ActiveRecord::Base; end
 class Resource < ActiveRecord::Base; end
 class Service < ActiveRecord::Base; end
@@ -101,7 +91,7 @@ LIVE = %w[held confirmed completed no_show].freeze
 # SQLite stores instants as text with six fractional digits; a bound Time with zero microseconds
 # is quoted without them and would compare wrongly at equality, so raw comparisons bind this text.
 def utc_time(secs)
-  Time.at(secs).utc.strftime("%Y-%m-%d %H:%M:%S.000000")
+  Time.at(secs).utc.strftime("%Y-%m-%d %H:%M:%S")
 end
 
 def stale?(b)

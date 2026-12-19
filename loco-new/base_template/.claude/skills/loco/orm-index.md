@@ -1745,7 +1745,6 @@ since they restate the trait's own API.
 
 ### `Current`
 
-- `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to; in a transaction scope, the pool behind it
 - `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database…
 
 ### `DatabaseSelector`
@@ -1779,7 +1778,7 @@ since they restate the trait's own API.
 - **pool_id**`(self: &Self, role: Role) -> u64`
 - **query_cache**`(self: &Self) -> Cached<Self>`
 - **reset_column_information**`(self: &Self, table: impl Trait)`
-- **scope**`(self: &Self, fut: F) -> impl Trait`
+- **scope**`(self: &Self, fut: F) -> F::Output`
 - **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
 - **set_default**`(self: &Self)`
 - **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
@@ -1842,7 +1841,6 @@ since they restate the trait's own API.
 - **schema_cache_loaded**`(self: &Self) -> bool`
 - **schema_cache_size**`(self: &Self) -> usize`
 - **schema_cache_version**`(self: &Self) -> Result<i64>`
-- **scope_with**`(self: &Self, make: impl Trait) -> impl Trait`
 - **set_action_on_strict_loading_violation**`(self: &Self, action: StrictLoadingAction)`
 - **set_error_on_ignored_order**`(self: &Self, on: bool)`
 - **set_message_verifiers**`(self: &Self, verifiers: MessageVerifiers)`

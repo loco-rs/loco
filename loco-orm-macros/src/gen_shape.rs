@@ -346,11 +346,7 @@ impl<'a> Generator<'a> {
                     }
                 });
                 if transient {
-                    assigns.push(quote! {
-                        if let ::core::option::Option::Some(v) = &params.#ident {
-                            record.#ident = v.clone();
-                        }
-                    });
+                    assigns.push(assign_some(ident));
                 } else {
                     values.push(quote! {
                         match &self.#ident {
@@ -377,11 +373,7 @@ impl<'a> Generator<'a> {
                     }
                 });
                 if transient {
-                    assigns.push(quote! {
-                        if let ::core::option::Option::Some(v) = &params.#ident {
-                            record.#ident = v.clone();
-                        }
-                    });
+                    assigns.push(assign_some(ident));
                 } else {
                     values.push(quote! {
                         if let ::core::option::Option::Some(v) = &self.#ident {
@@ -522,4 +514,13 @@ impl<'a> Generator<'a> {
     }
 
     // -- PostChanges -----------------------------------------------------------
+}
+
+/// `if let Some(v) = &params.<field> { record.<field> = v.clone(); }`
+fn assign_some(ident: &syn::Ident) -> Tokens {
+    quote! {
+        if let ::core::option::Option::Some(v) = &params.#ident {
+            record.#ident = v.clone();
+        }
+    }
 }

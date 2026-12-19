@@ -11,16 +11,6 @@ require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path, timeout_ms: 5000)
 IS_PG = DIALECT == :postgres
 
-unless IS_PG
-  module ActiveRecord::ConnectionAdapters::Quoting
-    def quoted_date(value)
-      value = value.getutc if value.acts_like?(:time) && !value.utc?
-      result = value.to_fs(:db)
-      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
-    end
-  end
-end
-
 class Item < ActiveRecord::Base; end
 class Stamped < ActiveRecord::Base
   self.table_name = "stamped"

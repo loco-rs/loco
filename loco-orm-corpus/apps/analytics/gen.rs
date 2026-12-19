@@ -10,14 +10,19 @@ use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 use std::collections::BTreeMap;
 
-pub const NOW: &str = "2025-01-01 00:30:00.000000";
-const FMT: &str = "%Y-%m-%d %H:%M:%S%.6f";
+pub const NOW: &str = "2025-01-01 00:30:00";
+const FMT: &str = "%Y-%m-%d %H:%M:%S%.f";
 
 pub fn ts(s: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(s, FMT).unwrap()
 }
 pub fn fmt(t: NaiveDateTime) -> String {
-    t.format(FMT).to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 {
+        "%Y-%m-%d %H:%M:%S"
+    } else {
+        "%Y-%m-%d %H:%M:%S%.6f"
+    })
+    .to_string()
 }
 
 /// (id, domain, time zone, retention days, archived_at)
@@ -36,7 +41,7 @@ const PROPERTIES: &[PropertyRow] = &[
         "old.example.test",
         "Europe/Berlin",
         Some(30),
-        Some("2024-06-01 00:00:00.000000"),
+        Some("2024-06-01 00:00:00"),
     ),
     (4, "empty.example.test", "Asia/Kolkata", None, None),
 ];
@@ -57,7 +62,7 @@ const VISITORS: &[VisitorRow] = &[
         "desktop",
         Some("US"),
         Some(1.0),
-        "2024-10-01 08:00:00.000000",
+        "2024-10-01 08:00:00",
     ),
     (
         2,
@@ -67,30 +72,16 @@ const VISITORS: &[VisitorRow] = &[
         Some(2.625),
         "2024-12-30 07:59:59.999999",
     ),
-    (3, 1, "mobile", None, None, "2024-12-31 23:30:00.000000"),
-    (
-        4,
-        1,
-        "bot",
-        Some("US"),
-        Some(1.0),
-        "2024-12-31 12:00:00.000000",
-    ),
-    (
-        5,
-        2,
-        "tablet",
-        Some("JP"),
-        Some(1.5),
-        "2024-11-03 08:30:00.000000",
-    ),
+    (3, 1, "mobile", None, None, "2024-12-31 23:30:00"),
+    (4, 1, "bot", Some("US"), Some(1.0), "2024-12-31 12:00:00"),
+    (5, 2, "tablet", Some("JP"), Some(1.5), "2024-11-03 08:30:00"),
     (
         6,
         1,
         "desktop",
         Some("FR"),
         Some(0.1),
-        "2024-11-03 09:30:00.000000",
+        "2024-11-03 09:30:00",
     ),
 ];
 
@@ -138,7 +129,7 @@ fn script() -> Vec<Ev> {
     vec![
         ev(
             1,
-            "2024-10-01 08:00:00.000000",
+            "2024-10-01 08:00:00",
             "pageview",
             "/",
             Some("google.com"),
@@ -150,7 +141,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             1,
-            "2024-10-01 08:05:00.000000",
+            "2024-10-01 08:05:00",
             "pageview",
             "/pricing",
             None,
@@ -162,7 +153,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             1,
-            "2024-10-01 08:06:00.000000",
+            "2024-10-01 08:06:00",
             "signup",
             "/signup",
             None,
@@ -186,7 +177,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             1,
-            "2025-01-01 00:00:00.000000",
+            "2025-01-01 00:00:00",
             "purchase",
             "/checkout",
             None,
@@ -210,7 +201,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             2,
-            "2024-12-30 09:00:00.000000",
+            "2024-12-30 09:00:00",
             "pageview",
             "/pricing",
             None,
@@ -222,7 +213,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             3,
-            "2024-12-31 23:30:00.000000",
+            "2024-12-31 23:30:00",
             "pageview",
             "/100%_off",
             None,
@@ -234,7 +225,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             3,
-            "2024-12-31 23:31:00.000000",
+            "2024-12-31 23:31:00",
             "purchase",
             "/checkout",
             None,
@@ -246,7 +237,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             4,
-            "2024-12-31 12:00:00.000000",
+            "2024-12-31 12:00:00",
             "pageview",
             "/",
             None,
@@ -258,7 +249,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             5,
-            "2024-11-03 08:30:00.000000",
+            "2024-11-03 08:30:00",
             "pageview",
             "/post",
             None,
@@ -270,7 +261,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             6,
-            "2024-11-03 09:30:00.000000",
+            "2024-11-03 09:30:00",
             "pageview",
             "/café",
             Some("t.co"),
@@ -282,7 +273,7 @@ fn script() -> Vec<Ev> {
         ),
         ev(
             6,
-            "2024-11-03 09:45:00.000000",
+            "2024-11-03 09:45:00",
             "purchase",
             "/checkout",
             None,

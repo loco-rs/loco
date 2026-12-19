@@ -41,6 +41,7 @@ pub use crate::crypto::{EncryptionError, ErrorKind};
 use crate::driver::Row;
 use crate::encryption_context;
 use crate::error::{Error, Result};
+use crate::expr::bind_operand;
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::key_provider::{self, DerivedSecretKeyProvider, DeterministicKeyProvider, KeyProvider};
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
@@ -697,22 +698,7 @@ impl<S: Scheme> SqlType for Encrypted<S> {
     }
 }
 
-impl<X, S: Scheme> Operand<X, Self> for Encrypted<S>
-where
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-
-impl<X, S: Scheme> Value<X, Self> for Encrypted<S> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([S: Scheme] Encrypted<S>);
 
 impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
 
