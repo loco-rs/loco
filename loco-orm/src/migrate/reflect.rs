@@ -1385,9 +1385,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `collation` (PostgreSQL): the database's `datcollate`.
-    ///
-    /// # Errors
-    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn collation(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datcollate::text FROM pg_database WHERE datname = current_database()",
@@ -1397,9 +1394,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `ctype` (PostgreSQL): the database's `datctype`.
-    ///
-    /// # Errors
-    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn ctype(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datctype::text FROM pg_database WHERE datname = current_database()",
@@ -1409,9 +1403,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`.
-    ///
-    /// # Errors
-    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn client_min_messages(&self) -> Result<String> {
         self.pg_database_setting("SHOW client_min_messages", "client_min_messages")
             .await
@@ -2943,9 +2934,6 @@ impl PgType {
 impl<E: Executor> SchemaReader<'_, E> {
     /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
     /// read from the catalog. `None` when the oid names no type.
-    ///
-    /// # Errors
-    /// The catalog read failed, or the dialect is not PostgreSQL.
     pub fn pg_type<'a>(
         &'a self,
         oid: u32,

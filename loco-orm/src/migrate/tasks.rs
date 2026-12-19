@@ -510,49 +510,31 @@ impl DatabaseTasks {
     }
 
     /// Rails `DatabaseTasks.create(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// The task's, or `Error::Configuration` for an adapter with none.
     pub async fn create_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.create(config).await
     }
 
     /// Rails `DatabaseTasks.drop(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn drop_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.drop_db(config).await
     }
 
     /// Rails `DatabaseTasks.purge(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn purge_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.purge(config).await
     }
 
     /// Rails `DatabaseTasks.charset(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn charset_with(&self, config: &DbConfig) -> Result<String> {
         self.adapter_task(config)?.charset(config).await
     }
 
     /// Rails `DatabaseTasks.collation(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn collation_with(&self, config: &DbConfig) -> Result<Option<String>> {
         self.adapter_task(config)?.collation(config).await
     }
 
     /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn structure_dump(
         &self,
         config: &DbConfig,
@@ -565,9 +547,6 @@ impl DatabaseTasks {
     }
 
     /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn structure_load(
         &self,
         config: &DbConfig,
@@ -599,9 +578,6 @@ impl DatabaseTasks {
     /// (`Error::EnvironmentMismatch`). A database with no migrations has no stored
     /// environment and passes; one that has migrations but no stored environment is
     /// `Error::NoEnvironmentInSchema`.
-    ///
-    /// # Errors
-    /// The three above, or the database error.
     pub async fn check_protected_environments(&self, db: &Db, current: &str) -> Result<()> {
         let metadata = super::InternalMetadata::new();
         if !metadata.is_enabled() {
@@ -655,18 +631,12 @@ impl DatabaseTasks {
     }
 
     /// `db:drop`: the protected-environment check, then [`drop`](Self::drop).
-    ///
-    /// # Errors
-    /// The check's errors, or the database error.
     pub async fn drop_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
         self.check_config(config, current).await?;
         Self::drop(config).await
     }
 
     /// `db:purge`: the protected-environment check, then [`purge`](Self::purge).
-    ///
-    /// # Errors
-    /// The check's errors, or the database error.
     pub async fn purge_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
         self.check_config(config, current).await?;
         Self::purge(config).await

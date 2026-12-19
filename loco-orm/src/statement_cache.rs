@@ -247,9 +247,6 @@ impl<M: Model, A: Params> StatementCache<M, A> {
     }
 
     /// Run the statement with `args` in its slots: the rows it finds, decoded as `M`.
-    ///
-    /// # Errors
-    /// The database's, or `Error::Configuration` when the query never uses a parameter.
     pub async fn execute<E: Executor>(&self, args: A, db: &E) -> Result<Vec<M>> {
         if self.ast.is_empty_set() {
             return Ok(Vec::new());

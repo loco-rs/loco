@@ -4932,9 +4932,6 @@ pub fn explain_collected(
 
 /// [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
 /// collected statement is sent as `EXPLAIN (ANALYZE) <sql>`, one entry per query the read ran.
-///
-/// # Errors
-/// As [`explain_collected`].
 pub fn explain_collected_with<'a>(
     registry: &'a crate::exec::ExplainRegistry,
     options: &'a crate::exec::ExplainOptions,

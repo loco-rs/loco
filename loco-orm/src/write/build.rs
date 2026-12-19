@@ -195,9 +195,6 @@ impl<M: Model> Build<M> {
     }
 
     /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
-    ///
-    /// # Errors
-    /// The rules that failed, or the query's error.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
         crate::write::validate_new_with::<M, E>(&self.generated(), db).await
     }

@@ -812,9 +812,6 @@ impl<'a> Migrator<'a> {
 
     /// Rails `with_advisory_lock { .. }`: run `f` holding the migrator's lock (PostgreSQL), and
     /// fail with `Error::ConcurrentMigration` when the lock is not there to release afterwards.
-    ///
-    /// # Errors
-    /// `f`'s, or `Error::ConcurrentMigration`.
     pub async fn with_advisory_lock<T>(
         &self,
         f: impl AsyncFnOnce(&AdvisoryLock) -> Result<T>,

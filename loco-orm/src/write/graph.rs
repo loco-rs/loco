@@ -973,9 +973,6 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
 impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
     /// need a query (`unique`) run when the records are written.
-    ///
-    /// # Errors
-    /// The failures, the associated ones filed under their relation.
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         self.check(true)
     }
@@ -1369,9 +1366,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// [`save`](Self::save) that leaves the graph intact: a failed save keeps what was built, so
     /// a second `save_ref` writes it (Rails keeps the in-memory objects across a rolled-back
     /// `save!`, `transactions_test.rb:385`).
-    ///
-    /// # Errors
-    /// As [`save`](Self::save).
     pub fn save_ref(&self) -> Run<impl Future<Output = Result<M>>, PrimaryOnly<MultiStatement>>
     where
         Self: Clone,
@@ -1381,9 +1375,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// [`save`](Self::save), and the result also says what the write changed
     /// (Rails `saved_change_to_name` after `car.save`).
-    ///
-    /// # Errors
-    /// As [`save`](Self::save).
     pub fn save_saved(
         self,
     ) -> Run<impl Future<Output = Result<Saved<M>>>, PrimaryOnly<MultiStatement>> {

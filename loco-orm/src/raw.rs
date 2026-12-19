@@ -1264,9 +1264,6 @@ impl RawInsertValues {
     }
 
     /// The statement and the values bound to its placeholders, without running it.
-    ///
-    /// # Errors
-    /// A bound value cannot be encoded.
     pub fn to_sql_with_binds(
         &self,
         dialect: crate::error::Dialect,

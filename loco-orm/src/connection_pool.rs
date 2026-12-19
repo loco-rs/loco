@@ -182,9 +182,6 @@ impl PoolHandle {
     }
 
     /// [`checkout`](Self::checkout) with its own timeout (Rails `pool.checkout(timeout)`).
-    ///
-    /// # Errors
-    /// As [`checkout`](Self::checkout).
     pub async fn checkout_within(&self, timeout: Duration) -> Result<PoolConnection> {
         Ok(PoolConnection {
             lease: Some(self.ops().checkout_within(timeout).await?),
@@ -224,9 +221,6 @@ impl PoolHandle {
 
     /// Rails `pool.with_connection { |conn| .. }`: the task's lease, or one for the block when it holds none; a lease the
     /// block made and did not keep (`lease_connection`) goes back when it ends.
-    ///
-    /// # Errors
-    /// As [`lease_connection`](Self::lease_connection).
     pub async fn with_connection<R>(
         &self,
         f: impl AsyncFnOnce(&LeasedConnection) -> R,
@@ -244,9 +238,6 @@ impl PoolHandle {
     /// Rails `pool.with_connection(prevent_permanent_checkout: true) { .. }`: like [`with_connection`](Self::with_connection), but a
     /// [`lease_connection`](Self::lease_connection) inside does not make the lease permanent: the task's lease is as sticky after
     /// the block as it was before it (a lease kept earlier stays; one the block made goes back).
-    ///
-    /// # Errors
-    /// As [`lease_connection`](Self::lease_connection).
     pub async fn with_connection_preventing_permanent<R>(
         &self,
         f: impl AsyncFnOnce(&LeasedConnection) -> R,
@@ -615,9 +606,6 @@ impl PoolConnection {
     }
 
     /// Rails `connect!` / `verify!`: connect the slot if it is not, ping it if it was idle a while.
-    ///
-    /// # Errors
-    /// The connection error, or `Error::PoolTimeout` when it cannot connect in time.
     pub async fn connect(&mut self) -> Result<()> {
         self.lease
             .as_mut()

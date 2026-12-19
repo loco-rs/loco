@@ -372,9 +372,6 @@ pub async fn load(url: &str, path: &Path) -> Result<()> {
 }
 
 /// [`load`] with `psql` flags and environment.
-///
-/// # Errors
-/// As [`load`].
 pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Result<()> {
     match crate::driver::dialect_of(url)? {
         Dialect::Sqlite => {

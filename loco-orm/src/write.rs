@@ -2663,9 +2663,6 @@ impl<M: Writable> InsertMany<M> {
 
     /// Insert the rows and return them as the database stored them, in input order
     /// (rows skipped by `on_conflict_ignore` are absent).
-    ///
-    /// # Errors
-    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
     where
         E: Executor + Suits<MultiStatement>,
@@ -2683,9 +2680,6 @@ impl<M: Writable> InsertMany<M> {
     /// Insert the rows and return expressions over what was stored, in input order
     /// (`INSERT … RETURNING UPPER("name")`; Rails `returning: Arel.sql("UPPER(name) as name")`).
     /// `projection` is one expression or a tuple of them, as in `Query::select`.
-    ///
-    /// # Errors
-    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
         P: Projection<M, I>,
@@ -2708,9 +2702,6 @@ impl<M: Writable + Keyed> InsertMany<M> {
     /// Insert the rows and return their keys, in input order (rows skipped by
     /// `on_conflict_ignore` are absent): `INSERT … RETURNING "id"` and nothing else
     /// (Rails `insert_all` answers the primary key by default).
-    ///
-    /// # Errors
-    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning_keys<E>(self, db: &E) -> Result<Vec<M::Key>>
     where
         E: Executor + Suits<MultiStatement>,
@@ -4874,9 +4865,6 @@ type UpdateFuture<'a, M> = std::pin::Pin<
 /// `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed
 /// in its transaction; a [`DestroyJob`](crate::exec::DestroyJob) naming them goes to the pool's destroyer
 /// once that transaction commits (D1859d).
-///
-/// # Errors
-/// A failing read of the children, or a destroyer that refuses the job.
 pub async fn run_dependent_async<R, E>(source: &R::Source, db: &E) -> Result<()>
 where
     R: crate::load::Relation,
@@ -4905,9 +4893,6 @@ where
 /// `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job
 /// first looks the owner up again, and destroys the children only when the owner is gone or `ensuring`
 /// answers true for it (Rails `DestroyAssociationAsyncJob#ensuring_owner_was`).
-///
-/// # Errors
-/// A failing read of the children, or a destroyer that refuses the job.
 pub async fn run_dependent_async_ensuring<R, E>(
     source: &R::Source,
     db: &E,
