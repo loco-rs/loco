@@ -3433,6 +3433,45 @@ impl crate::exec::Transaction<'_> {
     }
 }
 
+impl crate::exec::Current {
+    /// [`Transaction::with_lock`](crate::exec::Transaction::with_lock) in the transaction
+    /// statements run in, or in a new one outside it: `f` gets the savepoint as a
+    /// [`Current`](crate::exec::Current), under the same write guard as this one.
+    ///
+    /// # Errors
+    /// As `Transaction::with_lock`; `Error::Configuration` when there is no pool to open on.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Current, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        use crate::exec::{enter, Transaction};
+        let prevent = self.__preventing_writes();
+        let block = async |sp: &crate::exec::Savepoint<'_>, locked: M| {
+            enter(&Transaction::of_savepoint(sp), prevent, async |c| {
+                f(c, locked).await
+            })
+            .await
+        };
+        if let Some(at) = self.__tx_ref() {
+            return at.view().with_lock(record, options, block).await;
+        }
+        self.transaction(async |c| {
+            let at = c.__tx_ref().ok_or_else(|| {
+                Error::Configuration("with_lock found no transaction to lock in".into())
+            })?;
+            at.view().with_lock(record, options, block).await
+        })
+        .await
+    }
+}
+
 impl crate::exec::Savepoint<'_> {
     /// [`Transaction::with_lock`](crate::exec::Transaction::with_lock) one level in.
     pub async fn with_lock<M, F, T, Er>(
