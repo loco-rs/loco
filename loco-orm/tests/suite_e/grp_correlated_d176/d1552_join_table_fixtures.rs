@@ -86,7 +86,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     drop(tx);
 
     // A file in a directory, and a non-scalar value is refused at load.
-    let dir = scratch::path("d1552_fixtures");
+    let dir = scratch::path(match dialect {
+        Dialect::Sqlite => "d1552_fixtures_sqlite",
+        _ => "d1552_fixtures_pg",
+    });
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("jt_cats_posts.yml"),
