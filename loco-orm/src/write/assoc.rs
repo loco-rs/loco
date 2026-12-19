@@ -3858,38 +3858,48 @@ pub trait CollectionIds<R: Relation>: Send + Sync {
         R::Target: Keyed;
 }
 
-macro_rules! collection_ids {
-    ($($proxy:ident where { $($bound:tt)* })+) => {$(
-        impl<R> CollectionIds<R> for $proxy<'_, R>
-        where
-            $($bound)*
-        {
-            fn __set_ids<E: Executor>(
-                &self,
-                ids: Vec<<R::Target as Keyed>::Key>,
-                db: &E,
-            ) -> impl std::future::Future<Output = Result<u64>> + Send {
-                self.set_ids_in(ids, db)
-            }
-        }
-    )+};
+impl<R> CollectionIds<R> for HasManyOf<'_, R>
+where
+    R: Owns,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+{
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send {
+        self.set_ids_in(ids, db)
+    }
 }
 
-collection_ids! {
-    HasManyOf where {
-        R: Owns,
-        R::Source: Keyed + Writable,
-        R::Target: Keyed + Writable,
+impl<R> CollectionIds<R> for ThroughManyOf<'_, R>
+where
+    R: ThroughJoin,
+    R::Via: ThroughSource,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+{
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send {
+        self.set_ids_in(ids, db)
     }
-    ThroughManyOf where {
-        R: ThroughJoin,
-        R::Via: ThroughSource,
-        R::Source: Keyed + Writable,
-        R::Target: Keyed + Writable,
-    }
-    HabtmOf where {
-        R: crate::load::Habtm,
-        R::Target: Keyed + Writable,
+}
+
+impl<R> CollectionIds<R> for HabtmOf<'_, R>
+where
+    R: crate::load::Habtm,
+    R::Target: Keyed + Writable,
+{
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send {
+        self.set_ids_in(ids, db)
     }
 }
 
