@@ -1,0 +1,112 @@
+   Compiling proc-macro2 v1.0.107
+    Checking futures-sink v0.3.34
+   Compiling thiserror v2.0.21
+    Checking futures-util v0.3.34
+    Checking futures-channel v0.3.34
+    Checking flume v0.12.0
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+    Checking futures-executor v0.3.34
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+   Compiling synstructure v0.14.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+    Checking zerofrom v0.1.8
+   Compiling serde_derive v1.0.230
+    Checking yoke v0.8.4
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+   Compiling tokio-macros v2.7.2
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking icu_collections v2.4.0
+    Checking tokio v1.54.2
+    Checking icu_provider v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking icu_properties v2.4.0
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking serde v1.0.230
+   Compiling tracing-attributes v0.1.32
+    Checking chrono v0.4.46
+   Compiling thiserror-impl v2.0.21
+    Checking tracing v0.1.45
+    Checking rust_decimal v1.43.0
+    Checking url v2.5.9
+    Checking chrono-tz v0.10.4
+    Checking tokio-stream v0.1.19
+    Checking serde_yaml_ng v0.10.0
+    Checking sqlx-core v0.9.1
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+ Documenting loco-orm v0.1.0 (/home/user/loco/loco-orm)
+warning: unresolved link to `Cached::in_group`
+  --> loco-orm/src/exec/cache.rs:97:7
+   |
+97 | /// [`Cached::in_group`] adds it to another (Rails clears the query cache of every pool of the
+   |       ^^^^^^^^^^^^^^^^ the struct `Cached` has no field or associated item named `in_group`
+   |
+   = note: `#[warn(rustdoc::broken_intra_doc_links)]` on by default
+
+warning: unresolved link to `Record::destroy`
+    --> loco-orm/src/query.rs:2793:76
+     |
+2793 |     /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
+     |                                                                            ^^^^^^^^^^^^^^^ no item named `Record` in scope
+
+warning: public documentation for `try_to_sql_for` links to private item `Self::to_sql_for`
+    --> loco-orm/src/raw.rs:1566:24
+     |
+1566 |     /// [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's.
+     |                        ^^^^^^^^^^^^^^^^ this item is private
+     |
+     = note: this link will resolve properly if you pass `--document-private-items`
+     = note: `#[warn(rustdoc::private_intra_doc_links)]` on by default
+
+warning: unresolved link to `crate::Model::update`
+    --> loco-orm/src/write.rs:2516:23
+     |
+2516 | /// [`Model::update`](crate::Model::update).
+     |                       ^^^^^^^^^^^^^^^^^^^^ the trait `Model` has no associated item named `update`
+
+warning: redundant explicit link target
+    --> loco-orm/src/write.rs:2509:34
+     |
+2509 | /// [`Model::find_or_create_by`](crate::Model::find_or_create_by) matches on.
+     |      --------------------------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ explicit target is redundant
+     |      |
+     |      because label contains path that resolves to same destination
+     |
+     = note: when a link's destination is not specified,
+             the label is used to resolve intra-doc links
+     = note: `#[warn(rustdoc::redundant_explicit_links)]` on by default
+help: remove explicit link target
+     |
+2509 - /// [`Model::find_or_create_by`](crate::Model::find_or_create_by) matches on.
+2509 + /// [`Model::find_or_create_by`] matches on.
+     |
+
+warning: redundant explicit link target
+    --> loco-orm/src/write.rs:2981:35
+     |
+2981 |     /// column a [`DecimalInput`](crate::validate::DecimalInput) cast as Rails' decimal attribute.
+     |                   --------------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ explicit target is redundant
+     |                   |
+     |                   because label contains path that resolves to same destination
+     |
+     = note: when a link's destination is not specified,
+             the label is used to resolve intra-doc links
+help: remove explicit link target
+     |
+2981 -     /// column a [`DecimalInput`](crate::validate::DecimalInput) cast as Rails' decimal attribute.
+2981 +     /// column a [`DecimalInput`] cast as Rails' decimal attribute.
+     |
+
+warning: `loco-orm` (lib doc) generated 6 warnings
+    Finished `dev` profile [unoptimized] target(s) in 22.28s

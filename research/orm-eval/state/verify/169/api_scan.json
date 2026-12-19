@@ -1,0 +1,20 @@
+{
+ "violations": [
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::AnyExec",
+   "detail": "`AnyExec` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::PrimaryOnly",
+   "detail": "`PrimaryOnly` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Record::valid_without_queries",
+   "detail": "`valid_without_queries` is not named in the guide"
+  }
+ ],
+ "verbs_checked": false
+}

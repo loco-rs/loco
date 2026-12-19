@@ -1,0 +1,60 @@
+   Compiling futures-sink v0.3.34
+   Compiling chrono v0.4.46
+   Compiling rust_decimal v1.43.0
+   Compiling proc-macro2 v1.0.107
+   Compiling futures-util v0.3.34
+   Compiling futures-channel v0.3.34
+   Compiling flume v0.12.0
+   Compiling quote v1.0.47
+   Compiling chrono-tz v0.10.4
+   Compiling syn v2.0.119
+   Compiling sqlx-core v0.9.1
+   Compiling futures-executor v0.3.34
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling loco-orm-conformance-core v0.1.0 (/home/user/loco/loco-orm-conformance/crates/core)
+   Compiling loco-orm-conformance-ar1 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar1)
+   Compiling loco-orm-conformance-ar2 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar2)
+   Compiling loco-orm-conformance-ar3 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar3)
+   Compiling loco-orm-conformance-ar4 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar4)
+   Compiling loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `test` profile [unoptimized] target(s) in 8m 13s
+  Executable unittests src/lib.rs (target/debug/deps/loco_orm_conformance-a8ce87b1825a0ceb)
+  Executable tests/adapters/main.rs (target/debug/deps/adapters-db183bfd406e8415)
+  Executable tests/arel/main.rs (target/debug/deps/arel-9ecb0a1c71470838)
+  Executable tests/associations/main.rs (target/debug/deps/associations-4373cd77505624e5)
+  Executable tests/associations_autosave/main.rs (target/debug/deps/associations_autosave-552b5f088bf5225a)
+  Executable tests/associations_belongs/main.rs (target/debug/deps/associations_belongs-a787b45d2ca3d24f)
+  Executable tests/associations_eager/main.rs (target/debug/deps/associations_eager-99c83221db2bfd3f)
+  Executable tests/associations_habtm/main.rs (target/debug/deps/associations_habtm-46bf4288a24df18b)
+  Executable tests/associations_has_many/main.rs (target/debug/deps/associations_has_many-ee0ac7e6c77c8801)
+  Executable tests/associations_has_one/main.rs (target/debug/deps/associations_has_one-6b6f84bad64a9228)
+  Executable tests/associations_join_model/main.rs (target/debug/deps/associations_join_model-f3085cca1583be01)
+  Executable tests/associations_nested/main.rs (target/debug/deps/associations_nested-3dd9864e5b81fcf3)
+  Executable tests/associations_preload/main.rs (target/debug/deps/associations_preload-59880185a27fcc4e)
+  Executable tests/associations_reflection/main.rs (target/debug/deps/associations_reflection-d6f45f4a464c887a)
+  Executable tests/associations_through/main.rs (target/debug/deps/associations_through-7ad7b40d7517b9ec)
+  Executable tests/at_attribute_methods/main.rs (target/debug/deps/at_attribute_methods-6d4a4c6daf0d2915)
+  Executable tests/at_attributes/main.rs (target/debug/deps/at_attributes-b524e307534ca5a1)
+  Executable tests/at_enum/main.rs (target/debug/deps/at_enum-05622a9531009ad8)
+  Executable tests/at_forbidden/main.rs (target/debug/deps/at_forbidden-49074d60a178ba45)
+  Executable tests/at_serialized/main.rs (target/debug/deps/at_serialized-f0e4fb5257e9a0c5)
+  Executable tests/at_store/main.rs (target/debug/deps/at_store-917b88f88d574d64)
+  Executable tests/at_types/main.rs (target/debug/deps/at_types-66b7301e4dbe9ab8)
+  Executable tests/callbacks/main.rs (target/debug/deps/callbacks-23efc3462bcce5c3)
+  Executable tests/encryption/main.rs (target/debug/deps/encryption-803ab6b052af8832)
+  Executable tests/ext_e26b/main.rs (target/debug/deps/ext_e26b-89d0fc842fac0d6e)
+  Executable tests/migrations/main.rs (target/debug/deps/migrations-8238f4b53eb0e22b)
+  Executable tests/misc/main.rs (target/debug/deps/misc-9ab2cecca1ffa58f)
+  Executable tests/persistence/main.rs (target/debug/deps/persistence-532463ba0716d384)
+  Executable tests/querying/main.rs (target/debug/deps/querying-64393a957003f8e4)
+  Executable tests/querying_relation/main.rs (target/debug/deps/querying_relation-e4aefe9d1f66163b)
+  Executable tests/serialization/main.rs (target/debug/deps/serialization-c10290a9cc938d53)
+  Executable tests/transactions/main.rs (target/debug/deps/transactions-0aeedbc41ec8f3f7)
+  Executable tests/ui.rs (target/debug/deps/ui-eab114c338e038cd)
+  Executable tests/validations/main.rs (target/debug/deps/validations-be070edd561d7edb)
+  Executable tests/vi_attributes/main.rs (target/debug/deps/vi_attributes-b6521a0cbe201dd8)
+  Executable tests/vi_precision/main.rs (target/debug/deps/vi_precision-16299bd59bb3d7fc)

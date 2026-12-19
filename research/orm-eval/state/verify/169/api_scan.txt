@@ -1,0 +1,4 @@
+unguided loco_orm::exec::AnyExec: `AnyExec` is not named in the guide
+unguided loco_orm::exec::PrimaryOnly: `PrimaryOnly` is not named in the guide
+unguided loco_orm::model::Record::valid_without_queries: `valid_without_queries` is not named in the guide
+api_scan: 3 violations over 5387 public items
