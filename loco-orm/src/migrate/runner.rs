@@ -263,7 +263,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
     Statement::new(crate::ast::SqlText::from(sql.into()), binds)
 }
 
-const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
+pub(super) const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
     match (dialect, n) {
         (Dialect::Postgres, 1) => "$1",
         (Dialect::Postgres, 2) => "$2",

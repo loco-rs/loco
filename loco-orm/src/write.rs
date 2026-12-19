@@ -733,6 +733,20 @@ fn protected_encryption_rule<M: Model>(
     }
 }
 
+/// `Ok` for no errors, else the (strict) validation failure.
+fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
+    if errors.is_empty() {
+        Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
+    } else {
+        Err(Error::Validation(errors))
+    }
+}
+
 /// Run a model's `#[validate]` rules (and its chain's `validate` callbacks) over what a write
 /// sets: those that need no query.
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
@@ -753,16 +767,7 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
         };
         chain.validate_all(draft, op, &mut errors);
     }
-    if errors.is_empty() {
-        Ok(())
-    } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation {
-            message,
-            errors: Box::new(errors),
-        })
-    } else {
-        Err(Error::Validation(errors))
-    }
+    validation_result(errors)
 }
 
 /// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
@@ -871,16 +876,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
             errors.push_named(name, crate::error::ErrorKind::Required);
         }
     }
-    if errors.is_empty() {
-        Ok(())
-    } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation {
-            message,
-            errors: Box::new(errors),
-        })
-    } else {
-        Err(Error::Validation(errors))
-    }
+    validation_result(errors)
 }
 
 /// `unique`: whether another row holds the value (and the scope). An update that sets

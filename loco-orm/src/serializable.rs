@@ -229,13 +229,7 @@ impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
     /// Wrap a model; every column, no relation.
     #[must_use]
     pub const fn new(value: &'a M) -> Self {
-        Self {
-            value,
-            spec: Spec::new(),
-            root: None,
-            include_root: false,
-            methods: Vec::new(),
-        }
+        Self::of(value)
     }
 }
 

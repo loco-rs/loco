@@ -73,14 +73,6 @@ impl InternalMetadata {
         self.enabled
     }
 
-    fn ph(dialect: Dialect, n: usize) -> String {
-        if dialect == Dialect::Postgres {
-            format!("${n}")
-        } else {
-            "?".to_owned()
-        }
-    }
-
     /// `CREATE TABLE IF NOT EXISTS`: `key`, `value`, `created_at`, `updated_at`. Nothing when
     /// the metadata is disabled.
     pub async fn create_table<E: Primary>(&self, db: &E) -> Result<()> {
@@ -125,7 +117,7 @@ impl InternalMetadata {
         if !self.table_exists(db).await? {
             return Ok(None);
         }
-        let ph = Self::ph(db.dialect(), 1);
+        let ph = super::runner::placeholder(db.dialect(), 1);
         let row: Option<(Option<String>,)> = raw::query(&format!(
             "SELECT value FROM {} WHERE key = {ph}",
             quote(&self.table)
@@ -149,9 +141,9 @@ impl InternalMetadata {
             Some(current) if current == value => Ok(()),
             Some(_) => raw::execute(&format!(
                 "UPDATE {table} SET value = {}, updated_at = {} WHERE key = {}",
-                Self::ph(dialect, 1),
-                Self::ph(dialect, 2),
-                Self::ph(dialect, 3)
+                super::runner::placeholder(dialect, 1),
+                super::runner::placeholder(dialect, 2),
+                super::runner::placeholder(dialect, 3)
             ))
             .bind(value.to_owned())
             .bind(now)
@@ -161,10 +153,10 @@ impl InternalMetadata {
             .map(|_| ()),
             None => raw::execute(&format!(
                 "INSERT INTO {table} (key, value, created_at, updated_at) VALUES ({}, {}, {}, {})",
-                Self::ph(dialect, 1),
-                Self::ph(dialect, 2),
-                Self::ph(dialect, 3),
-                Self::ph(dialect, 4)
+                super::runner::placeholder(dialect, 1),
+                super::runner::placeholder(dialect, 2),
+                super::runner::placeholder(dialect, 3),
+                super::runner::placeholder(dialect, 4)
             ))
             .bind(key.to_owned())
             .bind(value.to_owned())
@@ -185,7 +177,7 @@ impl InternalMetadata {
         if !self.table_exists(db).await? {
             return Ok(None);
         }
-        let ph = Self::ph(db.dialect(), 1);
+        let ph = super::runner::placeholder(db.dialect(), 1);
         let row: Option<(chrono::NaiveDateTime,)> = raw::query(&format!(
             "SELECT updated_at FROM {} WHERE key = {ph}",
             quote(&self.table)

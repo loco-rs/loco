@@ -7,7 +7,7 @@
 //! columns loco-orm adds (`name`, `dirty`, `completed_operations`); this one is the plain Rails
 //! shape, for tools that read or write versions as text.
 
-use crate::error::{Dialect, Result};
+use crate::error::Result;
 use crate::exec::{Executor, Primary};
 use crate::raw;
 use crate::render::ddl::quote;
@@ -54,14 +54,6 @@ impl SchemaMigration {
         &self.table
     }
 
-    fn ph(dialect: Dialect) -> &'static str {
-        if dialect == Dialect::Postgres {
-            "$1"
-        } else {
-            "?"
-        }
-    }
-
     /// `CREATE TABLE IF NOT EXISTS (version varchar NOT NULL PRIMARY KEY)`.
     pub async fn create_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!(
@@ -93,7 +85,7 @@ impl SchemaMigration {
         raw::execute(&format!(
             "INSERT INTO {} (version) VALUES ({})",
             quote(&self.table),
-            Self::ph(db.dialect())
+            super::runner::placeholder(db.dialect(), 1)
         ))
         .bind(version.to_owned())
         .__in_run(db)
@@ -106,7 +98,7 @@ impl SchemaMigration {
         let removed = raw::execute(&format!(
             "DELETE FROM {} WHERE version = {}",
             quote(&self.table),
-            Self::ph(db.dialect())
+            super::runner::placeholder(db.dialect(), 1)
         ))
         .bind(version.to_owned())
         .__in_run(db)
@@ -119,7 +111,7 @@ impl SchemaMigration {
         let row: Option<(String,)> = raw::query(&format!(
             "SELECT version FROM {} WHERE version = {}",
             quote(&self.table),
-            Self::ph(db.dialect())
+            super::runner::placeholder(db.dialect(), 1)
         ))
         .bind(version.to_owned())
         .__in_first(db)
