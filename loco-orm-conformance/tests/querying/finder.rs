@@ -283,6 +283,14 @@ async fn finder__test_exists() {
         "L200",
         &ST::filter(ST::id.eq(Id::new(45))).exists().on(&tx).await,
     );
+    // `exists?(["parent_id = ?", 1])`: the SQL fragment is the typed condition.
+    check(
+        "L197",
+        &ST::filter(ST::parent_id.eq(Id::new(1)))
+            .exists()
+            .on(&tx)
+            .await,
+    );
 }
 
 // ---- Q5: `exists?` over a joined, distinct, offset relation ---------------------------
