@@ -75,7 +75,7 @@ pub struct RawExecute {
     name: Option<&'static str>,
 }
 
-/// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run(db)`.
+/// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run().on(&db)`.
 #[must_use]
 pub fn execute(text: &str) -> RawExecute {
     RawExecute {
@@ -304,7 +304,7 @@ pub struct RawQuery<T> {
 
 /// Start a raw statement whose rows are read, by position, into `T`: a model or a
 /// tuple of column values (`(i64,)` for a single column).
-/// `raw::query::<(String, i64)>(text).bind(v).all(db)`.
+/// `raw::query::<(String, i64)>(text).bind(v).all().on(&db)`.
 #[must_use]
 pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
     RawQuery {
@@ -877,7 +877,7 @@ pub struct ExecQuery {
     binds: Vec<Bind>,
 }
 
-/// Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run(db)`.
+/// Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run().on(&db)`.
 #[must_use]
 pub fn exec_query(text: &str) -> ExecQuery {
     ExecQuery {
@@ -940,7 +940,7 @@ pub struct RawInsert {
 }
 
 /// Start a raw `INSERT`:
-/// `raw::insert("INSERT INTO t (a) VALUES (?)").bind(1_i64).returning("id").run(db)`.
+/// `raw::insert("INSERT INTO t (a) VALUES (?)").bind(1_i64).returning("id").run().on(&db)`.
 #[must_use]
 pub fn insert(text: &str) -> RawInsert {
     RawInsert {

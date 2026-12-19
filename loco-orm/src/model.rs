@@ -1215,7 +1215,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// Load every row and delete each through its own `delete`, hooks and `dependent:`
     /// relations included (Rails `Post.destroy_all`); answers the deleted records. One
-    /// `DELETE` with no hooks is `Post::query().all_rows().delete_all(db)`.
+    /// `DELETE` with no hooks is `Post::query().all_rows().delete_all().on(&db)`.
     fn destroy_all<E>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
     where
         Self: Record + Writable,
@@ -2569,7 +2569,7 @@ pub trait Record: Keyed {
     }
 
     /// Write the columns `changes` sets and return the stored row (Rails
-    /// `post.update(title: ..)`): `post.update(PostChanges { title: Some(..), ..Default::default() }, db)`.
+    /// `post.update(title: ..)`): `post.update(PostChanges { title: Some(..), ..Default::default() }).on(&db)`.
     /// Validations, callbacks, `updated_at` and the lock version work as for [`change`](Self::change).
     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
@@ -2605,7 +2605,7 @@ pub trait Record: Keyed {
 
     /// Rails `increment(:views, by)`: a changeset that sets the column to the record's value
     /// plus `by` (NULL counts as 0), written by `update`, with its validation and hooks:
-    /// `post.increment(Post::views, 1)?.update(db)` is `post.increment(:views).save`.
+    /// `post.increment(Post::views, 1)?.update().on(&db)` is `post.increment(:views).save`.
     ///
     /// # Errors
     /// `Error::Configuration` when the sum does not fit the column.
@@ -2876,7 +2876,7 @@ pub trait Record: Keyed {
         }
     }
 
-    /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at, &db)`
+    /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at).on(&db)`
     /// or a tuple of columns. They all get the same clock reading.
     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
