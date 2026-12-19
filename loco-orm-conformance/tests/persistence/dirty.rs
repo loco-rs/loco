@@ -920,6 +920,17 @@ async fn dirty__test_partial_update() {
     })
     .await;
     check("L370", &sql.statements.len());
+    // `assert_queries_count(3) { pirate.catchphrase = "bar"; pirate.save! }`
+    let (_, changed) = capture(async {
+        pirate
+            .change()
+            .set(StampedPirate::catchphrase, "bar")
+            .update()
+            .on(&tx)
+            .await
+    })
+    .await;
+    check("L373", &changed.statements.len());
 }
 
 #[tokio::test]
@@ -939,6 +950,17 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     .await;
     // L390 reads a lock version that the partial-writes-off saves before it moved.
     check("L389", &sql.statements.len());
+    // `assert_queries_count(3) { person.first_name = "bar"; person.save! }`
+    let (_, changed) = capture(async {
+        person
+            .change()
+            .set(CountedPerson::first_name, "bar")
+            .update()
+            .on(&tx)
+            .await
+    })
+    .await;
+    check("L392", &changed.statements.len());
 }
 
 /// `pirate.catchphrase = "*hic*"` then back to the stored phrase: the change is gone.
