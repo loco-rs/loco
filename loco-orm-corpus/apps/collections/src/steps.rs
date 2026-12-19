@@ -267,12 +267,7 @@ async fn c07(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    let titled = s
-        .related(Shelf::books)
-        .titled("beta")
-        .all()
-        .await
-        .unwrap();
+    let titled = s.related(Shelf::books).titled("beta").all().await.unwrap();
     let chained = s
         .related(Shelf::books)
         .cheap()

@@ -498,7 +498,8 @@ async fn f10(db: &Db) -> Value {
             Employee::new()
                 .set(Employee::name, "Jo")
                 .set(Employee::role, "clerk")
-                .set(Employee::salary, 40))
+                .set(Employee::salary, 40),
+        )
         .await
         .unwrap();
     let e2 = Employee::new()
@@ -585,19 +586,9 @@ async fn f11(db: &Db) -> Value {
 /// franchise.17 destroy a store: its employees, sales and the sale items under them go; the counter follows an employee.
 async fn f17(db: &Db) -> Value {
     let before = counts(db).await;
-    Store::find((1, 1))
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Store::find((1, 1)).await.unwrap().destroy().await.unwrap();
     let mid = counts(db).await;
-    Employee::find(4)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Employee::find(4).await.unwrap().destroy().await.unwrap();
     let after = counts(db).await;
     let harbor = Store::find((1, 2)).await.unwrap().employees_count;
     let left: Vec<String> = Employee::query()
@@ -617,12 +608,7 @@ async fn f17(db: &Db) -> Value {
 /// franchise.18 destroy a franchise: stores, then their employees, sales and items.
 async fn f18(db: &Db) -> Value {
     let before = counts(db).await;
-    Franchise::find(2)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Franchise::find(2).await.unwrap().destroy().await.unwrap();
     let after = counts(db).await;
     let stores: Vec<String> = by_key().select(Store::name).all().await.unwrap();
     json!({"before": before, "after": after, "stores": stores,
@@ -637,7 +623,8 @@ async fn f12(db: &Db) -> Value {
         .find_each(async |s: Store| {
             seen.lock().unwrap().push(s.name.clone());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let sales = std::sync::Mutex::new(Vec::new());
@@ -646,7 +633,8 @@ async fn f12(db: &Db) -> Value {
         .find_each(async |s: Sale| {
             sales.lock().unwrap().push(json!([s.franchise_id, s.id]));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let first = Store::query().first().await.unwrap().unwrap().name;
@@ -686,10 +674,7 @@ async fn f13(db: &Db) -> Value {
         .await
         .unwrap();
     let gone = Store::find_many([(1, 1), (2, 2)]).await.unwrap();
-    let not_in: Vec<String> = names(Store::query().excluding(&gone))
-        .all()
-        .await
-        .unwrap();
+    let not_in: Vec<String> = names(Store::query().excluding(&gone)).all().await.unwrap();
     let one: Vec<String> = Store::query()
         .filter_keys([(1, 7)])
         .select(Store::city)
@@ -828,11 +813,7 @@ async fn f15(db: &Db) -> Value {
             .unwrap()
     };
     let s1 = Store::find((1, 1)).await.unwrap();
-    let counts_v: Vec<i32> = by_key()
-        .select(Store::employees_count)
-        .all()
-        .await
-        .unwrap();
+    let counts_v: Vec<i32> = by_key().select(Store::employees_count).all().await.unwrap();
     json!({"mid": mid, "cols": [e.franchise_id, e.store_number], "sale": [sale.franchise_id, sale.store_number],
            "s2_sales": sale_ids(s2.clone()).await, "s2_emps": emp_names(s2).await,
            "s1_sales": sale_ids(s1.clone()).await, "s1_emps": emp_names(s1).await, "counts": counts_v})
@@ -887,12 +868,7 @@ async fn f16(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap_or(0);
-    Shift::find(50)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Shift::find(50).await.unwrap().destroy().await.unwrap();
     let stores: Vec<Value> = Store::filter(Store::franchise_id.eq(3))
         .order(Store::number)
         .select((

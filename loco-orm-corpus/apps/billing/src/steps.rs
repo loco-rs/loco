@@ -180,7 +180,8 @@ async fn plan_by_code(tx: &impl Tx, code: &str) -> Result<Plan, Error> {
 
 async fn invoice_by_number(tx: &impl Tx, tenant: i64, number: &str) -> Result<Invoice, Error> {
     Invoice::filter(Invoice::tenant_id.eq(tid(tenant)) & Invoice::number.eq(number))
-        .sole().on(tx)
+        .sole()
+        .on(tx)
         .await
 }
 
@@ -207,7 +208,8 @@ async fn new_invoice(
         .set(Invoice::total, Decimal::ZERO)
         .set(Invoice::issued_at, issued_at)
         .set(Invoice::due_on, due_on.map(day))
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
 }
 
@@ -228,7 +230,8 @@ async fn new_item(
         .set(InvoiceItem::quantity, quantity)
         .set(InvoiceItem::unit_price, unit_price)
         .set(InvoiceItem::amount, amount)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
 }
 
@@ -237,7 +240,8 @@ async fn finish_invoice(tx: &impl Tx, invoice: Invoice) -> Result<Invoice, Error
     let subtotal = round2(z(InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(invoice.tenant_id) & InvoiceItem::invoice_id.eq(invoice.id),
     )
-    .sum(InvoiceItem::amount).on(tx)
+    .sum(InvoiceItem::amount)
+    .on(tx)
     .await?));
     let tax = tax_of(subtotal);
     invoice
@@ -245,7 +249,8 @@ async fn finish_invoice(tx: &impl Tx, invoice: Invoice) -> Result<Invoice, Error
         .set(Invoice::subtotal, subtotal)
         .set(Invoice::tax, tax)
         .set(Invoice::total, subtotal + tax)
-        .update().on(tx)
+        .update()
+        .on(tx)
         .await
 }
 
@@ -254,7 +259,8 @@ async fn credit(tx: &impl Tx, tenant: i64, amount: Decimal, reason: &str) -> Res
         .set(Credit::tenant_id, tid(tenant))
         .set(Credit::amount, amount)
         .set(Credit::reason, reason.to_string())
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
 }
 
@@ -748,7 +754,8 @@ async fn b15(db: &Db) -> Value {
             let tenant = Tenant::new()
                 .set(Tenant::slug, "newco".to_string())
                 .set(Tenant::name, "NewCo".to_string())
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             let plan = plan_by_code(tx, "starter").await?;
             let sub = Subscription::new()
@@ -758,7 +765,8 @@ async fn b15(db: &Db) -> Value {
                 .set(Subscription::seats, 4)
                 .set(Subscription::period_start, day("2026-03-15"))
                 .set(Subscription::period_end, day("2026-03-31"))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             let inv = new_invoice(
                 tx,
@@ -827,14 +835,16 @@ async fn b16(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(1)) & Subscription::status.ne("canceled"),
             )
-            .sole().on(tx)
+            .sole()
+            .on(tx)
             .await?;
             let old = Plan::find(sub.plan_id).on(tx).await?;
             let new = plan_by_code(tx, "scale").await?;
             let sub = sub
                 .change()
                 .set(Subscription::plan_id, new.id)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             let inv = new_invoice(
                 tx,
@@ -900,14 +910,16 @@ async fn b17(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(2)) & Subscription::status.ne("canceled"),
             )
-            .sole().on(tx)
+            .sole()
+            .on(tx)
             .await?;
             let old = Plan::find(sub.plan_id).on(tx).await?;
             let new = plan_by_code(tx, "free").await?;
             let sub = sub
                 .change()
                 .set(Subscription::plan_id, new.id)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             let added = prorate(old.price, 22, 31);
             credit(tx, 2, added, "downgrade-proration").await?;
@@ -998,7 +1010,8 @@ async fn usage_event(
         .set(UsageEvent::quantity, quantity)
         .set(UsageEvent::occurred_at, now())
         .set(UsageEvent::idempotency_key, key.map(str::to_string))
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
 }
 
@@ -1059,13 +1072,15 @@ async fn b20(db: &Db) -> Value {
                     & UsageEvent::occurred_at.ge(from)
                     & UsageEvent::occurred_at.lt(to),
             )
-            .sum(UsageEvent::quantity).on(tx)
+            .sum(UsageEvent::quantity)
+            .on(tx)
             .await?);
             let (used, units, amount) = overage(used, plan.included_units, plan.usage_unit_price);
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(2)) & Subscription::status.ne("canceled"),
             )
-            .sole().on(tx)
+            .sole()
+            .on(tx)
             .await?;
             let inv = new_invoice(
                 tx,
@@ -1128,12 +1143,14 @@ async fn settle(
         .set(Payment::amount, amount)
         .set(Payment::method, method.to_string())
         .set(Payment::received_at, now())
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     let paid = round2(z(Payment::filter(
         Payment::tenant_id.eq(inv.tenant_id) & Payment::invoice_id.eq(inv.id),
     )
-    .sum(Payment::amount).on(tx)
+    .sum(Payment::amount)
+    .on(tx)
     .await?));
     let status = if paid == inv.total {
         "paid".to_string()
@@ -1143,7 +1160,8 @@ async fn settle(
     inv.change()
         .set(Invoice::amount_paid, paid)
         .set(Invoice::status, status)
-        .update().on(tx)
+        .update()
+        .on(tx)
         .await
 }
 
@@ -1158,7 +1176,8 @@ async fn b21(db: &Db) -> Value {
                 let n = Payment::filter(
                     Payment::tenant_id.eq(inv.tenant_id) & Payment::invoice_id.eq(inv.id),
                 )
-                .count().on(tx)
+                .count()
+                .on(tx)
                 .await?;
                 Ok::<_, E>((inv, n))
             })
@@ -1182,7 +1201,8 @@ async fn b22(db: &Db) -> Value {
             let inv = invoice_by_number(tx, 3, "INV-3-2026-02").await?;
             inv.change()
                 .set(Invoice::amount_paid, dd("99999.00"))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1197,7 +1217,8 @@ async fn b22(db: &Db) -> Value {
                 .set(Payment::amount, dd("0.00"))
                 .set(Payment::method, "card".to_string())
                 .set(Payment::received_at, now())
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1212,11 +1233,13 @@ async fn b22(db: &Db) -> Value {
     out.push(json!({"case": "negative_usage", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Subscription::find(Id::new(1)).on(tx)
+            Subscription::find(Id::new(1))
+                .on(tx)
                 .await?
                 .change()
                 .set(Subscription::seats, 0)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1224,11 +1247,13 @@ async fn b22(db: &Db) -> Value {
     out.push(json!({"case": "zero_seats", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Plan::find(Id::new(2)).on(tx)
+            Plan::find(Id::new(2))
+                .on(tx)
                 .await?
                 .change()
                 .set(Plan::price, dd("-1.00"))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1236,11 +1261,13 @@ async fn b22(db: &Db) -> Value {
     out.push(json!({"case": "negative_price", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(3)).on(tx)
+            Tenant::find(tid(3))
+                .on(tx)
                 .await?
                 .change()
                 .set(Tenant::status, "broken".to_string())
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1295,7 +1322,8 @@ async fn b24(db: &Db) -> Value {
                 .set(Subscription::period_start, day("2026-03-15"))
                 .set(Subscription::period_end, day("2026-03-31"))
                 .set(Subscription::canceled_at, canceled)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1323,7 +1351,8 @@ async fn b24(db: &Db) -> Value {
             Tenant::new()
                 .set(Tenant::slug, slug.to_string())
                 .set(Tenant::name, "Dup".to_string())
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1350,7 +1379,8 @@ async fn b25(db: &Db) -> Value {
                 .set(Payment::amount, dd("1.00"))
                 .set(Payment::method, "card".to_string())
                 .set(Payment::received_at, now())
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1366,7 +1396,8 @@ async fn b25(db: &Db) -> Value {
                 .set(Subscription::period_start, day("2026-03-15"))
                 .set(Subscription::period_end, day("2026-03-31"))
                 .set(Subscription::canceled_at, Some(now()))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1374,14 +1405,24 @@ async fn b25(db: &Db) -> Value {
     out.push(json!({"case": "subscription_missing_plan", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Plan::find(Id::new(3)).on(tx).await?.destroy().on(tx).await?;
+            Plan::find(Id::new(3))
+                .on(tx)
+                .await?
+                .destroy()
+                .on(tx)
+                .await?;
             Ok::<_, E>(())
         })
         .await;
     out.push(json!({"case": "delete_plan_in_use", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(1)).on(tx).await?.force_destroy().on(tx).await?;
+            Tenant::find(tid(1))
+                .on(tx)
+                .await?
+                .force_destroy()
+                .on(tx)
+                .await?;
             Ok::<_, E>(())
         })
         .await;
@@ -1396,7 +1437,8 @@ async fn b25(db: &Db) -> Value {
                 .set(InvoiceItem::quantity, dd("1.000"))
                 .set(InvoiceItem::unit_price, dd("1.0000"))
                 .set(InvoiceItem::amount, dd("1.00"))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1455,14 +1497,16 @@ async fn b27(db: &Db) -> Value {
             .set(Subscription::status, "canceled".to_string())
             .set(Subscription::canceled_at, Some(now()))
             .touch()
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await?;
             let voided = Invoice::filter(
                 Invoice::tenant_id.eq(tid(5)) & Invoice::status.in_list(vec!["draft", "open"]),
             )
             .change()
             .set(Invoice::status, "void".to_string())
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await?;
             Ok::<_, E>((canceled, voided))
         })
@@ -1511,7 +1555,8 @@ async fn b28(db: &Db) -> Value {
             Tenant::new()
                 .set(Tenant::slug, "umbrella".to_string())
                 .set(Tenant::name, "Umbrella 2".to_string())
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1558,12 +1603,14 @@ async fn b29(db: &Db) -> Value {
             let updated = Invoice::filter(Invoice::tenant_id.eq(tid(2)) & Invoice::id.eq(target))
                 .change()
                 .set(Invoice::status, "void".to_string())
-                .update_all().on(tx)
+                .update_all()
+                .on(tx)
                 .await?;
             let deleted = InvoiceItem::filter(
                 InvoiceItem::tenant_id.eq(tid(2)) & InvoiceItem::invoice_id.eq(target),
             )
-            .delete_all().on(tx)
+            .delete_all()
+            .on(tx)
             .await?;
             credit(tx, 2, dd("5.00"), "own").await?;
             Ok::<_, E>((updated, deleted))

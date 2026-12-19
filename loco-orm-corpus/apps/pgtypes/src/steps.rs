@@ -105,10 +105,7 @@ async fn t01(db: &Db) -> Value {
         .count()
         .await
         .unwrap();
-    let none = Entry::filter(Entry::mood.is_null())
-        .count()
-        .await
-        .unwrap();
+    let none = Entry::filter(Entry::mood.is_null()).count().await.unwrap();
     json!({"enums": values, "ordered": ordered, "happy": happy, "none": none})
 }
 

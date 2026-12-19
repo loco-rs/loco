@@ -145,11 +145,7 @@ async fn p05(db: &Db) -> Value {
     let u = make("p05@x", db).await;
     let token = User::password_digest.reset_token(&u, db).unwrap();
     let bang = |t: String| async move {
-        outcome(
-            User::password_digest
-                .find_by_reset_token_or_fail(&t)
-                .await,
-        )
+        outcome(User::password_digest.find_by_reset_token_or_fail(&t).await)
     };
     let ok = bang(token.clone()).await;
     let bad = bang("nope".to_owned()).await;

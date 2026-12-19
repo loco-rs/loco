@@ -32,13 +32,7 @@ async fn bodies<S, L>(q: Query<Comment, S, L>, db: &Db) -> Vec<String>
 where
     L: loco_orm::load::LoadSet<Comment, Output = Comment>,
 {
-    let mut b: Vec<String> = q
-        .all()
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.body)
-        .collect();
+    let mut b: Vec<String> = q.all().await.unwrap().into_iter().map(|c| c.body).collect();
     b.sort();
     b
 }

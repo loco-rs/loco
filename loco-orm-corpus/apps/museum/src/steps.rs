@@ -254,7 +254,8 @@ async fn m06(db: &Db) -> Value {
         .find_in_batches(async |rows: Vec<Artwork>| {
             sizes.push(rows.len());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut seen: Vec<i64> = vec![];
@@ -265,7 +266,8 @@ async fn m06(db: &Db) -> Value {
             seen.push(a.id.into_inner());
             total += a.value as i64;
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"batches": batches, "sizes": sizes, "on_view": seen, "total": total})
@@ -276,7 +278,8 @@ async fn m07(db: &Db) -> Value {
     let written = Artwork::filter(Artwork::in_gallery(2))
         .batch_size(2)
         .in_batches()
-        .update_all(|c| c.set(Artwork::value, 1)).on(db)
+        .update_all(|c| c.set(Artwork::value, 1))
+        .on(db)
         .await
         .unwrap();
     let deleted = Artwork::filter(Artwork::status.eq(Status::Retired))
@@ -328,19 +331,9 @@ async fn m08(db: &Db) -> Value {
 /// museum.09 dependent destroy chains: an artwork (loans, notes), then a whole gallery.
 async fn m09(db: &Db) -> Value {
     let before = table_counts(db).await;
-    Artwork::find(5)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Artwork::find(5).await.unwrap().destroy().await.unwrap();
     let after_artwork = table_counts(db).await;
-    Gallery::find(2)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Gallery::find(2).await.unwrap().destroy().await.unwrap();
     let after_gallery = table_counts(db).await;
     let notes_left: Vec<String> = Note::query()
         .order(Note::id)

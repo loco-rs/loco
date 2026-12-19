@@ -112,7 +112,8 @@ async fn c06(db: &Db) -> Value {
         .find_each(async |w| {
             out.lock().unwrap().push(json!([w.name, w.parts().len()]));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let ids = std::sync::Mutex::new(Vec::new());
@@ -125,7 +126,8 @@ async fn c06(db: &Db) -> Value {
                 .unwrap()
                 .push(rows.into_iter().map(Id::into_inner).collect::<Vec<_>>());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"each": out.into_inner().unwrap(), "ids_only": ids.into_inner().unwrap()})
@@ -250,22 +252,20 @@ async fn c13(db: &Db) -> Value {
 /// C14 first_or_create / find_or_create_by / first_or_initialize.
 async fn c14(db: &Db) -> Value {
     let (a, _) = Widget::filter(Widget::name.eq("beta"))
-        .first_or_create_with(
-            || {
-                Widget::new()
-                    .set(Widget::qty, 1)
-                    .set(Widget::status, "open")
-            })
+        .first_or_create_with(|| {
+            Widget::new()
+                .set(Widget::qty, 1)
+                .set(Widget::status, "open")
+        })
         .await
         .unwrap();
     let l1 = take_history();
     let (b, _) = Widget::filter(Widget::name.eq("omega"))
-        .first_or_create_with(
-            || {
-                Widget::new()
-                    .set(Widget::qty, 2)
-                    .set(Widget::status, "open")
-            })
+        .first_or_create_with(|| {
+            Widget::new()
+                .set(Widget::qty, 2)
+                .set(Widget::status, "open")
+        })
         .await
         .unwrap();
     let l2 = take_history();
@@ -338,12 +338,7 @@ async fn c18(db: &Db) -> Value {
     let l1 = keep(take_history());
     let w = w.change().set(Widget::qty, 3).update().await.unwrap();
     let l2 = keep(take_history());
-    let w = w
-        .change()
-        .set(Widget::name, "sc2")
-        .update()
-        .await
-        .unwrap();
+    let w = w.change().set(Widget::name, "sc2").update().await.unwrap();
     let l3 = keep(take_history());
     w.change().set(Widget::qty, 3).update().await.unwrap();
     let l4 = keep(take_history());

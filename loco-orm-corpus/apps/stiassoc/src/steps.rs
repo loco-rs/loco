@@ -54,18 +54,8 @@ async fn s01(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    let dogs = k
-        .related(Keeper::dogs)
-        .order(Dog::id)
-        .all()
-        .await
-        .unwrap();
-    let cats = k
-        .related(Keeper::cats)
-        .order(Cat::id)
-        .all()
-        .await
-        .unwrap();
+    let dogs = k.related(Keeper::dogs).order(Dog::id).all().await.unwrap();
+    let cats = k.related(Keeper::cats).order(Cat::id).all().await.unwrap();
     json!({
         "animals": animals.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),
         "dogs": dogs.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),

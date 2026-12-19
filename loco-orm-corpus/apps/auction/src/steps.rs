@@ -69,7 +69,8 @@ async fn close_one(tx: &impl loco_orm::Primary, a: Auction) -> loco_orm::Result<
     let status = if met { "sold" } else { "unsold" };
     a.change()
         .set(Auction::status, status.to_string())
-        .update().on(tx)
+        .update()
+        .on(tx)
         .await?;
     Ok(status)
 }

@@ -57,11 +57,7 @@ async fn task_titles(db: &Db) -> Vec<String> {
 
 /// A task without the log noise.
 async fn make_task(db: &Db, title: &str) -> Task {
-    let t = Task::new()
-        .set(Task::title, title)
-        .create()
-        .await
-        .unwrap();
+    let t = Task::new().set(Task::title, title).create().await.unwrap();
     take_log();
     t
 }
@@ -171,9 +167,7 @@ async fn x08(db: &Db) -> Value {
     let book = Book::find(1).await.unwrap();
     take_log();
     let later = chrono::DateTime::from_timestamp(1_772_366_400 + 3600, 0).unwrap();
-    book.touch_columns_at(Book::seen_at, later)
-        .await
-        .unwrap();
+    book.touch_columns_at(Book::seen_at, later).await.unwrap();
     json!({"log": take_log(), "stamps": stamps(db).await})
 }
 

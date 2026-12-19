@@ -123,10 +123,7 @@ async fn w03(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    let reviews_all = Review::filter(Review::book.exists())
-        .count()
-        .await
-        .unwrap();
+    let reviews_all = Review::filter(Review::book.exists()).count().await.unwrap();
     json!({"authors_with_books": authors_with_books, "authors_without": authors_without,
            "through_associated": through_associated, "through_missing": through_missing,
            "profile_associated": profile_associated, "profile_missing": profile_missing,
@@ -772,10 +769,7 @@ async fn w16(db: &Db) -> Value {
         .await
         .unwrap();
     let total = Comment::query().count().await.unwrap();
-    let books = Book::filter(Book::author_id.eq(ada))
-        .count()
-        .await
-        .unwrap();
+    let books = Book::filter(Book::author_id.eq(ada)).count().await.unwrap();
     let assoc_exists = Author::filter(Author::comments.exists())
         .select(Author::id)
         .distinct()

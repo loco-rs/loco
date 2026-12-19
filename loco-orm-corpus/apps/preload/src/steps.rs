@@ -296,7 +296,8 @@ async fn p13(db: &Db) -> Value {
     let authors = Author::query().order(Author::id).all().await.unwrap();
     let rows = Author::query()
         .includes(Author::posts)
-        .preload_onto(authors).on(db)
+        .preload_onto(authors)
+        .on(db)
         .await
         .unwrap();
     json!(rows.iter().map(author_posts).collect::<Vec<_>>())

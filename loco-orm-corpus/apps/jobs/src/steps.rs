@@ -1061,12 +1061,7 @@ async fn j34(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let q = q
-        .change()
-        .set(Queue::paused, true)
-        .update()
-        .await
-        .unwrap();
+    let q = q.change().set(Queue::paused, true).update().await.unwrap();
     let got = db
         .transaction(async |tx| Ok::<_, loco_orm::Error>(claim(tx, "w-live-2", &["low"], 1).await))
         .await

@@ -441,14 +441,7 @@ async fn h07(db: &Db) -> Value {
         "999999999999999999.9999999999",
     ];
     for w in wides {
-        ids.push(
-            num!("wide")
-                .set(Num::wide, d(w))
-                .create()
-                .await
-                .unwrap()
-                .id,
-        );
+        ids.push(num!("wide").set(Num::wide, d(w)).create().await.unwrap().id);
     }
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let back: Vec<_> = base()
@@ -479,11 +472,7 @@ async fn h07(db: &Db) -> Value {
         .one()
         .await
         .unwrap();
-    let eq_third = base()
-        .filter(Num::amt.eq(d("0.3")))
-        .count()
-        .await
-        .unwrap();
+    let eq_third = base().filter(Num::amt.eq(d("0.3"))).count().await.unwrap();
     let avg: Option<Decimal> = base()
         .filter(Num::tag.eq("amt"))
         .filter(Num::amt.between(d("0"), d("1")))
@@ -831,14 +820,7 @@ async fn h13(db: &Db) -> Value {
     let zero = pick(base().limit(0).all().await.unwrap());
     let past = pick(base().offset(10).all().await.unwrap());
     let tail = pick(base().limit(10).offset(3).all().await.unwrap());
-    let huge = pick(
-        base()
-            .limit(i64::MAX as u64)
-            .offset(4)
-            .all()
-            .await
-            .unwrap(),
-    );
+    let huge = pick(base().limit(i64::MAX as u64).offset(4).all().await.unwrap());
     let first = base().first().await.unwrap().map(|n| n.mid);
     json!({"zero": zero, "past": past, "tail": tail, "huge": huge, "first": first})
 }

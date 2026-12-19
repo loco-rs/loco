@@ -223,11 +223,7 @@ async fn z06(db: &Db) -> Value {
 /// Z07 a polymorphic `has_many`: `:destroy` for a post, `:delete_all` for a photo; only its own comments go.
 async fn z07(db: &Db) -> Value {
     let post = Post::new().set(Post::name, "pp").create().await.unwrap();
-    let photo = Photo::new()
-        .set(Photo::name, "ph")
-        .create()
-        .await
-        .unwrap();
+    let photo = Photo::new().set(Photo::name, "ph").create().await.unwrap();
     for (n, who) in [
         ("a", CommentCommentable::Post(post.id)),
         ("b", CommentCommentable::Post(post.id)),
@@ -241,11 +237,7 @@ async fn z07(db: &Db) -> Value {
             .await
             .unwrap();
     }
-    let other = Post::new()
-        .set(Post::name, "keep")
-        .create()
-        .await
-        .unwrap();
+    let other = Post::new().set(Post::name, "keep").create().await.unwrap();
     Comment::new()
         .set(Comment::name, "k")
         .set(Comment::commentable, CommentCommentable::Post(other.id))

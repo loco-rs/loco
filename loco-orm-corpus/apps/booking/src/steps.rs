@@ -265,11 +265,7 @@ fn offset_fmt(secs: i64) -> String {
 // ------------------------------------------------------------------------------------------
 
 async fn b01(db: &Db) -> Value {
-    let locs = Location::query()
-        .order(Location::name)
-        .all()
-        .await
-        .unwrap();
+    let locs = Location::query().order(Location::name).all().await.unwrap();
     Value::Array(
         locs.iter()
             .map(|l| {
@@ -808,10 +804,12 @@ async fn expire<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Re
     b.clone()
         .change()
         .set(Booking::status, "expired")
-        .update().on(e)
+        .update()
+        .on(e)
         .await?;
     BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
-        .delete_all().on(e)
+        .delete_all()
+        .on(e)
         .await?;
     Ok(())
 }
@@ -821,10 +819,12 @@ async fn cancel<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Re
         .change()
         .set(Booking::status, "cancelled")
         .set(Booking::cancelled_at, Some(ts(NOW)))
-        .update().on(e)
+        .update()
+        .on(e)
         .await?;
     BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
-        .delete_all().on(e)
+        .delete_all()
+        .on(e)
         .await?;
     Ok(())
 }
@@ -839,7 +839,8 @@ async fn claim<E: Executor + InTransaction + Primary>(
         BookingSlot::resource_id.eq(res_id)
             & BookingSlot::slot_start.in_list(needed.iter().map(|s| ts(*s)).collect::<Vec<_>>()),
     )
-    .all().on(e)
+    .all()
+    .on(e)
     .await?;
     let mut ids: Vec<i64> = owned.iter().map(|s| s.booking_id).collect();
     ids.sort_unstable();
@@ -901,7 +902,8 @@ async fn put_slots<E: Executor + InTransaction + Primary>(
             .set(BookingSlot::resource_id, res_id)
             .set(BookingSlot::slot_start, ts(*s))
             .set(BookingSlot::booking_id, booking_id)
-            .create().on(e)
+            .create()
+            .on(e)
             .await
         {
             Ok(_) => {}
@@ -943,7 +945,8 @@ async fn book<E: Executor + InTransaction + Primary>(e: &E, r: Req<'_>) -> Resul
         .set(Booking::hold_expires_at, r.hold.map(ts))
         .set(Booking::price, r.svc.price)
         .set(Booking::external_calendar_id, Some(r.ext))
-        .create().on(e)
+        .create()
+        .on(e)
         .await?;
     put_slots(e, res_id, *b.id.get(), &p.slots).await?;
     Ok(b)
@@ -1243,7 +1246,8 @@ async fn reschedule<E: Executor + InTransaction + Primary>(
 ) -> Result<Booking, Fail> {
     let p = plan(e, res, zone, svc, date, time).await?;
     BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
-        .delete_all().on(e)
+        .delete_all()
+        .on(e)
         .await?;
     claim(e, *res.id.get(), &p.slots).await?;
     let b = b
@@ -1251,7 +1255,8 @@ async fn reschedule<E: Executor + InTransaction + Primary>(
         .set(Booking::starts_at, ts(p.start))
         .set(Booking::ends_at, ts(p.ends))
         .set(Booking::local_date, p.local_date)
-        .update().on(e)
+        .update()
+        .on(e)
         .await?;
     put_slots(e, *res.id.get(), *b.id.get(), &p.slots).await?;
     Ok(b)
@@ -1461,10 +1466,7 @@ async fn b37(db: &Db) -> Value {
                     .await?;
                 for x in later {
                     let p = x.position - 1;
-                    x.change()
-                        .set(WaitlistEntry::position, p)
-                        .update()
-                        .await?;
+                    x.change().set(WaitlistEntry::position, p).update().await?;
                 }
             }
             let mut list = Vec::new();

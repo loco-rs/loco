@@ -119,12 +119,11 @@ async fn g06(db: &Db) -> Value {
 /// G07 many rows at once: every omitted column takes its default (sequence values in order).
 async fn g07(db: &Db) -> Value {
     let rows = Thing::query()
-        .create_all(
-            vec![
-                Thing::new().set(Thing::label, "a"),
-                Thing::new().set(Thing::label, "b"),
-                Thing::new().set(Thing::label, "c"),
-            ])
+        .create_all(vec![
+            Thing::new().set(Thing::label, "a"),
+            Thing::new().set(Thing::label, "b"),
+            Thing::new().set(Thing::label, "c"),
+        ])
         .await
         .unwrap();
     json!(rows.iter().map(view).collect::<Vec<_>>())

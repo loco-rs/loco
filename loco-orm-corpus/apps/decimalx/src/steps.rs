@@ -210,10 +210,7 @@ async fn c04(db: &Db) -> Value {
         .unwrap()
         .flatten();
     let avg_ratio: Option<f64> = Line::query().average(Line::ratio).await.unwrap();
-    let sum_expr: Option<Decimal> = Line::query()
-        .sum(Line::price * Line::qty)
-        .await
-        .unwrap();
+    let sum_expr: Option<Decimal> = Line::query().sum(Line::price * Line::qty).await.unwrap();
     json!({
         "sum": tv(Some(sum_p)), "avg": tv(avg(Line::query(), db).await),
         "min": tv(Line::query().minimum(Line::price).await.unwrap()), "max": tv(Line::query().maximum(Line::price).await.unwrap()),

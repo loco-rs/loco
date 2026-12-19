@@ -672,7 +672,8 @@ async fn create_page(
         .set(Page::author_id, Some(author))
         .set(Page::template, "default")
         .set(Page::metadata, loco_orm::Json(json!({})))
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     let version = PageVersion::new()
         .set(PageVersion::page_id, *page.id.get())
@@ -682,7 +683,8 @@ async fn create_page(
         .set(PageVersion::body_format, "markdown")
         .set(PageVersion::author_id, Some(author))
         .set(PageVersion::change_note, None)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     let vid = *version.id.get();
     let page_id = *page.id.get();
@@ -691,7 +693,8 @@ async fn create_page(
         .change()
         .set(Page::current_version_id, Some(vid))
         .keep_version()
-        .update_all().on(tx)
+        .update_all()
+        .on(tx)
         .await?;
     Ok((page_id, path, i64::from(depth), i64::from(position), vid))
 }
@@ -794,7 +797,8 @@ async fn relocate(
         },
     )
     .order((PageSubtree::depth, PageSubtree::id))
-    .all().on(tx)
+    .all()
+    .on(tx)
     .await?;
     let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
     let parent = new_parent.map(Id::<Page>::new).or(page.parent_id);
@@ -829,7 +833,8 @@ async fn relocate(
                     Page::position,
                     new_position.map_or(page.position, |p| p as i32),
                 )
-                .update_all().on(tx)
+                .update_all()
+                .on(tx)
                 .await?;
         } else {
             changes.update_all().on(tx).await?;
@@ -853,7 +858,8 @@ async fn add_redirect(tx: &Transaction<'_>, from: &str, to: &str) -> Result<(), 
         .set(Redirect::status_code, 301)
         .set(Redirect::hits, 0)
         .set(Redirect::last_hit_at, None)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     Ok(())
 }
@@ -1047,7 +1053,8 @@ async fn s32(db: &Db) -> Value {
         if let Err(e) = r {
             return err(&e);
         }
-        let p = Post::find(Id::<Post>::new(3)).on(db)
+        let p = Post::find(Id::<Post>::new(3))
+            .on(db)
             .await
             .unwrap()
             .publish_at
@@ -1075,7 +1082,8 @@ async fn s33(db: &Db) -> Value {
                     .await?;
             }
             let status = Comment::find(c.id).await?.status;
-            let count = Post::find(Id::<Post>::new(c.commentable_id)).on(tx)
+            let count = Post::find(Id::<Post>::new(c.commentable_id))
+                .on(tx)
                 .await?
                 .comments_count;
             Ok(json!({"status": status, "comments_count": count}))
@@ -1143,7 +1151,10 @@ async fn s35(db: &Db) -> Value {
                 .set(Post::comments_count, cnt as i32)
                 .update_all()
                 .await?;
-            let cc = Post::find(Id::<Post>::new(post)).on(tx).await?.comments_count;
+            let cc = Post::find(Id::<Post>::new(post))
+                .on(tx)
+                .await?
+                .comments_count;
             Ok(json!({"deleted": n, "comments_count": cc}))
         })
         .await;
@@ -1166,7 +1177,8 @@ async fn attach_tag(tx: &impl Primary, tag: i64, ty: &str, id: i64) -> Result<()
             & Tagging::taggable_id.eq(id)
             & Tagging::context.eq("tags"),
     )
-    .exists().on(tx)
+    .exists()
+    .on(tx)
     .await?;
     if !have {
         Tagging::new()
@@ -1174,11 +1186,13 @@ async fn attach_tag(tx: &impl Primary, tag: i64, ty: &str, id: i64) -> Result<()
             .set(Tagging::taggable_type, ty)
             .set(Tagging::taggable_id, id)
             .set(Tagging::context, "tags")
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         Tag::counters([Id::<Tag>::new(tag)])
             .add(Tag::taggings_count, 1)
-            .update().on(tx)
+            .update()
+            .on(tx)
             .await?;
     }
     Ok(())
@@ -1227,7 +1241,8 @@ async fn s36(db: &Db) -> Value {
 /// cms.38 upload_attachments.
 async fn s38(db: &Db) -> Value {
     // Ruby reads the PNG from attachment 1; a missing anchor is a NotFound.
-    let png = Attachment::find(Id::<Attachment>::new(1)).on(db)
+    let png = Attachment::find(Id::<Attachment>::new(1))
+        .on(db)
         .await
         .unwrap()
         .thumbnail
@@ -1344,7 +1359,8 @@ async fn sp_tag(e: &impl Primary, k: i64) -> Result<(), E> {
         .set(Tag::name, name.as_str())
         .set(Tag::slug, name.as_str())
         .set(Tag::taggings_count, 0)
-        .create().on(e)
+        .create()
+        .on(e)
         .await?;
     Ok(())
 }
@@ -1411,10 +1427,7 @@ async fn s44(db: &Db) -> Value {
                 .await?
                 {
                     let of_page = PageVersion::filter(PageVersion::page_id.eq(*page.get()));
-                    let Some(newest) = of_page
-                        .clone()
-                        .maximum(PageVersion::version_number)
-                        .await?
+                    let Some(newest) = of_page.clone().maximum(PageVersion::version_number).await?
                     else {
                         continue;
                     };
@@ -1450,7 +1463,8 @@ async fn s45(db: &Db) -> Value {
             );
             rows += 1;
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"rows": rows, "sha256": sha_hex(&buf)})
@@ -1542,12 +1556,9 @@ async fn s37(db: &Db) -> Value {
                             .await;
                         match ins {
                             Ok(tag) => *tag.id.get(),
-                            Err(E::Db(e)) if e.label() == "unique_violation" => *by_slug()
-                                .first()
-                                .await?
-                                .ok_or(E::App("conflict"))?
-                                .id
-                                .get(),
+                            Err(E::Db(e)) if e.label() == "unique_violation" => {
+                                *by_slug().first().await?.ok_or(E::App("conflict"))?.id.get()
+                            }
                             Err(e) => return Err(e),
                         }
                     }

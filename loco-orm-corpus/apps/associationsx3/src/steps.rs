@@ -119,7 +119,8 @@ async fn k02(db: &Db) -> Value {
             Article::new()
                 .set(Article::title, "c1")
                 .set(Article::position, 1)
-                .set(Article::published, true))
+                .set(Article::published, true),
+        )
         .await
         .unwrap();
     let built = articles.build(
@@ -296,8 +297,7 @@ async fn k06(db: &Db) -> Value {
     let reloaded = titles!(c.iter().cloned().collect::<Vec<Article>>());
     let (size_loaded, loaded_statements) = counted(db, async { c.size().await.unwrap() }).await;
     c.reset();
-    let (size_unloaded, unloaded_statements) =
-        counted(db, async { c.size().await.unwrap() }).await;
+    let (size_unloaded, unloaded_statements) = counted(db, async { c.size().await.unwrap() }).await;
     json!({"stale": stale, "still": still, "was_loaded": was_loaded, "after_reset_loaded": after_reset_loaded, "after_reset": after_reset,
            "reloaded": reloaded, "size": [size_loaded, loaded_statements, size_unloaded, unloaded_statements]})
 }

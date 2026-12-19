@@ -591,11 +591,7 @@ async fn c07(db: &Db) -> Value {
         .await
         .unwrap();
     let cheapest: Option<i32> = Book::query().minimum(Book::price).await.unwrap();
-    let media_stock = Media::query()
-        .sum(Media::stock)
-        .await
-        .unwrap()
-        .unwrap_or(0);
+    let media_stock = Media::query().sum(Media::stock).await.unwrap().unwrap_or(0);
     let gadget_avg = Gadget::query()
         .average(Gadget::price)
         .await
@@ -710,7 +706,10 @@ async fn c08(db: &Db) -> Value {
         .create()
         .await
         .unwrap();
-    let classes: Vec<&str> = AnyProduct::all(Product::filter(Product::department_id.eq(Id::<Department>::new(3))).order(Product::id)).on(db)
+    let classes: Vec<&str> = AnyProduct::all(
+        Product::filter(Product::department_id.eq(Id::<Department>::new(3))).order(Product::id),
+    )
+    .on(db)
     .await
     .unwrap()
     .iter()
@@ -882,12 +881,7 @@ async fn c13(db: &Db) -> Value {
         .await
         .unwrap();
     let after = json!([prod_state(db, 9).await, dept_state(db, 2).await]);
-    Department::find(1)
-        .await
-        .unwrap()
-        .touch()
-        .await
-        .unwrap();
+    Department::find(1).await.unwrap().touch().await.unwrap();
     Product::find(2).await.unwrap().touch().await.unwrap();
     json!({"before": before, "same": same, "after": after, "dept1": dept_state(db, 1).await,
            "p2": prod_state(db, 2).await, "d1": dept_state(db, 1).await})
@@ -932,12 +926,7 @@ async fn c14(db: &Db) -> Value {
 /// catalog.15 destroying a product destroys its reviews and taggings and moves every counter.
 async fn c15(db: &Db) -> Value {
     let before = json!([dept_state(db, 1).await, counts(db).await]);
-    Product::find(3)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Product::find(3).await.unwrap().destroy().await.unwrap();
     let reviews =
         Review::filter(Review::reviewable.eq(ReviewReviewable::from(Id::<Product>::new(3))))
             .count()
@@ -965,12 +954,7 @@ async fn c15(db: &Db) -> Value {
 async fn c16(db: &Db) -> Value {
     Book::find(4).await.unwrap().destroy().await.unwrap();
     let gone = Media::find(4).await.is_ok();
-    Phone::find(11)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Phone::find(11).await.unwrap().destroy().await.unwrap();
     let gadgets: Vec<String> = Gadget::query()
         .order(Gadget::id)
         .select(Gadget::name)
@@ -984,12 +968,7 @@ async fn c16(db: &Db) -> Value {
 /// catalog.17 destroying a department destroys products, reviews and taggings below it.
 async fn c17(db: &Db) -> Value {
     let before = counts(db).await;
-    Department::find(2)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Department::find(2).await.unwrap().destroy().await.unwrap();
     let departments: Vec<String> = Department::query()
         .order(Department::id)
         .select(Department::name)

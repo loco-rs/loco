@@ -198,10 +198,7 @@ async fn c13(db: &Db) -> Value {
                 .set(Post::hits, 0)
                 .create()
                 .await?;
-            b.change()
-                .set(Post::title, "thirteen-b2")
-                .update()
-                .await?;
+            b.change().set(Post::title, "thirteen-b2").update().await?;
             a.destroy().await?;
             Err(Error::Configuration("rollback".into()))
         })

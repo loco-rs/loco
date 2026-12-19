@@ -53,11 +53,7 @@ async fn c01(db: &Db) -> Value {
         .into_iter()
         .map(Id::into_inner)
         .collect();
-    let appearances = rust
-        .related(Conference::appearances)
-        .count()
-        .await
-        .unwrap();
+    let appearances = rust.related(Conference::appearances).count().await.unwrap();
     let speakers: Vec<String> = rust
         .related(Conference::speakers)
         .order(Speaker::id)

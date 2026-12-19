@@ -176,13 +176,15 @@ async fn x05(db: &Db) -> Value {
     let (a, ca) = Post::query()
         .find_or_create_by(
             Post::title.eq("alpha") & Post::state.eq(State::Archived),
-            Post::new())
+            Post::new(),
+        )
         .await
         .unwrap();
     let (b, _) = Post::query()
         .find_or_create_by(
             Post::title.eq("fresh1") & Post::state.eq(State::Published),
-            Post::new())
+            Post::new(),
+        )
         .await
         .unwrap();
     let (c, _) = Post::query()
@@ -197,7 +199,8 @@ async fn x05(db: &Db) -> Value {
     let (d, cd) = Post::query()
         .find_or_create_by(
             Post::title.eq("fresh1") & Post::state.eq(State::Published),
-            Post::new())
+            Post::new(),
+        )
         .await
         .unwrap();
     json!({"a": [!ca, a.id.into_inner()], "b": [lab(&b.state), lab(&b.kind)], "c": [lab(&c.state), lab(&c.kind)],
@@ -314,11 +317,7 @@ async fn x09(db: &Db) -> Value {
 
 /// X10 an explicit nil is stored as NULL, the default only fills what was not given.
 async fn x10(db: &Db) -> Value {
-    let a = Post::new()
-        .set(Post::title, "x10a")
-        .create()
-        .await
-        .unwrap();
+    let a = Post::new().set(Post::title, "x10a").create().await.unwrap();
     let b = Post::new()
         .set(Post::title, "x10b")
         .set(Post::state, None::<State>)

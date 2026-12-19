@@ -109,7 +109,8 @@ async fn mv(
         .set(StockMove::delta, delta)
         .set(StockMove::kind, kind)
         .set(StockMove::reference, Some(reference.to_string()))
-        .insert().on(e)
+        .insert()
+        .on(e)
         .await?;
     Ok(())
 }
@@ -910,12 +911,14 @@ async fn w20(db: &Db) -> Value {
                         StockLevel::filter(StockLevel::id.eq(src.id))
                             .change()
                             .set(StockLevel::on_hand, StockLevel::on_hand - n)
-                            .update_all().on(tx)
+                            .update_all()
+                            .on(tx)
                             .await?;
                         StockLevel::filter(StockLevel::id.eq(dst.id))
                             .change()
                             .set(StockLevel::on_hand, StockLevel::on_hand + n)
-                            .update_all().on(tx)
+                            .update_all()
+                            .on(tx)
                             .await?;
                         Ok(())
                     })

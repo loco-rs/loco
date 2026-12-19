@@ -60,7 +60,8 @@ fn failed<T>(r: &Result<T>) -> Value {
 async fn names(e: &impl Executor) -> Vec<String> {
     Item::query()
         .order(Item::id)
-        .all().on(e)
+        .all()
+        .on(e)
         .await
         .unwrap()
         .into_iter()
@@ -70,7 +71,8 @@ async fn names(e: &impl Executor) -> Vec<String> {
 
 async fn qty(e: &impl Executor, name: &str) -> Option<i32> {
     Item::filter(Item::name.eq(name))
-        .first().on(e)
+        .first()
+        .on(e)
         .await
         .unwrap()
         .map(|i| i.qty)
@@ -84,7 +86,8 @@ async fn r01(_db: &Db) -> Value {
     Item::new()
         .set(Item::name, "fig")
         .set(Item::qty, 1)
-        .create().on(&w)
+        .create()
+        .on(&w)
         .await
         .unwrap();
     json!({"reading_sees": qty(&rd, "fig").await, "names": names(&rd).await})
@@ -97,7 +100,8 @@ async fn r02(_db: &Db) -> Value {
     let big = Item::filter(Item::qty.ge(5))
         .order(Item::name)
         .select(Item::name)
-        .all().on(&rd)
+        .all()
+        .on(&rd)
         .await
         .unwrap();
     json!({"big": big, "count": Item::query().count().on(&rd).await.unwrap(),
@@ -111,7 +115,8 @@ async fn r03(_db: &Db) -> Value {
     let made = Item::new()
         .set(Item::name, "kiwi")
         .set(Item::qty, 1)
-        .create().on(&rd)
+        .create()
+        .on(&rd)
         .await;
     json!({"error": failed(&made), "stored": qty(&r.route(APP, &writing()).unwrap(), "kiwi").await})
 }
@@ -122,7 +127,8 @@ async fn r04(_db: &Db) -> Value {
     let w = r.route(APP, &writing()).unwrap();
     let rd = r.route(APP, &reading()).unwrap();
     let apple = Item::filter(Item::name.eq("apple"))
-        .first().on(&w)
+        .first()
+        .on(&w)
         .await
         .unwrap()
         .unwrap();
@@ -136,7 +142,8 @@ async fn r05(_db: &Db) -> Value {
     let w = r.route(APP, &writing()).unwrap();
     let rd = r.route(APP, &reading()).unwrap();
     let pear = Item::filter(Item::name.eq("pear"))
-        .first().on(&w)
+        .first()
+        .on(&w)
         .await
         .unwrap()
         .unwrap();
@@ -152,7 +159,8 @@ async fn r06(_db: &Db) -> Value {
     let u = Item::filter(Item::qty.gt(0))
         .change()
         .set(Item::qty, 0)
-        .update_all().on(&rd)
+        .update_all()
+        .on(&rd)
         .await;
     let d = Item::filter(Item::qty.gt(0)).delete_all().on(&rd).await;
     json!({"update_all": failed(&u), "delete_all": failed(&d), "qty": qty(&w, "plum").await})
@@ -162,10 +170,14 @@ async fn r06(_db: &Db) -> Value {
 async fn r07(_db: &Db) -> Value {
     let rd = registry().await.route(APP, &reading()).unwrap();
     let insert = raw::execute("INSERT INTO items (name, qty) VALUES ('raw', 1)")
-        .run().on(&rd)
+        .run()
+        .on(&rd)
         .await;
     let select = raw::execute("SELECT 1").run().on(&rd).await;
-    let explain = raw::execute("EXPLAIN SELECT * FROM items").run().on(&rd).await;
+    let explain = raw::execute("EXPLAIN SELECT * FROM items")
+        .run()
+        .on(&rd)
+        .await;
     json!({"insert": failed(&insert), "select": failed(&select), "explain": failed(&explain)})
 }
 
@@ -177,12 +189,14 @@ async fn r08(_db: &Db) -> Value {
     let a = Item::new()
         .set(Item::name, "lime")
         .set(Item::qty, 1)
-        .create().on(&r.route(APP, &outer).unwrap())
+        .create()
+        .on(&r.route(APP, &outer).unwrap())
         .await;
     let b = Item::new()
         .set(Item::name, "lime")
         .set(Item::qty, 1)
-        .create().on(&r.route(APP, &inner).unwrap())
+        .create()
+        .on(&r.route(APP, &inner).unwrap())
         .await;
     json!({"outer": failed(&a), "inner": failed(&b), "stored": qty(&r.route(APP, &writing()).unwrap(), "lime").await})
 }
@@ -195,12 +209,14 @@ async fn r09(_db: &Db) -> Value {
     let a = Item::new()
         .set(Item::name, "date")
         .set(Item::qty, 1)
-        .create().on(&r.route(APP, &inner).unwrap())
+        .create()
+        .on(&r.route(APP, &inner).unwrap())
         .await;
     let b = Item::new()
         .set(Item::name, "date")
         .set(Item::qty, 1)
-        .create().on(&r.route(APP, &outer).unwrap())
+        .create()
+        .on(&r.route(APP, &outer).unwrap())
         .await;
     json!({"inner": failed(&a), "outer": failed(&b)})
 }
@@ -214,13 +230,15 @@ async fn r10(_db: &Db) -> Value {
     let write = Item::new()
         .set(Item::name, "nut")
         .set(Item::qty, 1)
-        .create().on(&g)
+        .create()
+        .on(&g)
         .await;
     let lifted = guard.preventing_writes(false);
     let ok = Item::new()
         .set(Item::name, "nut")
         .set(Item::qty, 1)
-        .create().on(&r.route(APP, &lifted).unwrap())
+        .create()
+        .on(&r.route(APP, &lifted).unwrap())
         .await;
     json!({"read": failed(&read), "write": failed(&write), "nested_false": failed(&ok)})
 }
@@ -253,11 +271,13 @@ async fn r12(_db: &Db) -> Value {
     let sum: Option<i64> = Item::query().sum(Item::qty).on(&rd).await.unwrap();
     let max = Item::query().maximum(Item::qty).on(&rd).await.unwrap();
     let any = Item::filter(Item::name.eq("apple"))
-        .exists().on(&rd)
+        .exists()
+        .on(&rd)
         .await
         .unwrap();
     let none = Item::filter(Item::name.eq("nothing"))
-        .exists().on(&rd)
+        .exists()
+        .on(&rd)
         .await
         .unwrap();
     json!({"sum": sum, "max": max, "exists": any, "missing": none})
@@ -310,7 +330,8 @@ async fn r16(_db: &Db) -> Value {
     let made = Item::new()
         .set(Item::name, "pecan")
         .set(Item::qty, 0)
-        .create().on(&rd)
+        .create()
+        .on(&rd)
         .await;
     json!({"error": failed(&made), "stored": qty(&r.route(APP, &writing()).unwrap(), "pecan").await})
 }
@@ -321,11 +342,13 @@ async fn r17(_db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
     let have = Item::filter(Item::name.eq("apple"))
-        .first().on(&rd)
+        .first()
+        .on(&rd)
         .await
         .unwrap();
     let missing = match Item::filter(Item::name.eq("quince"))
-        .first().on(&rd)
+        .first()
+        .on(&rd)
         .await
         .unwrap()
     {
@@ -333,7 +356,8 @@ async fn r17(_db: &Db) -> Value {
         None => Item::new()
             .set(Item::name, "quince")
             .set(Item::qty, 1)
-            .create().on(&rd)
+            .create()
+            .on(&rd)
             .await
             .map(|_| ()),
     };

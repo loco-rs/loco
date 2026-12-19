@@ -120,7 +120,8 @@ async fn w05(db: &Db) -> Value {
         .create(
             Ticket::new()
                 .set(Ticket::owner_id, Id::new(1))
-                .set(Ticket::title, "w05"))
+                .set(Ticket::title, "w05"),
+        )
         .await
         .unwrap();
     let closed = Ticket::new()
@@ -132,7 +133,8 @@ async fn w05(db: &Db) -> Value {
             Ticket::new()
                 .set(Ticket::owner_id, Id::new(1))
                 .set(Ticket::title, "w05b")
-                .set(Ticket::open, false))
+                .set(Ticket::open, false),
+        )
         .await
         .unwrap();
     json!({"new": new, "created": created.open, "explicit": closed, "unscoped": unscoped,

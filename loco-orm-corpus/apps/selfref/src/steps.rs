@@ -132,12 +132,7 @@ async fn z04(db: &Db) -> Value {
 /// Z05 `dependent` down a tree.
 async fn z05(db: &Db) -> Value {
     let before = counts(db).await;
-    Category::find(2)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Category::find(2).await.unwrap().destroy().await.unwrap();
     let left = names(Category::query(), db).await;
     json!({"before": before, "left": left, "counts": counts(db).await})
 }

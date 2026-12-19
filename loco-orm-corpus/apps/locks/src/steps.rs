@@ -54,7 +54,8 @@ async fn entry(note: &str, tx: &impl Writes<Entry>) -> Result<()> {
         .set(Entry::delta, 1)
         .set(Entry::note, note)
         .set(Entry::created_at, now())
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
         .map(|_| ())
 }
@@ -76,7 +77,8 @@ async fn k01(db: &Db) -> Value {
         locked
             .change()
             .set(Account::balance, balance)
-            .update().on(tx)
+            .update()
+            .on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -193,11 +195,7 @@ async fn k07(db: &Db) -> Value {
 async fn k08(db: &Db) -> Value {
     let h1 = find(2, db).await;
     let h2 = find(2, db).await;
-    h1.change()
-        .set(Account::balance, 1)
-        .update()
-        .await
-        .unwrap();
+    h1.change().set(Account::balance, 1).update().await.unwrap();
     let lost = h2.destroy().await;
     let exists = Account::filter(Account::id.eq(aid(2)))
         .exists()
@@ -212,7 +210,12 @@ async fn k09(db: &Db) -> Value {
     let before = a.balance;
     let r = db
         .with_lock(&a, TxOptions::new(), async |tx, locked: Account| {
-            locked.change().set(Account::balance, 0).update().on(tx).await?;
+            locked
+                .change()
+                .set(Account::balance, 0)
+                .update()
+                .on(tx)
+                .await?;
             Err::<(), Error>(Error::Configuration("boom".into()))
         })
         .await;
@@ -293,7 +296,10 @@ async fn k13(db: &Db) -> Value {
 async fn isolation_step(level: Isolation, db: &Db) -> Value {
     let r = db
         .transaction_with(TxOptions::new().isolation(level), async |tx| {
-            let level: (String,) = raw::query("SHOW transaction_isolation").one().on(tx).await?;
+            let level: (String,) = raw::query("SHOW transaction_isolation")
+                .one()
+                .on(tx)
+                .await?;
             Ok::<_, Error>(level.0)
         })
         .await;
@@ -340,18 +346,8 @@ async fn k17(db: &Db) -> Value {
         .await
         .unwrap();
     let created = a.lock_version;
-    let a = a
-        .change()
-        .set(Account::balance, 2)
-        .update()
-        .await
-        .unwrap();
+    let a = a.change().set(Account::balance, 2).update().await.unwrap();
     let updated = a.lock_version;
-    let a = a
-        .change()
-        .set(Account::balance, 2)
-        .update()
-        .await
-        .unwrap();
+    let a = a.change().set(Account::balance, 2).update().await.unwrap();
     json!({"created": created, "updated": updated, "noop": a.lock_version, "stored": find(a.id.into_inner(), db).await.lock_version})
 }

@@ -227,7 +227,8 @@ async fn c07(db: &Db) -> Value {
             let updated = locked
                 .change()
                 .set(Account::balance, locked.balance + 1)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok((locked.balance, updated.balance))
         })
@@ -249,7 +250,8 @@ async fn c08(db: &Db) -> Value {
                         locked
                             .change()
                             .set(Account::balance, locked.balance + 1)
-                            .update().on(tx)
+                            .update()
+                            .on(tx)
                             .await?;
                         Ok(())
                     },

@@ -137,12 +137,7 @@ async fn p05(db: &Db) -> Value {
         Comment::query().count().await.unwrap(),
         Badge::query().count().await.unwrap(),
     );
-    Article::find(1)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Article::find(1).await.unwrap().destroy().await.unwrap();
     let after = (
         Comment::query().count().await.unwrap(),
         Badge::query().count().await.unwrap(),

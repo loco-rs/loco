@@ -35,11 +35,7 @@ async fn titles(db: &Db) -> Vec<String> {
 }
 
 async fn make(db: &impl Transact, title: &str) -> Note {
-    Note::new()
-        .set(Note::title, title)
-        .create()
-        .await
-        .unwrap()
+    Note::new().set(Note::title, title).create().await.unwrap()
 }
 
 /// T01 a write outside a transaction commits at once: save, then the commit callback.

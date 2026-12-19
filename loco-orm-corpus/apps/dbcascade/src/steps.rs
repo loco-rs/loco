@@ -112,9 +112,7 @@ async fn d03(db: &Db) -> Value {
 
 /// D04 RESTRICT: the class, the rows stay.
 async fn d04(db: &Db) -> Value {
-    let out = Parent::filter(Parent::id.eq(Id::new(4)))
-        .delete_all()
-        .await;
+    let out = Parent::filter(Parent::id.eq(Id::new(4))).delete_all().await;
     json!({"delete": label(out), "parents": parents(db).await, "kids": rows!(KidRestrict, db)})
 }
 
@@ -123,9 +121,7 @@ async fn d05(db: &Db) -> Value {
     let out = KidNoAction::filter(KidNoAction::id.eq(Id::new(1)))
         .delete_all()
         .await;
-    let out2 = Parent::filter(Parent::id.eq(Id::new(5)))
-        .delete_all()
-        .await;
+    let out2 = Parent::filter(Parent::id.eq(Id::new(5))).delete_all().await;
     json!({"kid_delete": label(out), "parent_delete": label(out2), "parents": parents(db).await,
            "kids": rows!(KidNoAction, db)})
 }
@@ -143,7 +139,8 @@ async fn d07(db: &Db) -> Value {
         .transaction::<_, (), Error>(async |tx| {
             KidDeferred::new()
                 .set(KidDeferred::parent_id, Id::new(999))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -152,12 +149,14 @@ async fn d07(db: &Db) -> Value {
         .transaction::<_, (), Error>(async |tx| {
             KidDeferred::new()
                 .set(KidDeferred::parent_id, Id::new(77))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Parent::new()
                 .set(Parent::name, "p77")
                 .set(Parent::id, Id::new(77))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok(())
         })

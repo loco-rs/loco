@@ -71,10 +71,7 @@ fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
 }
 
 async fn by_title(db: &Db, title: &str) -> Entry {
-    Entry::filter(Entry::title.eq(title))
-        .sole()
-        .await
-        .unwrap()
+    Entry::filter(Entry::title.eq(title)).sole().await.unwrap()
 }
 
 /// S01 create stamps the four managed columns.
@@ -95,7 +92,8 @@ async fn s02(_: &Db) -> Value {
     let e = e
         .change()
         .set(Entry::title, "third!")
-        .update().on(&later)
+        .update()
+        .on(&later)
         .await
         .unwrap();
     json!({"updated": row(&e), "reloaded": row(&by_title(&later, "third!").await)})
@@ -109,7 +107,8 @@ async fn s03(_: &Db) -> Value {
         .change()
         .set(Entry::hits, 5)
         .no_touch()
-        .update().on(&later)
+        .update()
+        .on(&later)
         .await
         .unwrap();
     json!({"saved": row(&e), "reloaded": row(&by_title(&later, "third!").await)})
@@ -122,7 +121,8 @@ async fn s04(_: &Db) -> Value {
     Entry::filter(Entry::id.eq(id))
         .change()
         .set(Entry::hits, 7)
-        .update_all().on(&later)
+        .update_all()
+        .on(&later)
         .await
         .unwrap();
     json!(row(&by_title(&later, "third!").await))
@@ -135,7 +135,8 @@ async fn s05(_: &Db) -> Value {
         Entry::new().set(Entry::title, "a").set(Entry::hits, 1),
         Entry::new().set(Entry::title, "b").set(Entry::hits, 2),
     ])
-    .run().on(&later)
+    .run()
+    .on(&later)
     .await
     .unwrap();
     Entry::insert_all([
@@ -143,7 +144,8 @@ async fn s05(_: &Db) -> Value {
         Entry::new().set(Entry::title, "d").set(Entry::hits, 4),
     ])
     .record_timestamps(false)
-    .run().on(&later)
+    .run()
+    .on(&later)
     .await
     .unwrap();
     let mut out = Vec::new();
@@ -163,7 +165,8 @@ async fn s06(_: &Db) -> Value {
     ])
     .on_conflict(Entry::title)
     .update_all_columns()
-    .run().on(&later)
+    .run()
+    .on(&later)
     .await
     .unwrap();
     let mut out = Vec::new();

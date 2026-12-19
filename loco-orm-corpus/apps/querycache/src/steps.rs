@@ -90,7 +90,8 @@ async fn q02(db: &Db) -> Value {
         Item::filter(Item::code.eq("c"))
             .change()
             .set(Item::qty, 9)
-            .update_all().on(c)
+            .update_all()
+            .on(c)
             .await
             .unwrap();
         Item::query().count().on(c).await.unwrap();

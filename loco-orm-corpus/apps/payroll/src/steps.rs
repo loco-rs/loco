@@ -84,13 +84,15 @@ async fn compute(
     )
     .select(Timesheet::hours)
     .order(Timesheet::worked_on)
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     let retro: Vec<Decimal> = Adjustment::filter(
         Adjustment::employee_id.eq(*e.id.get()) & Adjustment::apply_period_id.eq(period),
     )
     .select(Adjustment::hours_delta)
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     if hs.is_empty() && retro.is_empty() {
         return Ok(None);
@@ -98,7 +100,8 @@ async fn compute(
     let deds: Vec<(String, Decimal)> = Deduction::filter(Deduction::employee_id.eq(*e.id.get()))
         .select((Deduction::kind, Deduction::amount))
         .order(Deduction::code)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     let eight = Decimal::from(8);
     let (mut reg, mut ot) = (Decimal::ZERO, Decimal::ZERO);
@@ -146,7 +149,8 @@ async fn close_period(db: &Db, pid: i64) -> Value {
             let (mut n, mut gross, mut net) = (0i64, Decimal::ZERO, Decimal::ZERO);
             for e in Employee::filter(Employee::active.eq(true))
                 .order(Employee::id)
-                .all().on(tx)
+                .all()
+                .on(tx)
                 .await?
             {
                 let Some(c) = compute(tx, &e, pid).await? else {
@@ -159,7 +163,8 @@ async fn close_period(db: &Db, pid: i64) -> Value {
                     .set(Payslip::deducted, c.deducted)
                     .set(Payslip::net, c.net)
                     .set(Payslip::created_at, now())
-                    .create().on(tx)
+                    .create()
+                    .on(tx)
                     .await?;
                 n += 1;
                 gross += c.gross;
@@ -168,7 +173,8 @@ async fn close_period(db: &Db, pid: i64) -> Value {
             p.change()
                 .set(PayPeriod::status, "closed".to_string())
                 .set(PayPeriod::closed_at, Some(now()))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok(Ok((n, gross, net)))
         })
@@ -307,7 +313,8 @@ async fn add_timesheet(db: &Db, emp: i64, period: i64, worked_on: &str, hours: D
                 .set(Timesheet::worked_on, day(worked_on))
                 .set(Timesheet::hours, hours)
                 .set(Timesheet::approved, true)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Ok(Ok(*t.id.get()))
         })
@@ -344,7 +351,8 @@ async fn p07(db: &Db) -> Value {
                     PayPeriod::status.eq("open") & PayPeriod::starts_on.gt(src.ends_on),
                 )
                 .order(PayPeriod::starts_on)
-                .first().on(tx)
+                .first()
+                .on(tx)
                 .await?
                 else {
                     return Ok(Err("no_open_period"));
@@ -355,7 +363,8 @@ async fn p07(db: &Db) -> Value {
                     .set(Adjustment::apply_period_id, *target.id.get())
                     .set(Adjustment::hours_delta, delta)
                     .set(Adjustment::note, "correction".to_string())
-                    .create().on(tx)
+                    .create()
+                    .on(tx)
                     .await?;
                 let e = Employee::find(Id::new(emp)).on(tx).await?;
                 let c = compute(tx, &e, *target.id.get()).await?.unwrap();
@@ -589,7 +598,8 @@ async fn p14(db: &Db) -> Value {
             let (mut paid, mut skipped) = (0i64, vec![]);
             for e in Employee::filter(Employee::active.eq(true))
                 .order(Employee::id)
-                .all().on(tx)
+                .all()
+                .on(tx)
                 .await?
             {
                 let Some(c) = compute(tx, &e, 6).await? else {
@@ -617,7 +627,8 @@ async fn p14(db: &Db) -> Value {
             p.change()
                 .set(PayPeriod::status, "closed".to_string())
                 .set(PayPeriod::closed_at, Some(now()))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok::<_, loco_orm::Error>((paid, skipped))
         })

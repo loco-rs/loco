@@ -176,7 +176,9 @@ async fn st08(db: &Db) -> Value {
         .await
         .unwrap();
     let all = AnyVehicle::all(Vehicle::query().order(Vehicle::id)).await;
-    let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90)))).on(db).await;
+    let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90))))
+        .on(db)
+        .await;
     let cars = Car::query().count().await.unwrap();
     let trucks = Truck::query().count().await.unwrap();
     raw::execute("DELETE FROM vehicles WHERE id = 90")
@@ -192,7 +194,9 @@ async fn st09(db: &Db) -> Value {
         .run()
         .await
         .unwrap();
-    let r = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(91)))).on(db).await;
+    let r = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(91))))
+        .on(db)
+        .await;
     let out = match &r {
         Ok(v) => v.iter().map(|x| json!(class_of(x).0)).collect::<Vec<_>>(),
         Err(_) => vec![json!("error")],
@@ -272,7 +276,8 @@ async fn st12(db: &Db) -> Value {
 
 /// ST13: destroy through the base.
 async fn st13(db: &Db) -> Value {
-    let any = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(3)))).on(db)
+    let any = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(3))))
+        .on(db)
         .await
         .unwrap();
     let n_before = Vehicle::query().count().await.unwrap();

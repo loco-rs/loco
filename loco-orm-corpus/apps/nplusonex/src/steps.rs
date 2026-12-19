@@ -90,11 +90,7 @@ async fn n03(db: &Db) -> Value {
         .unwrap()
         .unwrap()
         .is_strict_loading();
-    let found = rel()
-        .find(Id::new(1))
-        .await
-        .unwrap()
-        .is_strict_loading();
+    let found = rel().find(Id::new(1)).await.unwrap().is_strict_loading();
     let find_by = rel()
         .filter(Book::id.eq(Id::new(2)))
         .first()

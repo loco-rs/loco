@@ -64,9 +64,7 @@ async fn u02(db: &Db) -> Value {
 /// U03 `touch(:edited_at, :reviewed_at)`: both columns and `updated_at`, the site touched, its `after_commit` too.
 async fn u03(db: &Db) -> Value {
     let p = Page::find(2).await.unwrap();
-    let r = p
-        .touch_columns((Page::edited_at, Page::reviewed_at))
-        .await;
+    let r = p.touch_columns((Page::edited_at, Page::reviewed_at)).await;
     done(db, json!(r.is_ok())).await
 }
 
@@ -87,7 +85,8 @@ async fn u05(db: &Db) -> Value {
     let r = Note::new()
         .set(Note::page_id, Id::from(2))
         .set(Note::body, "quiet")
-        .create().on(&guarded)
+        .create()
+        .on(&guarded)
         .await;
     done(db, json!(r.is_ok())).await
 }

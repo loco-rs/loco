@@ -242,17 +242,20 @@ async fn h12(db: &Db) -> Value {
     let a = Note::new()
         .set(Note::title, "twelve-a")
         .set(Note::hits, 0)
-        .create().on(&tx)
+        .create()
+        .on(&tx)
         .await;
     let b = Note::new()
         .set(Note::title, "halt:before_save_1")
         .set(Note::hits, 0)
-        .create().on(&tx)
+        .create()
+        .on(&tx)
         .await;
     let c = Note::new()
         .set(Note::title, "twelve-c")
         .set(Note::hits, 0)
-        .create().on(&tx)
+        .create()
+        .on(&tx)
         .await;
     tx.commit().await.unwrap();
     json!({"log": take_log(), "ok": [a.is_ok(), b.is_ok(), c.is_ok()],

@@ -174,11 +174,7 @@ async fn w02(db: &Db) -> Value {
         .update_all()
         .await
         .unwrap();
-    p.change()
-        .set(Project::priority, 7)
-        .update()
-        .await
-        .unwrap();
+    p.change().set(Project::priority, 7).update().await.unwrap();
     Project::find(4)
         .await
         .unwrap()
@@ -550,19 +546,9 @@ async fn w09(db: &Db) -> Value {
 async fn w10(db: &Db) -> Value {
     let p = Project::find(3).await.unwrap();
     take_log();
-    let p = p
-        .change()
-        .set(Project::priority, 8)
-        .update()
-        .await
-        .unwrap();
+    let p = p.change().set(Project::priority, 8).update().await.unwrap();
     let upd = take_log();
-    let p = p
-        .change()
-        .set(Project::priority, 8)
-        .update()
-        .await
-        .unwrap();
+    let p = p.change().set(Project::priority, 8).update().await.unwrap();
     let same = take_log();
     let p = p.touch().await.unwrap();
     let touched = take_log();
@@ -606,19 +592,22 @@ async fn w12(db: &Db) -> Value {
             let a = Project::new()
                 .set(Project::name, "Theta")
                 .set(Project::status, Status::Draft)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             let b = Project::new()
                 .set(Project::name, "Iota")
                 .set(Project::status, Status::Draft)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Task::new()
                 .set(Task::project_id, a.id)
                 .set(Task::title, "inner")
                 .set(Task::state, State::Todo)
                 .set(Task::hours, 1)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             ev("block_end");
             Ok((a.id, b.id))
@@ -636,14 +625,16 @@ async fn w13(db: &Db) -> Value {
         let c = Project::new()
             .set(Project::name, "Kappa")
             .set(Project::status, Status::Draft)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         Task::new()
             .set(Task::project_id, c.id)
             .set(Task::title, "gone")
             .set(Task::state, State::Todo)
             .set(Task::hours, 1)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         tx.set_rollback_only();
         Ok(())
@@ -666,20 +657,23 @@ async fn w14(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Lambda")
             .set(Project::status, Status::Draft)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         tx.transaction::<_, _, Error>(async |sp| {
             let mu = Project::new()
                 .set(Project::name, "Mu")
                 .set(Project::status, Status::Draft)
-                .create().on(sp)
+                .create()
+                .on(sp)
                 .await?;
             Task::new()
                 .set(Task::project_id, mu.id)
                 .set(Task::title, "inner")
                 .set(Task::state, State::Todo)
                 .set(Task::hours, 1)
-                .create().on(sp)
+                .create()
+                .on(sp)
                 .await?;
             sp.set_rollback_only();
             Ok(())
@@ -688,7 +682,8 @@ async fn w14(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Nu")
             .set(Project::status, Status::Draft)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         ev("block_end");
         Ok(())
@@ -751,19 +746,22 @@ async fn w16(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Pi")
             .set(Project::status, Status::Draft)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         let a = tx.savepoint("a").await?;
         Project::new()
             .set(Project::name, "Rho")
             .set(Project::status, Status::Draft)
-            .create().on(&a)
+            .create()
+            .on(&a)
             .await?;
         a.rollback_to().await?;
         Project::new()
             .set(Project::name, "Sigma")
             .set(Project::status, Status::Draft)
-            .create().on(&a)
+            .create()
+            .on(&a)
             .await?;
         a.release().await?;
         Ok(())

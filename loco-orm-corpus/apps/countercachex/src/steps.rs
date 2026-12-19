@@ -66,12 +66,7 @@ async fn m01(db: &Db) -> Value {
 /// M02 destroy, `delete` (no callbacks) and `delete_all`.
 async fn m02(db: &Db) -> Value {
     let mut out = Vec::new();
-    Tagging::find(1)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Tagging::find(1).await.unwrap().destroy().await.unwrap();
     out.push(snapshot("destroy", db).await);
     // Rails `delete`: the row goes without its callbacks, so the counters stay.
     Tagging::filter(Tagging::id.eq(Id::new(2)))

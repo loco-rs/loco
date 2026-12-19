@@ -248,10 +248,7 @@ async fn y05(db: &Db) -> Value {
                                          "zone": ny.format("%Z").to_string()}),
     );
     out.insert("where".into(), names(db, Event::at.eq(where_at)).await);
-    out.insert(
-        "unaware".into(),
-        iso(&Event::find(e.id).await.unwrap().at),
-    );
+    out.insert("unaware".into(), iso(&Event::find(e.id).await.unwrap().at));
     Value::Object(out)
 }
 

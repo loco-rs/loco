@@ -265,7 +265,8 @@ async fn q12(db: &Db) -> Value {
         .find_each(async |e: Employee| {
             ids.push(e.id.into_inner());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut batches = Vec::new();
@@ -274,7 +275,8 @@ async fn q12(db: &Db) -> Value {
         .find_in_batches(async |b: Vec<Employee>| {
             batches.push(b);
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"each": ids, "batches": batch_ids(batches).await})
@@ -291,7 +293,8 @@ async fn q13(db: &Db) -> Value {
         .each(async |b| {
             batches.push(b.all().await?);
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!(batch_ids(batches).await)
@@ -308,7 +311,8 @@ async fn q14(db: &Db) -> Value {
         .each(async |b| {
             batches.push(b.all().await?);
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!(batch_ids(batches).await)
@@ -326,7 +330,8 @@ async fn q15(db: &Db) -> Value {
         .each_record(async |e: Employee| {
             ids.push(e.id.into_inner());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"desc": ids})
@@ -343,7 +348,8 @@ async fn q16(db: &Db) -> Value {
             ids.sort_unstable();
             out.push(ids);
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!(out)

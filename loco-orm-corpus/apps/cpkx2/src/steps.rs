@@ -32,11 +32,7 @@ fn tkey(t: &Ticket) -> Value {
 /// D01 `where(cpk => tuples)`: several tuples, `where.not`, and `exists?` with a tuple.
 async fn d01(db: &Db) -> Value {
     let q = || Order::query().filter_keys([(1, 2), (2, 1), (3, 1), (9, 9)]);
-    let hit = q()
-        .order((Order::shop_id, Order::id))
-        .all()
-        .await
-        .unwrap();
+    let hit = q().order((Order::shop_id, Order::id)).all().await.unwrap();
     let not = q().invert_where().count().await.unwrap();
     json!({"hit": hit.iter().map(okey).collect::<Vec<_>>(), "not": not,
            "yes": Order::query().contains((1, 2)).await.unwrap(),
@@ -51,7 +47,8 @@ async fn d02(db: &Db) -> Value {
         .find_each(async |o| {
             seen.push(okey(&o));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut sizes = Vec::new();
@@ -61,7 +58,8 @@ async fn d02(db: &Db) -> Value {
         .each(async |b| {
             sizes.push(b.len());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"seen": seen, "sizes": sizes})
@@ -76,7 +74,8 @@ async fn d03(db: &Db) -> Value {
             Book::new()
                 .set(Book::author_id, 20)
                 .set(Book::id, 1)
-                .set(Book::title, "N"))
+                .set(Book::title, "N"),
+        )
         .await
         .unwrap();
     let again = Book::find((20, 1)).await.unwrap();
@@ -177,7 +176,8 @@ async fn d08(db: &Db) -> Value {
                 .set(Order::shop_id, 1)
                 .set(Order::id, 1)
                 .set(Order::status, "x")
-                .set(Order::total, 0))
+                .set(Order::total, 0),
+        )
         .await
         .unwrap();
     let (created, made_created) = Order::query()
@@ -187,7 +187,8 @@ async fn d08(db: &Db) -> Value {
                 .set(Order::shop_id, 7)
                 .set(Order::id, 7)
                 .set(Order::status, "fresh")
-                .set(Order::total, 7))
+                .set(Order::total, 7),
+        )
         .await
         .unwrap();
     json!({"found": [okey(&found), made_found], "created": [okey(&created), created.status, made_created]})

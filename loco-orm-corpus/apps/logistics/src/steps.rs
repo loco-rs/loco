@@ -287,12 +287,7 @@ async fn l08(db: &Db) -> Value {
 
 /// logistics.09 unique_with_deleted: a tracking number of a soft-deleted row is still taken.
 async fn l09(db: &Db) -> Value {
-    Shipment::find(3)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Shipment::find(3).await.unwrap().destroy().await.unwrap();
     let dup = Shipment::new()
         .set(Shipment::tracking, "LG-0003")
         .set(Shipment::origin_id, loc(1))

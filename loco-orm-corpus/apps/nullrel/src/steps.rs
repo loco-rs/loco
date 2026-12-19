@@ -99,11 +99,7 @@ async fn nr02(db: &Db) -> Value {
         .unwrap();
     let b = none().offset(1).distinct().all().await.unwrap();
     let c = none().filter(Thing::name.eq("a")).count().await.unwrap();
-    let d = none()
-        .select((Thing::id, Thing::name))
-        .all()
-        .await
-        .unwrap();
+    let d = none().select((Thing::id, Thing::name)).all().await.unwrap();
     json!({"where_order_limit": ids(&a), "offset_distinct": ids(&b), "where_count": c, "select_pairs": d.len(), "sent": sent()})
 }
 

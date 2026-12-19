@@ -81,7 +81,8 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
         StockLevel::on_hand,
         StockLevel::on_hand + excluded(StockLevel::on_hand),
     )
-    .run().on(tx)
+    .run()
+    .on(tx)
     .await?;
     StockMove::new()
         .set(StockMove::warehouse_id, wh(w))
@@ -91,7 +92,8 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
         .set(StockMove::reason, None::<String>)
         .set(StockMove::moved_at, now())
         .set(StockMove::transfer_id, None::<Id<Transfer>>)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     Ok(())
 }
@@ -245,10 +247,7 @@ async fn w06(db: &Db) -> Value {
         })
         .await
         .unwrap();
-    let total = StockLevel::query()
-        .sum(StockLevel::reserved)
-        .await
-        .unwrap();
+    let total = StockLevel::query().sum(StockLevel::reserved).await.unwrap();
     let active = Reservation::filter(Reservation::status.eq("active"))
         .count()
         .await
@@ -306,10 +305,7 @@ async fn w07(db: &Db) -> Value {
         .await
         .map_err(|e: Error| e.label().to_string());
     let ts = Transfer::query().order(Transfer::id).all().await.unwrap();
-    let on_hand = StockLevel::query()
-        .sum(StockLevel::on_hand)
-        .await
-        .unwrap();
+    let on_hand = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     json!({"ok": r.is_ok(),
            "transfers": ts.iter().map(|t| json!([t.id.get(), t.status, t.received_at.is_some()])).collect::<Vec<_>>(),
            "on_hand_total": on_hand})
@@ -317,10 +313,7 @@ async fn w07(db: &Db) -> Value {
 
 /// W08 a two-line shipment whose second line exceeds stock: the whole shipment rolls back.
 async fn w08(db: &Db) -> Value {
-    let before = StockLevel::query()
-        .sum(StockLevel::on_hand)
-        .await
-        .unwrap();
+    let before = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     let r: Result<(), Error> = db
         .transaction(async |tx| {
             for (p, q) in [(1_i64, 2_i32), (2, 10_000)] {
@@ -333,10 +326,7 @@ async fn w08(db: &Db) -> Value {
             Ok(())
         })
         .await;
-    let after = StockLevel::query()
-        .sum(StockLevel::on_hand)
-        .await
-        .unwrap();
+    let after = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     json!({"err": r.err().map(|e| e.label().to_string()), "before": before, "after": after})
 }
 
@@ -497,7 +487,8 @@ async fn w16(db: &Db) -> Value {
             sizes.push(batch.len());
             net += batch.iter().map(|m| i64::from(m.qty)).sum::<i64>();
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"sizes": sizes, "net": net})

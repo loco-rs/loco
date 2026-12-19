@@ -333,9 +333,7 @@ async fn l09(db: &Db) -> Value {
 async fn l10(db: &Db) -> Value {
     let attempt: Result<()> = db
         .transaction(async |tx| {
-            let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
-                .sole()
-                .await?;
+            let e = Enrollment::filter(Enrollment::id.eq(eid(5))).sole().await?;
             e.change()
                 .set(Enrollment::status, "completed")
                 .set(Enrollment::completed_at, now())
@@ -421,10 +419,7 @@ async fn l12(db: &Db) -> Value {
 
 /// L13 prerequisite_cycle: a cycle in the data ends the distinct walk; a plain walk would not.
 async fn l13(db: &Db) -> Value {
-    let c1 = Course::filter(Course::id.eq(cid(1)))
-        .sole()
-        .await
-        .unwrap();
+    let c1 = Course::filter(Course::id.eq(cid(1))).sole().await.unwrap();
     c1.change()
         .set(Course::prerequisite_id, Some(cid(3)))
         .update()

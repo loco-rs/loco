@@ -213,10 +213,7 @@ async fn f12(db: &Db) -> Value {
         .await
         .unwrap();
     load(db).await;
-    let title = Post::find(pid(identify("welcome")))
-        .await
-        .unwrap()
-        .title;
+    let title = Post::find(pid(identify("welcome"))).await.unwrap().title;
     json!({
         "title": title,
         "counts": [

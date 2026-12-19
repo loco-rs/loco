@@ -146,8 +146,19 @@ fn take() -> Value {
 /// Find, insert, update and delete one note on `h`.
 async fn ops(h: &Db) {
     Note::find(Id::<Note>::new(1)).on(h).await.unwrap();
-    let n = Note::new().set(Note::body, "tmp").create().on(h).await.unwrap();
-    let n = n.change().set(Note::body, "tmp2").update().on(h).await.unwrap();
+    let n = Note::new()
+        .set(Note::body, "tmp")
+        .create()
+        .on(h)
+        .await
+        .unwrap();
+    let n = n
+        .change()
+        .set(Note::body, "tmp2")
+        .update()
+        .on(h)
+        .await
+        .unwrap();
     n.destroy().on(h).await.unwrap();
 }
 

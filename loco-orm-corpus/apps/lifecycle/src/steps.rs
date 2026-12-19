@@ -219,10 +219,7 @@ async fn lc06(db: &Db) -> Value {
 
 /// LC07: `delete` sends one `DELETE`: no callbacks and the children stay.
 async fn lc07(db: &Db) -> Value {
-    Item::filter(Item::id.eq(id(3)))
-        .delete_all()
-        .await
-        .unwrap();
+    Item::filter(Item::id.eq(id(3))).delete_all().await.unwrap();
     done(
         json!({"items": Item::query().count().await.unwrap(), "notes": Note::query().count().await.unwrap()}),
     )
@@ -263,7 +260,8 @@ async fn lc11(db: &Db) -> Value {
     let tx = db.begin().await.unwrap();
     let made = Item::new()
         .set(Item::title, "ghost")
-        .create().on(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let during = made.id.into_inner() > 0;
@@ -305,7 +303,8 @@ async fn lc13(db: &Db) -> Value {
     let tx = db.begin().await.unwrap();
     let ghost = Item::new()
         .set(Item::title, "g2")
-        .create().on(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     tx.rollback().await.unwrap();

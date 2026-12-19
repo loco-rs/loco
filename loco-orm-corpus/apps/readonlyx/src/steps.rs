@@ -118,18 +118,26 @@ async fn r04(db: &Db) -> Value {
     let ro = db.preventing_writes();
     let book = Book::find(Id::new(1)).await.unwrap();
     let show = |e: &Error| json!({"label": e.label(), "message": rails_form(&e.to_string())});
-    let updated = book.clone().change().set(Book::qty, 1).update().on(&ro).await;
+    let updated = book
+        .clone()
+        .change()
+        .set(Book::qty, 1)
+        .update()
+        .on(&ro)
+        .await;
     let deleted = book.destroy().on(&ro).await;
     let created = Book::new()
         .set(Book::author_id, Id::new(1))
         .set(Book::title, "x")
-        .create().on(&ro)
+        .create()
+        .on(&ro)
         .await;
     let update_all = Book::query()
         .all_rows()
         .change()
         .set(Book::qty, 2)
-        .update_all().on(&ro)
+        .update_all()
+        .on(&ro)
         .await;
     let delete_all = Book::query().all_rows().delete_all().on(&ro).await;
     json!({

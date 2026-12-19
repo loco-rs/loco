@@ -71,14 +71,17 @@ async fn m01(db: &Db) -> Value {
     let patients = Patient::query().count().await.unwrap();
     let physicians = Physician::query().count().await.unwrap();
     let ids: Vec<i64> = vec![11, 12, 13, 14, 15];
-    let rows = AnyPerson::all(Person::filter(
+    let rows = AnyPerson::all(
+        Person::filter(
             Person::id.in_list(
                 ids.iter()
                     .map(|i| Id::<Person>::new(*i))
                     .collect::<Vec<_>>(),
             ),
         )
-        .order(Person::id)).on(db)
+        .order(Person::id),
+    )
+    .on(db)
     .await
     .unwrap();
     let classes: Vec<Value> = rows
@@ -102,11 +105,7 @@ async fn m01(db: &Db) -> Value {
         .unwrap();
     let base = Person::find(*mia.id.get()).await.unwrap();
     let doc = Person::find(*dune.id.get()).await.unwrap();
-    let docs = Physician::query()
-        .order(Physician::id)
-        .all()
-        .await
-        .unwrap();
+    let docs = Physician::query().order(Physician::id).all().await.unwrap();
     let as_patient = Patient::find(*dune.id.get()).await.map(|_| ());
     json!({"counts": [all, patients, physicians], "classes": classes,
            "created": [mia.name, kind_str(&mia.kind), base.kind.as_ref().map(kind_str),
@@ -297,11 +296,7 @@ async fn m05(db: &Db) -> Value {
         let p = Patient::find(id).await.unwrap();
         let all = p.related(Patient::conditions).all().await.unwrap();
         let active = p.related(Patient::active_conditions).all().await.unwrap();
-        let chronic = p
-            .related(Patient::chronic_conditions)
-            .all()
-            .await
-            .unwrap();
+        let chronic = p.related(Patient::chronic_conditions).all().await.unwrap();
         per_patient.push(json!({"patient": id, "all": codes(&all), "active": codes(&active), "chronic": codes(&chronic)}));
     }
     let loaded = Patient::filter(Patient::id.in_list([pid(1), pid(2)]))
@@ -322,11 +317,7 @@ async fn m05(db: &Db) -> Value {
         .await
         .unwrap();
     let p7 = Patient::find(7).await.unwrap();
-    let now_active = p7
-        .related(Patient::active_conditions)
-        .all()
-        .await
-        .unwrap();
+    let now_active = p7.related(Patient::active_conditions).all().await.unwrap();
     let with_active = Patient::query()
         .joins(Patient::active_conditions)
         .distinct()
@@ -468,7 +459,8 @@ async fn m09(db: &Db) -> Value {
             firsts.push(*batch[0].id.get());
             sums.push(batch.iter().map(|v| i64::from(v.fee_cents)).sum::<i64>());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut visited = Vec::new();
@@ -479,7 +471,8 @@ async fn m09(db: &Db) -> Value {
             let fee = v.fee_cents + 10;
             v.change().set(Visit::fee_cents, fee).update().await?;
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     take_history();

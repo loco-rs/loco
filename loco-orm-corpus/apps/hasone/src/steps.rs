@@ -163,12 +163,7 @@ async fn h09(db: &Db) -> Value {
         .iter()
         .map(|p| p.bio.clone())
         .collect::<Vec<_>>();
-    let child = a
-        .related(Account::profile)
-        .first()
-        .await
-        .unwrap()
-        .unwrap();
+    let child = a.related(Account::profile).first().await.unwrap().unwrap();
     Graph::of(&a)
         .has_one(
             Account::profile,

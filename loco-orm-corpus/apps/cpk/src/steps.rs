@@ -213,12 +213,7 @@ async fn c12(db: &Db) -> Value {
 
 /// C13 destroy by key.
 async fn c13(db: &Db) -> Value {
-    Book::find((13, 1))
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Book::find((13, 1)).await.unwrap().destroy().await.unwrap();
     json!({
         "exists": Book::query().contains((13, 1)).await.unwrap(),
         "count": Book::query().count().await.unwrap(),
@@ -227,12 +222,7 @@ async fn c13(db: &Db) -> Value {
 
 /// C14 dependent delete follows the composite foreign key.
 async fn c14(db: &Db) -> Value {
-    Order::find((1, 1))
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Order::find((1, 1)).await.unwrap().destroy().await.unwrap();
     json!({
         "order": Order::query().contains((1, 1)).await.unwrap(),
         "books": Book::filter(Book::shop_id.eq(1) & Book::order_id.eq(1)).count().await.unwrap(),

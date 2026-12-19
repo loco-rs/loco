@@ -126,7 +126,8 @@ async fn l04(db: &Db) -> Value {
             inner
                 .change()
                 .set(Item::balance, balance)
-                .update().on(tx2)
+                .update()
+                .on(tx2)
                 .await?;
             Ok::<_, Error>(())
         })

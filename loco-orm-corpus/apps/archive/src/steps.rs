@@ -105,12 +105,7 @@ async fn a04(db: &Db) -> Value {
             .eager_load(Document::reviews)
             .filter(Review::flagged.eq(true))
     };
-    let page = flagged()
-        .order(Document::id)
-        .limit(2)
-        .all()
-        .await
-        .unwrap();
+    let page = flagged().order(Document::id).limit(2).all().await.unwrap();
     json!({
         "page": page.iter().map(|d| {
             let mut scores: Vec<i32> = d.reviews().iter().map(|r| r.score).collect();
@@ -356,7 +351,8 @@ async fn a13(db: &Db) -> Value {
                 d.author().map(|a| a.name.clone())
             ]));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!(out.into_inner().unwrap())
@@ -377,7 +373,8 @@ async fn a14(db: &Db) -> Value {
                 ]))
                 .collect::<Vec<_>>()));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!(out.into_inner().unwrap())

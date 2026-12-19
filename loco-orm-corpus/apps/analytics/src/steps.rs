@@ -770,7 +770,8 @@ async fn a19(db: &Db) -> Value {
             revenue += e.revenue.unwrap_or_default();
             value_int += e.value_int.unwrap_or(0) as i128;
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"rows": rows, "revenue_sum": dec(revenue, 4), "value_int_sum": value_int.to_string()})
@@ -847,7 +848,8 @@ async fn a20(db: &Db) -> Value {
             hasher.update(cols.join("\t").as_bytes());
             hasher.update(b"\n");
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let digest: String = hasher
@@ -1037,7 +1039,8 @@ where
 async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
     let deleted = Rollup::filter(Rollup::property_id.eq(1))
         .filter(Rollup::day.eq(day))
-        .delete_all().on(tx)
+        .delete_all()
+        .on(tx)
         .await?;
     let base = || {
         Event::filter(Event::property_id.eq(1))
@@ -1053,7 +1056,12 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
     );
     let mut inserted = 0;
     // An aggregate with no GROUP BY returns one row even over nothing: only insert a total that exists.
-    if base().filter(Event::name.eq("pageview")).exists().on(tx).await? {
+    if base()
+        .filter(Event::name.eq("pageview"))
+        .exists()
+        .on(tx)
+        .await?
+    {
         inserted += Rollup::insert_select(
             cols,
             base().filter(Event::name.eq("pageview")).select((
@@ -1064,7 +1072,8 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count(),
             )),
         )
-        .run().on(tx)
+        .run()
+        .on(tx)
         .await?;
     }
     inserted += Rollup::insert_select(
@@ -1080,13 +1089,15 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count(),
             )),
     )
-    .run().on(tx)
+    .run()
+    .on(tx)
     .await?;
     // Revenue is scaled by 10^4 into an integer exactly, so it is summed as decimals here.
     let rev: Vec<(String, Option<Decimal>)> = base()
         .filter(Event::revenue.is_not_null())
         .select((Event::path, Event::revenue))
-        .all().on(tx)
+        .all()
+        .on(tx)
         .await?;
     if !rev.is_empty() {
         let scaled = |d: Decimal| {
@@ -1132,7 +1143,8 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count_distinct(Event::visit_id),
             )),
         )
-        .run().on(tx)
+        .run()
+        .on(tx)
         .await?;
         inserted += Rollup::insert_select(
             cols,
@@ -1144,7 +1156,8 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                 count_distinct(Event::visitor_id),
             )),
         )
-        .run().on(tx)
+        .run()
+        .on(tx)
         .await?;
     }
     Ok((deleted, inserted))
@@ -1250,7 +1263,8 @@ async fn a35(db: &Db) -> Value {
 async fn backfill_goal(tx: &Transaction<'_>, goal_id: i64) -> Result<u64, E> {
     let (pattern,): (Option<String>,) = Goal::filter(Goal::id.eq(Id::new(goal_id)))
         .select((Goal::path_pattern,))
-        .one().on(tx)
+        .one()
+        .on(tx)
         .await?;
     let pattern = pattern.expect("pageview goal");
     let missing = not_exists(
@@ -1279,7 +1293,8 @@ async fn backfill_goal(tx: &Transaction<'_>, goal_id: i64) -> Result<u64, E> {
                 null::<Decimal>(),
             )),
     )
-    .run().on(tx)
+    .run()
+    .on(tx)
     .await
 }
 
@@ -1373,9 +1388,7 @@ async fn a44(db: &Db) -> Value {
     let (events, visitors) = db
         .transaction(async |tx| {
             let events = Event::filter(Event::property_id.eq(3)).count().await? as i64;
-            let visitors = Visitor::filter(Visitor::property_id.eq(3))
-                .count()
-                .await? as i64;
+            let visitors = Visitor::filter(Visitor::property_id.eq(3)).count().await? as i64;
             loop {
                 let ids: Vec<Id<Event>> = Event::filter(Event::property_id.eq(3))
                     .order(Event::id)
@@ -1622,7 +1635,8 @@ async fn import_chunk(
             .set(Visit::pageviews, 1)
             .set(Visit::events_count, 1)
             .set(Visit::revenue, Decimal::ZERO)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         Event::new()
             .set(Event::property_id, 2)
@@ -1636,7 +1650,8 @@ async fn import_chunk(
             .set(Event::device, "desktop")
             .set(Event::screen_width, Some(width))
             .set(Event::is_bot, false)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
     }
     ImportJob::filter(ImportJob::id.eq(Id::new(2)))
@@ -1646,7 +1661,8 @@ async fn import_chunk(
             ImportJob::imported_rows,
             ImportJob::imported_rows + (to - from + 1) as i32,
         )
-        .update_all().on(tx)
+        .update_all()
+        .on(tx)
         .await?;
     Ok(())
 }

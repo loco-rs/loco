@@ -49,11 +49,7 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
 }
 
 async fn make(email: &str, db: &Db) -> User {
-    User::new()
-        .set(User::email, email)
-        .create()
-        .await
-        .unwrap()
+    User::new().set(User::email, email).create().await.unwrap()
 }
 
 /// `travel(n)` for the length of `f`, then back.
@@ -264,8 +260,7 @@ async fn x09(db: &Db) -> Value {
     let signed_tampered = signed(format!("{sid}x")).await;
     let token_ok = token(tok.clone()).await;
     let token_expired = at(2 * 86_400, token(tok.clone())).await;
-    let token_other_purpose =
-        outcome(User::find_by_token_for_or_fail::<Forever>(&tok).await);
+    let token_other_purpose = outcome(User::find_by_token_for_or_fail::<Forever>(&tok).await);
     let u = u
         .change()
         .set(User::email, "x09-new@x")

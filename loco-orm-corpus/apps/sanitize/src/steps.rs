@@ -28,12 +28,7 @@ pub const ALL: &[(&str, Step)] = &[
 /// The query's SQL (Rails `to_sql`) and the ids it finds, in id order.
 async fn run(query: Query<Item>, db: &Db) -> Value {
     let sql = query.to_sql_inline(db.dialect()).unwrap();
-    let ids: Vec<Id<Item>> = query
-        .order(Item::id)
-        .select(Item::id)
-        .all()
-        .await
-        .unwrap();
+    let ids: Vec<Id<Item>> = query.order(Item::id).select(Item::id).all().await.unwrap();
     json!({"sql": sql, "ids": ids.iter().map(|i| i64::from(*i.get())).collect::<Vec<_>>()})
 }
 

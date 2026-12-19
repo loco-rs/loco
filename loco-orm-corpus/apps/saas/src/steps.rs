@@ -675,7 +675,8 @@ async fn audit(
         .set(AuditEvent::auditable_type, Some(subject.0.to_string()))
         .set(AuditEvent::auditable_id, Some(subject.1))
         .set(AuditEvent::audited_changes, changes.map(Json))
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
 }
 
@@ -703,14 +704,16 @@ async fn create_issue(
         .set(Issue::priority, priority)
         .set(Issue::status, IssueStatus::Open)
         .set(Issue::reporter_id, Id::new(reporter_id))
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     let issues_count = project.issues_count + 1;
     let project = project
         .change()
         .set(Project::next_issue_number, next)
         .set(Project::issues_count, issues_count)
-        .update().on(tx)
+        .update()
+        .on(tx)
         .await?;
     Ok((issue, project))
 }
@@ -765,7 +768,8 @@ async fn s25(db: &Db) -> Value {
                 .change()
                 .set(Issue::status, IssueStatus::Done)
                 .set(Issue::closed_at, Some(now()))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             audit(
                 tx,
@@ -829,13 +833,15 @@ async fn s29(db: &Db) -> Value {
                 .change()
                 .set(Issue::deleted_at, Some(now()))
                 .set(Issue::updated_at, now())
-                .update_all().on(tx)
+                .update_all()
+                .on(tx)
                 .await?;
             project
                 .change()
                 .set(Project::deleted_at, Some(now()))
                 .set(Project::issues_count, 0)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             audit(
                 tx,
@@ -858,9 +864,14 @@ async fn s30(db: &Db) -> Value {
             let p = Project::query()
                 .with_deleted()
                 .filter(Project::id.eq(Id::new(3)))
-                .sole().on(tx)
+                .sole()
+                .on(tx)
                 .await?;
-            p.change().set(Project::deleted_at, None).update().on(tx).await?;
+            p.change()
+                .set(Project::deleted_at, None)
+                .update()
+                .on(tx)
+                .await?;
             Ok::<_, E>(json!({"restored": true}))
         })
         .await;
@@ -906,7 +917,8 @@ async fn s32(db: &Db) -> Value {
             let m = Membership::find(Id::new(2)).on(tx).await?;
             m.change()
                 .set(Membership::deleted_at, Some(now()))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             let unassigned =
                 Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::assignee_id.eq(Id::new(2)))
@@ -915,7 +927,8 @@ async fn s32(db: &Db) -> Value {
                     .set(Issue::updated_at, now())
                     .bump_lock_version()
                     .set(Issue::updated_at, now())
-                    .update_all().on(tx)
+                    .update_all()
+                    .on(tx)
                     .await?;
             let unled = Project::filter(
                 Project::account_id.eq(Id::new(1)) & Project::lead_id.eq(Id::new(2)),
@@ -923,7 +936,8 @@ async fn s32(db: &Db) -> Value {
             .change()
             .set(Project::lead_id, None)
             .set(Project::updated_at, now())
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await?;
             audit(
                 tx,
@@ -949,7 +963,8 @@ async fn s33(db: &Db) -> Value {
                     & Membership::accepted_at.is_not_null()
                     & Membership::id.ne(Id::new(8)),
             )
-            .count().on(tx)
+            .count()
+            .on(tx)
             .await?;
             if others == 0 {
                 return Err(E::Abort("forbidden"));
@@ -1046,7 +1061,8 @@ fn role_of(s: &str) -> Role {
 async fn accept(db: &Db, token: &str) -> Result<Value, E> {
     db.transaction_with(imm(), async |tx| {
         let inv = Invitation::filter(Invitation::token.eq(token.to_string()))
-            .first().on(tx)
+            .first()
+            .on(tx)
             .await?
             .ok_or(E::Abort("not_found"))?;
         if inv.accepted_at.is_some() || inv.expires_at <= now() {
@@ -1056,14 +1072,16 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
             .change()
             .set(Invitation::accepted_at, Some(now()))
             .set(Invitation::updated_at, now())
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await?;
         if n == 0 {
             return Err(E::Abort("validation"));
         }
         let found = User::filter(lower(User::email).eq(inv.email.to_lowercase()))
             .order(User::id)
-            .first().on(tx)
+            .first()
+            .on(tx)
             .await?;
         let created = found.is_none();
         let user = match found {
@@ -1077,7 +1095,8 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
                     )
                     .set(User::time_zone, "Etc/UTC".to_string())
                     .set(User::sign_in_count, 0)
-                    .create().on(tx)
+                    .create()
+                    .on(tx)
                     .await?
             }
         };
@@ -1087,7 +1106,8 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
             .set(Membership::role, role_of(&inv.role))
             .set(Membership::invited_by_id, Some(inv.invited_by_id))
             .set(Membership::accepted_at, Some(now()))
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         audit(
             tx,
@@ -1154,14 +1174,16 @@ async fn s37(db: &Db) -> Value {
             )
             .order(ApiKey::id)
             .select(ApiKey::id)
-            .all().on(tx)
+            .all()
+            .on(tx)
             .await?;
             if !ids.is_empty() {
                 ApiKey::filter(ApiKey::id.in_list(ids.clone()))
                     .change()
                     .set(ApiKey::revoked_at, Some(now()))
                     .set(ApiKey::updated_at, now())
-                    .update_all().on(tx)
+                    .update_all()
+                    .on(tx)
                     .await?;
                 let rows: Vec<_> = ids
                     .iter()
@@ -1264,7 +1286,8 @@ async fn new_label(tx: &impl Tx, name: &str) -> Result<Label, Error> {
         .set(Label::account_id, Id::new(2))
         .set(Label::name, name.to_string())
         .set(Label::color, "#cccccc".to_string())
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
 }
 
@@ -1317,7 +1340,8 @@ async fn s41(db: &Db) -> Value {
             obj.shift_remove("legacy_theme"); // Hash#delete keeps order
             acct.change()
                 .set(Account::settings, Json(s))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             Ok::<_, E>(())
         })

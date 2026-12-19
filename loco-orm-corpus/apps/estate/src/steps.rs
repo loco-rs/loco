@@ -79,11 +79,7 @@ async fn orphans(db: &Db) -> Vec<String> {
 /// E01 destroy a small estate: parcel, its lease, the deed (destroy), a note (nullify).
 async fn e01(db: &Db) -> Value {
     let r = outcome(Estate::find(4).await.unwrap().destroy().await);
-    let note4 = Note::find(4)
-        .await
-        .unwrap()
-        .estate_id
-        .map(Id::into_inner);
+    let note4 = Note::find(4).await.unwrap().estate_id.map(Id::into_inner);
     json!({"result": r, "log": take_history(), "counts": counts(db).await, "note4": note4})
 }
 

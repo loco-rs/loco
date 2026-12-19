@@ -77,16 +77,8 @@ async fn u02(db: &Db) -> Value {
     let low = |id: Uuid| id.to_string();
     let first = Post::query().first().await.unwrap().map(|p| low(p.id));
     let last = Post::query().last().await.unwrap().map(|p| low(p.id));
-    let d_first = DatedAccount::query()
-        .first()
-        .await
-        .unwrap()
-        .map(|a| a.name);
-    let d_last = DatedAccount::query()
-        .last()
-        .await
-        .unwrap()
-        .map(|a| a.name);
+    let d_first = DatedAccount::query().first().await.unwrap().map(|a| a.name);
+    let d_last = DatedAccount::query().last().await.unwrap().map(|a| a.name);
     json!({"first": first, "last": last, "dated_first": d_first, "dated_last": d_last})
 }
 
@@ -125,11 +117,10 @@ async fn u04(db: &Db) -> Value {
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
-    let by = Account::find_by(
-        Account::id.eq(uuid_of("00000000-0000-4000-8000-0000000fffff")))
-    .await
-    .unwrap()
-    .map(|a| a.name);
+    let by = Account::find_by(Account::id.eq(uuid_of("00000000-0000-4000-8000-0000000fffff")))
+        .await
+        .unwrap()
+        .map(|a| a.name);
     let malformed = match Uuid::parse_str("not-a-uuid") {
         Ok(u) => Account::find(u)
             .await
@@ -243,12 +234,7 @@ async fn u07(db: &Db) -> Value {
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
-    Account::find(dee)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Account::find(dee).await.unwrap().destroy().await.unwrap();
     let gone = Account::find_by(Account::id.eq(dee))
         .await
         .unwrap()

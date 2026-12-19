@@ -98,12 +98,7 @@ async fn o05(_db: &Db) -> Value {
 /// O06 a read: `after_find` then `after_initialize` per row.
 async fn o06(db: &Db) -> Value {
     take_log();
-    Post::query()
-        .order(Post::id)
-        .limit(2)
-        .all()
-        .await
-        .unwrap();
+    Post::query().order(Post::id).limit(2).all().await.unwrap();
     let all = take_log();
     Post::find(Id::new(1)).await.unwrap();
     let one = take_log();

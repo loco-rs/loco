@@ -83,7 +83,10 @@ async fn f05(db: &Db) -> Value {
 
 /// F06 an empty list finds nothing.
 async fn f06(db: &Db) -> Value {
-    let rows = Item::find_many(Vec::<Id<Item>>::new()).on(db).await.unwrap();
+    let rows = Item::find_many(Vec::<Id<Item>>::new())
+        .on(db)
+        .await
+        .unwrap();
     json!(ids(&rows))
 }
 
@@ -92,7 +95,8 @@ async fn f07(db: &Db) -> Value {
     let found = Item::query()
         .find_or_initialize_by(
             Item::name.eq("ant"),
-            Item::new().set(Item::grp, 9).set(Item::qty, 9))
+            Item::new().set(Item::grp, 9).set(Item::qty, 9),
+        )
         .await
         .unwrap();
     let built = Item::query()
@@ -101,7 +105,8 @@ async fn f07(db: &Db) -> Value {
             Item::new()
                 .set(Item::name, "gnu")
                 .set(Item::grp, 7)
-                .set(Item::qty, 77))
+                .set(Item::qty, 77),
+        )
         .await
         .unwrap();
     let describe = |o: &loco_orm::OrNew<Item>| match o {
@@ -121,7 +126,8 @@ async fn f08(db: &Db) -> Value {
             Item::new()
                 .set(Item::name, "hen")
                 .set(Item::grp, 4)
-                .set(Item::qty, 70))
+                .set(Item::qty, 70),
+        )
         .await
         .unwrap();
     let (again, created_again) = Item::query()
@@ -130,7 +136,8 @@ async fn f08(db: &Db) -> Value {
             Item::new()
                 .set(Item::name, "hen")
                 .set(Item::grp, 5)
-                .set(Item::qty, 71))
+                .set(Item::qty, 71),
+        )
         .await
         .unwrap();
     json!({"first": [made.id.into_inner(), made.grp, created], "again": [again.id.into_inner(), again.grp, created_again]})
@@ -144,7 +151,8 @@ async fn f09(db: &Db) -> Value {
             Item::new()
                 .set(Item::name, "ibis")
                 .set(Item::grp, 4)
-                .set(Item::qty, 80))
+                .set(Item::qty, 80),
+        )
         .await
         .unwrap();
     let (existing, created2) = Item::query()
@@ -153,7 +161,8 @@ async fn f09(db: &Db) -> Value {
             Item::new()
                 .set(Item::name, "ibis")
                 .set(Item::grp, 6)
-                .set(Item::qty, 81))
+                .set(Item::qty, 81),
+        )
         .await
         .unwrap();
     json!({"made": [made.id.into_inner(), made.qty, created], "existing": [existing.id.into_inner(), existing.qty, created2], "count": Item::query().count().await.unwrap()})
@@ -163,10 +172,7 @@ async fn f09(db: &Db) -> Value {
 async fn f10(db: &Db) -> Value {
     let first = Item::query().first_or_fail().await.unwrap();
     let last = Item::query().last_or_fail().await.unwrap();
-    let take = Item::filter(Item::grp.eq(3))
-        .take_or_fail()
-        .await
-        .unwrap();
+    let take = Item::filter(Item::grp.eq(3)).take_or_fail().await.unwrap();
     let none = Item::filter(Item::grp.eq(99));
     let e1 = none.clone().first_or_fail().await.err();
     let e2 = none.clone().last_or_fail().await.err();

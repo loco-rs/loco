@@ -128,10 +128,7 @@ async fn r04(db: &Db) -> Value {
             if l.status != "active" {
                 return Ok(false);
             }
-            l.change()
-                .set(Listing::price_cents, price)
-                .update()
-                .await?;
+            l.change().set(Listing::price_cents, price).update().await?;
             PriceChange::new()
                 .set(PriceChange::listing_id, lid(id))
                 .set(PriceChange::price_cents, price)

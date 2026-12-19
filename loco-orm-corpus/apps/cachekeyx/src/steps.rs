@@ -66,7 +66,8 @@ async fn ck02(db: &Db) -> Value {
         .update()
         .await
         .unwrap();
-    let vt = VNote::find(Id::<VNote>::new(4)).on(db)
+    let vt = VNote::find(Id::<VNote>::new(4))
+        .on(db)
         .await
         .unwrap()
         .touch_at(when)

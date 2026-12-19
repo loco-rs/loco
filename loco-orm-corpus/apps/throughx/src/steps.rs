@@ -357,7 +357,8 @@ async fn t09(db: &Db) -> Value {
         house.assoc(Doctor::patients).create(
             Patient::new()
                 .set(Patient::name, "Ivy")
-                .set(Patient::vip, false)),
+                .set(Patient::vip, false),
+        ),
     )
     .await;
     let ivy = r.unwrap();

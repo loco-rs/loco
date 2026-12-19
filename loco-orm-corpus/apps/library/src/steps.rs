@@ -303,11 +303,7 @@ async fn l11(db: &Db) -> Value {
         .run()
         .await
         .unwrap();
-    let rows = Member::query()
-        .order(Member::card_no)
-        .all()
-        .await
-        .unwrap();
+    let rows = Member::query().order(Member::card_no).all().await.unwrap();
     json!(rows
         .iter()
         .map(|r| json!([r.card_no, r.name, r.email]))
@@ -341,10 +337,7 @@ async fn l12(db: &Db) -> Value {
         .update_all()
         .await
         .unwrap();
-    let lost = Copy::filter(Copy::status.eq("lost"))
-        .count()
-        .await
-        .unwrap();
+    let lost = Copy::filter(Copy::status.eq("lost")).count().await.unwrap();
     json!({"book": book, "ann_deleted": ann, "unfiltered": unfiltered, "updated": n, "lost": lost})
 }
 
@@ -387,7 +380,8 @@ async fn l14(db: &Db) -> Value {
             sizes.push(batch.len());
             total += batch.iter().map(|m| m.balance).sum::<Decimal>();
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"sizes": sizes, "total": dec(total, 2)})
@@ -440,10 +434,7 @@ async fn l17(db: &Db) -> Value {
         .one()
         .await
         .unwrap();
-    let min = Member::query()
-        .minimum(Member::joined_on)
-        .await
-        .unwrap();
+    let min = Member::query().minimum(Member::joined_on).await.unwrap();
     json!({"avg": avg.map(|d| dec(d, 4)), "first_joined": min.map(|d| d.to_string())})
 }
 
@@ -511,8 +502,6 @@ async fn l21(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    let none = Member::find_by(Member::card_no.eq("nope"))
-        .await
-        .unwrap();
+    let none = Member::find_by(Member::card_no.eq("nope")).await.unwrap();
     json!({"readers": ids.iter().map(|i| *i.get()).collect::<Vec<_>>(), "none": none.is_none()})
 }

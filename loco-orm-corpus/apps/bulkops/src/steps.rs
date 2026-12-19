@@ -366,7 +366,8 @@ async fn b16(db: &Db) -> Value {
     let n = Member::filter(Member::team_id.eq(team(2)))
         .batch_size(2)
         .in_batches()
-        .update_all(|c| c.set(Member::score, 7)).on(db)
+        .update_all(|c| c.set(Member::score, 7))
+        .on(db)
         .await
         .unwrap();
     json!({"updated": n, "rows": rows(db, Member::team_id.eq(team(2))).await})

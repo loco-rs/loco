@@ -377,7 +377,8 @@ async fn claim<E: Writes<Seat> + Writes<Ticket> + Writes<Event>>(
     let n = Seat::filter(Seat::id.eq(Id::<Seat>::new(seat)) & Seat::status.eq("open"))
         .change()
         .set(Seat::status, "sold")
-        .update_all().on(tx)
+        .update_all()
+        .on(tx)
         .await?;
     if n == 0 {
         return Err(loco_orm::Error::not_found("Seat"));
@@ -387,7 +388,8 @@ async fn claim<E: Writes<Seat> + Writes<Ticket> + Writes<Event>>(
         .set(Ticket::order_id, order)
         .set(Ticket::seat_id, s.id)
         .set(Ticket::price, s.price)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     Ok(s.price)
 }

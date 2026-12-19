@@ -46,7 +46,8 @@ async fn w01(db: &Db) -> Value {
         .find_each(async |p| {
             all.push(short(&p.id));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut bounded = Vec::new();
@@ -58,7 +59,8 @@ async fn w01(db: &Db) -> Value {
         .each_record(async |p| {
             bounded.push(short(&p.id));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"all": all, "bounded": bounded})
@@ -80,13 +82,15 @@ async fn w02(db: &Db) -> Value {
                     .collect::<Vec<_>>(),
             );
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let n = Post::query()
         .batch_size(4)
         .in_batches()
-        .update_all(|c| c.set(Post::title, "renamed")).on(db)
+        .update_all(|c| c.set(Post::title, "renamed"))
+        .on(db)
         .await
         .unwrap();
     let titles = Post::query()

@@ -958,7 +958,8 @@ async fn write_journal<E: Primary + InTransaction>(
         .set(Journal::status, "posted".to_string())
         .set(Journal::posted_at, Some(posting::now()))
         .set(Journal::reverses_id, None)
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await?;
     for (i, (a, amt)) in legs.iter().enumerate() {
         Entry::new()
@@ -967,7 +968,8 @@ async fn write_journal<E: Primary + InTransaction>(
             .set(Entry::account_id, *a.id.get())
             .set(Entry::amount, *amt)
             .set(Entry::currency, a.currency.clone())
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
     }
     Ok(*journal.id.get())
@@ -1097,7 +1099,8 @@ async fn g32(db: &Db) -> Value {
         .set(Entry::account_id, -1)
         .set(Entry::amount, Decimal::ONE)
         .set(Entry::currency, "USD".to_string())
-        .create().on(&s5)
+        .create()
+        .on(&s5)
         .await;
     let bad = bad.unwrap_err();
     assert!(matches!(bad, Error::ForeignKeyViolation(_)), "{bad:?}");

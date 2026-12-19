@@ -92,7 +92,8 @@ async fn x03(db: &Db) -> Value {
 async fn x04(db: &Db) -> Value {
     let a = writer(db, 1).await;
     a.assoc(Writer::works)
-        .set_ids([Id::<Work>::new(3), Id::<Work>::new(3), Id::<Work>::new(4)]).on(db)
+        .set_ids([Id::<Work>::new(3), Id::<Work>::new(3), Id::<Work>::new(4)])
+        .on(db)
         .await
         .unwrap();
     let ids = (
@@ -114,10 +115,7 @@ async fn x05(db: &Db) -> Value {
 /// X06: push onto the scoped association: the unpublished work is linked, the scope hides it.
 async fn x06(db: &Db) -> Value {
     let (d, w2) = (writer(db, 4).await, work(db, 2).await);
-    d.assoc(Writer::published_works)
-        .push(&w2)
-        .await
-        .unwrap();
+    d.assoc(Writer::published_works).push(&w2).await.unwrap();
     let scoped = d
         .related(Writer::published_works)
         .order(Work::id)
@@ -137,7 +135,8 @@ async fn x07(db: &Db) -> Value {
             .create(
                 Work::new()
                     .set(Work::title, "W5")
-                    .set(Work::published, true))
+                    .set(Work::published, true),
+            )
             .await
             .unwrap();
         (c, made)
@@ -167,11 +166,7 @@ async fn x09(db: &Db) -> Value {
         .count()
         .await
         .unwrap();
-    let with_any = Writer::query()
-        .joins(Writer::works)
-        .count()
-        .await
-        .unwrap();
+    let with_any = Writer::query().joins(Writer::works).count().await.unwrap();
     let writers_with_works = Writer::query()
         .joins(Writer::works)
         .distinct()

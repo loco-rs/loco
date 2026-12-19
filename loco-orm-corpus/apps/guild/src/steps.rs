@@ -59,11 +59,7 @@ async fn skill_ids(m: &Member, db: &Db) -> Vec<i64> {
 
 async fn join_rows(db: &Db) -> i64 {
     // The join table has no model: count the (member, skill) pairs by joining from the member side.
-    Member::query()
-        .joins(Member::skills)
-        .count()
-        .await
-        .unwrap()
+    Member::query().joins(Member::skills).count().await.unwrap()
 }
 
 /// G01 habtm reads: both directions, preload, ids, per-skill counts through a left join.
@@ -218,12 +214,7 @@ async fn g04(db: &Db) -> Value {
 /// G05 self-referential belongs_to / has_many.
 async fn g05(db: &Db) -> Value {
     let dara = Member::find(4).await.unwrap();
-    let mentor = dara
-        .related(Member::mentor)
-        .first()
-        .await
-        .unwrap()
-        .unwrap();
+    let mentor = dara.related(Member::mentor).first().await.unwrap().unwrap();
     let grand = mentor
         .related(Member::mentor)
         .first()
@@ -468,7 +459,8 @@ async fn g13(db: &Db) -> Value {
         .unwrap();
     out.insert("replaced".into(), json!(skill_ids(&m, db).await));
     skills
-        .set_ids([Id::<Skill>::new(1), Id::<Skill>::new(4)]).on(db)
+        .set_ids([Id::<Skill>::new(1), Id::<Skill>::new(4)])
+        .on(db)
         .await
         .unwrap();
     out.insert("set_ids".into(), json!(skill_ids(&m, db).await));
@@ -594,7 +586,8 @@ async fn g16(db: &Db) -> Value {
     quests.delete(&q5).await.unwrap();
     let after: Vec<i64> = assignment_rows(db).await.into_iter().map(|r| r.0).collect();
     quests
-        .set_ids([Id::<Quest>::new(1), Id::<Quest>::new(2)]).on(db)
+        .set_ids([Id::<Quest>::new(1), Id::<Quest>::new(2)])
+        .on(db)
         .await
         .unwrap();
     let set: Vec<i64> = assignment_rows(db).await.into_iter().map(|r| r.0).collect();
@@ -619,7 +612,8 @@ async fn g17(db: &Db) -> Value {
                 .replace(&[Skill::find(5).on(tx).await?])
                 .await?;
             m.assoc(Member::quests)
-                .set_ids([Id::<Quest>::new(3)]).on(tx)
+                .set_ids([Id::<Quest>::new(3)])
+                .on(tx)
                 .await?;
             Err(Error::aborted::<Member>(Op::Update))
         })

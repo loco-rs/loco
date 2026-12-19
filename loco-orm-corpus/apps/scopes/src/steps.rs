@@ -259,7 +259,8 @@ async fn s17(db: &Db) -> Value {
                 .set(Article::title, "Kilo")
                 .set(Article::status, "draft")
                 .set(Article::views, 0)
-                .set(Article::created_at, now()))
+                .set(Article::created_at, now()),
+        )
         .await
         .unwrap();
     let b = Article::query()
@@ -269,7 +270,8 @@ async fn s17(db: &Db) -> Value {
             Article::new()
                 .set(Article::author_id, aid(2))
                 .set(Article::title, "Lima")
-                .set(Article::created_at, now()))
+                .set(Article::created_at, now()),
+        )
         .await
         .unwrap();
     json!({

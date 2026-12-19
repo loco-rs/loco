@@ -128,11 +128,7 @@ async fn i06(db: &Db) -> Value {
     let kept: Truck = car.becomes().unwrap();
     let as_truck = car.becomes_as_changes::<Truck>().unwrap();
     let before = raw_kind(6, db).await;
-    as_truck
-        .set(Truck::name, "coupe-t")
-        .update()
-        .await
-        .unwrap();
+    as_truck.set(Truck::name, "coupe-t").update().await.unwrap();
     json!({
         "becomes_kind": match kept.kind {
             Kind::Car => "Fleet::Car",
@@ -168,10 +164,7 @@ async fn i07(db: &Db) -> Value {
 /// I08 conditions and bulk writes through a subclass touch its rows only.
 async fn i08(db: &Db) -> Value {
     let four = Car::filter(Car::wheels.eq(4)).count().await.unwrap();
-    let exists = Car::filter(Car::name.eq("hauler"))
-        .exists()
-        .await
-        .unwrap();
+    let exists = Car::filter(Car::name.eq("hauler")).exists().await.unwrap();
     let changed = Car::filter(Car::wheels.eq(4))
         .change()
         .set(Car::wheels, 5)

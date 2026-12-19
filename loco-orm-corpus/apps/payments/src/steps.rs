@@ -175,12 +175,7 @@ async fn p03(db: &Db) -> Value {
 /// 1, so the .x5 amounts are ties): half away vs half even vs toward zero.
 async fn p04(db: &Db) -> Value {
     let mut out = Vec::new();
-    for c in Currency::query()
-        .order(Currency::code)
-        .all()
-        .await
-        .unwrap()
-    {
+    for c in Currency::query().order(Currency::code).all().await.unwrap() {
         let digits = (c.exponent - 1).max(0);
         let rows: Vec<(String, Decimal, Decimal, Decimal)> =
             Payment::filter(Payment::currency.eq(c.code.clone()))
@@ -236,14 +231,16 @@ async fn payment(db: &Db, reference: &str) -> Payment {
 async fn settle<E: Primary>(e: &E, id: Id<Payment>) -> Result<Decimal> {
     let total: Option<Decimal> = Capture::filter(Capture::payment_id.eq(id))
         .select(sum(Capture::amount))
-        .first().on(e)
+        .first()
+        .on(e)
         .await?
         .flatten();
     let total = total.unwrap_or(Decimal::ZERO);
     Payment::filter(Payment::id.eq(id))
         .change()
         .set(Payment::captured, total)
-        .update_all().on(e)
+        .update_all()
+        .on(e)
         .await?;
     Ok(total)
 }

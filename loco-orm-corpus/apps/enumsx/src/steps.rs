@@ -53,11 +53,7 @@ async fn by_id(db: &Db, id: i64) -> Post {
 
 /// S01 the attribute default of an integer enum, and what an insert stores.
 async fn s01(db: &Db) -> Value {
-    let a = Post::new()
-        .set(Post::title, "s01a")
-        .create()
-        .await
-        .unwrap();
+    let a = Post::new().set(Post::title, "s01a").create().await.unwrap();
     let b = Post::new()
         .set(Post::title, "s01b")
         .set(Post::state, Some(State::Published))

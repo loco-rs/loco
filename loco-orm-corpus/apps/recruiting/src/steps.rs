@@ -57,10 +57,7 @@ async fn r01(db: &Db) -> Value {
     let figma = Skill::find(3).await.unwrap();
     cy.assoc(Candidate::skills).push(&sql).await.unwrap();
     cy.assoc(Candidate::skills).push(&python).await.unwrap();
-    cy.assoc(Candidate::skills)
-        .delete(&figma)
-        .await
-        .unwrap();
+    cy.assoc(Candidate::skills).delete(&figma).await.unwrap();
     let mine: Vec<String> = cy
         .related(Candidate::skills)
         .order(Skill::name)
@@ -174,7 +171,8 @@ async fn r05(db: &Db) -> Value {
             Candidate::new()
                 .set(Candidate::name, "Ada Dup")
                 .set(Candidate::email, "ada@x.io")
-                .set(Candidate::stage, "applied"))
+                .set(Candidate::stage, "applied"),
+        )
         .await
         .unwrap();
     let (zed, made_zed): (Candidate, bool) = Candidate::query()
@@ -183,7 +181,8 @@ async fn r05(db: &Db) -> Value {
             Candidate::new()
                 .set(Candidate::name, "Zed")
                 .set(Candidate::email, "zed@x.io")
-                .set(Candidate::stage, "applied"))
+                .set(Candidate::stage, "applied"),
+        )
         .await
         .unwrap();
     let total = Candidate::query().count().await.unwrap();
@@ -267,11 +266,7 @@ async fn r08(db: &Db) -> Value {
     .run()
     .await
     .unwrap();
-    let rows: Vec<Candidate> = Candidate::query()
-        .order(Candidate::id)
-        .all()
-        .await
-        .unwrap();
+    let rows: Vec<Candidate> = Candidate::query().order(Candidate::id).all().await.unwrap();
     Value::Array(
         rows.iter()
             .map(|c| {
@@ -299,11 +294,7 @@ async fn r09(db: &Db) -> Value {
     .update_all()
     .await
     .unwrap();
-    let rows: Vec<Candidate> = Candidate::query()
-        .order(Candidate::id)
-        .all()
-        .await
-        .unwrap();
+    let rows: Vec<Candidate> = Candidate::query().order(Candidate::id).all().await.unwrap();
     json!({"updated": n,
            "rows": rows.iter().map(|c| json!([c.name, c.stage, ts(&c.updated_at)])).collect::<Vec<_>>()})
 }

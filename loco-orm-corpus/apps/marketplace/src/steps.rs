@@ -255,11 +255,7 @@ async fn m11(db: &Db) -> Value {
             .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
         written += total;
         let id = *o.id.get();
-        o.change()
-            .set(Order::total, total)
-            .update()
-            .await
-            .unwrap();
+        o.change().set(Order::total, total).update().await.unwrap();
         out.push(json!([id, dec(total, 2)]));
     }
     let sql_sum: Option<Decimal> = Order::query().sum(Order::total).await.unwrap();

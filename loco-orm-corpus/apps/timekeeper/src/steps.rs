@@ -94,7 +94,8 @@ async fn tk02(db: &Db) -> Value {
     let e = e
         .change()
         .set(Event::name, "launch day")
-        .update().on(&later)
+        .update()
+        .on(&later)
         .await
         .unwrap();
     json!({"updated": ev(&e), "reloaded": ev(&event(db, 4).await)})
@@ -107,7 +108,8 @@ async fn tk03(db: &Db) -> Value {
     let same = e
         .change()
         .set(Event::name, "launch day")
-        .update().on(&later)
+        .update()
+        .on(&later)
         .await
         .unwrap();
     let e2 = event(db, 4).await;
@@ -141,7 +143,8 @@ async fn tk05(db: &Db) -> Value {
     let c = Comment::new()
         .set(Comment::task_id, Id::<Task>::new(1))
         .set(Comment::body, "first")
-        .create().on(&d1)
+        .create()
+        .on(&d1)
         .await
         .unwrap();
     let after_create = chain(db).await;
@@ -149,7 +152,8 @@ async fn tk05(db: &Db) -> Value {
     let same = c
         .change()
         .set(Comment::body, "first")
-        .update().on(&d2)
+        .update()
+        .on(&d2)
         .await
         .unwrap();
     let after_noop = chain(db).await;
@@ -157,7 +161,8 @@ async fn tk05(db: &Db) -> Value {
     let changed = same
         .change()
         .set(Comment::body, "second")
-        .update().on(&d3)
+        .update()
+        .on(&d3)
         .await
         .unwrap();
     let after_change = chain(db).await;
@@ -303,7 +308,8 @@ async fn tk11(db: &Db) -> Value {
     let later = at(300).await;
     let n = Event::filter(Event::id.le(Id::<Event>::new(3)))
         .change()
-        .touch_all(None).on(&later)
+        .touch_all(None)
+        .on(&later)
         .await
         .unwrap();
     let rows = Event::filter(Event::id.le(Id::<Event>::new(3)))
@@ -329,7 +335,8 @@ async fn tk13(db: &Db) -> Value {
     let n = Event::filter(Event::id.eq(Id::<Event>::new(2)))
         .change()
         .set(Event::name, "standup2")
-        .update_all().on(&later)
+        .update_all()
+        .on(&later)
         .await
         .unwrap();
     let after = event(db, 2).await;

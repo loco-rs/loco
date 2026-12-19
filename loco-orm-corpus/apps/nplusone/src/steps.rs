@@ -107,16 +107,8 @@ async fn s06(db: &Db) -> Value {
     let books = Book::query().strict_loading().all().await.unwrap();
     let raised = outcome(books[0].related(Book::author).sole().await);
     db.set_action_on_strict_loading_violation(StrictLoadingAction::Log);
-    let logged = books[0]
-        .related(Book::author)
-        .sole()
-        .await
-        .map(|a| a.name);
-    let again = books[1]
-        .related(Book::reviews)
-        .all()
-        .await
-        .map(|r| r.len());
+    let logged = books[0].related(Book::author).sole().await.map(|a| a.name);
+    let again = books[1].related(Book::reviews).all().await.map(|r| r.len());
     db.set_action_on_strict_loading_violation(StrictLoadingAction::Raise);
     let raised_again = outcome(books[0].related(Book::author).sole().await);
     let seen = events.lock().unwrap().clone();
@@ -131,7 +123,8 @@ async fn s07(db: &Db) -> Value {
     let books = Book::query().order(Book::id).all().await.unwrap();
     let loaded: Vec<_> = Book::query()
         .includes(Book::author)
-        .preload_onto(books).on(db)
+        .preload_onto(books)
+        .on(db)
         .await
         .unwrap()
         .into_iter()

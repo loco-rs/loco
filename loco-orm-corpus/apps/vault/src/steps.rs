@@ -373,11 +373,7 @@ async fn v10(db: &Db) -> Value {
 
 /// V11 the table as the application sees it, in id order.
 async fn v11(db: &Db) -> Value {
-    let all = Member::query()
-        .order(Member::id.asc())
-        .all()
-        .await
-        .unwrap();
+    let all = Member::query().order(Member::id.asc()).all().await.unwrap();
     let pro = Member::filter(Member::plan.eq("pro"))
         .count()
         .await

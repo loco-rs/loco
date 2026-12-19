@@ -534,11 +534,7 @@ async fn n24(db: &Db) -> Value {
 /// N25 `dependent: :destroy_async` (Rails with the `:inline` queue): the children are destroyed once the
 /// owner's transaction has committed.
 async fn n25(db: &Db) -> Value {
-    let y = Yard::new()
-        .set(Yard::name, "async")
-        .create()
-        .await
-        .unwrap();
+    let y = Yard::new().set(Yard::name, "async").create().await.unwrap();
     Peg::new()
         .set(Peg::name, "a1")
         .set(Peg::yard_id, y.id)

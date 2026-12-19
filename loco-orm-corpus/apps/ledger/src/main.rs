@@ -70,7 +70,10 @@ async fn main() {
                 if steps_c::applicable(*pg_only)
                     && (wanted.is_empty() || wanted.iter().any(|w| w == id))
                 {
-                    println!("{}", serde_json::json!({"step": id, "value": db.scope(f(&db)).await}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"step": id, "value": db.scope(f(&db)).await})
+                    );
                 }
             }
         }

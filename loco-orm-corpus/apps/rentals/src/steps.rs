@@ -221,7 +221,8 @@ async fn unavailable(
             & AvailabilityBlock::ends_on.gt(from),
     )
     .order(AvailabilityBlock::id)
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     let bookings = Booking::filter(
         Booking::listing_id.eq(Id::new(listing))
@@ -230,7 +231,8 @@ async fn unavailable(
             & Booking::check_out.gt(from),
     )
     .order(Booking::id)
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     Ok((
         blocks.iter().map(|b| *b.id.get()).collect(),
@@ -433,10 +435,7 @@ async fn s14(db: &Db) -> Value {
         .maximum(Listing::nightly_rate)
         .await
         .unwrap();
-    let total = Listing::query()
-        .sum(Listing::cleaning_fee)
-        .await
-        .unwrap();
+    let total = Listing::query().sum(Listing::cleaning_fee).await.unwrap();
     let n = Listing::filter(Listing::active.eq(true))
         .count()
         .await

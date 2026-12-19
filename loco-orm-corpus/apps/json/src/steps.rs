@@ -194,12 +194,7 @@ async fn j07(db: &Db) -> Value {
 
 /// J08 `root:` (`include_root_in_json`) on one record and a list.
 async fn j08(db: &Db) -> Value {
-    let posts = Post::query()
-        .order(Post::id)
-        .limit(2)
-        .all()
-        .await
-        .unwrap();
+    let posts = Post::query().order(Post::id).limit(2).all().await.unwrap();
     let spec = Spec::<Post>::new().only(Post::id).only(Post::title);
     json!({
         "root": val(Serializable::new(&posts[0]).only(Post::id).root("post").to_json()),

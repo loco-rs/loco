@@ -32,7 +32,11 @@ async fn exists(db: &Db, name: &str) -> bool {
 }
 
 async fn mk(e: &impl Transact, name: &str) -> Result<()> {
-    Account::new().set(Account::name, name).create().on(e).await?;
+    Account::new()
+        .set(Account::name, name)
+        .create()
+        .on(e)
+        .await?;
     Ok(())
 }
 
@@ -142,7 +146,8 @@ async fn t04(db: &Db) -> Value {
                 }
                 let (level,): (String,) =
                     raw::query("SELECT current_setting('transaction_isolation')")
-                        .one().on(tx)
+                        .one()
+                        .on(tx)
                         .await?;
                 Ok(level)
             })
@@ -169,7 +174,8 @@ async fn ledger(e: &impl Transact, delta: i32, memo: &str) -> Result<()> {
         .set(Ledger::account_id, Id::new(1))
         .set(Ledger::delta, delta)
         .set(Ledger::memo, memo)
-        .create().on(e)
+        .create()
+        .on(e)
         .await?;
     Ok(())
 }

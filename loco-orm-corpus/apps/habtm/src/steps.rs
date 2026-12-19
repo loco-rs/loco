@@ -107,15 +107,13 @@ async fn hb03(db: &Db) -> Value {
 async fn hb04(db: &Db) -> Value {
     let c = course(db, 1).await;
     c.assoc(Course::students)
-        .set_ids([Id::<Student>::new(3), Id::<Student>::new(4)]).on(db)
+        .set_ids([Id::<Student>::new(3), Id::<Student>::new(4)])
+        .on(db)
         .await
         .unwrap();
     let ids = students_of(db, 1).await;
     let (b, d) = (student(db, 2).await, student(db, 4).await);
-    c.assoc(Course::students)
-        .replace(&[b, d])
-        .await
-        .unwrap();
+    c.assoc(Course::students).replace(&[b, d]).await.unwrap();
     let replaced = students_of(db, 1).await;
     c.assoc(Course::students).clear().await.unwrap();
     json!({"ids_set": ids, "replaced": replaced, "cleared": students_of(db, 1).await, "links": links(db).await})
@@ -155,7 +153,8 @@ async fn hb06(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    let maths = Department::find(Id::<Department>::new(1)).on(db)
+    let maths = Department::find(Id::<Department>::new(1))
+        .on(db)
         .await
         .unwrap();
     let students: Vec<String> = maths

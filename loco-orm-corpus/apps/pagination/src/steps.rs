@@ -132,7 +132,8 @@ async fn p06(db: &Db) -> Value {
             .each(async |b| {
                 out.push(nums(b.relation().ids().await?));
                 Ok(())
-            }).on(db)
+            })
+            .on(db)
             .await
             .unwrap();
         out
@@ -147,7 +148,8 @@ async fn p06(db: &Db) -> Value {
             .each(async |b| {
                 sizes.push(b.rows().map_or(0, <[Item]>::len));
                 Ok(())
-            }).on(db)
+            })
+            .on(db)
             .await
             .unwrap();
         sizes
@@ -170,7 +172,8 @@ async fn p07(db: &Db) -> Value {
         .find_each(async |r| {
             all.push(*r.id.get());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let slices: Vec<Vec<i64>> = all.chunks(3).map(<[i64]>::to_vec).collect();
@@ -180,7 +183,8 @@ async fn p07(db: &Db) -> Value {
         .find_in_batches(async |g| {
             batches.push(g.len());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut ranged = Vec::new();
@@ -192,7 +196,8 @@ async fn p07(db: &Db) -> Value {
         .each_record(async |r| {
             ranged.push(*r.id.get());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     let mut desc = Vec::new();
@@ -203,7 +208,8 @@ async fn p07(db: &Db) -> Value {
         .each_record(async |r| {
             desc.push(*r.id.get());
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await
         .unwrap();
     json!({"slices": slices, "batches": batches, "ranged": ranged,

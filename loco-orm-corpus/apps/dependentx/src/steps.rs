@@ -52,12 +52,7 @@ async fn left(db: &Db) -> Value {
 /// D01 destroy a company with every kind of dependent.
 async fn d01(db: &Db) -> Value {
     take_history();
-    Company::find(1)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Company::find(1).await.unwrap().destroy().await.unwrap();
     let log = take_history();
     let nullified: Vec<(i64,)> = raw::query("SELECT COUNT(*) FROM memos WHERE company_id IS NULL")
         .all()
@@ -111,18 +106,8 @@ async fn d05(db: &Db) -> Value {
 /// D06 destroying a record directly, then a tree through its owner.
 async fn d06(db: &Db) -> Value {
     take_history();
-    Employee::find(3)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Employee::find(3).await.unwrap().destroy().await.unwrap();
     let direct = take_history();
-    Company::find(5)
-        .await
-        .unwrap()
-        .destroy()
-        .await
-        .unwrap();
+    Company::find(5).await.unwrap().destroy().await.unwrap();
     json!({"direct": direct, "by_company": take_history(), "left": left(db).await})
 }

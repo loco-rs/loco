@@ -139,7 +139,8 @@ async fn t05(db: &Db) -> Value {
     let u = make("t05@x", "abc123", db).await;
     let by = |email: &'static str, pw: Option<&'static str>| async move {
         User::query()
-            .authenticate_by(User::email.eq(email), password(User::password_digest, pw)).on(db)
+            .authenticate_by(User::email.eq(email), password(User::password_digest, pw))
+            .on(db)
             .await
             .unwrap()
             .map(|u| u.email)
@@ -369,11 +370,7 @@ async fn t16(db: &Db) -> Value {
         .await
         .unwrap()
         .map(|u| u.email);
-    u.change()
-        .set(User::email, "t16@x")
-        .update()
-        .await
-        .unwrap();
+    u.change().set(User::email, "t16@x").update().await.unwrap();
     let restored = User::find_by_token_for::<EmailConfirmation>(&tok)
         .await
         .unwrap()

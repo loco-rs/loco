@@ -36,11 +36,7 @@ async fn titles(db: &Db) -> Vec<String> {
 }
 
 async fn make(db: &impl Transact, title: &str) -> Note {
-    Note::new()
-        .set(Note::title, title)
-        .create()
-        .await
-        .unwrap()
+    Note::new().set(Note::title, title).create().await.unwrap()
 }
 
 /// A block's outcome as Rails returns it: the value, or nil after `ActiveRecord::Rollback`.
