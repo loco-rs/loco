@@ -13,6 +13,8 @@ merged. `core.md` is the earlier handoff; this note covers what changed after it
 | `5827263f` | `Db::sync_scope` and `Current::savepoint(name)` (savepoint outside a transaction is `Error::Configuration`) |
 | `3f488e96` | nested_through L65/L80 and L317/L332: Rails' `Tagging belongs_to :tag, -> { includes(:tagging) }`, which the test clears between the 5-count and the 4-count. Port: `n1::PostTagging::scoped_tag` (declared scope), `scoped_tags` / `scoped_tagging_tags`; `f1::Tag` gains `has_one :tagging` |
 
+| `6aae12b1` | hmt `replace`: leaving targets go in one `DELETE` by key (Rails `delete_records`, default dependent) when no dependent/counter/remove callback watches the join rows; `replace_over(held, targets)` takes the loaded collection and sends no read. L670/L674 ported (`+ WRAP`). `5a076807`: `ck_features` expects the one composite `DELETE` |
+
 ## Open
 
 - `scripts/orm/banned.sh` (protected) still allows only `static SCOPED: Arc<dyn DynExec>`; since
@@ -22,11 +24,8 @@ merged. `core.md` is the earlier handoff; this note covers what changed after it
   `assert_queries_count` over a savepoint adds `WRAP` (34 uses in ports), so no mappings.toml row is
   needed: the ports (on `ext-e26c` `c42524aff`, `ext-e26a` `9f7ed159a`) can check
   `len() + WRAP`. Not committed here.
-- hmt `replace` L674 is a real divergence (not savepoint-only): Rails deletes the leaving join rows
-  by key (`DELETE readers WHERE post_id = ? AND person_id = ?`) from the loaded target; ours reads
-  the join rows (`SELECT readers WHERE post_id = ?`) and deletes by id. 3 vs Rails' 2 after the
-  savepoint pair. Needs a library change in `write/assoc.rs` `replace_in` (delete-by-key) and a
-  ruling on the read (Rails reads the target when it is not loaded).
+- hmt `replace` L674: fixed in `6aae12b1` (see Done). Open: Rails' composite `where` spelling for
+  the by-key DELETE was not checked against a trace (ours: an OR of ANDs, `ck_features`).
 - `clippy -p loco-orm --no-default-features --features postgres --all-targets` does not compile
   (`write.rs` tests use `encryption` without a cfg); with `postgres,yaml,msgpack,encryption,fixtures`
   it is clean. Pre-existing.
