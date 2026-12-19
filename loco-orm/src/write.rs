@@ -2251,13 +2251,54 @@ pub(crate) fn stored_row_into<M: Model>(
     record: bool,
     columns: &mut Vec<&'static str>,
 ) -> Vec<Bind> {
+    stored_row_hinted::<M>(given, now, record, columns, &mut RowHint::default())
+}
+
+/// The last fast-path row's names and slots: a bulk insert's rows nearly always repeat them.
+#[derive(Default)]
+pub(crate) struct RowHint {
+    names: Vec<&'static str>,
+    at: Option<[u8; 64]>,
+    pub(crate) explicit: Vec<&'static str>,
+}
+
+pub(crate) fn stored_row_hinted<M: Model>(
+    given: Vec<(&'static str, Bind)>,
+    now: Timestamp,
+    record: bool,
+    columns: &mut Vec<&'static str>,
+    hint: &mut RowHint,
+) -> Vec<Bind> {
     let mut values = given;
-    // A `#[transient]` value is read by the validations and stored nowhere.
-    values.retain(|(name, _)| !name.starts_with('~'));
     let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
     let updated: &[&str] = if record { M::UPDATED_AT } else { &[] };
     let stamped = |name: &str| stamps.iter().chain(updated).any(|s| same(s, name));
-    if let Some(at) = column_slots::<M>(&values, stamps, updated) {
+    let again = hint.at.filter(|_| {
+        values.len() == hint.names.len()
+            && values.iter().zip(&hint.names).all(|((n, _), h)| same(n, h))
+    });
+    let slots = if again.is_some() {
+        again
+    } else {
+        // A `#[transient]` value is read by the validations and stored nowhere.
+        values.retain(|(name, _)| !name.starts_with('~'));
+        hint.explicit.clear();
+        hint.explicit.extend(
+            M::UPDATED_AT
+                .iter()
+                .chain(M::CREATED_AT)
+                .copied()
+                .filter(|c| values.iter().any(|(name, _)| same(name, c))),
+        );
+        let at = column_slots::<M>(&values, stamps, updated);
+        hint.at = at;
+        if at.is_some() {
+            hint.names.clear();
+            hint.names.extend(values.iter().map(|(n, _)| *n));
+        }
+        at
+    };
+    if let Some(at) = slots {
         // Every name is a column set once: each value moves straight to its column.
         columns.clear();
         columns.reserve(M::COLUMNS.len());
@@ -2475,14 +2516,10 @@ pub(crate) fn plan_statements<M: Model>(
     let mut out: Vec<(InsertAst, Vec<&'static str>)> = Vec::new();
     // One column list for every row; a statement copies it only when it starts.
     let mut columns = Vec::new();
+    let mut hint = RowHint::default();
     for given in rows {
-        let explicit: Vec<&'static str> = M::UPDATED_AT
-            .iter()
-            .chain(M::CREATED_AT)
-            .copied()
-            .filter(|c| given.iter().any(|(name, _)| same(name, c)))
-            .collect();
-        let binds = stored_row_into::<M>(given, now, record, &mut columns);
+        let binds = stored_row_hinted::<M>(given, now, record, &mut columns, &mut hint);
+        let explicit = &hint.explicit;
         // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
         let room = if columns.is_empty() {
             1
@@ -2493,20 +2530,20 @@ pub(crate) fn plan_statements<M: Model>(
             Some((last, was))
                 if last.rows.len() < room
                     && same_names(&last.columns, &columns)
-                    && same_names(was, &explicit) =>
+                    && same_names(was, explicit) =>
             {
                 last.rows.push(binds);
             }
             _ => out.push((
                 InsertAst {
                     table: M::TABLE,
-                    conflict: conflict(&columns, &explicit),
+                    conflict: conflict(&columns, explicit),
                     columns: columns.clone(),
                     rows: vec![binds],
                     returning: returning.to_vec(),
                     returning_exprs: Vec::new(),
                 },
-                explicit,
+                explicit.clone(),
             )),
         }
     }

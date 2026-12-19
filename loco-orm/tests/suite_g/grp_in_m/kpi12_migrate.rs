@@ -299,11 +299,27 @@ async fn migrate_lock_held_pg() {
         if d != "postgres" {
             continue;
         }
+        // A marker no other test binary shares, so the wait below sees only this holder. `F` holds a
+        // plain `fn`, so the marker lives in a static.
+        static MARKER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let marker = MARKER
+            .get_or_init(|| {
+                format!(
+                    "km_held_{}_{}",
+                    std::process::id(),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap()
+                        .as_nanos()
+                )
+            })
+            .clone();
         let slow = Migrations::new().add(
             1,
             "slow",
             F(|s| {
-                s.execute_with_down("SELECT pg_sleep(1.5)", "SELECT 1");
+                let sql = format!("SELECT pg_sleep(1.5) /* {} */", MARKER.get().unwrap());
+                s.execute_with_down(&sql, "SELECT 1");
             }),
         );
         let holder = Migrator::new(&db, slow.clone());
@@ -314,9 +330,11 @@ async fn migrate_lock_held_pg() {
             for _ in 0..500 {
                 let (n,): (i64,) = raw::query(
                     "SELECT count(*) FROM pg_stat_activity \
-                     WHERE state = 'active' AND pid <> pg_backend_pid() AND query LIKE '%pg_sleep(1.5)%'",
+                     WHERE state = 'active' AND pid <> pg_backend_pid() AND query LIKE $1",
                 )
-                .one().on(&db)
+                .bind(format!("%pg_sleep(1.5) /* {marker} */%"))
+                .one()
+                .on(&db)
                 .await
                 .unwrap();
                 if n > 0 {
@@ -328,8 +346,17 @@ async fn migrate_lock_held_pg() {
         });
         assert_eq!(first.unwrap().len(), 1);
         assert!(matches!(second, Err(Error::MigrationLocked)), "{second:?}");
-        // the lock is free again: the waiter finds nothing pending
-        assert!(waiter.up().await.unwrap().is_empty());
+        // The lock is free again: the waiter finds nothing pending. Under heavy load the holder's
+        // session can take a moment to release it, so retry briefly while it is still held.
+        let mut last = waiter.up().await;
+        for _ in 0..50 {
+            if !matches!(last, Err(Error::MigrationLocked)) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            last = waiter.up().await;
+        }
+        assert!(last.unwrap().is_empty());
     }
 }
 

@@ -62,7 +62,7 @@ pub(crate) mod fx {
 
     /// The Fx hasher.
     #[derive(Default, Clone, Copy)]
-    pub(crate) struct FxHasher {
+    pub struct FxHasher {
         hash: u64,
     }
 

@@ -8,10 +8,15 @@ error[E0277]: column `__names::name` is `Encrypted<Text>` and NOT NULL; it canno
    |
 help: the trait `Value<__names::name, Encrypted<Text>>` is not implemented for `EncryptedBinary<Binary>`
       but trait `Value<__names::name, EncryptedBinary<Binary>>` is implemented for it
-  --> $WORKSPACE/loco-orm/src/msgpack.rs
+  --> $WORKSPACE/loco-orm/src/expr.rs
    |
-   | impl<X, S: BinaryScheme> Value<X, Self> for EncryptedBinary<S> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<X, $($g)*> Value<X, Self> for $ty
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: $WORKSPACE/loco-orm/src/msgpack.rs
+   |
+   | bind_operand!([S: BinaryScheme] EncryptedBinary<S>);
+   | --------------------------------------------------- in this macro invocation
    = help: for that trait implementation, expected `EncryptedBinary<Binary>`, found `Encrypted<Text>`
    = note: required for `EncryptedBinary<Binary>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<EncryptedBook, __names::name, 0, 1>, NotNull, ()>`
    = note: required for `loco_orm::col::Col<EncryptedBook, __names::name, 0, 1>` to implement `loco_orm::write::SetKey<EncryptedBook, EncryptedBinary<Binary>, ((),)>`
@@ -23,3 +28,4 @@ note: required by a bound in `loco_orm::Build::<M>::set`
    |     where
    |         K: SetKey<M, V, W>,
    |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+   = note: this error originates in the macro `bind_operand` (in Nightly builds, run with -Z macro-backtrace for more info)

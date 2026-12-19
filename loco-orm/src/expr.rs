@@ -769,40 +769,9 @@ values! {
     serde_json::Value => [serde_json::Value];
 }
 
-impl<X, T> Operand<X, crate::types::Attr<T>> for crate::types::Attr<T>
-where
-    T: crate::types::AttributeType,
-    X: IntoExpr<Type = crate::types::Attr<T>>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-impl<X, T: crate::types::AttributeType> Value<X, crate::types::Attr<T>> for crate::types::Attr<T> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([T: crate::types::AttributeType] crate::types::Attr<T>);
 
-impl<X, M, K> Operand<X, Self> for Id<M, K>
-where
-    M: 'static,
-    K: SqlType,
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-impl<X, M: 'static, K: SqlType> Value<X, Self> for Id<M, K> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([M: 'static, K: SqlType] Id<M, K>);
 impl<X, M, K> Operand<X, Id<M, K>> for &Id<M, K>
 where
     M: 'static,
@@ -821,45 +790,35 @@ impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for &Id<M, K> {
     }
 }
 
-impl<X, T> Operand<X, Self> for Json<T>
-where
-    Self: SqlType,
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-impl<X, T> Value<X, Self> for Json<T>
-where
-    Self: SqlType,
-{
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([T] Json<T> [Self: SqlType,]);
 
-impl<X, T> Operand<X, Self> for crate::types::LenientJson<T>
-where
-    Self: SqlType,
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
+bind_operand!([T] crate::types::LenientJson<T> [Self: SqlType,]);
+
+/// `Operand` and `Value` for a type that binds as itself: it compares and assigns against a column of
+/// its own type. `[generics]`, the type, then optional extra where-bounds (each ending in a comma).
+macro_rules! bind_operand {
+    ([$($g:tt)*] $ty:ty $([$($w:tt)*])?) => {
+        impl<X, $($g)*> Operand<X, Self> for $ty
+        where
+            $($($w)*)?
+            X: IntoExpr<Type = Self>,
+        {
+            type Out = X::Scope;
+            type Null = NotNull;
+            fn operand_node(self) -> Fragment {
+                Fragment(Node::Bind(self.to_bind()))
+            }
+        }
+        impl<X, $($g)*> Value<X, Self> for $ty
+        $(where $($w)*)?
+        {
+            fn into_bind(self) -> Bind {
+                self.to_bind()
+            }
+        }
+    };
 }
-impl<X, T> Value<X, Self> for crate::types::LenientJson<T>
-where
-    Self: SqlType,
-{
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+pub(crate) use bind_operand;
 
 /// Anything but `Option<_>`: what the setter of a NOT NULL column takes, next to
 /// [`Operand`]. It exists for its diagnostic, so it does not look at the type: a
