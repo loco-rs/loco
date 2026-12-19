@@ -21,7 +21,15 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             .await?;
     }
     // (id, shop, title, created_at, updated_at, edited_at)
-    let notes: [(i64, i64, &str, &str, Option<&str>, Option<&str>); 5] = [
+    type NoteRow = (
+        i64,
+        i64,
+        &'static str,
+        &'static str,
+        Option<&'static str>,
+        Option<&'static str>,
+    );
+    let notes: [NoteRow; 5] = [
         (
             1,
             1,

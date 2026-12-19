@@ -7,8 +7,9 @@ use sqlx::{Connection, SqliteConnection};
 
 const DEPTS: &[(i64, &str)] = &[(1, "eng"), (2, "ops"), (3, "sales")];
 
+type EmployeeRow = (i64, i64, &'static str, &'static str, i64, Option<i64>, i64);
 /// (id, dept, name, role, salary, manager, active)
-const EMPLOYEES: &[(i64, i64, &str, &str, i64, Option<i64>, i64)] = &[
+const EMPLOYEES: &[EmployeeRow] = &[
     (1, 1, "Ada", "lead", 200, None, 1),
     (2, 1, "Bo", "dev", 120, Some(1), 1),
     (3, 1, "Cy", "dev", 110, Some(2), 1),
