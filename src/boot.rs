@@ -215,7 +215,7 @@ pub async fn run_task<H: Hooks>(
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
         let _guard = task_span.enter();
         app_context
-            .db_scope(|| tasks.run(app_context, task, vars))
+            .run_scoped(|| tasks.run(app_context, task, vars))
             .await?;
     } else {
         let list = tasks.list();
@@ -584,8 +584,7 @@ async fn setup_routes<H: Hooks>(
 async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
-            #[cfg(loco_db)]
-            queue.scope_jobs_to(&app_context.db);
+            queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
             queue.register(MailerWorker::build(app_context)).await?;
             #[cfg(feature = "notifications")]

@@ -154,7 +154,7 @@ async fn spawned_job_runs_on_the_app_database_postgres() {
 async fn queued_job_runs_on_the_app_database(backend: Backend) {
     let f = fixture(backend).await;
     let queue = Queue::empty();
-    queue.scope_jobs_to(&f.ctx.db);
+    queue.scope_jobs_to(&f.ctx);
     let (tx, mut rx) = mpsc::unbounded_channel();
     // What `Queue::register` hands the queue backend, run as a worker
     // process runs it: on a task of its own, outside any scope.
@@ -202,7 +202,7 @@ async fn panicking_job_leaves_no_scope(backend: Backend) {
         .await
         .expect("create the marker table");
     let queue = Queue::empty();
-    queue.scope_jobs_to(&f.ctx.db);
+    queue.scope_jobs_to(&f.ctx);
     let (tx, mut rx) = mpsc::unbounded_channel();
     let handler = erase_worker(PanickingWorker(tx), queue.job_scope());
     // Run on this task, so a scope the panic left open would be seen below.

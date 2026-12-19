@@ -125,6 +125,13 @@ impl Clock {
         CURRENT.scope(self.clone(), future).await
     }
 
+    /// Runs `f` with this clock as the one [`now`] reads: the synchronous
+    /// [`scope`](Self::scope), for code polled outside the request's future
+    /// (a streaming response body).
+    pub(crate) fn sync_scope<R>(&self, f: impl FnOnce() -> R) -> R {
+        CURRENT.sync_scope(self.clone(), f)
+    }
+
     fn lock(&self) -> MutexGuard<'_, Option<(DateTime<Utc>, Instant)>> {
         self.state.at.lock().unwrap_or_else(PoisonError::into_inner)
     }

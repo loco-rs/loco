@@ -406,21 +406,19 @@ where
 }
 
 impl AppContext {
-    /// Runs `fut` with this app's database as the one loco-orm statements use
-    /// when none is named (`loco_orm::Current`). Every request, task and
-    /// worker job runs inside it. `make` builds the future inside the scope.
-    pub(crate) async fn db_scope<F: std::future::Future>(
+    /// Runs `fut` with this app's clock as the one [`crate::clock::now`] reads
+    /// and this app's database as the one loco-orm statements use when none
+    /// is named (`loco_orm::Current`). Every task and worker job runs inside
+    /// it, as every request does. `make` builds the future inside the scope.
+    pub(crate) async fn run_scoped<F: std::future::Future>(
         &self,
         make: impl FnOnce() -> F,
     ) -> F::Output {
         #[cfg(loco_db)]
-        {
-            self.db.scope_with(make).await
-        }
+        let run = self.db.scope_with(make);
         #[cfg(not(loco_db))]
-        {
-            make().await
-        }
+        let run = make();
+        self.clock.scope(run).await
     }
 }
 
