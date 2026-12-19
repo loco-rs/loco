@@ -647,7 +647,7 @@ async fn create_page(
     let slug = nfc(slug);
     let (path, depth) = match parent {
         Some(pid) => {
-            let up = Page::find(Id::<Page>::new(pid), tx).await?;
+            let up = Page::find(Id::<Page>::new(pid)).on(tx).await?;
             (format!("{}/{slug}", up.path), up.depth + 1)
         }
         None => (format!("/{slug}"), 0),

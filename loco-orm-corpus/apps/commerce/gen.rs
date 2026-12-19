@@ -1942,7 +1942,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     // ---------------- write ----------------
     let mut db = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
-        .execute()
+        .execute(&mut db)
         .await?;
     let mut tx = db.begin().await?;
     macro_rules! ins {

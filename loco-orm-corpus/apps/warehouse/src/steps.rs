@@ -904,7 +904,7 @@ async fn w20(db: &Db) -> Value {
                         for id in [lo.id, hi.id] {
                             StockLevel::filter(StockLevel::id.eq(id))
                                 .lock()
-                                .one(tx).on(tx)
+                                .one(tx)
                                 .await?;
                         }
                         StockLevel::filter(StockLevel::id.eq(src.id))

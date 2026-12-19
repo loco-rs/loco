@@ -176,7 +176,7 @@ async fn p06(db: &Db) -> Value {
     let ta = User::password_digest.reset_token(&a, db).unwrap();
     let tb = User::password_digest.reset_token(&b, db).unwrap();
     json!({"a": found(&ta, db).await, "b": found(&tb, db).await, "differ": ta != tb,
-           "as_purpose": User::find_by_token_for::<ResetToken<user::password_digest>, _>(&ta).await.unwrap().map(|u| u.email)})
+           "as_purpose": User::find_by_token_for::<ResetToken<user::password_digest>>(&ta).await.unwrap().map(|u| u.email)})
 }
 
 /// P07 the defaults: fifteen minutes, an hour for the custom attribute.

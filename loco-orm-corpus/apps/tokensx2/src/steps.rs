@@ -154,11 +154,11 @@ async fn x05(db: &Db) -> Value {
     let utok = user.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     let ttok = team.generate_token_for::<TeamConfirmation, _>(db).unwrap();
     json!({
-        "user_finds": User::find_by_token_for::<EmailConfirmation, _>(&utok).await.unwrap().map(|u| u.email),
-        "team_finds": Team::find_by_token_for::<TeamConfirmation, _>(&ttok).await.unwrap().map(|t| t.name),
-        "user_in_team": Team::find_by_token_for::<TeamConfirmation, _>(&utok).await.unwrap().map(|t| t.name),
-        "team_in_user": User::find_by_token_for::<EmailConfirmation, _>(&ttok).await.unwrap().map(|u| u.email),
-        "bang": outcome(Team::find_by_token_for_or_fail::<TeamConfirmation, _>(&utok).await),
+        "user_finds": User::find_by_token_for::<EmailConfirmation>(&utok).await.unwrap().map(|u| u.email),
+        "team_finds": Team::find_by_token_for::<TeamConfirmation>(&ttok).await.unwrap().map(|t| t.name),
+        "user_in_team": Team::find_by_token_for::<TeamConfirmation>(&utok).await.unwrap().map(|t| t.name),
+        "team_in_user": User::find_by_token_for::<EmailConfirmation>(&ttok).await.unwrap().map(|u| u.email),
+        "bang": outcome(Team::find_by_token_for_or_fail::<TeamConfirmation>(&utok).await),
     })
 }
 
@@ -167,7 +167,7 @@ async fn x06(db: &Db) -> Value {
     let u = make("x06@x", db).await;
     let tok = u.generate_token_for::<Forever, _>(db).unwrap();
     let find = || async {
-        User::find_by_token_for::<Forever, _>(&tok)
+        User::find_by_token_for::<Forever>(&tok)
             .await
             .unwrap()
             .map(|u| u.email)
@@ -257,7 +257,7 @@ async fn x09(db: &Db) -> Value {
     let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     let signed = |sid: String| async move { outcome(User::find_signed_or_fail(&sid).await) };
     let token = |t: String| async move {
-        outcome(User::find_by_token_for_or_fail::<EmailConfirmation, _>(&t).await)
+        outcome(User::find_by_token_for_or_fail::<EmailConfirmation>(&t).await)
     };
     let signed_ok = signed(sid.clone()).await;
     let signed_expired = at(7200, signed(sid.clone())).await;
@@ -265,7 +265,7 @@ async fn x09(db: &Db) -> Value {
     let token_ok = token(tok.clone()).await;
     let token_expired = at(2 * 86_400, token(tok.clone())).await;
     let token_other_purpose =
-        outcome(User::find_by_token_for_or_fail::<Forever, _>(&tok).await);
+        outcome(User::find_by_token_for_or_fail::<Forever>(&tok).await);
     let u = u
         .change()
         .set(User::email, "x09-new@x")

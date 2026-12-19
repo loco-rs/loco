@@ -329,10 +329,10 @@ async fn t14(db: &Db) -> Value {
     let u = make("t14@x", "abc123", db).await;
     let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     json!({
-        "found": User::find_by_token_for::<EmailConfirmation, _>(&tok).await.unwrap().map(|u| u.email),
-        "other_purpose": User::find_by_token_for::<PasswordReset, _>(&tok).await.unwrap().map(|u| u.email),
-        "garbage": User::find_by_token_for::<EmailConfirmation, _>("nope").await.unwrap().map(|u| u.email),
-        "bang": User::find_by_token_for_or_fail::<EmailConfirmation, _>(&tok).await.unwrap().email,
+        "found": User::find_by_token_for::<EmailConfirmation>(&tok).await.unwrap().map(|u| u.email),
+        "other_purpose": User::find_by_token_for::<PasswordReset>(&tok).await.unwrap().map(|u| u.email),
+        "garbage": User::find_by_token_for::<EmailConfirmation>("nope").await.unwrap().map(|u| u.email),
+        "bang": User::find_by_token_for_or_fail::<EmailConfirmation>(&tok).await.unwrap().email,
     })
 }
 
@@ -341,7 +341,7 @@ async fn t15(db: &Db) -> Value {
     let u = make("t15@x", "abc123", db).await;
     let tok = u.generate_token_for::<PasswordReset, _>(db).unwrap();
     let find = || async {
-        User::find_by_token_for::<PasswordReset, _>(&tok)
+        User::find_by_token_for::<PasswordReset>(&tok)
             .await
             .unwrap()
             .map(|u| u.email)
@@ -365,7 +365,7 @@ async fn t16(db: &Db) -> Value {
         .update()
         .await
         .unwrap();
-    let changed = User::find_by_token_for::<EmailConfirmation, _>(&tok)
+    let changed = User::find_by_token_for::<EmailConfirmation>(&tok)
         .await
         .unwrap()
         .map(|u| u.email);
@@ -374,7 +374,7 @@ async fn t16(db: &Db) -> Value {
         .update()
         .await
         .unwrap();
-    let restored = User::find_by_token_for::<EmailConfirmation, _>(&tok)
+    let restored = User::find_by_token_for::<EmailConfirmation>(&tok)
         .await
         .unwrap()
         .map(|u| u.email);
@@ -385,7 +385,7 @@ async fn t16(db: &Db) -> Value {
 async fn t17(db: &Db) -> Value {
     let u = make("t17@x", "abc123", db).await;
     let tok = u.generate_token_for::<PasswordReset, _>(db).unwrap();
-    let before = User::find_by_token_for::<PasswordReset, _>(&tok)
+    let before = User::find_by_token_for::<PasswordReset>(&tok)
         .await
         .unwrap()
         .map(|u| u.email);
@@ -398,8 +398,8 @@ async fn t17(db: &Db) -> Value {
     let fresh_token = u.generate_token_for::<PasswordReset, _>(db).unwrap();
     json!({
         "before": before,
-        "after": User::find_by_token_for::<PasswordReset, _>(&tok).await.unwrap().map(|u| u.email),
-        "fresh": User::find_by_token_for::<PasswordReset, _>(&fresh_token).await.unwrap().map(|u| u.email),
+        "after": User::find_by_token_for::<PasswordReset>(&tok).await.unwrap().map(|u| u.email),
+        "fresh": User::find_by_token_for::<PasswordReset>(&fresh_token).await.unwrap().map(|u| u.email),
     })
 }
 
@@ -407,12 +407,12 @@ async fn t17(db: &Db) -> Value {
 async fn t18(db: &Db) -> Value {
     let u = make("t18@x", "abc123", db).await;
     let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
-    let bad = match User::find_by_token_for_or_fail::<EmailConfirmation, _>("nope").await {
+    let bad = match User::find_by_token_for_or_fail::<EmailConfirmation>("nope").await {
         Ok(_) => Value::Null,
         Err(_) => json!("invalid_signature"),
     };
     u.destroy().await.unwrap();
-    let gone = match User::find_by_token_for_or_fail::<EmailConfirmation, _>(&tok).await {
+    let gone = match User::find_by_token_for_or_fail::<EmailConfirmation>(&tok).await {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
     };

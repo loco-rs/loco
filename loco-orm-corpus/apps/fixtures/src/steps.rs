@@ -35,8 +35,8 @@ async fn load(db: &Db) -> usize {
     // Replace what is there, as Rails' `create_fixtures` deletes the table's rows first.
     // One transaction: the foreign keys are deferred for the load and checked at its end.
     let tx = db.begin().await.unwrap();
-    fx.clear(&tx).on(&tx).await.unwrap();
-    let rows = fx.load(&tx).on(&tx).await.unwrap();
+    fx.clear(&tx).await.unwrap();
+    let rows = fx.load(&tx).await.unwrap();
     tx.commit().await.unwrap();
     rows
 }

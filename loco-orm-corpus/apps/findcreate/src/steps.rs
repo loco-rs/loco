@@ -595,7 +595,7 @@ async fn f12(db: &Db) -> Value {
 
 macro_rules! one_of {
     ($db:expr, $q:expr, $m:ident) => {{
-        let (r, v) = logged($db, $q.$m($db)).await;
+        let (r, v) = logged($db, $q.$m()).await;
         pair(json!(r.unwrap()), v)
     }};
 }
@@ -604,27 +604,27 @@ macro_rules! one_of {
 async fn f13(db: &Db) -> Value {
     json!({
         "limit1_many": one_of!(db, User::query().limit(1), many),
-        "limit2_many": one_of!(db, User::query().limit(2)).on(many),
-        "offset5_one": one_of!(db, User::query().offset(5)).on(exactly_one),
-        "offset5_many": one_of!(db, User::query().offset(5)).on(many),
-        "offset6_none": one_of!(db, User::query().offset(6)).on(has_none),
-        "offset6_any": one_of!(db, User::query().offset(6)).on(exists),
-        "limit0_any": one_of!(db, User::query().limit(0)).on(exists),
-        "limit0_none": one_of!(db, User::query().limit(0)).on(has_none),
-        "ordered_many": one_of!(db, User::query().order(User::age)).on(many),
-        "ordered_one": one_of!(db, User::filter(User::role.eq("guest")).order(User::age)).on(exactly_one),
-        "distinct_roles_many": one_of!(db, User::query().select(User::role).distinct()).on(many),
-        "distinct_guest_one": one_of!(db, User::filter(User::role.eq("guest")).select(User::role).distinct()).on(exactly_one),
-        "notes_beta_many": one_of!(db, Note::filter(Note::body.eq("beta"))).on(many),
-        "notes_kind_one": one_of!(db, Note::filter(Note::kind.eq("c") & Note::body.eq("epsilon"))).on(exactly_one),
-        "none_rel": one_of!(db, User::query().none()).on(many),
-        "none_any": one_of!(db, User::query().none()).on(exists),
-        "none_none": one_of!(db, User::query().none()).on(has_none),
+        "limit2_many": one_of!(db, User::query().limit(2), many),
+        "offset5_one": one_of!(db, User::query().offset(5), exactly_one),
+        "offset5_many": one_of!(db, User::query().offset(5), many),
+        "offset6_none": one_of!(db, User::query().offset(6), has_none),
+        "offset6_any": one_of!(db, User::query().offset(6), exists),
+        "limit0_any": one_of!(db, User::query().limit(0), exists),
+        "limit0_none": one_of!(db, User::query().limit(0), has_none),
+        "ordered_many": one_of!(db, User::query().order(User::age), many),
+        "ordered_one": one_of!(db, User::filter(User::role.eq("guest")).order(User::age), exactly_one),
+        "distinct_roles_many": one_of!(db, User::query().select(User::role).distinct(), many),
+        "distinct_guest_one": one_of!(db, User::filter(User::role.eq("guest")).select(User::role).distinct(), exactly_one),
+        "notes_beta_many": one_of!(db, Note::filter(Note::body.eq("beta")), many),
+        "notes_kind_one": one_of!(db, Note::filter(Note::kind.eq("c") & Note::body.eq("epsilon")), exactly_one),
+        "none_rel": one_of!(db, User::query().none(), many),
+        "none_any": one_of!(db, User::query().none(), exists),
+        "none_none": one_of!(db, User::query().none(), has_none),
     })
 }
 
 /// findcreate.14 loaded relations answer without a statement; the block forms load.
-async fn f14().on(db: &Db) -> Value {
+async fn f14(db: &Db) -> Value {
     let members = || User::filter(User::role.eq("member"));
     let (loaded, v) = logged(db, members().load()).await;
     let loaded = loaded.unwrap();

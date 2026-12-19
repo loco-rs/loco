@@ -13,7 +13,7 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
 async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut conn = SqliteConnection::connect(url).await?;
     sqlx::query("INSERT INTO items (id, qty) VALUES (1, 7)")
-        .execute()
+        .execute(&mut conn)
         .await?;
     Ok(())
 }

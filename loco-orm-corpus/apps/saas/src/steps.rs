@@ -690,7 +690,7 @@ async fn create_issue(
 ) -> Result<(Issue, Project), E> {
     let project = Project::filter(Project::id.eq(Id::new(project_id)))
         .lock()
-        .one(tx).on(tx)
+        .one(tx)
         .await?;
     let number = project.next_issue_number;
     let next = i64::from(number) + 1;
