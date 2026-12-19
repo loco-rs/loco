@@ -67,6 +67,8 @@ fn sql_snapshots() {
 
 #[tokio::test]
 async fn key_tests_and_edits() -> Result<()> {
+    // Shares the database-wide hstore extension with the extension tests (they drop it).
+    let _ext = crate::scratch::PG_EXTENSIONS.lock().await;
     let Ok(url) = crate::common::pg_url() else {
         eprintln!("d969_hstore: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());

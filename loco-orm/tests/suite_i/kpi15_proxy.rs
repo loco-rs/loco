@@ -21,6 +21,16 @@ struct Rig {
     proxy: Proxy,
     through: Db,
     direct: Db,
+    /// The `application_name` of every session this test opens (both pools).
+    tag: String,
+}
+
+/// `url` with every session it opens named `tag`, so a check sees this test's sessions only:
+/// the tests of this binary run at once, and the blackhole ones hold a server session idle in
+/// a transaction on purpose until their deadline.
+fn tagged(url: &str, tag: &str) -> String {
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{sep}application_name={tag}")
 }
 
 async fn rig(table: &str) -> Option<Rig> {
@@ -32,6 +42,8 @@ async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
         eprintln!("kpi15_proxy: ORM_PG_URL is not set; skipped");
         return None;
     };
+    let tag = format!("kpi15_{table}");
+    let url = tagged(&url, &tag);
     let direct = Db::connect_with(ConnectOptions::new(&url).max_connections(2))
         .await
         .unwrap();
@@ -57,6 +69,7 @@ async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
         proxy,
         through,
         direct,
+        tag,
     })
 }
 
@@ -69,8 +82,9 @@ async fn count(db: &Db, table: &str) -> i64 {
         .0
 }
 
-/// The pool serves a fresh query within 5 s and nothing is idle in a transaction.
-async fn recovered(through: &Db, direct: &Db) {
+/// The pool serves a fresh query within 5 s and none of this test's sessions (`tag`) is idle
+/// in a transaction.
+async fn recovered(through: &Db, direct: &Db, tag: &str) {
     let one = tokio::time::timeout(
         Duration::from_secs(5),
         raw::query::<(i32,)>("SELECT 1").one().on(through),
@@ -81,21 +95,27 @@ async fn recovered(through: &Db, direct: &Db) {
     assert_eq!(one.0, 1);
     let mut left = -1;
     for _ in 0..40 {
-        left = raw::query::<(i64,)>(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
-             AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
-        )
-        .one()
-        .on(direct)
-        .await
-        .unwrap()
-        .0;
+        left = idle_in_transaction(direct, tag).await;
         if left == 0 {
             return;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("{left} sessions left idle in a transaction");
+}
+
+/// This test's sessions (`tag`) idle in a transaction, seen from `direct`.
+async fn idle_in_transaction(direct: &Db, tag: &str) -> i64 {
+    raw::query::<(i64,)>(&format!(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
+         AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid() \
+         AND application_name = '{tag}'"
+    ))
+    .one()
+    .on(direct)
+    .await
+    .unwrap()
+    .0
 }
 
 async fn insert_in_tx(through: &Db, table: &str) -> Result<(), Error> {
@@ -137,7 +157,7 @@ async fn cut_during_commit_after_forwarding_is_unknown_and_applied() {
     r.proxy.pass();
     // The server applied it (state `either` allows this).
     assert_eq!(count(&r.direct, "kp_commit2").await, 1);
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit2")
         .run()
         .on(&r.direct)
@@ -168,7 +188,7 @@ async fn cut_during_commit_before_forwarding_is_unknown_and_not_applied() {
     assert!(err.outcome_unknown());
     r.proxy.pass();
     assert_eq!(count(&r.direct, "kp_commit3").await, 0);
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit3")
         .run()
         .on(&r.direct)
@@ -199,7 +219,7 @@ async fn cut_mid_statement_in_a_transaction_applies_nothing() {
     assert!(err.is_retryable());
     r.proxy.pass();
     assert_eq!(count(&r.direct, "kp_commit4").await, 0);
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit4")
         .run()
         .on(&r.direct)
@@ -233,7 +253,7 @@ async fn cut_mid_autocommit_write_is_unknown() {
     );
     assert!(err.outcome_unknown() && !err.is_retryable());
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit5")
         .run()
         .on(&r.direct)
@@ -261,7 +281,7 @@ async fn cut_mid_read_is_typed_and_retryable() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit6")
         .run()
         .on(&r.direct)
@@ -294,7 +314,7 @@ async fn server_restart_recovers_within_five_seconds() {
     );
     assert!(err.is_retryable());
     r.proxy.restart().await;
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit7")
         .run()
         .on(&r.direct)
@@ -312,7 +332,7 @@ async fn delayed_network_succeeds() {
     insert_in_tx(&r.through, "kp_commit8").await.unwrap();
     assert_eq!(count(&r.through, "kp_commit8").await, 1);
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit8")
         .run()
         .on(&r.direct)
@@ -347,7 +367,7 @@ async fn blackhole_read_ends_by_the_client_deadline() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit9")
         .run()
         .on(&r.direct)
@@ -380,7 +400,7 @@ async fn blackhole_autocommit_write_is_unknown() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kp_commit10")
         .run()
         .on(&r.direct)
@@ -423,7 +443,7 @@ async fn blackhole_in_a_transaction_applies_nothing() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     assert_eq!(count(&r.direct, "kp_commit11").await, 0);
     raw::execute("DROP TABLE kp_commit11")
         .run()
@@ -533,7 +553,7 @@ async fn blackhole_streamed_read_ends_by_the_deadline() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     drop_tables(&r.direct, &["kp_shops"]).await;
 }
 
@@ -577,7 +597,7 @@ async fn blackhole_preload_ends_by_the_deadline() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     drop_tables(&r.direct, &["kp_items", "kp_shops"]).await;
 }
 
@@ -619,7 +639,7 @@ async fn blackhole_in_a_savepoint_applies_nothing() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     assert_eq!(count(&r.direct, "kp_commit13").await, 0);
     drop_tables(&r.direct, &["kp_commit13"]).await;
 }
@@ -631,7 +651,7 @@ async fn blackhole_before_begin_ends_by_the_deadline() {
     let Some(r) = rig_with("kp_commit16", Some(DEADLINE)).await else {
         return;
     };
-    let (proxy, via) = Proxy::start(&crate::common::pg_url().unwrap()).await;
+    let (proxy, via) = Proxy::start(&tagged(&crate::common::pg_url().unwrap(), &r.tag)).await;
     let through = Db::connect_with(
         ConnectOptions::new(&via)
             .max_connections(2)
@@ -644,6 +664,7 @@ async fn blackhole_before_begin_ends_by_the_deadline() {
         proxy,
         through,
         direct: r.direct,
+        tag: r.tag,
     };
     count(&r.through, "kp_commit16").await;
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -665,7 +686,7 @@ async fn blackhole_before_begin_ends_by_the_deadline() {
     assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());
     assert!(matches!(err, Error::ConnectionLost { .. }), "{err:?}");
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     assert_eq!(count(&r.direct, "kp_commit16").await, 0);
     drop_tables(&r.direct, &["kp_commit16"]).await;
 }
@@ -701,7 +722,7 @@ async fn blackhole_during_commit_is_unknown() {
         "{err:?}"
     );
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     drop_tables(&r.direct, &["kp_commit14"]).await;
 }
 
@@ -734,7 +755,7 @@ async fn blackhole_migration_ends_by_the_deadline() {
     assert!(started.elapsed() < DEADLINE * 6, "{:?}", started.elapsed());
     assert!(matches!(err, Error::ConnectionLost { .. }), "{err:?}");
     r.proxy.pass();
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     let present: i64 = raw::query::<(i64,)>(
         "SELECT count(*) FROM information_schema.tables WHERE table_name = 'kp_migrated'",
     )
@@ -750,4 +771,23 @@ async fn blackhole_migration_ends_by_the_deadline() {
         &["kp_migrated", "schema_migrations", "kp_commit15"],
     )
     .await;
+}
+
+/// The scoped check sees this test's own sessions: a transaction held open on the pool under
+/// test (through the proxy) is counted, and once it ends the count is zero again.
+#[tokio::test]
+async fn idle_check_counts_this_tests_own_sessions() {
+    let Some(r) = rig("kp_commit17").await else {
+        return;
+    };
+    let tx = r.through.begin().await.unwrap();
+    raw::execute("INSERT INTO kp_commit17 VALUES (1, 1)")
+        .run()
+        .on(&tx)
+        .await
+        .unwrap();
+    assert_eq!(idle_in_transaction(&r.direct, &r.tag).await, 1);
+    tx.rollback().await.unwrap();
+    recovered(&r.through, &r.direct, &r.tag).await;
+    drop_tables(&r.direct, &["kp_commit17"]).await;
 }
