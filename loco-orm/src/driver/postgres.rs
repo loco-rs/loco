@@ -1,7 +1,6 @@
 //! PostgreSQL through sqlx.
 
 use std::str::FromStr;
-use std::time::Duration;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
 use sqlx::Row as _;
@@ -106,47 +105,8 @@ pub(super) async fn connect(
             })
         })
     };
-    let settings = super::slots::Settings {
-        max: (!config.unlimited).then_some(config.max_connections as usize),
-        min: config.min_connections as usize,
-        checkout_timeout: config.acquire_timeout,
-        idle_timeout: config.idle_timeout,
-        max_age: config.max_lifetime,
-        keepalive: config.keepalive,
-        max_jitter: config.max_age_jitter,
-        always_verify: config.test_before_acquire,
-        automatic_reconnect: true,
-    };
-    let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
-    // The first connection opens now, so a bad URL or a refused login fails here.
-    // A pool of size zero has nothing to open.
-    if config.max_connections > 0 {
-        match pool
-            .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
-            .await
-        {
-            Ok(mut first) => {
-                if config.lazy && !false {
-                    first.discard();
-                }
-            }
-            Err(e) => {
-                return Err(super::with_wait(
-                    e,
-                    config.acquire_timeout,
-                    started.elapsed(),
-                ));
-            }
-        }
-    }
-    if config.lazy {
-        pool.set_activated(false);
-    } else {
-        // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
-        pool.set_activated(true);
-        pool.prepopulate().await.ok();
-    }
-    pool.start_reaper(config);
+    let settings = super::slots::Settings::for_config(config);
+    let pool = super::slots::SlotPool::open(settings, connect, config, false, started).await?;
     // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
     // cannot answer a ping in time is closed, not pooled.
