@@ -1,0 +1,27 @@
+error[E0061]: this method takes 3 arguments but 2 arguments were supplied
+ --> tests/ui/mig_migration__command_recorder__test_invert_change_table_comment.rs:9:7
+  |
+9 |     s.change_table_comment("table", "comment");
+  |       ^^^^^^^^^^^^^^^^^^^^-------------------- argument #3 of type `Option<&str>` is missing
+  |
+note: expected `Option<&str>`, found `&str`
+ --> tests/ui/mig_migration__command_recorder__test_invert_change_table_comment.rs:9:37
+  |
+9 |     s.change_table_comment("table", "comment");
+  |                                     ^^^^^^^^^
+  = note:   expected enum `Option<&str>`
+          found reference `&'static str`
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+  |
+  |     pub fn change_table_comment(&mut self, table: &str, from: Option<&str>, to: Option<&str>) {
+  |            ^^^^^^^^^^^^^^^^^^^^
+help: try wrapping the expression in `Some`
+  |
+9 |     s.change_table_comment("table", Some("comment"));
+  |                                     +++++         +
+help: provide the argument
+  |
+9 -     s.change_table_comment("table", "comment");
+9 +     s.change_table_comment("table", /* Option<&str> */, /* Option<&str> */);
+  |

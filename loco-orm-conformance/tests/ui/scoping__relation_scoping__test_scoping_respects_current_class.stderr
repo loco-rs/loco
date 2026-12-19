@@ -1,0 +1,5 @@
+error[E0599]: no method named `what_are_you` found for struct `Query<M, S, L>` in the current scope
+ --> tests/ui/scoping__relation_scoping__test_scoping_respects_current_class.rs:9:30
+  |
+9 |     let _ = Comment::query().what_are_you();
+  |                              ^^^^^^^^^^^^ method not found in `Query<loco_orm_conformance::ar::assoc::t3::Comment>`

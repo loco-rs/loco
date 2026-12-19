@@ -1,0 +1,10 @@
+error[E0308]: mismatched types
+ --> tests/ui/adapters__postgresql__quoting__test_quote_range.rs:7:32
+  |
+7 |     let _range: PgRange<i64> = PgRange::from("1,2]'; SELECT * FROM users; --".."a");
+  |                 ------------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `PgRange<i64>`, found `PgRange<&str>`
+  |                 |
+  |                 expected due to this
+  |
+  = note: expected enum `PgRange<i64>`
+             found enum `PgRange<&str>`

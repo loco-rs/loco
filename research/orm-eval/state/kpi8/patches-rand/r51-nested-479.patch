@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/nested.rs b/loco-orm/src/write/nested.rs
+index 9d50bbf0f..3b2307d3c 100644
+--- a/loco-orm/src/write/nested.rs
++++ b/loco-orm/src/write/nested.rs
+@@ -476,7 +476,7 @@ where
+             let matching = existing.filter(|record| {
+                 R::UPDATE_ONLY || id.as_ref().is_some_and(|id| &record.key().to_bind() == id)
+             });
+-            if let (true, Some(record)) = (R::UPDATE_ONLY || id.is_some(), matching) {
++            if let (true, Some(record)) = (R::UPDATE_ONLY || id.is_none(), matching) {
+                 if Self::will_destroy(params) {
+                     ops.push((index, Op::Destroy(record.clone())));
+                 } else if !self.ignored(params) {

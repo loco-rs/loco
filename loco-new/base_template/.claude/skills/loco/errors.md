@@ -14,103 +14,72 @@ cause is not what you think it is.** Stop editing. Do one of these instead:
 
 1. Re-read the exact error text, including the `help:` line — Rust frequently
    prints the fix and it gets skipped.
-2. Check `api-index.md` / `sea-orm-index.md` for the symbol you are calling. If
+2. Check `api-index.md` / `orm-index.md` for the symbol you are calling. If
    it is not there, it does not exist, and no amount of editing will help.
 3. Read the working example in the starter app (`starter-app.md` has the map).
 
 Repeatedly re-editing the same call is the single largest waste of turns in a
-Loco session, and it is nearly always one of the two causes below: a missing
-trait import, or a method that does not exist.
+Loco session, and it is nearly always the first cause below: a method that
+exists under another name.
 
 ---
 
-## 1. Sea-ORM: "no method named X found" — a trait is not in scope
+## 1. "no method named X found" — the Rails or SQL name, not loco-orm's
 
-**By far the most common Loco compile error.** Sea-ORM's query surface is
-almost entirely trait methods, so the method you want lives on a trait, not on
-the type it appears to belong to. If the trait is not imported, the method is
-invisible and the error claims it does not exist.
+**By far the most common Loco compile error.** loco-orm follows Rails, but a
+handful of names differ from what Rails, SQL, or another Rust ORM would suggest,
+and a guessed name fails as "no method named X". Check this table, then
+`orm-index.md`, before rewriting the call:
 
-```
-error[E0599]: no method named `load_many` found for struct `Vec<posts::Model>`
-help: trait `LoaderTrait` which provides `load_many` is implemented but not in scope
-  1 + use sea_orm::LoaderTrait;
-```
-
-**The `help:` line is the fix. Read it.** Rust names the missing trait; add
-that import rather than changing the call.
-
-`loco_rs::prelude::*` re-exports every Sea-ORM trait needed to write a query,
-so in practice you should not hit this while filtering, ordering, paginating,
-or building conditions:
-
-| In the prelude — no import needed | Import explicitly |
+| You wrote | loco-orm spells it |
 |---|---|
-| `ColumnTrait`, `EntityTrait`, `ModelTrait` | `RelationTrait`, `JoinType` — joins |
-| `ActiveModelTrait`, `ActiveModelBehavior`, `IntoActiveModel` | `LoaderTrait` — eager loading related rows |
-| `QueryFilter` — `.filter()` | `FromQueryResult` — custom row structs |
-| `QueryOrder`, `Order` — `.order_by*()` | `IntoCondition` |
-| `QuerySelect` — `.limit()`, `.offset()`, `.column()` | `Iterable` — enumerating `Column` |
-| `PaginatorTrait` — `.paginate()`, `.count()` | `ExprTrait` — see below |
-| `Condition`, `Expr` | |
-| `ConnectionTrait`, `TransactionTrait` | |
-| `Set`, `ActiveValue`, `DbErr`, `DatabaseConnection` | |
+| `.gte(x)` / `.lte(x)` | `.ge(x)` / `.le(x)` |
+| `.is_in(list)` | `.in_list(list)` |
+| `Cond::or(a, b)`, `a.or(b)` | `a \| b` or `Cond::any_of([..])`; AND is `a & b` / `Cond::all_of`, NOT is `!a` |
+| `.order_by_desc(Post::id)` | `.order(Post::id.desc())` |
+| `Post::find_by_id(id)` | `Post::find(id)` — errors `NotFound` on a miss |
+| `post.destroy!()`, `post.save!` | `post.destroy()`: a write under its Rails name is the bang form and returns `Result` |
+| `post.destroy()` expecting `false` back | `post.try_destroy()` → `Ok(false)` when a `restrict` relation refuses |
+| `Post::first!()`, `.take!()` | `.first_or_fail()`, `.take_or_fail()`; `first()` answers `Option` |
+| `post.increment!(..)`, `toggle!` | `post.increment_now(Post::views, 1)`, `toggle_now(..)` |
+| `post.is_new()`, `is_persisted()`, `is_changed()` | `new_record()`, `persisted()`, `has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
+| `post.delete()` expecting callbacks | `post.destroy()`; `delete` is one `DELETE` with no callbacks or `dependent`, as in Rails |
 
-If a query-building method is missing, check the spelling against
-`sea-orm-index.md` before adding an import — the prelude almost certainly
-already has the trait.
+A few Rails names are answered by the compiler itself: the message is not
+"no method named", it says what to write.
 
-**Generated model files are the exception: they do not import the Loco
-prelude.** `src/models/<name>.rs` (written by `cargo loco db entities`) starts
-with `use sea_orm::entity::prelude::*;`, and Sea-ORM's entity prelude is much
-narrower. Code you add to that file's `impl Model` / `impl ActiveModel` /
-`impl Entity` blocks hits this:
-
-```
-error[E0599]: no method named `into_active_model` found for struct `_entities::repos::Model`
-```
-
-| Missing from `sea_orm::entity::prelude` | Add to the model file |
+| Compiler says | Write |
 |---|---|
-| `IntoActiveModel` — `.into_active_model()` | `use sea_orm::IntoActiveModel;` |
-| `QueryOrder` / `QuerySelect` — `.order_by_*()`, `.limit()` | `use sea_orm::{QueryOrder, QuerySelect};` |
-| `TransactionTrait` — `.begin()` | `use sea_orm::TransactionTrait;` |
-| `Set` (bare) | `use sea_orm::ActiveValue::Set;` |
+| a record has no `save`: it is a value, and a change is a statement | `post.change().set(Post::title, "x").update().await?`; `Post::new().set(Post::title, "x").create()` for a new row |
+| a record has no `update()`: say what changes first | `post.change().set(Post::title, "x").update().await?` |
+| `destroy_all` is not a method of the model | `Post::filter(..).delete_all()` (see §6 for deleting every row) |
+| `pluck` takes no column name text here | `Post::query().select(Post::title).all()`; `ids()` for ids |
+| a query has no `update_all()`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all()` |
 
-Import only what the file uses (an unused import is a warning, and generated
-apps are kept warning-free). The same applies to a test file that does not glob
-`loco_rs::prelude::*`: `Entity::find()` without `EntityTrait` in scope fails as
-"`Entity` is not an iterator" (E0599), because `find` then resolves to
-`Iterator::find`. Add `use loco_rs::prelude::*;` or `use sea_orm::EntityTrait;`.
+The column operators (`eq`, `like`, `in_list`, `asc`, ...) are trait methods,
+and `loco_rs::prelude::*` imports those traits. Every file the generators write
+starts with it. A file you write yourself without it (a helper module, a test)
+loses every operator at once: add `use loco_rs::prelude::*;` rather than
+hunting for trait names.
 
-**`ExprTrait` is the one exception, and do not glob it into a module.** It is
-`impl<T> ExprTrait for T`, so `use sea_orm::ExprTrait;` at the top of a file
-reaches every value in it: `n.max(1)` stops compiling, and `n.eq(&3)` quietly
-returns an `Expr` instead of a `bool` because its receiver is `self` where
-`PartialEq::eq` takes `&self`. If you genuinely need it, import it inside the
-one function that does. Usually you do not — see the next section.
+## 2. A search that misses rows, or matches too many
 
-## 2. You are building an expression when you want a query
+Not a compile error, but the most common wrong query:
 
-Reaching for `Expr::` usually means you have gone one layer too low. Loco ships
-a condition builder and Sea-ORM puts the comparisons on the column:
+```rust no-syntax-check="condition fragments side by side"
+Post::title.contains(&term)          // LIKE %term%, literal, CASE-SENSITIVE on both databases
+Post::title.like("%rust%")           // database LIKE: case-sensitive on PostgreSQL, not on SQLite
+Post::title.ilike("%rust%")          // case-insensitive on both
 
-```rust no-syntax-check="expression fragments, shown side by side to contrast layers"
-// wrong layer — sea-query expression building
-Expr::expr(Func::lower(Expr::col(users::Column::Name))).like(&pattern)
-
-// right — the column's own comparison methods
-users::Column::Name.contains(&pattern)      // case-insensitive LIKE %..%
-users::Column::Email.eq(&email)
-users::Column::Name.starts_with(&prefix)
-
-// or Loco's condition builder, which is what the framework's own models use
-model::query::condition().eq(users::Column::Email, email).build()
+// user input in a pattern: escape it, or `%` and `_` in it are wildcards
+let pattern = format!("%{}%", orm::sanitize_like(&term, '\\'));
+Post::title.ilike(orm::LikePattern::new(pattern).escape('\\'))
 ```
 
-`ColumnTrait` (in the prelude) carries `eq`, `ne`, `gt`, `lt`, `gte`, `lte`,
-`like`, `contains`, `starts_with`, `ends_with`, `is_in`, `is_null`, `between`.
-Check `sea-orm-index.md` before using anything else.
+A test that passes on SQLite and fails on PostgreSQL is usually `like` where
+`ilike` was meant. And a condition is a value: `a | b` is OR, `a & b` is AND,
+and `.filter(None::<Cond<Post>>)` adds no condition at all — an optional filter
+is `.filter(params.tag.as_deref().map(|t| Post::slug.eq(t)))`.
 
 ## 3. "the trait bound ... is not satisfied" on a handler — add `#[debug_handler]`
 
@@ -119,7 +88,7 @@ names none of the offending types.
 
 ```rust no-syntax-check="a handler signature, deliberately without its body"
 #[debug_handler]                    // <- this, always, on every handler
-async fn show(State(ctx): State<AppContext>, Path(id): Path<i32>) -> Result<Response> {
+async fn show(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
 ```
 
 `debug_handler` is in `loco_rs::prelude`. With it, the error names the actual
@@ -152,53 +121,60 @@ error[E0277]: `?` couldn't convert the error to `ModelError`
     the trait `From<loco_rs::Error>` is not implemented for `ModelError`
 ```
 
-Model methods conventionally return `ModelResult<T>`, and the conversion only
-goes one way: `Error: From<ModelError>`, never the reverse. So the moment a
-model method calls a *framework* helper that returns `loco_rs::Result` — the
-pagination helpers are the usual case — `?` stops working.
+Model methods return `ModelResult<T>` or `orm::Result<T>`. `orm::Error`
+converts into both `ModelError` and `loco_rs::Error`, so `?` on any ORM call
+works. `loco_rs::Error` converts one way only: `Error: From<ModelError>`,
+never the reverse. So the moment a model method calls a *framework* helper that
+returns `loco_rs::Result` — `hash::hash_password` is the usual case — `?` stops
+working. The starter maps it:
 
-```rust no-syntax-check="two signatures contrasted; `..` stands in for the argument list"
-// does not compile: query::paginate returns Result, the method promises ModelResult
-pub async fn search(..) -> ModelResult<query::PageResponse<Self>> {
-    Ok(query::paginate(db, Entity::find(), Some(cond), pagination).await?)
-}
-
-// right: return the same Result the helper does
-pub async fn search(..) -> Result<query::PageResponse<Self>> {
+```rust no-syntax-check="one line from src/models/users.rs"
+let hash = hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
 ```
 
-`ModelResult` is for methods whose failures are model failures — not found,
-already exists, validation. A method that is mostly a call into the framework
-should return `Result` and let the caller's `?` do the rest.
+**Do not over-apply that.** A method that only calls the ORM — `find`,
+`filter(..).count`, `create` — keeps `ModelResult` or `orm::Result`; nothing
+forced your hand. And a model method takes **`&Db`, never `&AppContext`**.
+Every finder in the starter app does. Reaching for `&ctx` to dodge a signature
+problem drags the queue, mailer, storage, and cache into the model layer to
+run one query.
 
-**Do not over-apply that.** It is a narrow escape hatch for the framework
-helpers, not a new convention:
+A model method that takes `db: &Db` and runs its statements with `.on(db)` is
+safe to call from inside `db.transaction(async |tx| ..)`: `.on(..)` on the same
+database joins the transaction instead of opening a second connection. See
+[how a query finds its database](/docs/explanation/finding-the-database).
 
-- A method that only calls **Sea-ORM** — `count`, `find`, `insert` — keeps
-  `ModelResult`. `DbErr` converts into `ModelError` cleanly, so `?` works and
-  nothing forced your hand.
-- A model method takes **`&DatabaseConnection`, never `&AppContext`**. Every
-  finder in the starter app does. Reaching for `&ctx` to dodge a signature
-  problem drags the queue, mailer, storage, and cache into the model layer to
-  run one query.
+The same `?` family, at runtime rather than compile time:
 
-The only thing that justifies widening a model method's return type is a call
-into a framework helper that returns `Result` and has no `ModelError` form.
+| Error | Cause |
+|---|---|
+| `delete_all on a query with no filter would write every row; call .all_rows() to mean it` | `Post::query().delete_all()` (or `update_all`), or a `.filter(None)` that added nothing. Add `.all_rows()` if every row is meant. |
+| `NotFound` from `find` / `.required()` | `find` errors on a miss; `find_by` and `first` answer `Option`. In a handler `.or_404()?` (or `?` on the `NotFound`) is a 404. |
 
 ## 7. Your model does not have the field you just added
 
-You ran `cargo loco generate model` or `generate migration` and the field is
-missing from the entity.
+You ran `cargo loco generate migration AddSlugToPosts slug:string` and
+`post.slug` does not exist. Nothing is generated from the database: the
+`#[model]` struct in `src/models/posts.rs` *is* the model, and only
+`generate model` writes it. Add the field to the struct by hand, typed to match
+the column (`Option<String>` for a nullable column), and run
+`cargo loco db migrate`.
 
-```sh
-cargo loco db migrate      # apply the migration to the database
-cargo loco db entities     # regenerate _entities/ FROM the database
-```
+The mirror failure is at runtime: a struct field with no column (the migration
+was never run, or names the column differently) fails at the first query that
+reads the table.
 
-`src/models/_entities/` is derived from the live schema, not from the migration
-file. Until both commands run, the field does not exist in Rust. Editing
-`_entities/` by hand to add it will appear to work and be destroyed on the next
-regeneration.
+Related compile errors, all from the `#[model]` struct:
+
+| Compiler says | Cause |
+|---|---|
+| `` `X` is not a column type `` | the field's type cannot map to SQL; use the integers, `String`, `bool`, `Uuid`, `Decimal`, `Timestamp`, `Json`, a `#[db_enum]`, or `Option<..>` of those |
+| ``column `X` is `T`; it cannot be compared with `U` `` | a non-null column compares with the value itself (`.eq(id)`), not `Some(id)`; `None` is `.is_null()` |
+| `` `From<i32>` is not implemented for `Id<Post>` `` | ids are `i64`. Take `Path(id): Path<i64>` (or `Path<Id<Post>>`) |
+| `` `X` is not part of this query `` | a condition reads a model the query does not join; use a relation condition (`Post::tags.any(Tag::slug.eq(..))`) or join it |
+| `` missing field `x` in initializer of `NewPost` `` (E0063) | a required column was left out of `Post::create(..)`; set it. A `None` in a nullable field of `NewPost` is left out of the INSERT |
+| ``no method named `title` found`` on `Post::new()` / `.change()` | per-field setters are gone: `.set(Post::title, v)`, and `.set(Comment::post, &post)` for a relation |
+| ``cannot write column `x` of `M`: it has no setter`` (E0277) | the column is `readonly` or the `lock_version` column; the ORM writes it, you do not |
 
 ## 8. A private module path that looks public
 
@@ -219,34 +195,99 @@ the registration by hand — it is to check why the generator did not run.
 The same failure shape applies to workers (never registered in `connect_workers`,
 so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
 
-## 10. Raw SQL: "expected `&_`, found `Statement`" (E0308), then "`Statement: StatementBuilder` is not satisfied" (E0277)
+`cargo loco doctor --wiring` finds all of these at once: a file under
+`src/controllers`, `src/workers` or `src/tasks` that is not declared in its
+`mod.rs`, or a worker, task or controller that is declared but never registered
+in `src/app.rs`. Each finding prints the line to add. Run it from the project
+root.
 
-```
-error[E0308]: mismatched types
-    expected `&_`, found `Statement`
-error[E0277]: the trait bound `Statement: StatementBuilder` is not satisfied
-```
+## 10. Raw SQL: the escape hatch
 
-In Sea-ORM 2, `ConnectionTrait::execute`, `query_all` and `query_one` take
-`&impl StatementBuilder`: a query builder (`Query::select()`, an entity
-`Select`), not a raw `Statement`. Adding `&` fixes the first error and produces
-the second. Raw SQL has its own methods, which take the `Statement` by value:
+When the typed query API cannot say it, `orm::raw` can. The text is sent as
+written, with the dialect's own placeholders (`?` on SQLite, `$1` on
+PostgreSQL), and every value is a bind:
 
-```rust no-syntax-check="call fragments side by side; db is any ConnectionTrait"
-let stmt = Statement::from_sql_and_values(
-    db.get_database_backend(),
-    "UPDATE jobs SET status = $1 WHERE id = $2",
-    [status.into(), id.into()],
-);
-db.execute_raw(stmt).await?;                 // not execute(stmt)
-let rows = db.query_all_raw(stmt).await?;    // not query_all(stmt)
-let row = db.query_one_raw(stmt).await?;     // not query_one(stmt)
+```rust no-syntax-check="call fragments side by side; db is any executor"
+orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
+    .bind(status).bind(id).run().on(db).await?;       // -> rows affected
+let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
+    .all().on(db).await?;                             // also .first(), .sole()
 ```
 
-`sea-orm-index.md` lists all of them under `ConnectionTrait`; read it before
-guessing a second time.
+An app that runs on both dialects writes `?` and adds `.portable()`, which
+rewrites the placeholders for PostgreSQL:
+
+```rust no-syntax-check="call fragment; db is any executor"
+orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
+    .portable().bind(status).bind(id).run().on(db).await?;
+```
+
+`format!` a value into the text and it is an injection hole; `.bind` it.
+Schema statements do not belong here — they go in a migration. `orm-index.md`
+lists the rest under `raw`; read it before guessing a second time.
 
 ---
+
+## 11. "`X` does not implement `Trait`" with a Loco message
+
+Loco annotates the traits an app type is expected to implement, so the
+compiler's message already names the fix. The message and the fix agree with
+this table:
+
+| Compiler says | Fix |
+|---|---|
+| `X` does not implement `Hooks` | one `impl Hooks for App` in `src/app.rs`; pass that type to `create_app` |
+| `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
+| `X` is not a `BackgroundWorker<Args>` | `cargo loco generate worker <name>`; args are `Serialize + DeserializeOwned + Send + Sync + 'static` |
+| the trait bound `Args: Serialize` is not satisfied (on a `BackgroundWorker<Args>` impl) | `#[derive(Serialize, Deserialize)]` on the args type |
+| `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::register_tasks` |
+| `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
+| `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
+| the trait bound `X: Validate` is not satisfied (inside `Valid<..>`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
+| `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
+| use of deprecated `JsonValidate` / `FormValidate` / `QueryValidate` (a warning) | `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| `X` does not implement `Validatable` | on a model, put `#[validate(..)]` on the fields instead; otherwise implement `validator()` returning a boxed `Validate` value |
+| `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantModel` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
+
+The axum "handler does not implement `Handler`" family cannot be annotated by
+Loco (the trait is foreign): put `#[debug_handler]` on the handler, see section 3.
+
+## 12. Boot fails: "config/<env>.yaml references environment variables that are not set"
+
+`Error::MissingEnvVars`. Every `get_env(name="X")` without a `default=` whose
+variable is unset is listed, all at once. Do not chase them one by one and do
+not add `std::env::var` fallbacks: export them, add them to `.env` /
+`.env.<env>.local` (not read in production unless `LOCO_DOTENV=1`), or give the
+`get_env` a `default=`. `cargo loco doctor` shows which `.env` files were loaded.
+
+## 13. "conflicting implementations of trait `From<MyError>` for type `loco_rs::Error`" (E0119)
+
+`MyError` implements `HttpError` **and** you also wrote
+`impl From<MyError> for loco_rs::Error`. `HttpError` already provides that
+conversion (it is what makes `?` work). Delete the hand-written `From` impl
+and put the status in `HttpError::status` (and the word in `code`) instead.
+If the error is not yours to change, wrap it in a local enum.
+
+## 14. `path(..)` / `url_for(..)` returns an error, or the boot fails with "route conflicts"
+
+All of these are runtime `Err`s (or one boot error) with the cause in the text:
+
+| Message | Cause and fix |
+|---|---|
+| `no route for handler ...` | The handler is routed with `.add(uri, get(handler))`, which erases it, or it is not routed at all. Register it with a verb method: `.get(uri, handler)`. `cargo loco routes` shows `-` for routes it cannot name. |
+| `handler ... is routed at N paths` | The same handler answers several paths. Use `ctx.routes.path_at("<pattern>", params)`. |
+| `no route handler named ...` / `names N handlers` (Tera) | `to=` matched nothing, or more than one handler. Write more of the path: `to='admin::posts::show'`. |
+| `route ... has N parameters` / `has no ... parameter` / `needs a value for ...` / `the value for ... is empty` | The params do not match the `{..}` of the route. With several params pass `[(name, value), ..]`. An empty value (an unset `Option` unwrapped to `""`) is refused rather than linked. |
+| `the route table is empty: it is filled at boot` | The context was not booted: it was made with `AppContext::builder` (set `.routes(..)`), or the call is inside `Hooks::routes` / `Hooks::after_context`, which run before the table is filled. Every booted process (server, worker, task, seed, scheduler) has a filled table. |
+| `path() reads the route table of the request being served` | The free `path()` ran outside a request (a worker, a task, a mailer): use `ctx.path` / `ctx.url_for`. |
+| `` has an empty, `.` or `..` path segment `` | A param value of `.` or `..` (or such a segment inside a `{*rest}` value) would be resolved away by the browser and link to another route. Validate the value before linking to it. |
+| boot: `route conflicts (N): ...` | Every conflict is listed. Two controllers route the same method and path, two patterns overlap (`/{id}` vs `/{slug}`), or a segment uses the axum 0.7 syntax (`/:id`, `/*rest`; write `/{id}`, `/{*rest}`). Fix them all in one pass; `cargo loco routes` prints the same list without booting. |
+
+A *compile* error at a `path(posts::show, ..)` call is the feature working:
+the handler was renamed, removed, or is private to its module (make it
+`pub`). "the trait `PathParams` is not implemented" means the params value is
+not one of the accepted shapes (see `recipes/endpoint.md`, "Building URLs").
 
 ## Failures that are not your code
 

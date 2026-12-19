@@ -1,0 +1,199 @@
+{
+  "file": "test/cases/arel/nodes/sum_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::as#test_0001_should alias the sum",
+      "class": "Arel::Nodes::SumTest::as",
+      "name": "test_0001_should alias the sum",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 9,
+          "at": 9,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SUM(\"users\".\"id\") AS foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SUM(\"users\".\"id\") AS foo"
+            },
+            "mysql": {
+              "sql": "SUM(\"users\".\"id\") AS foo"
+            },
+            "sqlite": {
+              "sql": "SUM(\"users\".\"id\") AS foo"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SUM(\"users\".\"id\") AS foo",
+          "value": "SUM(\"users\".\"id\") AS foo",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::SumTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::SumTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 21,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 23,
+          "at": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::order#test_0001_should order the sum",
+      "class": "Arel::Nodes::SumTest::order",
+      "name": "test_0001_should order the sum",
+      "line": 28,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 30,
+          "at": 30,
+          "node": "Arel::Nodes::Descending",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SUM(\"users\".\"id\") DESC"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SUM(\"users\".\"id\") DESC"
+            },
+            "mysql": {
+              "sql": "SUM(\"users\".\"id\") DESC"
+            },
+            "sqlite": {
+              "sql": "SUM(\"users\".\"id\") DESC"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 30,
+          "at": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SUM(\"users\".\"id\") DESC",
+          "value": "SUM(\"users\".\"id\") DESC",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

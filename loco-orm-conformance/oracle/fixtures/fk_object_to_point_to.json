@@ -1,0 +1,4 @@
+{
+  "set": "fk_object_to_point_to",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'fk_object_to_point_to'"
+}

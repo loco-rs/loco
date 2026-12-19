@@ -1,0 +1,8 @@
+error[E0599]: no method named `method_missing` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror.rs:13:11
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `method_missing` not found for this struct
+...
+13 |     topic.method_missing("nonexistent");
+   |           ^^^^^^^^^^^^^^ method not found in `Topic`

@@ -1,7 +1,14 @@
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::testing::db::*;
 #[cfg(feature = "testing-html")]
 pub use crate::testing::selector::*;
-#[cfg(feature = "auth_session")]
+// In a test, `select` is the HTML selector; the SQL builder stays reachable
+// as `loco_rs::orm::sql::select`.
+#[cfg(feature = "testing-html")]
+pub use crate::testing::selector::select;
+#[cfg(feature = "auth")]
 pub use crate::testing::session::sign_in;
 pub use crate::testing::{redaction::*, request::*};
+// A test file needs the app prelude too (`Required`, `Db`, `model`, ...).
+#[cfg(loco_db)]
+pub use crate::prelude::*;

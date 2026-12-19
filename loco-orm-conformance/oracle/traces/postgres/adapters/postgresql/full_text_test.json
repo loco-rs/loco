@@ -1,0 +1,294 @@
+{
+  "file": "test/cases/adapters/postgresql/full_text_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/full_text_test.rb::PostgresqlFullTextTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlFullTextTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.tsvector \"text_vector\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"tsvectors\", force: :cascade do |t|\n    t.tsvector \"text_vector\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 995
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"tsvectors\" (\"id\" bigserial primary key, \"text_vector\" tsvector)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/full_text_test.rb::PostgresqlFullTextTest#test_tsvector_column",
+      "class": "PostgresqlFullTextTest",
+      "name": "test_tsvector_column",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "tsvector"
+          },
+          "value": {
+            "__sym": "tsvector"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"tsvectors\" (\"id\" bigserial primary key, \"text_vector\" tsvector)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "tsvector",
+          "value": "tsvector",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/full_text_test.rb::PostgresqlFullTextTest#test_update_tsvector",
+      "class": "PostgresqlFullTextTest",
+      "name": "test_update_tsvector",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'text' 'vector'",
+          "value": "'text' 'vector'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"tsvectors\" (\"id\" bigserial primary key, \"text_vector\" tsvector)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tsvectors\" (\"text_vector\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlFullTextTest::Tsvector Create",
+              "binds": [
+                "'text' 'vector'"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tsvectors\".* FROM \"tsvectors\" ORDER BY \"tsvectors\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlFullTextTest::Tsvector Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlFullTextTest::Tsvector",
+            "attributes": {
+              "id": 1,
+              "text_vector": "'new' 'text' 'vector'"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"tsvectors\" SET \"text_vector\" = $1 WHERE \"tsvectors\".\"id\" = $2",
+              "name": "PostgresqlFullTextTest::Tsvector Update",
+              "binds": [
+                "'new' 'text' 'vector'",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tsvectors\".* FROM \"tsvectors\" WHERE \"tsvectors\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlFullTextTest::Tsvector Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'new' 'text' 'vector'",
+          "value": "'new' 'text' 'vector'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

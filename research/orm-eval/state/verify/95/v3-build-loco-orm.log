@@ -1,0 +1,278 @@
+warning: unused variable: `record_check_in`
+    --> loco-orm-macros/src/lib.rs:7071:14
+     |
+7071 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `shape_check_in`
+    --> loco-orm-macros/src/lib.rs:7071:31
+     |
+7071 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:8081:37
+     |
+8081 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+
+warning: `loco-orm-macros` (lib) generated 3 warnings (run `cargo fix --lib -p loco-orm-macros` to apply 3 suggestions)
+warning: unused import: `SqlType`
+  --> loco-orm/src/write/counters.rs:15:39
+   |
+15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+   |                                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `ContextSlot` is more private than the item `Hooks::tag`
+   --> loco-orm/src/exec/instrument.rs:206:5
+    |
+206 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+    |
+note: but type `ContextSlot` is only usable at visibility `pub(crate)`
+   --> loco-orm/src/query_logs.rs:376:1
+    |
+376 | pub(crate) struct ContextSlot {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: function `redundant_wrapper` is never used
+  --> loco-orm/src/render/select.rs:29:15
+   |
+29 | pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
+   |               ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `merge` is never used
+   --> loco-orm/src/load.rs:453:8
+    |
+440 | impl HopScope {
+    | ------------- method in this implementation
+...
+453 |     fn merge(&mut self, other: Self) {
+    |        ^^^^^
+
+warning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+   --> loco-orm/src/load.rs:337:5
+    |
+316 | #[derive(Clone, Debug, PartialEq)]
+    |                        --------- in this derive macro expansion
+...
+337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: the address of the same function can vary between different codegen units
+    = note: furthermore, different functions could have the same address after being merged together
+    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+
+warning: `loco-orm` (lib) generated 5 warnings (run `cargo fix --lib -p loco-orm` to apply 1 suggestion)
+warning: function `sql_of` is never used
+  --> loco-orm/tests/bx_features.rs:93:4
+   |
+93 | fn sql_of<F: Fn(Dialect) -> Result<String>>(build: F) -> [String; 2] {
+   |    ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "bx_features") generated 1 warning
+warning: field `p2` is never read
+   --> loco-orm/tests/a1_features.rs:374:5
+    |
+370 | struct Seed {
+    |        ---- field in this struct
+...
+374 |     p2: Post,
+    |     ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "a1_features") generated 1 warning
+warning: function `guide_habtm` is never used
+   --> loco-orm/tests/s1_features.rs:771:14
+    |
+771 |     async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
+    |              ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "s1_features") generated 1 warning
+warning: `loco-orm` (lib test) generated 5 warnings (5 duplicates)
+warning: field `0` is never read
+   --> loco-orm/tests/b7e_features.rs:193:9
+    |
+193 |     Orm(loco_orm::Error),
+    |     --- ^^^^^^^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+    = note: `AppError` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+193 -     Orm(loco_orm::Error),
+193 +     Orm(()),
+    |
+
+warning: `loco-orm` (test "b7e_features") generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 0.18s
+  Executable unittests src/lib.rs (target/debug/deps/loco_orm-7574ca97a0831bfe)
+  Executable tests/a1_features.rs (target/debug/deps/a1_features-cdec99bdfa1c3c83)
+  Executable tests/a2_features.rs (target/debug/deps/a2_features-3eaaf8a46fbacf9f)
+  Executable tests/a3_features.rs (target/debug/deps/a3_features-d7c225b55c0efe04)
+  Executable tests/a4_features.rs (target/debug/deps/a4_features-8ff23af9e85e2098)
+  Executable tests/ab_features.rs (target/debug/deps/ab_features-3dfc299434d864d9)
+  Executable tests/ag_features.rs (target/debug/deps/ag_features-3c05628a664f0d5c)
+  Executable tests/ag_nested_callbacks.rs (target/debug/deps/ag_nested_callbacks-34a30934cf9f6f41)
+  Executable tests/at_features.rs (target/debug/deps/at_features-db2bff24154a834f)
+  Executable tests/at_features_b.rs (target/debug/deps/at_features_b-4d34934a0140009b)
+  Executable tests/at_features_c.rs (target/debug/deps/at_features_c-f63c987003a2e751)
+  Executable tests/at_float_enum.rs (target/debug/deps/at_float_enum-ac1fac8b42e61649)
+  Executable tests/au_features.rs (target/debug/deps/au_features-412bf8ba4ceca0e5)
+  Executable tests/aw_features.rs (target/debug/deps/aw_features-31f86a839cfb912c)
+  Executable tests/b2_features.rs (target/debug/deps/b2_features-c0b27bd82adb9960)
+  Executable tests/b7e_features.rs (target/debug/deps/b7e_features-381a0c23b670b306)
+  Executable tests/b7m_features.rs (target/debug/deps/b7m_features-afb80b6bec9d7a79)
+  Executable tests/b7p_features.rs (target/debug/deps/b7p_features-134d73e75b7bc130)
+  Executable tests/b7s_features.rs (target/debug/deps/b7s_features-c056a332bfa45011)
+  Executable tests/b7w_features.rs (target/debug/deps/b7w_features-a1ccd234662b01b7)
+  Executable tests/be_features.rs (target/debug/deps/be_features-15efd02bf72d4592)
+  Executable tests/bm_features.rs (target/debug/deps/bm_features-4a5ebc1fe5bb5174)
+  Executable tests/brief.rs (target/debug/deps/brief-f2c6c3b3608e93bd)
+  Executable tests/bx_features.rs (target/debug/deps/bx_features-f1ffb2a49e78445b)
+  Executable tests/c1_features.rs (target/debug/deps/c1_features-ef1c75db89a8b33a)
+  Executable tests/c2_features.rs (target/debug/deps/c2_features-ddf800d132e3da10)
+  Executable tests/c3_features.rs (target/debug/deps/c3_features-323c92d6f1d9c6f2)
+  Executable tests/callbacks_chain.rs (target/debug/deps/callbacks_chain-b548b00585940a25)
+  Executable tests/cd_features.rs (target/debug/deps/cd_features-edc6a3753ba740d4)
+  Executable tests/ck_features.rs (target/debug/deps/ck_features-1a282d30e1d1d85b)
+  Executable tests/cr_features.rs (target/debug/deps/cr_features-928a8d81b94f4641)
+  Executable tests/d145_driver.rs (target/debug/deps/d145_driver-928263d31693deb0)
+  Executable tests/d162_features.rs (target/debug/deps/d162_features-8dcfebf4b24ad57e)
+  Executable tests/d164_features.rs (target/debug/deps/d164_features-ea928f56b6f3ebbd)
+  Executable tests/d165_features.rs (target/debug/deps/d165_features-341bde6eae4ea023)
+  Executable tests/d166_features.rs (target/debug/deps/d166_features-45dffea9d8799713)
+  Executable tests/d176_features.rs (target/debug/deps/d176_features-89a4b37fa07fe80c)
+  Executable tests/d185_features.rs (target/debug/deps/d185_features-ff977ad481511ae9)
+  Executable tests/d187_features.rs (target/debug/deps/d187_features-a160f6b2cd1c2a6a)
+  Executable tests/d191_features.rs (target/debug/deps/d191_features-e0913f2bb1a0d6df)
+  Executable tests/d1_features.rs (target/debug/deps/d1_features-cd884c8007e8a2ff)
+  Executable tests/d262_features.rs (target/debug/deps/d262_features-3e75f0a6e2e58bf9)
+  Executable tests/d2_features.rs (target/debug/deps/d2_features-a7e784432a5eabb0)
+  Executable tests/dj_features.rs (target/debug/deps/dj_features-860c6c124f42b4cf)
+  Executable tests/ds_features.rs (target/debug/deps/ds_features-3ea8e67ddcc12c62)
+  Executable tests/dt_features.rs (target/debug/deps/dt_features-8f4f3f106dddac5b)
+  Executable tests/dy_features.rs (target/debug/deps/dy_features-4026d0dcc7cb1824)
+  Executable tests/e3_features.rs (target/debug/deps/e3_features-26b01c44d633e775)
+  Executable tests/e4_features.rs (target/debug/deps/e4_features-072a51590b1a2efa)
+  Executable tests/eg_features.rs (target/debug/deps/eg_features-836203ef1bd3bc9e)
+  Executable tests/ep_features.rs (target/debug/deps/ep_features-5b8d010e9af5f740)
+  Executable tests/fc_features.rs (target/debug/deps/fc_features-68353e2475357016)
+  Executable tests/fc_raw_features.rs (target/debug/deps/fc_raw_features-03b8ed1b4c7260bd)
+  Executable tests/features_json_columns.rs (target/debug/deps/features_json_columns-084ea146101c8d30)
+  Executable tests/features_multiple_databases.rs (target/debug/deps/features_multiple_databases-431d16a345f4a3a5)
+  Executable tests/features_pagination.rs (target/debug/deps/features_pagination-5c2ddc1dca1f7e29)
+  Executable tests/features_pool_config.rs (target/debug/deps/features_pool_config-674d9314c0168e08)
+  Executable tests/features_raw_sql.rs (target/debug/deps/features_raw_sql-f127f438c49963c5)
+  Executable tests/features_read_replicas.rs (target/debug/deps/features_read_replicas-398c45c692fc04c7)
+  Executable tests/features_savepoints.rs (target/debug/deps/features_savepoints-dead243298300f8a)
+  Executable tests/features_typed_joins.rs (target/debug/deps/features_typed_joins-d77c7ab75ce87b40)
+  Executable tests/features_uuid_keys.rs (target/debug/deps/features_uuid_keys-d878dc84a3a3a81c)
+  Executable tests/features_validations.rs (target/debug/deps/features_validations-cf6ac6c5673a021f)
+  Executable tests/g2_features.rs (target/debug/deps/g2_features-f3cd9ac185097a8b)
+  Executable tests/hb_features.rs (target/debug/deps/hb_features-45ecb4f2ab978e75)
+  Executable tests/hc_features.rs (target/debug/deps/hc_features-7053025ceae077cb)
+  Executable tests/hm_features.rs (target/debug/deps/hm_features-9aa73512f88a5e7d)
+  Executable tests/ht_features.rs (target/debug/deps/ht_features-2419969bc2760793)
+  Executable tests/hy_required.rs (target/debug/deps/hy_required-c054acf7e1981f55)
+  Executable tests/i1_features.rs (target/debug/deps/i1_features-4a29d4c409041256)
+  Executable tests/i3_features.rs (target/debug/deps/i3_features-d26ca6f380a2ea0f)
+  Executable tests/ij_features.rs (target/debug/deps/ij_features-76b857a3517099f9)
+  Executable tests/instrument.rs (target/debug/deps/instrument-841881770b6da788)
+  Executable tests/js_features.rs (target/debug/deps/js_features-131503ee6aca5210)
+  Executable tests/k1_features.rs (target/debug/deps/k1_features-98f5d0417363f8af)
+  Executable tests/kq_features.rs (target/debug/deps/kq_features-ec0a2cfb9b7a7048)
+  Executable tests/l1_features.rs (target/debug/deps/l1_features-a869782fb0977d89)
+  Executable tests/lt_features.rs (target/debug/deps/lt_features-2129babe61562b0c)
+  Executable tests/m2_features.rs (target/debug/deps/m2_features-1b4fc10eb42d5a3a)
+  Executable tests/m_migrate.rs (target/debug/deps/m_migrate-3c6d1019390d5147)
+  Executable tests/mg_features.rs (target/debug/deps/mg_features-96bbcb079f3d3dbf)
+  Executable tests/mi_features.rs (target/debug/deps/mi_features-69cadf354403ee69)
+  Executable tests/ms_features.rs (target/debug/deps/ms_features-1bc62480d172bb8e)
+  Executable tests/mu_features.rs (target/debug/deps/mu_features-cbce9ddcc5b1d857)
+  Executable tests/n2_features.rs (target/debug/deps/n2_features-6a020ddf776fdb5e)
+  Executable tests/na_features.rs (target/debug/deps/na_features-523dd79713d98252)
+  Executable tests/nq_features.rs (target/debug/deps/nq_features-63ce25c74ccd100a)
+  Executable tests/p1_features.rs (target/debug/deps/p1_features-7c75d8aa604eca89)
+  Executable tests/pk_features.rs (target/debug/deps/pk_features-6c6d67b8baa3c7cc)
+  Executable tests/pl_features.rs (target/debug/deps/pl_features-abb23fce531a0893)
+  Executable tests/proof_pa.rs (target/debug/deps/proof_pa-7ab44dd30831cbff)
+  Executable tests/proof_pb.rs (target/debug/deps/proof_pb-337371e60b40b9b0)
+  Executable tests/proof_pc.rs (target/debug/deps/proof_pc-f601419936720bf4)
+  Executable tests/proof_pd.rs (target/debug/deps/proof_pd-34906816b1487b20)
+  Executable tests/proof_pe.rs (target/debug/deps/proof_pe-a9dc20463de40b0d)
+  Executable tests/proof_pf.rs (target/debug/deps/proof_pf-4ac1368e7501a296)
+  Executable tests/proof_pg.rs (target/debug/deps/proof_pg-66aa53b9b29b32e9)
+  Executable tests/q2_features.rs (target/debug/deps/q2_features-16d3f476da879a95)
+  Executable tests/q2_query_cache.rs (target/debug/deps/q2_query_cache-4a724d3cba5d5262)
+  Executable tests/q3_features.rs (target/debug/deps/q3_features-62acff1453423d19)
+  Executable tests/q4_features.rs (target/debug/deps/q4_features-9b2d314b36b369f6)
+  Executable tests/q4_find_many.rs (target/debug/deps/q4_find_many-6eb4d3c897146e5e)
+  Executable tests/q5_features.rs (target/debug/deps/q5_features-1488a9c4fb621086)
+  Executable tests/q_features.rs (target/debug/deps/q_features-73094a02593170e3)
+  Executable tests/ql_features.rs (target/debug/deps/ql_features-da4aafbfe0dee56d)
+  Executable tests/r1_features.rs (target/debug/deps/r1_features-299988af6987ea7c)
+  Executable tests/r1_schema.rs (target/debug/deps/r1_schema-bb093cdb3bbac7d5)
+  Executable tests/r2_blocks.rs (target/debug/deps/r2_blocks-99a16e76b9c2add4)
+  Executable tests/r2_events.rs (target/debug/deps/r2_events-5c9590427a67ae65)
+  Executable tests/r2_features.rs (target/debug/deps/r2_features-f6909ad8c2f0e16f)
+  Executable tests/r2_migrator.rs (target/debug/deps/r2_migrator-9108e3efefa29499)
+  Executable tests/r2_recorder.rs (target/debug/deps/r2_recorder-0f8200bdb23b398a)
+  Executable tests/r2_views.rs (target/debug/deps/r2_views-bcdbabd91c40ef99)
+  Executable tests/r3_features.rs (target/debug/deps/r3_features-05de0630d8ee30a1)
+  Executable tests/r4_features.rs (target/debug/deps/r4_features-5f150306fdf0eebf)
+  Executable tests/r5_features.rs (target/debug/deps/r5_features-f7ff32052a17d6ff)
+  Executable tests/regress_g1.rs (target/debug/deps/regress_g1-fac2fff8e24efec8)
+  Executable tests/rq_features.rs (target/debug/deps/rq_features-f8bde4582a5a7038)
+  Executable tests/rr_features.rs (target/debug/deps/rr_features-05787744349e0677)
+  Executable tests/rt_features.rs (target/debug/deps/rt_features-ba930b10880738ac)
+  Executable tests/s1_features.rs (target/debug/deps/s1_features-cdd81ef59acbbc08)
+  Executable tests/s2_features.rs (target/debug/deps/s2_features-40107ce5c798abe9)
+  Executable tests/sa_features.rs (target/debug/deps/sa_features-91451af33c20482a)
+  Executable tests/sc_default_load_features.rs (target/debug/deps/sc_default_load_features-88605b4424bd7cad)
+  Executable tests/sc_features.rs (target/debug/deps/sc_features-079412bac01e03e9)
+  Executable tests/sc_none_features.rs (target/debug/deps/sc_none_features-078466610d091136)
+  Executable tests/sg_features.rs (target/debug/deps/sg_features-a172fc9fdf83024f)
+  Executable tests/so_features.rs (target/debug/deps/so_features-41c0a1cdf3b68432)
+  Executable tests/t1_features.rs (target/debug/deps/t1_features-d484bf27797c77f3)
+  Executable tests/t2_features.rs (target/debug/deps/t2_features-6eecfa81d345577c)
+  Executable tests/t3_features.rs (target/debug/deps/t3_features-590f8556a70b2659)
+  Executable tests/t4_features.rs (target/debug/deps/t4_features-b7c188752abe4723)
+  Executable tests/to_features.rs (target/debug/deps/to_features-372af54221f3b3fd)
+  Executable tests/tx_features.rs (target/debug/deps/tx_features-e90b4d0b06ec4125)
+  Executable tests/ui.rs (target/debug/deps/ui-94db5abe074183ea)
+  Executable tests/v1_validations.rs (target/debug/deps/v1_validations-9de82b2754c9049c)
+  Executable tests/va_features.rs (target/debug/deps/va_features-c6be3e9d6263ab7f)
+  Executable tests/vi2_features.rs (target/debug/deps/vi2_features-efdf3fcc24076804)
+  Executable tests/vi_features.rs (target/debug/deps/vi_features-dbe3c31f117aa1e5)
+  Executable tests/w1_features.rs (target/debug/deps/w1_features-3ff10cfae0a5bb58)
+  Executable tests/w1_query.rs (target/debug/deps/w1_query-909d5fd8dbc76bfc)
+  Executable tests/w2_features.rs (target/debug/deps/w2_features-a5cfa31dcee38a57)
+  Executable tests/w2a_persistence.rs (target/debug/deps/w2a_persistence-9231bd9c51118c11)
+  Executable tests/w2b_persistence.rs (target/debug/deps/w2b_persistence-1f368106ec1d6c44)
+  Executable tests/w2c_locking.rs (target/debug/deps/w2c_locking-71e3bd86e3624097)
+  Executable tests/w2c_touch.rs (target/debug/deps/w2c_touch-a6f1353057d67e9c)
+  Executable tests/w2e_validations.rs (target/debug/deps/w2e_validations-2aeef199db55a899)
+  Executable tests/w4_drift.rs (target/debug/deps/w4_drift-63cd6d4de6d91145)
+  Executable tests/w4_macro.rs (target/debug/deps/w4_macro-2a85359882e41206)
+  Executable tests/w4_ops.rs (target/debug/deps/w4_ops-d11d3665f5f5dc3b)
+  Executable tests/w4_rebuild.rs (target/debug/deps/w4_rebuild-1270d78065e39598)
+  Executable tests/w4_runner.rs (target/debug/deps/w4_runner-359fce1e4010597b)
+  Executable tests/x1_features.rs (target/debug/deps/x1_features-8b878a393cc3b850)
+  Executable tests/y1_features.rs (target/debug/deps/y1_features-90825ade96d93f2c)
+  Executable tests/z1_features.rs (target/debug/deps/z1_features-96acaf3b6bdebb7a)

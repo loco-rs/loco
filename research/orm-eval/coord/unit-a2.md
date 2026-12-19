@@ -1,0 +1,8 @@
+You are Sonnet feature+port unit A2 (autosave) for Loco's new ORM (crates loco-orm, loco-orm-macros; harness loco-orm-conformance). ~204 manifest rows are deferred(autosave), mostly manifest/ar/autosave_association_test.toml, plus has_many_through/belongs_to/associations_test rows.
+
+Do, ~100 min budget, stopping after a complete batch:
+1. Build typed autosave: saving a parent together with associated records built in memory (belongs_to saved first and key assigned; has_one/has_many saved after with the parent key), in one transaction, validation of associated records (errors surfaced on the parent with an association-qualified, typed key), `marked_for_destruction` destroy-on-save, and `autosave = true/false` declared on the relation (e.g. `#[has_many(autosave)]`). No implicit lazy loading: only children the caller attached/built are saved. You decide the API per D93 (e.g. `post.build(Post::comments, changeset)` then `post.save(&db)` saving pending children; or an explicit aggregate type) — typed, no strings, no dyn Any.
+2. Port autosave_association_test.toml rows, then the deferred(autosave) rows in other files. Rows about Ruby object identity or callbacks Loco lacks: na with a reason code or known_gap with a GAPS slug.
+Models in src/ar/assoc/a2.rs. Per feature: SQL snapshot + behaviour tests on both dialects (pattern loco-orm/tests/q5_features.rs), a SPEC.md line, guide section `## 51.`.
+DECISIONS entry: "## D114 — Unit A2: autosave".
+Read: loco-orm-conformance/PORTING.md, loco-orm/tests/q5_features.rs, src/ar/assoc/w1.rs (association writers, D111), DECISIONS D61, D87, D93, D111.

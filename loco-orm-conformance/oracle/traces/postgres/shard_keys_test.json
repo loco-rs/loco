@@ -1,0 +1,453 @@
+{
+  "file": "test/cases/shard_keys_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/shard_keys_test.rb::ActiveRecord::ShardsKeysTest#test_connected_to_all_shards",
+      "class": "ActiveRecord::ShardsKeysTest",
+      "name": "test_connected_to_all_shards",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "shard_one",
+            "shard_two"
+          ],
+          "value": [
+            "shard_one",
+            "shard_two"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/shard_keys_test.rb::ActiveRecord::ShardsKeysTest#test_connected_to_all_shards_can_switch_each_to_reading_role",
+      "class": "ActiveRecord::ShardsKeysTest",
+      "name": "test_connected_to_all_shards_can_switch_each_to_reading_role",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "shard_one_reading",
+            "shard_two_reading"
+          ],
+          "value": [
+            "shard_one_reading",
+            "shard_two_reading"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/shard_keys_test.rb::ActiveRecord::ShardsKeysTest#test_connected_to_all_shards_respects_preventing_writes",
+      "class": "ActiveRecord::ShardsKeysTest",
+      "name": "test_connected_to_all_shards_respects_preventing_writes",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            true,
+            true
+          ],
+          "value": [
+            true,
+            true
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/shard_keys_test.rb::ActiveRecord::ShardsKeysTest#test_connects_to_sets_shard_keys",
+      "class": "ActiveRecord::ShardsKeysTest",
+      "name": "test_connects_to_sets_shard_keys",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "shard_one"
+            },
+            {
+              "__sym": "shard_two"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "shard_one"
+            },
+            {
+              "__sym": "shard_two"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/shard_keys_test.rb::ActiveRecord::ShardsKeysTest#test_connects_to_sets_shard_keys_for_descendents",
+      "class": "ActiveRecord::ShardsKeysTest",
+      "name": "test_connects_to_sets_shard_keys_for_descendents",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "shard_one"
+            },
+            {
+              "__sym": "shard_two"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "shard_one"
+            },
+            {
+              "__sym": "shard_two"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/shard_keys_test.rb::ActiveRecord::ShardsKeysTest#test_sharded?",
+      "class": "ActiveRecord::ShardsKeysTest",
+      "name": "test_sharded?",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "sharded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "sharded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

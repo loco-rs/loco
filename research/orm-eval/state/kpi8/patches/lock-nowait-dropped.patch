@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/compound.rs b/loco-orm/src/render/compound.rs
+--- a/loco-orm/src/render/compound.rs
++++ b/loco-orm/src/render/compound.rs
+@@ -142,7 +142,7 @@
+     }
+     match lock.wait {
+         LockWait::Wait => {}
+-        LockWait::Nowait => out.push(" NOWAIT"),
++        LockWait::Nowait => {}
+         LockWait::SkipLocked => out.push(" SKIP LOCKED"),
+     }
+     Ok(())

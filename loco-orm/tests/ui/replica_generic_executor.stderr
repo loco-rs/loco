@@ -1,0 +1,20 @@
+error[E0277]: `E` cannot run this write
+ --> tests/ui/replica_generic_executor.rs:5:98
+  |
+5 |     let _ = Post::new().set(Post::user_id, Id::<User>::new(1)).set(Post::title, "t").create().on(db).await;
+  |                                                                                               -- ^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+  |                                                                                               |
+  |                                                                                               required by a bound introduced by this call
+  |
+  = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
+  = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
+  = note: required for `E` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
+note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
+ --> src/exec/erased.rs
+  |
+  |     pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
+  |                  ^^^^^^^^^^^^^^^ required by this bound in `Run::<F, PrimaryOnly<W>>::on`
+help: consider further restricting type parameter `E` with trait `Primary`
+  |
+4 | async fn case<E: Executor + loco_orm::Primary>(db: &E) {
+  |                           +++++++++++++++++++

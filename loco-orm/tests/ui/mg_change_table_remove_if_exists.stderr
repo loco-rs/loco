@@ -1,0 +1,11 @@
+error[E0599]: no method named `if_exists` found for unit type `()` in the current scope
+ --> tests/ui/mg_change_table_remove_if_exists.rs:8:26
+  |
+8 |         t.remove("name").if_exists();
+  |                          ^^^^^^^^^ method not found in `()`
+  |
+note: method `remove` modifies its receiver in-place
+ --> tests/ui/mg_change_table_remove_if_exists.rs:8:11
+  |
+8 |         t.remove("name").if_exists();
+  |           ^^^^^^ this call modifies `t` in-place

@@ -1,0 +1,17 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking target-tuple v1.0.2
+    Checking glob v0.3.4
+    Checking termcolor v1.4.1
+    Checking trybuild v1.0.126
+    Checking unicode-ident v1.0.27
+    Checking proc-macro2 v1.0.107
+    Checking quote v1.0.47
+    Checking syn v2.0.119
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking loco-orm-conformance-core v0.1.0 (/home/user/loco/loco-orm-conformance/crates/core)
+    Checking loco-orm-conformance-ar1 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar1)
+    Checking loco-orm-conformance-ar2 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar2)
+    Checking loco-orm-conformance-ar3 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar3)
+    Checking loco-orm-conformance-ar4 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar4)
+    Checking loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 5m 03s

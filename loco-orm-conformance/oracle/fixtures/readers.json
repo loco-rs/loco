@@ -1,0 +1,71 @@
+{
+  "set": "readers",
+  "model_class": "Reader",
+  "table": "readers",
+  "labels": {
+    "bob_welcome": 3,
+    "michael_authorless": 2,
+    "michael_welcome": 1
+  },
+  "tables": [
+    {
+      "table": "readers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "post_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "person_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "skimmer",
+          "sql_type": "boolean",
+          "null": true
+        },
+        {
+          "name": "first_post_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "post_id": 1,
+          "person_id": 1,
+          "skimmer": false,
+          "first_post_id": 2
+        },
+        {
+          "id": 2,
+          "post_id": 3,
+          "person_id": 1,
+          "skimmer": false,
+          "first_post_id": 3
+        },
+        {
+          "id": 3,
+          "post_id": 8,
+          "person_id": 4,
+          "skimmer": false,
+          "first_post_id": 10
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

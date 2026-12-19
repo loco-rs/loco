@@ -1,0 +1,87 @@
+{
+  "set": "authors",
+  "model_class": "Author",
+  "table": "authors",
+  "labels": {
+    "bob": 3,
+    "david": 1,
+    "mary": 2
+  },
+  "tables": [
+    {
+      "table": "authors",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "author_address_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "author_address_extra_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "organization_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "owned_essay_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "published_author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "David",
+          "author_address_id": 1,
+          "author_address_extra_id": 2,
+          "organization_id": "No Such Agency",
+          "owned_essay_id": "A Modest Proposal",
+          "published_author_id": null
+        },
+        {
+          "id": 2,
+          "name": "Mary",
+          "author_address_id": 3,
+          "author_address_extra_id": null,
+          "organization_id": null,
+          "owned_essay_id": null,
+          "published_author_id": null
+        },
+        {
+          "id": 3,
+          "name": "Bob",
+          "author_address_id": 4,
+          "author_address_extra_id": null,
+          "organization_id": null,
+          "owned_essay_id": null,
+          "published_author_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

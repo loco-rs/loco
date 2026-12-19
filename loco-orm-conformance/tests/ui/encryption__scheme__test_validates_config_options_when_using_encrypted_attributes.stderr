@@ -1,0 +1,20 @@
+error[E0080]: evaluation panicked: the folded scheme of an ignore_case attribute must set DETERMINISTIC = true and DOWNCASE = true (Rails: `ignore_case: can only be used with deterministic encryption`)
+ --> $RUST/core/src/panic.rs
+  |
+  = note: evaluation of `loco_orm::IgnoreCase::<Random, Random>::FOLDED_DOWNCASES` failed here
+  |
+ ::: $WORKSPACE/loco-orm/src/encryption_case.rs
+  |
+  |       pub const FOLDED_DOWNCASES: () = assert!(
+  |  ______________________________________-
+  | |         Folded::DOWNCASE && Folded::DETERMINISTIC,
+  | |         "the folded scheme of an ignore_case attribute must set DETERMINISTIC = true and DOWNCASE = true \
+  | |          (Rails: `ignore_case: can only be used with deterministic encryption`)"
+  | |     );
+  | |_____- in this macro invocation
+
+note: erroneous constant encountered
+  --> tests/ui/encryption__scheme__test_validates_config_options_when_using_encrypted_attributes.rs:16:15
+   |
+16 | const _: () = IgnoreCase::<Random, Random>::FOLDED_DOWNCASES;
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

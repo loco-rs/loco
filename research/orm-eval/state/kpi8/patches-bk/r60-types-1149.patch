@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/types.rs b/loco-orm/src/types.rs
+index dc3166332..1692573d4 100644
+--- a/loco-orm/src/types.rs
++++ b/loco-orm/src/types.rs
+@@ -1146,7 +1146,7 @@ fn ruby_float_text(f: f64) -> String {
+         let exponent: i32 = exponent.parse().unwrap_or(0);
+         return format!(
+             "{mantissa}e{}{:02}",
+-            if exponent < 0 { '-' } else { '+' },
++            if exponent <= 0 { '-' } else { '+' },
+             exponent.abs()
+         );
+     }

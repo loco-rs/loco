@@ -1,0 +1,7 @@
+error[E0070]: invalid left-hand side of assignment
+  --> tests/ui/multiple_db__test_swapping_the_connection.rs:16:33
+   |
+16 |     <Course as Model>::DATABASE = loco_orm::Base("ActiveRecord::Base");
+   |     --------------------------- ^
+   |     |
+   |     cannot assign to this expression

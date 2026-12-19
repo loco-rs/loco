@@ -1,0 +1,16 @@
+error[E0599]: no associated function or constant named `voets` found for struct `Post` in the current scope
+ --> tests/ui/p2_unknown_in_select.rs:5:40
+  |
+5 |     let _ = Post::query().select(Post::voets);
+  |                                        ^^^^^ associated function or constant not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- associated function or constant `voets` not found for this struct
+  |
+help: there is an associated constant `votes` with a similar name
+  |
+5 -     let _ = Post::query().select(Post::voets);
+5 +     let _ = Post::query().select(Post::votes);
+  |

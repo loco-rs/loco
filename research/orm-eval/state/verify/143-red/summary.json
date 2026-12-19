@@ -1,0 +1,3 @@
+{"base":"454cb79ff","V0":"pass","V1":"pass","V2":"skipped","V3":"fail","V4":"fail","V5":"not finished (2h runner limit)",
+ "conformance_sqlite":{"ok":8818,"failed":2},"conformance_sqlite_rev":{"ok":8816,"failed":5},"conformance_postgres":{"ok":5654,"failed":7},
+ "loco_orm_sqlite":{"ok":668,"failed":1},"loco_orm_postgres":{"ok":2718,"failed":16},"guide":{"ok":483,"failed":0},"macros":{"ok":18,"failed":0}}

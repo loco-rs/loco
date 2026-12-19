@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `confused_face` in module `super::human`
+  --> tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_raise_an_error_3.rs:14:74
+   |
+14 | #[belongs_to(confused_human: Human, foreign_key = human_id, inverse_of = confused_face)]
+   |                                                                          ^^^^^^^^^^^^^ not found in `super::human`

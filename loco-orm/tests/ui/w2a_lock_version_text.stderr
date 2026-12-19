@@ -1,0 +1,5 @@
+error: `#[lock_version]` needs an integer field (`i32` or `i64`, or an `Option` of one)
+ --> tests/ui/w2a_lock_version_text.rs:7:23
+  |
+7 |     pub lock_version: String,
+  |                       ^^^^^^

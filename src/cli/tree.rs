@@ -7,7 +7,8 @@ use colored::Colorize;
 
 use crate::{
     app::{AppContext, Hooks},
-    boot::list_endpoints,
+    boot::{list_endpoints, list_route_entries},
+    controller::route_table,
 };
 
 #[derive(Default)]
@@ -204,6 +205,46 @@ pub fn show_list_endpoints<H: Hooks>(ctx: &AppContext) {
 
     for (i, (segment, node)) in route_tree.children.iter().enumerate() {
         node.print("", segment, i == route_tree.children.len() - 1, true, "");
+    }
+
+    show_route_handlers::<H>(ctx);
+}
+
+/// The flat table under the tree: which handler answers each route, then what
+/// the boot-time route check has to say. `-` is a route added with
+/// `.add(uri, get(handler))`, which erases the handler before Loco sees it.
+fn show_route_handlers<H: Hooks>(ctx: &AppContext) {
+    let mut entries = list_route_entries::<H>(ctx);
+    entries.sort_by(|a, b| {
+        a.uri
+            .cmp(&b.uri)
+            .then_with(|| a.method.as_str().cmp(b.method.as_str()))
+    });
+
+    let row = |method: &str, path: &str, handler: &str| {
+        println!("{method:<8} {path:<42} {handler}");
+    };
+    println!();
+    row("method", "path", "handler");
+    for entry in &entries {
+        row(
+            entry.method.as_str(),
+            &entry.uri,
+            entry.handler.unwrap_or("-"),
+        );
+    }
+
+    let report = route_table::check(&entries);
+    if !report.errors.is_empty() {
+        println!();
+        println!("{}", report.error_message().red());
+    }
+    if !report.warnings.is_empty() {
+        println!();
+        println!("{}", report.warning_message().yellow());
+    }
+    for note in &report.notes {
+        println!("note: {note}");
     }
 }
 

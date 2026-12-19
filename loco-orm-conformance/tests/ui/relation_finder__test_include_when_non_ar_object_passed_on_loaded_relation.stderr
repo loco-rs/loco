@@ -1,0 +1,12 @@
+error[E0308]: mismatched types
+  --> tests/ui/relation_finder__test_include_when_non_ar_object_passed_on_loaded_relation.rs:21:24
+   |
+21 |     customers.contains(&"I'm not an AR object")
+   |               -------- ^^^^^^^^^^^^^^^^^^^^^^^ expected `&Topic`, found `&&str`
+   |               |
+   |               arguments to this method are incorrect
+   |
+   = note: expected reference `&Topic`
+              found reference `&&'static str`
+note: method defined here
+  --> $RUST/core/src/slice/mod.rs

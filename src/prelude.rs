@@ -9,62 +9,64 @@ pub use axum_extra::extract::cookie;
 pub use chrono::NaiveDateTime as DateTime;
 #[cfg(feature = "mailer")]
 pub use include_dir::{include_dir, Dir};
-// some types required for controller generators
-#[cfg(feature = "with-db")]
-pub use sea_orm::prelude::{Date, DateTimeUtc, DateTimeWithTimeZone, Decimal, Uuid};
-#[cfg(feature = "with-db")]
-pub use sea_orm::{
-    ActiveModelBehavior, ActiveModelTrait, ActiveValue, ColumnTrait, Condition, ConnectionTrait,
-    DatabaseConnection, DbErr, EntityTrait, IntoActiveModel, ModelTrait, Order, PaginatorTrait,
-    QueryFilter, QueryOrder, QuerySelect, Set, TransactionTrait,
-};
-// `Expr` is a type, so importing it is inert. `ExprTrait` is deliberately NOT
-// here, and the tests at the bottom of this file exist to keep it out.
+// The loco-orm names: `model`, `Db`, `Id`, `Timestamp`, `Uuid`, `Decimal`, `Cond`,
+// `Expr`, ... The prelude's own explicit `Error`, `Result`, `Json` and `Query` (axum)
+// below shadow the ORM's names of the same spelling (an explicit import beats a glob).
 //
-// It is `impl<T> ExprTrait for T where T: Into<Expr>`, and primitives are
-// `Into<Expr>`, so exporting it reaches every value in every file that globs
-// this prelude. Two distinct failures, both verified by re-adding it:
-//
-//   - `n.max(1)` / `n.min(1)` stop compiling: E0034 against `Ord`.
-//   - `n.eq(&3)` compiles and is *wrong*. `ExprTrait::eq` takes `self` while
-//     `PartialEq::eq` takes `&self`, so the by-value candidate wins without
-//     ambiguity and you get an `Expr`, not a `bool`.
-//
-// It was exported briefly to fix `Expr::col(..).like(..)`, and the eval caught
-// `params.page.max(1)` failing one run later. Loco already answers that case
-// its own way: `query::condition().contains(col, s)` and its `like` /
-// `starts_with` / `ends_with` siblings need no trait in scope.
-#[cfg(feature = "with-db")]
-pub use sea_orm::sea_query::Expr;
+// The ORM's query type is the one clash that matters in app code: a handler takes
+// axum's `Query<Params>` while a model method returns the ORM's query. So the ORM
+// query is exported a second time as `ModelQuery` (`fn published() ->
+// ModelQuery<Post>`), and the other shadowed names stay reachable as `orm::Error`,
+// `orm::Result`, `orm::Json` and `orm::Query`.
+#[cfg(loco_db)]
+pub use crate::orm;
+#[cfg(loco_db)]
+pub use loco_orm::prelude::*;
+/// The ORM's query builder (`loco_orm::Query`) under a name that does not clash
+/// with axum's `Query` extractor: `fn published() -> ModelQuery<Post>`.
+#[cfg(loco_db)]
+pub use loco_orm::Query as ModelQuery;
+// `select` is also the HTML selector helper of `testing-html` (`loco_rs::testing::select`):
+// with a database the query builder's `select` is the one the prelude means.
+#[cfg(loco_db)]
+pub use loco_orm::sql::select;
+// The SQL functions (`count`, `sum`, `coalesce`, ...) and `excluded`: `sql::count()`, or
+// `use loco_rs::prelude::sql::*` where a select list is built.
+#[cfg(loco_db)]
+pub use loco_orm::sql;
 // sugar for controller views to use `data!({"item": ..})` instead of `json!`
 pub use serde_json::json as data;
 
-#[cfg(feature = "auth_session_encrypted")]
+#[cfg(feature = "auth")]
 pub use crate::auth::cookies::EncryptedCookies;
-#[cfg(feature = "auth_oauth")]
+#[cfg(feature = "oauth")]
 pub use crate::auth::oauth::{Identity, OAuthFailure, OAuthHandler, SignIn};
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use crate::auth::{
     cookies::SignedCookies,
-    session::{CurrentUser, MaybeCurrentUser, Session, SessionUser},
+    session::{CurrentUser, Flash, MaybeCurrentUser, Session, SessionUser},
 };
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::auth;
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::webhook::{SignedWebhook, WebhookSource};
-pub use crate::controller::extractor::{
-    shared_store::SharedStore,
-    validate::{JsonValidate, JsonValidateWithMessage},
-};
-#[cfg(feature = "auth_session")]
+// The deprecated `SharedStore<T>` extractor stays in the prelude until 2.0;
+// apps using it see the deprecation note at their use site.
+#[allow(deprecated)]
+pub use crate::controller::extractor::shared_store::SharedStore;
+// Deprecated in favour of `Valid<Json<T>>`; in the prelude until 2.0.
+#[allow(deprecated)]
+pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
+#[cfg(feature = "auth")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
-#[cfg(feature = "with-db")]
-pub use crate::model::{query, Authenticable, ModelError, ModelResult};
-#[cfg(feature = "multi-tenancy")]
-pub use crate::model::{TenantActiveModelExt, TenantEntity, TenantQueryExt};
+#[cfg(loco_db)]
+pub use crate::model::{Authenticable, ModelError, ModelResult};
+#[cfg(loco_db)]
+pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
     bgworker::{BackgroundWorker, Queue},
+    clock::{self, Clock},
     controller::{
         bad_request, format,
         middleware::{
@@ -89,23 +91,40 @@ pub use crate::{mailer, mailer::Mailer};
 // `loco_rs::notifications`.
 #[cfg(feature = "notifications")]
 pub use crate::notifications::{self, Notifier};
-// `query::paginate` is in this prelude and returns a `PageResponse` whose
-// `meta` is literally a `PagerMeta` — but the pair you render it with was not,
-// so the only reachable way to answer a paginated endpoint was to hand-roll an
-// envelope carrying the same four fields.
+// `Query(p): Query<PaginationQuery>` in, `ModelQuery::paginate(p.page, p.page_size, &db)`
+// for a `Page<T>`, and `Pager::from(page)` out.
 //
-// Gated to match the module it re-exports: `views::pagination` is `with-db`,
+// Gated to match the module it re-exports: `views::pagination` needs a database,
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
-#[cfg(feature = "with-db")]
-pub use crate::controller::views::pagination::{Pager, PagerMeta};
-pub use validator::Validate;
-#[cfg(feature = "with-db")]
-pub mod model {
-    pub use crate::model::query;
-}
-#[cfg(feature = "testing-core")]
+#[cfg(loco_db)]
+pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
+#[cfg(feature = "testing")]
 pub use crate::testing::prelude::*;
+pub use validator::Validate;
+
+pub use crate::controller::extractor::valid::{Invalid, Valid};
+#[cfg(loco_db)]
+pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
+// Typed access to what the app registered: `Service(svc): Service<Arc<Svc>>`,
+// `Settings(s): Settings<AppSettings>`. The database handle is the ORM's `Db`
+// (from the glob above): `State(db): State<Db>` in a handler.
+pub use crate::controller::extractor::app::{Service, Settings};
+
+// Errors that know their status (`impl HttpError for MyError`, then `?`) and
+// `.or_404()` on an `Option` or on `find_by_id(id).one(&db).await`. Neither
+// has a blanket impl over all types: the only method they add to std types is
+// `or_404`, on `Option` and `Result<Option<_>, _>`. The
+// derive shares the trait's name, as serde's do; they live in different
+// namespaces.
+pub use crate::errors::{HttpError, OrNotFound};
+// What `HttpError::status` returns.
+pub use axum::http::StatusCode;
+pub use loco_macros::HttpError;
+
+// URLs from routes: `path(posts::show, id)` in a handler. A renamed handler
+// breaks the call at compile time instead of leaving a dead link.
+pub use crate::controller::{path, PathParams};
 
 #[cfg(test)]
 mod tests {
@@ -140,3 +159,35 @@ mod tests {
         assert_eq!(6_u64.div(2), 3);
     }
 }
+
+/// Guard for audit F5 (E0659): one file imports the whole prelude and uses a loco-orm
+/// model next to axum's `Query`, loco's `Json` and `Result`. If an ORM name ever stops
+/// being shadowed by the prelude's own explicit import, this stops compiling.
+///
+/// ```
+/// use loco_rs::prelude::*;
+///
+/// #[model]
+/// pub struct X {
+///     pub id: Id<X>,
+/// }
+///
+/// async fn handler(
+///     Query(page): Query<PaginationQuery>,
+///     Json(body): Json<serde_json::Value>,
+/// ) -> Result<Response> {
+///     let _ = (page.page, body);
+///     Ok(().into_response())
+/// }
+///
+/// fn main() {}
+///
+/// /// The ORM query is reachable as `ModelQuery` next to axum's `Query`.
+/// fn named(name: &str) -> ModelQuery<X> {
+///     let _ = name;
+///     X::query()
+/// }
+/// ```
+#[cfg(loco_db)]
+#[doc(hidden)]
+pub mod orm_prelude_guard {}

@@ -1,0 +1,1551 @@
+{
+  "file": "test/cases/migration/exclusion_constraint_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_add_exclusion_constraint",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_add_exclusion_constraint",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_74c9160f55\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invoices",
+          "value": "invoices",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "excl_rails_74c9160f55",
+          "value": "excl_rails_74c9160f55",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "daterange(start_date, end_date) WITH &&",
+          "value": "daterange(start_date, end_date) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_add_exclusion_constraint_deferrable_false",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_add_exclusion_constraint_deferrable_false",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_74c9160f55\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invoices",
+          "value": "invoices",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "excl_rails_74c9160f55",
+          "value": "excl_rails_74c9160f55",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "daterange(start_date, end_date) WITH &&",
+          "value": "daterange(start_date, end_date) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_add_exclusion_constraint_deferrable_initially_deferred",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_add_exclusion_constraint_deferrable_initially_deferred",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_74c9160f55\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&) DEFERRABLE INITIALLY DEFERRED",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invoices",
+          "value": "invoices",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "excl_rails_74c9160f55",
+          "value": "excl_rails_74c9160f55",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "deferred"
+          },
+          "value": {
+            "__sym": "deferred"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "daterange(start_date, end_date) WITH &&",
+          "value": "daterange(start_date, end_date) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_add_exclusion_constraint_deferrable_initially_immediate",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_add_exclusion_constraint_deferrable_initially_immediate",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_74c9160f55\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&) DEFERRABLE INITIALLY IMMEDIATE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invoices",
+          "value": "invoices",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "excl_rails_74c9160f55",
+          "value": "excl_rails_74c9160f55",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "immediate"
+          },
+          "value": {
+            "__sym": "immediate"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "daterange(start_date, end_date) WITH &&",
+          "value": "daterange(start_date, end_date) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_add_exclusion_constraint_deferrable_invalid",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_add_exclusion_constraint_deferrable_invalid",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "deferrable must be `:immediate` or `:deferred`, got: `true`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "deferrable must be `:immediate` or `:deferred`, got: `true`",
+          "value": "deferrable must be `:immediate` or `:deferred`, got: `true`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_add_exclusion_constraint_with_multiline_expression",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_add_exclusion_constraint_with_multiline_expression",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "daterange(start_date,\nCASE\n    WHEN (end_date IS NULL) THEN 'infinity'::date\n    ELSE end_date\nEND, '[]'::text) WITH &&",
+          "expected": "CASE",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "daterange(start_date,\nCASE\n    WHEN (end_date IS NULL) THEN 'infinity'::date\n    ELSE end_date\nEND, '[]'::text) WITH &&"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_bf97aedadc\" EXCLUDE USING gist (daterange(start_date, CASE WHEN end_date IS NULL THEN 'infinity'::date ELSE end_date END, '[]') WITH &&)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "daterange(start_date,\nCASE\n    WHEN (end_date IS NULL) THEN 'infinity'::date\n    ELSE end_date\nEND, '[]'::text) WITH &&",
+          "expected": "WITH &&",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "daterange(start_date,\nCASE\n    WHEN (end_date IS NULL) THEN 'infinity'::date\n    ELSE end_date\nEND, '[]'::text) WITH &&"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_added_deferrable_initially_immediate_exclusion_constraint",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_added_deferrable_initially_immediate_exclusion_constraint",
+      "line": 163,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ExclusionViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ExclusionViolation",
+            "message": "PG::ExclusionViolation: ERROR:  conflicting key value violates exclusion constraint \"invoices_date_overlap\"\nDETAIL:  Key (daterange(start_date, end_date))=([2020-12-31,2021-01-01)) conflicts with existing key (daterange(start_date, end_date))=([2020-01-01,2021-01-01)).\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"invoices_date_overlap\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&) DEFERRABLE INITIALLY IMMEDIATE",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2020-01-01",
+                "2021-01-01"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2020-12-31",
+                "2021-01-01"
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS \"invoices_date_overlap\" DEFERRED",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2020-12-31",
+                "2021-01-01"
+              ]
+            },
+            {
+              "sql": "UPDATE \"invoices\" SET \"end_date\" = $1 WHERE \"invoices\".\"id\" = $2",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Update",
+              "binds": [
+                "2020-12-31",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_added_exclusion_constraint_ensures_valid_values",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_added_exclusion_constraint_ensures_valid_values",
+      "line": 153,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ExclusionViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ExclusionViolation",
+            "message": "PG::ExclusionViolation: ERROR:  conflicting key value violates exclusion constraint \"excl_rails_74c9160f55\"\nDETAIL:  Key (daterange(start_date, end_date))=([2020-12-31,2021-01-01)) conflicts with existing key (daterange(start_date, end_date))=([2020-01-01,2021-01-01)).\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_74c9160f55\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2020-01-01",
+                "2021-01-01"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2020-12-31",
+                "2021-01-01"
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_exclusion_constraint_violation_on_update",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_exclusion_constraint_violation_on_update",
+      "line": 201,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ExclusionViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ExclusionViolation",
+            "message": "PG::ExclusionViolation: ERROR:  conflicting key value violates exclusion constraint \"invoices_date_overlap\"\nDETAIL:  Key (daterange(start_date, end_date))=([2020-12-31,2021-01-01)) conflicts with existing key (daterange(start_date, end_date))=([2020-01-01,2021-01-01)).\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"invoices_date_overlap\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2020-01-01",
+                "2021-01-01"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"start_date\", \"end_date\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Create",
+              "binds": [
+                "2022-01-01",
+                "2023-01-01"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"invoices\" SET \"start_date\" = $1, \"end_date\" = $2 WHERE \"invoices\".\"id\" = $3",
+              "name": "ActiveRecord::Migration::ExclusionConstraintTest::Invoice Update",
+              "binds": [
+                "2020-12-31",
+                "2021-01-01",
+                2
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_exclusion_constraints",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_exclusion_constraints",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "test_exclusion_constraints",
+          "value": "test_exclusion_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "test_exclusion_constraints_date_overlap",
+          "value": "test_exclusion_constraints_date_overlap",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "daterange(start_date, end_date) WITH &&",
+          "value": "daterange(start_date, end_date) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": {
+            "__sym": "gist"
+          },
+          "value": {
+            "__sym": "gist"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "(start_date IS NOT NULL) AND (end_date IS NOT NULL)",
+          "value": "(start_date IS NOT NULL) AND (end_date IS NOT NULL)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "test_exclusion_constraints",
+          "value": "test_exclusion_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "test_exclusion_constraints_valid_overlap",
+          "value": "test_exclusion_constraints_valid_overlap",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "daterange(valid_from, valid_to) WITH &&",
+          "value": "daterange(valid_from, valid_to) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": {
+            "__sym": "gist"
+          },
+          "value": {
+            "__sym": "gist"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "(valid_from IS NOT NULL) AND (valid_to IS NOT NULL)",
+          "value": "(valid_from IS NOT NULL) AND (valid_to IS NOT NULL)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": {
+            "__sym": "immediate"
+          },
+          "value": {
+            "__sym": "immediate"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "test_exclusion_constraints",
+          "value": "test_exclusion_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "test_exclusion_constraints_transaction_overlap",
+          "value": "test_exclusion_constraints_transaction_overlap",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "daterange(transaction_from, transaction_to) WITH &&",
+          "value": "daterange(transaction_from, transaction_to) WITH &&",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": {
+            "__sym": "gist"
+          },
+          "value": {
+            "__sym": "gist"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": "(transaction_from IS NOT NULL) AND (transaction_to IS NOT NULL)",
+          "value": "(transaction_from IS NOT NULL) AND (transaction_to IS NOT NULL)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 56,
+          "expected": {
+            "__sym": "deferred"
+          },
+          "value": {
+            "__sym": "deferred"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_exclusion_constraints_scoped_to_schemas",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_exclusion_constraints_scoped_to_schemas",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_no_changes",
+          "expected": {
+            "args": [
+              {
+                "__proc": 70
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"excl_rails_74c9160f55\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"test_schema\".\"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_schema\".\"invoices\" ADD CONSTRAINT \"excl_rails_ab5955621a\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_remove_exclusion_constraint",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_remove_exclusion_constraint",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"invoices\" ADD CONSTRAINT \"invoices_date_overlap\" EXCLUDE USING gist (daterange(start_date, end_date) WITH &&)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"invoices\" DROP CONSTRAINT \"invoices_date_overlap\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/exclusion_constraint_test.rb::ActiveRecord::Migration::ExclusionConstraintTest#test_remove_non_existing_exclusion_constraint",
+      "class": "ActiveRecord::Migration::ExclusionConstraintTest",
+      "name": "test_remove_non_existing_exclusion_constraint",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Table 'invoices' has no exclusion constraint for {:name=>\"nonexistent\"}"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"invoices\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"invoices\" (\"id\" bigserial primary key, \"start_date\" date, \"end_date\" date)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -1,0 +1,1158 @@
+{
+  "file": "test/cases/database_selector_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_can_write_while_reading_from_replicas_if_explicit",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_can_write_while_reading_from_replicas_if_explicit",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 59,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 59,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 59,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 59,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 59,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 59,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_empty_session",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_empty_session",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1970-01-01T00:00:00.000000Z",
+          "value": "1970-01-01T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_preventing_writes_turns_off_for_primary_write",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_preventing_writes_turns_off_for_primary_write",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 192,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935841583,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 203,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 203,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 203,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 203,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_preventing_writes_works_in_a_threaded_environment",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_preventing_writes_works_in_a_threaded_environment",
+      "line": 219,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 237,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 236,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 245,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 236,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 227,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 245,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 227,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_read_from_primary",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_read_from_primary",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 85,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_read_from_primary_with_options",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_read_from_primary_with_options",
+      "line": 161,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 168,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935842361,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 178,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_read_from_replica_with_no_delay",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_read_from_replica_with_no_delay",
+      "line": 256,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 263,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935841639,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 273,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_read_from_replicas",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_read_from_replicas",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 45,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_the_middleware_chooses_reading_role_with_GET_request",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_the_middleware_chooses_reading_role_with_GET_request",
+      "line": 290,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 292,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 298,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 298,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_the_middleware_chooses_reading_role_with_POST_request_if_resolver_tells_it_to",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_the_middleware_chooses_reading_role_with_POST_request_if_resolver_tells_it_to",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 315,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_the_middleware_chooses_writing_role_with_POST_request",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_the_middleware_chooses_writing_role_with_POST_request",
+      "line": 280,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 287,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_write_to_primary",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_write_to_primary",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 99,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935842316,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_write_to_primary_and_update_custom_context",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_write_to_primary_and_update_custom_context",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 127,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935842259,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_write_to_primary_with_exception",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_write_to_primary_with_exception",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "ActiveRecord::RecordNotFound"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935841431,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_writing_session_time_changes",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_writing_session_time_changes",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935841893,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935841993,
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-10T20:50:41.893000Z",
+          "value": "2026-12-10T20:50:41.993000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_selector_test.rb::ActiveRecord::DatabaseSelectorTest#test_writing_the_session_timestamps",
+      "class": "ActiveRecord::DatabaseSelectorTest",
+      "name": "test_writing_the_session_timestamps",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1796935842115,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-10T20:50:42.115000Z",
+          "value": "2026-12-10T20:50:42.115000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

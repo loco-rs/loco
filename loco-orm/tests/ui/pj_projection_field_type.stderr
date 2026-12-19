@@ -1,0 +1,8 @@
+error[E0308]: `?` operator has incompatible types
+ --> tests/ui/pj_projection_field_type.rs:4:1
+  |
+4 | #[projection(Post)]
+  | ^^^^^^^^^^^^^^^^^^^ expected `i64`, found `String`
+  |
+  = note: `?` operator cannot convert from `std::string::String` to `i64`
+  = note: this error originates in the attribute macro `projection` (in Nightly builds, run with -Z macro-backtrace for more info)

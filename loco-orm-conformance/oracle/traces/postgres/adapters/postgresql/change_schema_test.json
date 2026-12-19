@@ -1,0 +1,408 @@
+{
+  "file": "test/cases/adapters/postgresql/change_schema_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_string_to_date",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_string_to_date",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamp USING CAST(\"somedate\" AS timestamp)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_array",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_array",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamp[] USING CAST(\"somedate\" AS timestamp[])",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_symbol",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_symbol",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamp USING CAST(\"somedate\" AS timestamp)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_symbol_using_datetime",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_symbol_using_datetime",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamp(6) USING CAST(\"somedate\" AS timestamp(6))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_symbol_using_datetime_with_timestamptz_as_default",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_symbol_using_datetime_with_timestamptz_as_default",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 57,
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamptz(6) USING CAST(\"somedate\" AS timestamptz(6))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_symbol_using_timestamp_with_timestamptz_as_default",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_symbol_using_timestamp_with_timestamptz_as_default",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 43,
+          "expected": {
+            "__sym": "timestamp"
+          },
+          "value": {
+            "__sym": "timestamp"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamp USING CAST(\"somedate\" AS timestamp)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_symbol_with_timestamptz",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_symbol_with_timestamptz",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "timestamptz"
+          },
+          "value": {
+            "__sym": "timestamptz"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamptz USING CAST(\"somedate\" AS timestamptz)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/change_schema_test.rb::ActiveRecord::Migration::PGChangeSchemaTest#test_change_type_with_symbol_with_timestamptz_as_default",
+      "class": "ActiveRecord::Migration::PGChangeSchemaTest",
+      "name": "test_change_type_with_symbol_with_timestamptz_as_default",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 50,
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"strings\" (\"id\" bigserial primary key, \"somedate\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"strings\" ALTER COLUMN \"somedate\" TYPE timestamptz USING CAST(\"somedate\" AS timestamptz)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

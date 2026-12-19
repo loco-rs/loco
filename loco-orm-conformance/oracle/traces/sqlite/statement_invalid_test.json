@@ -1,0 +1,184 @@
+{
+  "file": "test/cases/statement_invalid_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/statement_invalid_test.rb::ActiveRecord::StatementInvalidTest#test_message_contains_no_sql",
+      "class": "ActiveRecord::StatementInvalidTest",
+      "name": "test_message_contains_no_sql",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "ActiveRecord::StatementInvalidTest::MockDatabaseError: ActiveRecord::StatementInvalidTest::MockDatabaseError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"books\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-08 04:38:12.360394', '2026-12-08 04:38:12.360394', '2026-12-08'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-08 04:38:12.360394', '2026-12-08 04:38:12.360394', '2026-12-08'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-08 04:38:12.360394', '2026-12-08 04:38:12.360394', '2026-12-08'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-08 04:38:12.360394', '2026-12-08 04:38:12.360394', '2026-12-08')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'",
+              "name": "Book"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/statement_invalid_test.rb::ActiveRecord::StatementInvalidTest#test_statement_and_binds_are_set_on_select",
+      "class": "ActiveRecord::StatementInvalidTest",
+      "name": "test_statement_and_binds_are_set_on_select",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "ActiveRecord::StatementInvalidTest::MockDatabaseError: ActiveRecord::StatementInvalidTest::MockDatabaseError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'",
+              "name": "Book"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'",
+          "value": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = 96 AND \"books\".\"cover\" = 'hard'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "recorder_error": "NoMethodError: unmocked method :is_a?, expected one of []",
+          "opaque": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

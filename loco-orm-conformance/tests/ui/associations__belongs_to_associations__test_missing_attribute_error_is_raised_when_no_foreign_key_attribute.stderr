@@ -1,0 +1,5 @@
+error[E0609]: no field `firm_id` on type `loco_orm::Id<Client>`
+  --> tests/ui/associations__belongs_to_associations__test_missing_attribute_error_is_raised_when_no_foreign_key_attribute.rs:28:15
+   |
+28 |     Ok(ids[0].firm_id)
+   |               ^^^^^^^ unknown field

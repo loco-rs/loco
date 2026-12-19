@@ -1,0 +1,35 @@
+logger:
+  enable: false
+  pretty_backtrace: true
+  level: debug
+  format: compact
+
+server:
+  port: 5150
+  host: http://localhost
+  middlewares: {}
+
+workers:
+  mode: ForegroundBlocking
+
+cache:
+  kind: InMem
+
+errors:
+  validation_response: unprocessable_entity
+
+database:
+  uri: <%= get_env(name="ORM_PG_URL", default="sqlite://orm_blog_test.sqlite?mode=rwc") %>
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 5
+  auto_migrate: true
+  dangerously_truncate: true
+  dangerously_recreate: true
+
+auth:
+  jwt:
+    secret: b2NhbGxvYmxvZy1zZWNyZXQ=
+    expiration: 604800

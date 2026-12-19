@@ -1,0 +1,670 @@
+{
+  "file": "test/cases/fixture_set/file_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_empty_file",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_empty_file",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 50,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_erb_processing",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_erb_processing",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 43,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_extracts_model_class_from_config_row",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_extracts_model_class_from_config_row",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 144,
+          "expected": "Post",
+          "value": "Post",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_independent_render_contexts",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_independent_render_contexts",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 127,
+          "expected": {
+            "args": [
+              {
+                "__class": "NameError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NameError",
+            "message": "undefined local variable or method `leaked_method' for an instance of #<Class:0x00007f9baa3f1680>"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_names",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_names",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 24,
+          "expected": [
+            "last_account",
+            "odegy_account",
+            "rails_core_account",
+            "rails_core_account_2",
+            "signals37",
+            "unknown"
+          ],
+          "value": [
+            "last_account",
+            "odegy_account",
+            "rails_core_account",
+            "rails_core_account_2",
+            "signals37",
+            "unknown"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_open",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_open",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_open_with_block",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_open_with_block",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 16,
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_removes_fixture_config_row",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_removes_fixture_config_row",
+      "line": 137,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 138,
+          "expected": [
+            "second_welcome"
+          ],
+          "value": [
+            "second_welcome"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_render_context_helper",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_render_context_helper",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 89,
+          "expected": [
+            [
+              "one",
+              {
+                "name": "Fixture helper"
+              }
+            ]
+          ],
+          "value": [
+            [
+              "one",
+              {
+                "name": "Fixture helper"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_render_context_lookup_scope",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_render_context_lookup_scope",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 117,
+          "expected": [
+            [
+              "one",
+              {
+                "ActiveRecord": "constant",
+                "ActiveRecord_FixtureSet": "constant",
+                "FixtureSet": null,
+                "ActiveRecord_FixtureSet_File": "constant",
+                "File": "File"
+              }
+            ]
+          ],
+          "value": [
+            [
+              "one",
+              {
+                "ActiveRecord": "constant",
+                "ActiveRecord_FixtureSet": "constant",
+                "FixtureSet": null,
+                "ActiveRecord_FixtureSet_File": "constant",
+                "File": "File"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_values",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_values",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 35,
+          "expected": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "value": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_wrong_config_row",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_wrong_config_row",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 74,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Fixture::FormatError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Fixture::FormatError",
+            "message": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261210-15235-gspd4yyml"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 74,
+          "value": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261210-15235-gspd4yyml",
+          "expected": "Invalid `_fixture` section",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "Invalid `_fixture` section: Unknown key: \"class_name\". Valid keys are: \"model_class\", \"ignore\": /tmp/empty20261210-15235-gspd4yyml"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_wrong_fixture_format_nested",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_wrong_fixture_format_nested",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 66,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Fixture::FormatError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Fixture::FormatError",
+            "message": "fixture key is not a hash: /tmp/empty20261210-15235-c81k9yml, keys: [\"one\"]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/fixture_set/file_test.rb::ActiveRecord::FixtureSet::FileTest#test_wrong_fixture_format_string",
+      "class": "ActiveRecord::FixtureSet::FileTest",
+      "name": "test_wrong_fixture_format_string",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 58,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Fixture::FormatError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Fixture::FormatError",
+            "message": "fixture is not a hash: /tmp/empty20261210-15235-eqsmw1yml"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

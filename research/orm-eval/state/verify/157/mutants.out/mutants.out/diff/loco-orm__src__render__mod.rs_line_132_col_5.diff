@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace insert -> Result<Statement> with Ok(Default::default())
+@@ -124,17 +124,17 @@
+     binds: &[crate::types::Bind],
+     dialect: Dialect,
+ ) -> Result<String> {
+     expr::sanitize_fragment(text, binds, dialect)
+ }
+ 
+ /// Render an `INSERT … RETURNING`.
+ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
+-    dml::insert(ast, dialect)
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Render an `INSERT` the caller no longer needs: row values move into the statement.
+ pub(crate) fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {
+     dml::insert_owned(ast, dialect)
+ }
+ 
+ /// Render an `UPDATE`.

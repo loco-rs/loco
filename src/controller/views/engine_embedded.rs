@@ -26,12 +26,18 @@ impl TeraView {
         Self::from_embedded_templates()
     }
 
+    /// Whether a template named `key` (`"errors/404.html"`) is embedded.
+    #[must_use]
+    pub fn has_template(&self, key: &str) -> bool {
+        self.tera.get_template_names().any(|name| name == key)
+    }
+
     /// Create a Tera view engine with a post-processing function, used to
     /// register custom filters and functions (e.g. an i18n `t()`).
     ///
     /// Mirrors the non-embedded engine's constructor of the same name so app
     /// code — including the generated view-engine initializer — works
-    /// identically with and without the `embedded_assets` feature.
+    /// identically with and without the `embedded-assets` feature.
     ///
     /// # Errors
     ///
@@ -84,7 +90,7 @@ impl TeraView {
     fn assemble(
         mut post_process: impl FnMut(&mut tera::Tera) -> Result<()> + Send + Sync + 'static,
     ) -> Result<Self> {
-        let mut tera = crate::tera::instance();
+        let mut tera = crate::tera::view_instance();
         post_process(&mut tera)?;
         Self::load_templates_into_tera(&mut tera)?;
 
@@ -141,7 +147,7 @@ impl TeraView {
     /// `body` fills the component's `{{ body }}` slot, as the call-site
     /// contents of `{% component %}...{% endcomponent %}` would.
     ///
-    /// Mirrors the on-disk engine's method so enabling `embedded_assets` does
+    /// Mirrors the on-disk engine's method so enabling `embedded-assets` does
     /// not remove an API the app already calls.
     ///
     /// # Errors

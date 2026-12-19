@@ -92,16 +92,9 @@ fn test_src_bin_main_rs(
     let content =
         std::fs::read_to_string(generator.path("src/bin/main.rs")).expect("could not open file");
 
-    if db.enable() {
-        assertion::string::assert_line_regex(&content, "(?m)^use migration::Migrator;$");
-        assertion::string::assert_line_regex(
-            &content,
-            r"(?m)^    cli::main::<App, Migrator>\(\).await$",
-        );
-    } else {
-        assertion::string::assert_str_not_exists(&content, "(?m)^use migration::Migrator;$");
-        assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
-    }
+    // loco-orm apps have no migrator crate, with or without a database.
+    assertion::string::assert_str_not_exists(&content, "(?m)^use migration::Migrator;$");
+    assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
 }
 
 #[rstest]
@@ -114,16 +107,9 @@ fn test_src_bin_tool_rs(
     let content =
         std::fs::read_to_string(generator.path("src/bin/tool.rs")).expect("could not open file");
 
-    if db.enable() {
-        assertion::string::assert_line_regex(&content, "(?m)^use migration::Migrator;$");
-        assertion::string::assert_line_regex(
-            &content,
-            r"(?m)^    cli::main::<App, Migrator>\(\).await$",
-        );
-    } else {
-        assertion::string::assert_str_not_exists(&content, "(?m)^use migration::Migrator;$");
-        assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
-    }
+    // loco-orm apps have no migrator crate, with or without a database.
+    assertion::string::assert_str_not_exists(&content, "(?m)^use migration::Migrator;$");
+    assertion::string::assert_line_regex(&content, r"(?m)^    cli::main::<App>\(\).await");
 }
 
 #[rstest]
@@ -163,8 +149,8 @@ fn strings_at(content: &toml::Value, path: &[&str]) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// A Postgres app must not compile SQLite, through neither sea-orm's driver
-/// feature nor `loco-rs`'s default `db-sqlite` feature.
+/// A Postgres app must not compile SQLite: no `sqlite` feature, and default
+/// features off.
 #[test]
 fn postgres_app_does_not_compile_sqlite() {
     let generator =
@@ -177,17 +163,16 @@ fn postgres_app_does_not_compile_sqlite() {
         false,
     );
     let loco = strings_at(&content, &["dependencies", "loco-rs", "features"]);
-    assert!(!loco.iter().any(|f| f == "db-sqlite"), "{loco:?}");
-    assert!(loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
-    assert!(loco.iter().any(|f| f == "with-db"), "{loco:?}");
-
-    let orm = strings_at(&content, &["dependencies", "sea-orm", "features"]);
-    assert!(!orm.iter().any(|f| f == "sqlx-sqlite"), "{orm:?}");
-    assert!(orm.iter().any(|f| f == "sqlx-postgres"), "{orm:?}");
+    assert!(!loco.iter().any(|f| f == "sqlite"), "{loco:?}");
+    assert!(loco.iter().any(|f| f == "postgres"), "{loco:?}");
+    assert!(!content["dependencies"]
+        .as_table()
+        .unwrap()
+        .contains_key("sea-orm"));
 }
 
-/// A SQLite app must not compile Postgres, through neither sea-orm's driver
-/// feature nor `loco-rs`'s default `db-postgres` feature.
+/// A SQLite app must not compile Postgres: no `postgres` feature, and default
+/// features off.
 #[test]
 fn sqlite_app_does_not_compile_postgres() {
     let generator = TestGenerator::generate(from_wizard(DBOption::Sqlite, BackgroundOption::Async));
@@ -199,12 +184,12 @@ fn sqlite_app_does_not_compile_postgres() {
         false,
     );
     let loco = strings_at(&content, &["dependencies", "loco-rs", "features"]);
-    assert!(!loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
-    assert!(loco.iter().any(|f| f == "db-sqlite"), "{loco:?}");
-
-    let orm = strings_at(&content, &["dependencies", "sea-orm", "features"]);
-    assert!(orm.iter().any(|f| f == "sqlx-sqlite"), "{orm:?}");
-    assert!(!orm.iter().any(|f| f == "sqlx-postgres"), "{orm:?}");
+    assert!(!loco.iter().any(|f| f == "postgres"), "{loco:?}");
+    assert!(loco.iter().any(|f| f == "sqlite"), "{loco:?}");
+    assert!(!content["dependencies"]
+        .as_table()
+        .unwrap()
+        .contains_key("sea-orm"));
 }
 
 /// A SQLite app with a Postgres queue still needs the Postgres driver.
@@ -212,7 +197,7 @@ fn sqlite_app_does_not_compile_postgres() {
 fn sqlite_app_with_postgres_queue_enables_the_postgres_driver() {
     let settings = from_wizard(DBOption::Sqlite, BackgroundOption::QueuePostgres);
     let names = &settings.features.names;
-    assert!(names.iter().any(|n| n == "db-postgres"), "{names:?}");
+    assert!(names.iter().any(|n| n == "postgres"), "{names:?}");
 }
 
 /// `Features::defaults_without` lists the framework's default features by
@@ -233,13 +218,13 @@ fn feature_list_matches_loco_defaults() {
 }
 
 #[test]
-fn postgres_queue_does_not_list_worker_twice() {
+fn postgres_queue_does_not_list_postgres_twice() {
     let settings = from_wizard(DBOption::Postgres, BackgroundOption::QueuePostgres);
     let n = settings
         .features
         .names
         .iter()
-        .filter(|n| *n == "worker")
+        .filter(|n| *n == "postgres")
         .count();
     assert_eq!(n, 1, "{:?}", settings.features.names);
 }

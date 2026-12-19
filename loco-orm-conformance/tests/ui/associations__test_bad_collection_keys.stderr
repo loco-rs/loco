@@ -1,0 +1,5 @@
+error: relation option `name` is not supported here (SPEC §5.1)
+ --> tests/ui/associations__test_bad_collection_keys.rs:6:27
+  |
+6 | #[has_many(wheels: Wheel, name = "wheels")]
+  |                           ^^^^

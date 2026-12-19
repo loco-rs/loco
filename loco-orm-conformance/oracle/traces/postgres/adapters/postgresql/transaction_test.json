@@ -1,0 +1,657 @@
+{
+  "file": "test/cases/adapters/postgresql/transaction_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_Deadlocked_when_a_deadlock_is_encountered",
+      "class": "ActiveRecord::PostgresqlTransactionTest",
+      "name": "test_raises_Deadlocked_when_a_deadlock_is_encountered",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 68,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Deadlocked"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Deadlocked",
+            "message": "PG::TRDeadlockDetected: ERROR:  deadlock detected\nDETAIL:  Process 9511 waits for ShareLock on transaction 277899; blocked by process 9524.\nProcess 9524 waits for ShareLock on transaction 277900; blocked by process 9511.\nHINT:  See server log for query details.\nCONTEXT:  while updating tuple (0,2) in relation \"samples\"\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Update",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Update",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 68,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 14
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_Interrupt_when_canceling_statement_via_interrupt",
+      "class": "ActiveRecord::PostgresqlTransactionTest",
+      "name": "test_raises_Interrupt_when_canceling_statement_via_interrupt",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Interrupt"
+          },
+          "value": {
+            "__class": "Interrupt"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_sleep(10)",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 0.507106267,
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            5
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_LockWaitTimeout_when_lock_wait_timeout_exceeded",
+      "class": "ActiveRecord::PostgresqlTransactionTest",
+      "name": "test_raises_LockWaitTimeout_when_lock_wait_timeout_exceeded",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::LockWaitTimeout"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::LockWaitTimeout",
+            "message": "PG::LockNotAvailable: ERROR:  canceling statement due to lock timeout\nCONTEXT:  while locking tuple (0,1) in relation \"samples\"\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET lock_timeout = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET lock_timeout = DEFAULT",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_QueryCanceled_when_canceling_statement_due_to_user_request",
+      "class": "ActiveRecord::PostgresqlTransactionTest",
+      "name": "test_raises_QueryCanceled_when_canceling_statement_due_to_user_request",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::QueryCanceled"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::QueryCanceled",
+            "message": "PG::QueryCanceled: ERROR:  canceling statement due to user request\nCONTEXT:  while locking tuple (0,1) in relation \"samples\"\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pid FROM pg_stat_activity WHERE query LIKE '% FOR UPDATE'",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_cancel_backend(9511)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_QueryCanceled_when_statement_timeout_exceeded",
+      "class": "ActiveRecord::PostgresqlTransactionTest",
+      "name": "test_raises_QueryCanceled_when_statement_timeout_exceeded",
+      "line": 128,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::QueryCanceled"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::QueryCanceled",
+            "message": "PG::QueryCanceled: ERROR:  canceling statement due to statement timeout\nCONTEXT:  while locking tuple (0,1) in relation \"samples\"\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET statement_timeout = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET statement_timeout = DEFAULT",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_test.rb::ActiveRecord::PostgresqlTransactionTest#test_raises_SerializationFailure_when_a_serialization_failure_occurs",
+      "class": "ActiveRecord::PostgresqlTransactionTest",
+      "name": "test_raises_SerializationFailure_when_a_serialization_failure_occurs",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationFailure"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationFailure",
+            "message": "PG::TRSerializationFailure: ERROR:  could not serialize access due to read/write dependencies among transactions\nDETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt.\nHINT:  The transaction might succeed if retried.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT SUM(\"samples\".\"value\") FROM \"samples\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Sum"
+            },
+            {
+              "sql": "SELECT SUM(\"samples\".\"value\") FROM \"samples\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Sum"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionTest::Sample Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 17
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

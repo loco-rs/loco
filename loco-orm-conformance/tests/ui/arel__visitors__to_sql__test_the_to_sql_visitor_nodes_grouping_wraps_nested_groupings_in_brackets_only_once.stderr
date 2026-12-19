@@ -1,0 +1,44 @@
+warning: unused import: `loco_orm::prelude::*`
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_grouping_wraps_nested_groupings_in_brackets_only_once.rs:3:5
+  |
+3 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `loco_orm_conformance::arel::User`
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_grouping_wraps_nested_groupings_in_brackets_only_once.rs:4:5
+  |
+4 | use loco_orm_conformance::arel::User;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: `&str` is not a column type
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_grouping_wraps_nested_groupings_in_brackets_only_once.rs:7:32
+  |
+7 |     let _ = loco_orm::sql::val("foo").grouping().grouping();
+  |             ------------------ ^^^^^ the trait `SqlType` is not implemented for `&str`
+  |             |
+  |             required by a bound introduced by this call
+  |
+  = note: column types are the integers, `f32`/`f64`, `bool`, `String`, `Vec<u8>`, `Uuid`, `Decimal`, the date and time types, `Json`, enums from `db_enum!`, and `Option<T>` of those
+  = note: guide: basics §1 (column types); a `&str` is accepted only where a bind is expected
+help: the trait `SqlType` is implemented for `std::string::String`
+ --> $WORKSPACE/loco-orm/src/types.rs
+  |
+  |         impl SqlType for $t {
+  |         ^^^^^^^^^^^^^^^^^^^
+...
+  | simple_sql_type!(String, Text, Text, get_string);
+  | ------------------------------------------------ in this macro invocation
+note: required by a bound in `val`
+ --> $WORKSPACE/loco-orm/src/expr.rs
+  |
+  | pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
+  |               ^^^^^^^ required by this bound in `val`
+  = note: this error originates in the macro `simple_sql_type` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: no method named `grouping` found for struct `Expr<S, T, N>` in the current scope
+ --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_grouping_wraps_nested_groupings_in_brackets_only_once.rs:7:39
+  |
+7 |     let _ = loco_orm::sql::val("foo").grouping().grouping();
+  |                                       ^^^^^^^^ method not found in `Expr<(), &str>`

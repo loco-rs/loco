@@ -1,0 +1,2574 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+warning: unused variable: `record_check_in`
+    --> loco-orm-macros/src/lib.rs:6976:14
+     |
+6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `shape_check_in`
+    --> loco-orm-macros/src/lib.rs:6976:31
+     |
+6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:7972:37
+     |
+7972 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+
+warning: `loco-orm-macros` (lib) generated 3 warnings (run `cargo fix --lib -p loco-orm-macros` to apply 3 suggestions)
+warning: unused import: `SqlType`
+  --> loco-orm/src/write/counters.rs:15:39
+   |
+15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+   |                                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `ContextSlot` is more private than the item `Hooks::tag`
+   --> loco-orm/src/exec/instrument.rs:200:5
+    |
+200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+    |
+note: but type `ContextSlot` is only usable at visibility `pub(crate)`
+   --> loco-orm/src/query_logs.rs:376:1
+    |
+376 | pub(crate) struct ContextSlot {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: function `redundant_wrapper` is never used
+  --> loco-orm/src/render/select.rs:29:15
+   |
+29 | pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
+   |               ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `merge` is never used
+   --> loco-orm/src/load.rs:453:8
+    |
+440 | impl HopScope {
+    | ------------- method in this implementation
+...
+453 |     fn merge(&mut self, other: Self) {
+    |        ^^^^^
+
+warning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+   --> loco-orm/src/load.rs:337:5
+    |
+316 | #[derive(Clone, Debug, PartialEq)]
+    |                        --------- in this derive macro expansion
+...
+337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: the address of the same function can vary between different codegen units
+    = note: furthermore, different functions could have the same address after being merged together
+    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+
+warning: `loco-orm` (lib) generated 5 warnings (run `cargo fix --lib -p loco-orm` to apply 1 suggestion)
+warning: function `guide_habtm` is never used
+   --> loco-orm/tests/s1_features.rs:771:14
+    |
+771 |     async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
+    |              ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "s1_features") generated 1 warning
+warning: function `sql_of` is never used
+  --> loco-orm/tests/bx_features.rs:93:4
+   |
+93 | fn sql_of<F: Fn(Dialect) -> Result<String>>(build: F) -> [String; 2] {
+   |    ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "bx_features") generated 1 warning
+warning: field `0` is never read
+   --> loco-orm/tests/b7e_features.rs:193:9
+    |
+193 |     Orm(loco_orm::Error),
+    |     --- ^^^^^^^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+    = note: `AppError` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+193 -     Orm(loco_orm::Error),
+193 +     Orm(()),
+    |
+
+warning: `loco-orm` (test "b7e_features") generated 1 warning
+warning: field `p2` is never read
+   --> loco-orm/tests/a1_features.rs:374:5
+    |
+370 | struct Seed {
+    |        ---- field in this struct
+...
+374 |     p2: Post,
+    |     ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "a1_features") generated 1 warning
+warning: `loco-orm` (lib test) generated 5 warnings (5 duplicates)
+    Finished `test` profile [unoptimized] target(s) in 0.70s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm-7574ca97a0831bfe)
+
+running 77 tests
+test exec::explain::pretty_tests::two_rows_widest_line_sets_the_rule ... ok
+test exec::signing::tests::a_respelled_token_is_refused ... ok
+test exec::signing::tests::base64url_has_one_spelling ... ok
+test exec::signing::tests::hex_has_one_spelling ... ok
+test load::chunk_tests::a_long_composite_key_list_splits_into_chunks ... ok
+test error::pluralize_tests::follows_active_support_defaults ... ok
+test exec::classifier_tests::what_writes ... ok
+test exec::explain::pretty_tests::one_row ... ok
+test load::chunk_tests::chunk_of_keeps_the_binds_of_a_statement_under_the_limit ... ok
+test load::chunk_tests::a_long_key_list_is_not_a_deep_chain ... ok
+test load::scope_join_tests::a_long_alias_is_cut_to_the_alias_length ... ok
+test load::scope_join_tests::a_middle_link_of_a_through_chain_is_aliased_with_join ... ok
+test load::scope_join_tests::a_table_read_again_is_aliased_by_count ... ok
+test load::scope_join_tests::a_term_mixing_the_link_and_a_scope_join_is_refused ... ok
+test load::scope_join_tests::terms_are_routed_by_their_first_column ... ok
+test migrate::catalog::tests::index_names_follow_rails ... ok
+test migrate::catalog::tests::sha256_known_answer ... ok
+test migrate::catalog::tests::words ... ok
+test migrate::recorder::tests::join_table_names ... ok
+test password::all_checked_tests::checks_every_item_even_after_a_failure ... ok
+test load::scope_join_tests::a_link_read_under_an_alias_is_not_split ... ok
+test load::scope_join_tests::a_long_alias_is_cut_on_a_character_boundary ... ok
+test load::scope_join_tests::a_habtm_chain_is_named_from_its_parent_table ... ok
+test query::compose::tests::reverse_without_order_or_key_is_pending ... ok
+test present::tests::blank_and_zero ... ok
+test query::compose::tests::chained_set_operations_nest ... ok
+test render::ddl::tests::ddl_ops_render_on_both_dialects ... ok
+test render::ddl::tests::foreign_key_name_with_a_quote_is_a_capability_check ... ok
+test render::ddl::tests::dotted_table_names_split_on_the_first_dot ... ok
+test render::ddl::tests::inline_foreign_key_schema_qualified_target ... ok
+test render::ddl::tests::rebuild_quotes_the_table_as_one_identifier ... ok
+test render::ddl::tests::quotes_defaults_and_generated_columns_are_pinned ... ok
+test render::dialect::tests::dialect_tags ... ok
+test render::ddl::tests::sqlite_inline_foreign_key_name_is_dropped ... ok
+test render::dialect::tests::push_uint_edges ... ok
+test render::expr::tests::insert_expression_lists_are_pinned ... ok
+test render::expr::tests::insert_quirks_are_pinned ... ok
+test password::equal_work_tests::found_and_missing_cost_the_same ... ok
+test render::expr::tests::insert_subqueries_render ... ok
+test render::dialect::tests::placeholders_run_to_seventy_thousand ... ok
+test render::expr::tests::needs_parens_pins_the_written_rules ... ok
+test render::expr::tests::prec_table_matches_written_parenthesisation ... ok
+test render::expr::tests::insert_select_snapshot ... ok
+test render::reflect::tests::catalog_sql_snapshot ... ok
+test render::reflect::tests::existence_probes_are_targeted ... ok
+test render::reflect::tests::kinds_a_dialect_does_not_have_are_none ... ok
+test render::reflect::tests::whole_schema_reads_take_an_optional_table_filter ... ok
+test render::select::tests::annotated_shapes_are_pinned_on_both_dialects ... ok
+test render::select::tests::annotations_are_written_on_every_select ... ok
+test render::select::tests::annotations_on_compound_cte_and_derived_selects_write_one_note ... ok
+test render::expr::tests::update_sets_and_returning_snapshot ... ok
+test render::select::tests::compound_arms_and_wrapping_are_pinned ... ok
+test render::select::tests::clauses_keys_aliases_limits ... ok
+test render::select::tests::from_derived_tableless_and_empty_columns ... ok
+test render::select::tests::join_on_chain_parentheses_are_pinned ... ok
+test render::select::tests::row_locks_are_pinned ... ok
+test render::expr::tests::insert_shapes_snapshot ... ok
+test render::select::tests::subquery_arms_render ... ok
+test render::select::tests::where_chain_parentheses_are_pinned ... ok
+test render::select::tests::with_clauses_are_pinned ... ok
+test render::sql::tests::array_binds_fail_on_sqlite_before_writing ... ok
+test render::sql::tests::array_binds_go_out_as_text_under_a_cast ... ok
+test render::sql::tests::array_error_order_on_sqlite ... ok
+test render::sql::tests::binds_only_writes_no_text ... ok
+test render::sql::tests::helpers_write_numbers_literals_lists ... ok
+test render::sql::tests::identifiers_quote_and_double ... ok
+test render::sql::tests::limit_and_offset_are_i64_binds ... ok
+test render::sql::tests::no_per_push_allocation_for_quoting ... ok
+test render::sql::tests::placeholders_number_in_bind_order ... ok
+test render::expr::tests::twenty_thousand_seeded_trees_snapshot ... ok
+test render::sql::tests::scalar_binds_normalise_to_the_round_trip ... ok
+test render::sql::tests::tables_and_columns_split_schemas ... ok
+test render::sql::tests::unencodable_and_bad_elements_are_configuration_errors ... ok
+test render::sql::tests::with_capacity_reserves_both ... ok
+test render::sql::tests::placeholders_reach_seventy_thousand ... ok
+test render::select::tests::seeded_insert_selects_snapshot ... ok
+test render::select::tests::seeded_selects_snapshot ... ok
+
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+
+     Running tests/a1_features.rs (target/debug/deps/a1_features-cdec99bdfa1c3c83)
+
+running 3 tests
+test snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/a2_features.rs (target/debug/deps/a2_features-3eaaf8a46fbacf9f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/a3_features.rs (target/debug/deps/a3_features-d7c225b55c0efe04)
+
+running 3 tests
+test widening_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/a4_features.rs (target/debug/deps/a4_features-8ff23af9e85e2098)
+
+running 6 tests
+test insert_select_of_the_empty_set_sends_nothing ... ok
+test json_contains_snapshots ... ok
+test insert_select_refuses_a_column_named_twice ... ok
+test insert_select_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/ab_features.rs (target/debug/deps/ab_features-3dfc299434d864d9)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/at_features.rs (target/debug/deps/at_features-db2bff24154a834f)
+
+running 11 tests
+test a_part_names_columns_of_its_own_model ... ok
+test guide_compose_from_runs_the_converter ... ok
+test compose_in_update_all ... ok
+test guide_a_converter_may_answer_nil_and_nil_runs_none ... ok
+test guide_compose_none_writes_null ... ok
+test guide_present_on_a_create_shape ... ok
+test guide_compose_writes_every_mapped_column ... ok
+test values_answer_without_a_model ... ok
+test guide_predicate_of_a_computed_column ... ok
+test guide_present_with_booleans_and_after_a_round_trip ... ok
+test guide_predicates_by_type ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/at_features_b.rs (target/debug/deps/at_features_b-4d34934a0140009b)
+
+running 7 tests
+test a_value_that_spells_the_mask_is_not_a_masked_value ... ok
+test guide_default_filter_attributes ... ok
+test a_new_record_has_no_key_changes_until_the_document_is_set ... ok
+test guide_name_patterns_and_rewrites ... ok
+test guide_store_key_changes ... ok
+test guide_model_filter_attributes ... ok
+test guide_store_saved_key_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/at_features_c.rs (target/debug/deps/at_features_c-f63c987003a2e751)
+
+running 4 tests
+test guide_null_reads_as_the_default ... ok
+test guide_a_document_is_written_as_the_document ... ok
+test guide_a_document_of_another_type_is_an_error ... ok
+test guide_the_json_text_null_and_a_blank_blob_read_as_the_default ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/au_features.rs (target/debug/deps/au_features-412bf8ba4ceca0e5)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/aw_features.rs (target/debug/deps/aw_features-31f86a839cfb912c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/b2_features.rs (target/debug/deps/b2_features-c0b27bd82adb9960)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/b7e_features.rs (target/debug/deps/b7e_features-381a0c23b670b306)
+
+running 7 tests
+test aggregate_sql ... ok
+test nested_alias_names_the_loaded_type ... ok
+test create_and_drop_database_sqlite ... ok
+test db_debug_hides_password ... ok
+test sqlite ... ok
+test create_and_drop_database_postgres ... ok
+test postgres ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/b7m_features.rs (target/debug/deps/b7m_features-afb80b6bec9d7a79)
+
+running 3 tests
+test validators_by_themselves ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/b7p_features.rs (target/debug/deps/b7p_features-134d73e75b7bc130)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/b7s_features.rs (target/debug/deps/b7s_features-c056a332bfa45011)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/b7w_features.rs (target/debug/deps/b7w_features-a1ccd234662b01b7)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/bm_features.rs (target/debug/deps/bm_features-4a5ebc1fe5bb5174)
+
+running 6 tests
+test dialects_are_the_two_we_run ... ok
+test model_settings_are_consts ... ok
+test parameterize_and_truncate ... ok
+test inline_literals_per_dialect ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/brief.rs (target/debug/deps/brief-f2c6c3b3608e93bd)
+
+running 2 tests
+test brief_on_sqlite ... ok
+test brief_on_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/bx_features.rs (target/debug/deps/bx_features-f1ffb2a49e78445b)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/c1_features.rs (target/debug/deps/c1_features-ef1c75db89a8b33a)
+
+running 3 tests
+test collection_query_snapshot ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/c2_features.rs (target/debug/deps/c2_features-ddf800d132e3da10)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/c3_features.rs (target/debug/deps/c3_features-323c92d6f1d9c6f2)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/callbacks_chain.rs (target/debug/deps/callbacks_chain-b548b00585940a25)
+
+running 2 tests
+test sql_snapshot ... ok
+test both_dialects ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/cd_features.rs (target/debug/deps/cd_features-edc6a3753ba740d4)
+
+running 4 tests
+test a_merge_takes_the_from_of_the_merged_query ... ok
+test a_merged_join_to_a_table_already_read_is_aliased ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/ck_features.rs (target/debug/deps/ck_features-1a282d30e1d1d85b)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/cr_features.rs (target/debug/deps/cr_features-928a8d81b94f4641)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.93s
+
+     Running tests/d145_driver.rs (target/debug/deps/d145_driver-928263d31693deb0)
+
+running 14 tests
+test close_ends_the_pool_and_later_calls_fail ... ok
+test concurrent_migrators_serialise ... ok
+test copy_carries_every_logical_type ... ok
+test copy_declines_when_a_bind_does_not_match_its_column ... ok
+test copy_runs_only_above_the_threshold ... ok
+test file_databases_default_to_rails_8_pragmas ... ok
+test copy_stores_what_insert_stores ... ok
+test in_memory_databases_keep_sqlites_defaults ... ok
+test options_of_the_other_dialect_are_unsupported ... ok
+test pool_options_are_accepted ... ok
+test pragma_options_override_the_defaults ... ok
+test a_dropped_copy_leaves_the_pool_usable ... ok
+test float_binds_into_numeric_and_integer_columns_store_as_insert_does ... ok
+test a_terminated_backend_is_replaced_not_fatal ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s
+
+     Running tests/d162_features.rs (target/debug/deps/d162_features-8dcfebf4b24ad57e)
+
+running 3 tests
+test composed_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/d164_features.rs (target/debug/deps/d164_features-ea928f56b6f3ebbd)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/d165_features.rs (target/debug/deps/d165_features-341bde6eae4ea023)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/d166_features.rs (target/debug/deps/d166_features-45dffea9d8799713)
+
+running 7 tests
+test a_join_gets_no_comment ... ok
+test annotate_merges_without_repeats_and_scopes_a_relation ... ok
+test annotate_renders_after_the_clauses_and_before_order ... ok
+test a_relation_scope_annotates_the_read ... ok
+test annotate_sanitizes_comment_delimiters ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/d176_features.rs (target/debug/deps/d176_features-89a4b37fa07fe80c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/d185_features.rs (target/debug/deps/d185_features-ff977ad481511ae9)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/d187_features.rs (target/debug/deps/d187_features-a160f6b2cd1c2a6a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/d191_features.rs (target/debug/deps/d191_features-e0913f2bb1a0d6df)
+
+running 5 tests
+test a_subtype_filters_on_its_integer_kind ... ok
+test filters_bind_the_integer ... ok
+test the_discriminants_are_the_stored_integers ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/d1_features.rs (target/debug/deps/d1_features-cd884c8007e8a2ff)
+
+running 4 tests
+test unscoped_and_unscope_take_it_off ... ok
+test default_scope_is_in_every_select ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/d262_features.rs (target/debug/deps/d262_features-3e75f0a6e2e58bf9)
+
+running 6 tests
+test counter_and_touch_are_one_update ... ok
+test parent_touches_in_a_transaction_are_one_update ... ok
+test unbounded_decimal_column_declares_numeric ... ok
+test text_literals_are_quoted ... ok
+test long_in_list_is_written_as_literals ... ok
+test the_whole_statement_is_counted ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+
+     Running tests/d2_features.rs (target/debug/deps/d2_features-a7e784432a5eabb0)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/dj_features.rs (target/debug/deps/dj_features-860c6c124f42b4cf)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ds_features.rs (target/debug/deps/ds_features-3ea8e67ddcc12c62)
+
+running 4 tests
+test eight_table_scope_sql ... ok
+test regroup_replaces_the_grouping ... ok
+test guide_ds_page ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/dt_features.rs (target/debug/deps/dt_features-8f4f3f106dddac5b)
+
+running 5 tests
+test composite_link_columns ... ok
+test reflection ... ok
+test scope_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/dy_features.rs (target/debug/deps/dy_features-4026d0dcc7cb1824)
+
+running 13 tests
+test a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes ... ok
+test a_create_shape_reports_what_it_would_change ... ok
+test a_hinted_query_still_runs ... ok
+test a_json_document_in_a_text_column_plucks_back_typed ... ok
+test guide_raw_connection ... ok
+test guide_hints_and_like ... ok
+test association_changed_reads_the_foreign_key ... ok
+test timestamps_index_creates_one_index_per_column ... ok
+test guide_rekey ... ok
+test touch_saved_reports_the_stamp_and_the_lock_version ... ok
+test guide_rolled_back ... ok
+test rekey_of_a_composite_key_takes_the_tuple ... ok
+test unique_scoped_by_a_column_rejects_the_same_pair_only ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running tests/e3_features.rs (target/debug/deps/e3_features-26b01c44d633e775)
+
+running 3 tests
+test primary_key_join_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/e4_features.rs (target/debug/deps/e4_features-072a51590b1a2efa)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/eg_features.rs (target/debug/deps/eg_features-836203ef1bd3bc9e)
+
+running 2 tests
+test reorder_replaces_the_default_order ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/ep_features.rs (target/debug/deps/ep_features-5b8d010e9af5f740)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/fc_features.rs (target/debug/deps/fc_features-68353e2475357016)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/fc_raw_features.rs (target/debug/deps/fc_raw_features-03b8ed1b4c7260bd)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/features_json_columns.rs (target/debug/deps/features_json_columns-084ea146101c8d30)
+
+running 1 test
+test json_documents_round_trip_typed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/features_multiple_databases.rs (target/debug/deps/features_multiple_databases-431d16a345f4a3a5)
+
+running 1 test
+test two_databases_stay_apart ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/features_pagination.rs (target/debug/deps/features_pagination-5c2ddc1dca1f7e29)
+
+running 1 test
+test paginate_returns_page_total_and_page_count ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/features_pool_config.rs (target/debug/deps/features_pool_config-674d9314c0168e08)
+
+running 1 test
+test max_connections_and_acquire_timeout_bound_the_pool ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/features_raw_sql.rs (target/debug/deps/features_raw_sql-f127f438c49963c5)
+
+running 1 test
+test raw_queries_bind_and_decode_typed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/features_read_replicas.rs (target/debug/deps/features_read_replicas-398c45c692fc04c7)
+
+running 1 test
+test replica_reads_its_own_pool_and_primary_writes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/features_savepoints.rs (target/debug/deps/features_savepoints-dead243298300f8a)
+
+running 1 test
+test savepoints_nest_and_roll_back_independently ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/features_typed_joins.rs (target/debug/deps/features_typed_joins-d77c7ab75ce87b40)
+
+running 1 test
+test joined_columns_select_as_typed_tuples ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/features_uuid_keys.rs (target/debug/deps/features_uuid_keys-d878dc84a3a3a81c)
+
+running 1 test
+test uuid_keys_generate_find_and_relate ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/features_validations.rs (target/debug/deps/features_validations-cf6ac6c5673a021f)
+
+running 1 test
+test validations_rules_contexts_and_chain ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/g2_features.rs (target/debug/deps/g2_features-f3cd9ac185097a8b)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/hb_features.rs (target/debug/deps/hb_features-45ecb4f2ab978e75)
+
+running 4 tests
+test the_join_table_rails_derives ... ok
+test reflection_is_typed_relation_metadata ... ok
+test an_extension_reads_the_collection_as_a_query ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/hc_features.rs (target/debug/deps/hc_features-7053025ceae077cb)
+
+running 2 tests
+test aggregates_and_counter_caches_and_keyless_targets_are_reflected ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/hm_features.rs (target/debug/deps/hm_features-9aa73512f88a5e7d)
+
+running 3 tests
+test an_unscope_in_a_relation_scope_drops_the_default_scope_condition ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/ht_features.rs (target/debug/deps/ht_features-2419969bc2760793)
+
+running 4 tests
+test the_orders_of_a_through_chain ... ok
+test a_scope_that_unscopes_reads_past_the_default_scope ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/hy_required.rs (target/debug/deps/hy_required-c054acf7e1981f55)
+
+running 11 tests
+test a_composite_foreign_key_is_looked_up_by_every_column ... ok
+test a_parent_attached_in_the_same_graph_exists_by_the_time_the_child_is_checked ... ok
+test a_missing_parent_is_must_exist ... ok
+test a_polymorphic_target_attached_in_the_same_graph_exists_when_the_tag_is_checked ... ok
+test a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_same ... ok
+test always_looks_the_unchanged_parent_up_too ... ok
+test a_polymorphic_target_must_exist_in_the_table_its_type_names ... ok
+test morph_to_required_false_checks_nothing ... ok
+test the_parent_is_looked_up_only_when_the_key_is_new_or_changed ... ok
+test validate_with_asks_only_after_a_key_change ... ok
+test the_relation_scope_narrows_the_parent ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests/i1_features.rs (target/debug/deps/i1_features-4a29d4c409041256)
+
+running 4 tests
+test introspection ... ok
+test declaring_inverse_of_changes_no_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/i3_features.rs (target/debug/deps/i3_features-d26ca6f380a2ea0f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/ij_features.rs (target/debug/deps/ij_features-76b857a3517099f9)
+
+running 6 tests
+test a_relation_joined_twice_is_one_join ... ok
+test a_scoped_relation_under_an_alias_names_the_alias ... ok
+test a_relation_joined_under_an_alias_is_found_again_by_its_condition ... ok
+test a_target_the_query_already_joined_is_read_under_an_alias ... ok
+test an_inner_join_over_a_left_join_of_the_same_relation_makes_it_inner ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/instrument.rs (target/debug/deps/instrument-841881770b6da788)
+
+running 5 tests
+test hooks_from_connect_options_see_the_first_statement ... ok
+test to_sql_with_binds_renders_both_dialects ... ok
+test hooks_run_in_order_and_with_no_hook_nothing_is_recorded ... ok
+test the_guide_example_runs ... ok
+test every_statement_reaches_the_hook ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/js_features.rs (target/debug/deps/js_features-131503ee6aca5210)
+
+running 5 tests
+test scope_join_sql ... ok
+test scope_joins_follow_an_aliased_link ... ok
+test a_write_along_a_scope_join_is_refused ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/k1_features.rs (target/debug/deps/k1_features-98f5d0417363f8af)
+
+running 6 tests
+test a_scope_join_over_the_source_table_is_aliased ... ok
+test join_scope_sql ... ok
+test limit_and_owner_scope_sql ... ok
+test owner_only_relations_refuse_join_and_exists ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/kq_features.rs (target/debug/deps/kq_features-ec0a2cfb9b7a7048)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/l1_features.rs (target/debug/deps/l1_features-a869782fb0977d89)
+
+running 3 tests
+test file_backed_sqlite_spawns ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/lt_features.rs (target/debug/deps/lt_features-2129babe61562b0c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/m2_features.rs (target/debug/deps/m2_features-1b4fc10eb42d5a3a)
+
+running 18 tests
+test force_cascade_is_postgres_cascade ... ok
+test extensions_and_schemas_are_postgres_steps ... ok
+test enum_renames_are_postgres_steps ... ok
+test guide_force_cascade ... ok
+test guide_extensions_and_schemas ... ok
+test guide_create_table_as ... ok
+test guide_include_index_reflects ... ok
+test guide_migration_filter ... ok
+test guide_rename_enum ... ok
+test guide_reference_key_type ... ok
+test guide_virtual_tables ... ok
+test include_indexes_are_postgres ... ok
+test migration_versions_are_checked_as_timestamps ... ok
+test rename_index_sql ... ok
+test xml_columns_are_postgres ... ok
+test guide_primary_key_prefix ... ok
+test guide_rename_index ... ok
+test guide_validate_check_in_change_table ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+
+     Running tests/m_migrate.rs (target/debug/deps/m_migrate-3c6d1019390d5147)
+
+running 23 tests
+test change_ops_are_rejected_in_create_table ... ok
+test change_table_change_round_trips ... ok
+test change_table_change_without_from_is_irreversible ... ok
+test change_table_records_change_ops ... ok
+test change_null_backfill_fills_rows ... ok
+test descriptions_are_unchanged ... ok
+test every_inverse_carries_arguments ... ok
+test change_table_change_null_round_trips_with_backfill ... ok
+test guide_current_version_example ... ok
+test change_table_change_default_round_trips_and_applies ... ok
+test guide_recorded_example ... ok
+test guide_index_example_round_trips ... ok
+test index_option_on_a_column_not_in_the_index_is_rejected ... ok
+test index_options_are_recorded_and_planned ... ok
+test invert_add_index_is_remove_index_with_its_columns ... ok
+test invert_change_table_records_the_removed_columns_type ... ok
+test invert_rename_table_swaps_the_names ... ok
+test migrations_list_recorded_operations_per_direction ... ok
+test current_version_follows_the_applied_rows ... ok
+test index_desc_and_length ... ok
+test guide_change_table_example_round_trips ... ok
+test references_default_keeps_the_foreign_key ... ok
+test references_without_foreign_key ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+
+     Running tests/mg_features.rs (target/debug/deps/mg_features-96bbcb079f3d3dbf)
+
+running 10 tests
+test constraint_sql ... ok
+test conditional_ddl_sql ... ok
+test guide_comments ... ok
+test guide_bulk_change_table ... ok
+test guide_conditional_ddl ... ok
+test guide_constraints ... ok
+test unique_constraints_are_postgres_only ... ok
+test remove_missing_column_without_if_exists_is_an_error_but_with_it_is_not ... ok
+test guide_validate_foreign_key ... ok
+test guide_table_names_and_metadata ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/mi_features.rs (target/debug/deps/mi_features-69cadf354403ee69)
+
+running 14 tests
+test copy_numbers_after_the_destination_and_keeps_magic_comments ... ok
+test copy_skips_a_name_from_another_scope ... ok
+test duplicates_are_configuration_errors ... ok
+test file_errors_are_typed ... ok
+test integer_cast_reads_as_ruby_to_i ... ok
+test listing_is_recursive_and_ordered ... ok
+test non_utf8_sources_are_copied_byte_for_byte ... ok
+test from_dir_in_reads_relative_to_a_base ... ok
+test statement_registry_is_bounded_by_the_cache_capacity ... ok
+test statement_registry_with_no_cache_remembers_nothing ... ok
+test savepoint_and_begin_carry_the_query_log_comment ... ok
+test guide_migration_files ... ok
+test status_over_files ... ok
+test statement_registry_lists_and_clears ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/ms_features.rs (target/debug/deps/ms_features-1bc62480d172bb8e)
+
+running 8 tests
+test derived_reads_a_select_as_a_table_of_its_own ... ok
+test eight_order_terms_and_sixteen_projection_entries_compile ... ok
+test from_cte_reads_the_common_table_under_the_models_name ... ok
+test join_derived_joins_a_select_under_the_shape_models_name ... ok
+test merge_keeps_two_definitions_of_one_name ... ok
+test select_partial_statement_is_a_plain_select ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/mu_features.rs (target/debug/deps/mu_features-cbce9ddcc5b1d857)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/n2_features.rs (target/debug/deps/n2_features-6a020ddf776fdb5e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/na_features.rs (target/debug/deps/na_features-523dd79713d98252)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/nq_features.rs (target/debug/deps/nq_features-63ce25c74ccd100a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/p1_features.rs (target/debug/deps/p1_features-7c75d8aa604eca89)
+
+running 3 tests
+test schema_qualified_table_is_quoted_per_part ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/pk_features.rs (target/debug/deps/pk_features-6c6d67b8baa3c7cc)
+
+running 3 tests
+test a_repeated_table_is_aliased ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/pl_features.rs (target/debug/deps/pl_features-abb23fce531a0893)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/proof_pa.rs (target/debug/deps/proof_pa-7ab44dd30831cbff)
+
+running 4 tests
+test condition_in_an_explicit_join ... ok
+test condition_in_a_joined_scope ... ok
+test condition_through_a_relation ... ok
+test condition_on_its_own_model ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pb.rs (target/debug/deps/proof_pb-337371e60b40b9b0)
+
+running 4 tests
+test has_many_two_levels ... ok
+test several_relations_on_one_query ... ok
+test belongs_to_two_levels ... ok
+test loaded_state_survives_the_other_terminals ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/proof_pc.rs (target/debug/deps/proof_pc-f601419936720bf4)
+
+running 6 tests
+test an_unknown_stored_type_is_a_decode_error ... ok
+test a_dangling_reference_is_reported ... ok
+test preload_nested_under_a_relation ... ok
+test preload_yields_the_record_enum ... ok
+test the_field_is_a_closed_enum ... ok
+test conditions_on_the_reference ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/proof_pd.rs (target/debug/deps/proof_pd-34906816b1487b20)
+
+running 5 tests
+test defaults_and_managed_timestamps ... ok
+test no_required_columns_and_an_explicit_key ... ok
+test the_shape_is_an_ordinary_value ... ok
+test nullable_columns_take_a_value_some_or_none ... ok
+test required_columns_in_any_order ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pe.rs (target/debug/deps/proof_pe-a9dc20463de40b0d)
+
+running 4 tests
+test one_path_over_every_executor ... ok
+test dropping_a_guard_rolls_back ... ok
+test the_path_runs_on_a_spawned_task ... ok
+test transaction_blocks_commit_and_roll_back ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/proof_pf.rs (target/debug/deps/proof_pf-4ac1368e7501a296)
+
+running 5 tests
+test grouped_counts ... ok
+test tuples_across_a_join ... ok
+test single_columns ... ok
+test computed_expressions ... ok
+test aggregates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pg.rs (target/debug/deps/proof_pg-66aa53b9b29b32e9)
+
+running 2 tests
+test recorded_diagnostics_match_the_spec ... ok
+test spec_table_lists_every_probe ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/q2_features.rs (target/debug/deps/q2_features-16d3f476da879a95)
+
+running 9 tests
+test alias_snapshots ... ok
+test avg_math_snapshots ... ok
+test case_of_snapshots ... ok
+test bare_union_snapshots ... ok
+test common_table_snapshots ... ok
+test between_snapshots ... ok
+test tableless_and_scalar_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/q2_query_cache.rs (target/debug/deps/q2_query_cache-4a724d3cba5d5262)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/q3_features.rs (target/debug/deps/q3_features-62acff1453423d19)
+
+running 3 tests
+test distinct_aggregate_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/q4_features.rs (target/debug/deps/q4_features-9b2d314b36b369f6)
+
+running 3 tests
+test avg_decimal_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/q4_find_many.rs (target/debug/deps/q4_find_many-6eb4d3c897146e5e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/q5_features.rs (target/debug/deps/q5_features-1488a9c4fb621086)
+
+running 3 tests
+test join_on_is_target_first ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/q_features.rs (target/debug/deps/q_features-73094a02593170e3)
+
+running 10 tests
+test alias_snapshots ... ok
+test array_snapshots ... ok
+test bits_snapshots ... ok
+test case_snapshots ... ok
+test like_snapshots ... ok
+test distinct_snapshots ... ok
+test window_snapshots ... ok
+test raw_key_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/ql_features.rs (target/debug/deps/ql_features-da4aafbfe0dee56d)
+
+running 9 tests
+test context_values_are_typed_by_name ... ok
+test escape_matches_rails ... ok
+test guide_statement_cache ... ok
+test migration_clears_the_schema_cache ... ok
+test sqlcommenter_encodes_values ... ok
+test guide_unique_index ... ok
+test guide_query_logs ... ok
+test tags_sort_by_name_and_drop_nil ... ok
+test postgres ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/r1_features.rs (target/debug/deps/r1_features-299988af6987ea7c)
+
+running 7 tests
+test merge_none_empties ... ok
+test merge_replaces_conditions_on_the_same_column ... ok
+test merged_scope_function ... ok
+test merge_through_a_join_and_only ... ok
+test or_keeps_common_terms_and_rejects_structural_differences ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/r1_schema.rs (target/debug/deps/r1_schema-bb093cdb3bbac7d5)
+
+running 18 tests
+test a_missing_table_is_a_database_error ... ok
+test change_table_removes_checks_and_foreign_keys ... ok
+test a_column_defined_twice_is_refused ... ok
+test deferrable_foreign_keys_defer_on_both_dialects ... ok
+test index_names_are_rails ... ok
+test index_sql_uses_the_rails_name ... ok
+test guide_example_runs ... ok
+test mismatched_key_sizes_are_refused ... ok
+test foreign_key_options_sql ... ok
+test if_not_exists_and_if_exists_skip ... ok
+test morph_options_and_removal ... ok
+test inferred_foreign_key_round_trips_and_removes ... ok
+test names_over_the_dialect_limit_are_refused ... ok
+test precision_and_timestamps_options_sql ... ok
+test precision_on_another_type_is_refused ... ok
+test skipped_conditional_operations_reverse_to_nothing ... ok
+test renaming_a_column_or_table_renames_derived_index_names ... ok
+test removing_a_missing_object_is_a_configuration_error ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+
+     Running tests/r2_blocks.rs (target/debug/deps/r2_blocks-99a16e76b9c2add4)
+
+running 11 tests
+test dialect_only_operation_inside_a_block_is_a_configuration_error ... ok
+test reversible_runs_each_block_in_its_direction ... ok
+test reversible_with_one_block_has_nothing_to_run_the_other_way ... ok
+test revert_migration_records_its_down ... ok
+test irreversible_operation_inside_a_block_fails_that_direction ... ok
+test reverted_reversible_swaps_its_blocks ... ok
+test revert_migration_runs_its_down_then_its_up ... ok
+test up_only_runs_going_up_only ... ok
+test guide_blocks_example ... ok
+test up_only_backfills_existing_rows ... ok
+test revert_migration_round_trips ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/r2_events.rs (target/debug/deps/r2_events-5c9590427a67ae65)
+
+running 3 tests
+test a_foreign_key_without_an_index_is_one_statement ... ok
+test the_index_is_a_second_statement ... ok
+test each_operation_reports_its_own_count_both_ways ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/r2_features.rs (target/debug/deps/r2_features-f6909ad8c2f0e16f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/r2_migrator.rs (target/debug/deps/r2_migrator-9108e3efefa29499)
+
+running 7 tests
+test guide_check_pending_example ... ok
+test plan_down_on_postgres_needs_no_catalog ... ok
+test check_pending ... ok
+test hand_written_down_without_inverse_falls_back_to_up ... ok
+test down_records_only_down ... ok
+test run_one_migration ... ok
+test unknown_target_version ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/r2_recorder.rs (target/debug/deps/r2_recorder-0f8200bdb23b398a)
+
+running 11 tests
+test foreign_key_and_index_options_are_recorded ... ok
+test join_table_records_one_operation ... ok
+test morph_records_one_operation ... ok
+test join_table_sql ... ok
+test morph_sql ... ok
+test timestamps_record_one_operation ... ok
+test morph_round_trips ... ok
+test timestamps_round_trip ... ok
+test guide_join_tables_example ... ok
+test timestamps_sql ... ok
+test join_table_round_trips ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/r2_views.rs (target/debug/deps/r2_views-bcdbabd91c40ef99)
+
+running 3 tests
+test a_keyless_table_is_written_in_bulk ... ok
+test a_view_is_keyed_only_by_an_explicit_key ... ok
+test a_view_reads_like_a_table ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/r3_features.rs (target/debug/deps/r3_features-05de0630d8ee30a1)
+
+running 4 tests
+test locked_merge_sql ... ok
+test abs_and_merge_unscope_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/r4_features.rs (target/debug/deps/r4_features-5f150306fdf0eebf)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/r5_features.rs (target/debug/deps/r5_features-f7ff32052a17d6ff)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/regress_g1.rs (target/debug/deps/regress_g1-fac2fff8e24efec8)
+
+running 3 tests
+test replica_url_is_a_separate_pool ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/rq_features.rs (target/debug/deps/rq_features-f8bde4582a5a7038)
+
+running 4 tests
+test in_order_of_sql ... ok
+test excluding_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/rr_features.rs (target/debug/deps/rr_features-05787744349e0677)
+
+running 3 tests
+test a_secure_token_is_base58_of_its_length ... ok
+test a_readonly_query_sends_the_plain_select ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/rt_features.rs (target/debug/deps/rt_features-ba930b10880738ac)
+
+running 3 tests
+test grouped_records_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/s1_features.rs (target/debug/deps/s1_features-cdd81ef59acbbc08)
+
+running 3 tests
+test snapshots ... ok
+test behaviour_sqlite ... ok
+test behaviour_postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/s2_features.rs (target/debug/deps/s2_features-40107ce5c798abe9)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/sa_features.rs (target/debug/deps/sa_features-91451af33c20482a)
+
+running 3 tests
+test foreign_key_is_the_targets_database_column ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/sc_default_load_features.rs (target/debug/deps/sc_default_load_features-88605b4424bd7cad)
+
+running 6 tests
+test a_default_load_list_does_not_change_the_statement ... ok
+test a_default_scope_that_joins_renders_the_join_and_its_condition ... ok
+test a_default_scope_is_applied_once_for_a_create_shape_and_a_preload ... ok
+test a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key ... ok
+test guide_sc_page ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/sc_features.rs (target/debug/deps/sc_features-079412bac01e03e9)
+
+running 4 tests
+test unscope_keeps_the_rest_sql ... ok
+test unscope_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/sc_none_features.rs (target/debug/deps/sc_none_features-078466610d091136)
+
+running 3 tests
+test none_survives_invert_where_unscope_and_bulk_writes ... ok
+test none_matrix_sends_nothing_through_every_combinator ... ok
+test or_with_none_is_the_other_side ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/sg_features.rs (target/debug/deps/sg_features-a172fc9fdf83024f)
+
+running 9 tests
+test an_empty_secret_is_a_configuration_error ... ok
+test rotation_accepts_old_secrets_and_calls_back ... ok
+test guide_generated_tokens ... ok
+test guide_signed_ids ... ok
+test verifier_expiry_is_signed_in_and_checked_against_the_given_clock ... ok
+test verifier_round_trips_and_refuses_each_way_with_rails_reasons ... ok
+test sqlite_tokens ... ok
+test sqlite_signed_ids ... ok
+test postgres ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/so_features.rs (target/debug/deps/so_features-41c0a1cdf3b68432)
+
+running 3 tests
+test join_statements_snapshot ... ok
+test postgres ... ok
+test sqlite ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests/t1_features.rs (target/debug/deps/t1_features-d484bf27797c77f3)
+
+running 3 tests
+test snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/t2_features.rs (target/debug/deps/t2_features-6eecfa81d345577c)
+
+running 4 tests
+test unscoped_keeps_the_type_condition ... ok
+test a_subtype_selects_its_kinds ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/t3_features.rs (target/debug/deps/t3_features-590f8556a70b2659)
+
+running 5 tests
+test a_join_to_a_subtype_carries_its_type_condition ... ok
+test widen_reads_a_subtype_query_as_its_base ... ok
+test widen_to_another_table_is_a_configuration_error ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/t4_features.rs (target/debug/deps/t4_features-b7c188752abe4723)
+
+running 3 tests
+test relation_scope_over_default_scope_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/to_features.rs (target/debug/deps/to_features-372af54221f3b3fd)
+
+running 3 tests
+test sqlite ... ok
+test guide_options_page ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+
+     Running tests/tx_features.rs (target/debug/deps/tx_features-e90b4d0b06ec4125)
+
+running 3 tests
+test sqlite ... ok
+test postgres ... ok
+test sqlite_begin_takes_the_write_lock ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/ui.rs (target/debug/deps/ui-94db5abe074183ea)
+
+running 1 test
+warning: unused variable: `record_check_in`
+    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+     |
+6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `shape_check_in`
+    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+     |
+6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+
+warning: unused variable: `morph`
+    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+     |
+7972 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+
+warning: `loco-orm-macros` (lib) generated 3 warnings (run `cargo fix --lib -p loco-orm-macros` to apply 3 suggestions)
+warning: unused import: `SqlType`
+  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+   |
+15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+   |                                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `ContextSlot` is more private than the item `Hooks::tag`
+   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+    |
+200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+    |
+note: but type `ContextSlot` is only usable at visibility `pub(crate)`
+   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+    |
+376 | pub(crate) struct ContextSlot {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+   --> /home/user/loco/loco-orm/src/load.rs:337:5
+    |
+316 | #[derive(Clone, Debug, PartialEq)]
+    |                        --------- in this derive macro expansion
+...
+337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: the address of the same function can vary between different codegen units
+    = note: furthermore, different functions could have the same address after being merged together
+    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+
+warning: `loco-orm` (lib) generated 3 warnings (run `cargo fix --lib -p loco-orm` to apply 1 suggestion)
+   Compiling loco-orm-tests v0.0.0 (/home/user/loco/target/tests/trybuild/loco-orm)
+    Finished `dev` profile [unoptimized] target(s) in 0.20s
+
+
+test [0m[1mtests/ui/a3_widen_not_assignable.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/a3_widen_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/a4_insert_select_type_mismatch.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ab_numericality_text.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_compose_none_without_allow_nil.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_compose_without_converter.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_part_key.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_part_null_not_null.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_part_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_present_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/at_serialized_no_default.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/au_autosave_marker_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/au_callback_belongs_to.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/au_callback_signature.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/au_through_has_one.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/au_through_plain_has_many.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/aw_before_delete_in_write.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ax_filter_column_by_name.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ax_filter_not_a_list.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ax_key_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ax_key_plain_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ax_rewrite_other_models_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/b7m_hooks_keyword.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/b7m_set_some_key.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/b7p_db_first.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/b7w_set_null_on_not_null.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ck_belongs_single_fk.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ck_belongs_tuple_single_target.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ck_has_many_single_fk.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ck_has_one_single_fk.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ck_scalar_key.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ck_subquery_no_select.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/cr_arity.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/cr_component.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d187_belongs_to.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d187_has_many.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d187_one_field.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d187_unknown_field.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d187_wrong_arity.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d187_wrong_component.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d191_compare_string.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d191_data_variant.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d191_duplicate.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d191_missing_discriminant.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d191_non_integer.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/d191_out_of_range.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dj_flag_with_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dj_without_through.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ds_default_scope_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ds_ninth_join.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dt_delegate_build_untyped.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dt_delegate_not_a_target.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dt_delegated_without_morph.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dt_query_constraints_on_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dy_association_changed_foreign_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dy_optimizer_hint_not_static.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dy_rekey_many_rows.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/dy_rekey_wrong_key_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/e3_has_many_touch.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ep_eager_filter_outside_tree.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_arithmetic_nullable_into_not_null.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_change_column_of_other_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_change_nullable_column_of_other_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_change_nullable_into_not_null.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_forged_cond.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_managed_timestamp_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_private_node.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_replica_create.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_replica_raw_execute.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hb_describe_a_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hb_extension_of_another_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hc_as_wrong_foreign_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hc_composed_without_aggregate.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hc_foreign_type_without_as.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hc_nested_update_only_habtm.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hc_set_ids_on_belongs_to.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ht_replica_belongs_to_clear.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ht_replica_belongs_to_set.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/hy_enumerate_columns_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/js_eager_as_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/js_eager_as_source_missing.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_cascade_belongs_to.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_cascade_through.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_constraints_duplicate.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_constraints_empty.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_constraints_string_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_constraints_unknown_field.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_nullable_component_fk.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/kq_set_has_one.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/mg_change_table_remove_if_exists.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/mg_comment_without_from_and_to.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/mg_unique_columns_and_using_index.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/mg_unique_deferrable_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ms_derived_wrong_shape.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ms_order_by_nine_terms.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ms_partial_expression.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ms_partial_foreign_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ms_partial_get_foreign_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ms_select_seventeen_entries.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/nq_targets_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_arithmetic_operand.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_between_mixed.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_change_setter_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_column_of_other_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_eq_bool_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_eq_int_on_string.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_eq_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_filter_in_query.rs[0m [should fail to compile] ... test ui has been running for over 60 seconds
+[0m[32mok
+[0mtest [0m[1mtests/ui/p1_gt_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_gt_string_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_i64_on_i32.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_in_list_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_loaded_filter_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_wrong_id_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_column_of_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_change_setter.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_create_setter.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_in_order.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_in_select.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_and_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_any_scope.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_column_pair_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_desc_order_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_filter_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_find_by_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_group_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_having_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_join_from_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_loaded_filter_scope.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_order_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_query_filter_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_select_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_third_table_after_join.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_comment_missing_post.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_missing_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_missing_title.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_missing_user_id.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_only_optional_set.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_required_set_twice.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p4_user_missing_name.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_first_other_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_nested_not_loaded.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_other_relation_loaded.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_paginate_other_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_plain_after_find.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_plain_record.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p5_user_side.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_between_option.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_change_none.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_create_key_none.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_create_none.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_create_some.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_default_column_option.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p6_in_list_options.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_between_integers.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_change_integer.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_create_integer.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_eq_str.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_ge_float.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_gt_integer.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p7_nullable_lt_integer.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/pl_available_collection.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/pl_nullify_required_morph.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/pl_preloader_wrong_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_alias_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_array_any_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_array_contains_scalar.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_array_element_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_array_op_on_text.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_bits_on_text.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_case_branch_types.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_concat_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_distinct_from_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_ilike_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_insert_many_on_connection.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_insert_many_unfinished_row.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_raw_on_non_key.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_window_fn_without_over.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q_window_other_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q2_alias_not_joined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q2_alias_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q2_case_of_branch_types.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q2_case_of_candidate_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q2_scalar_two_columns.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/q2_select_without_from_reads_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ql_context_is_not_a_map.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ql_param_compared_with_other_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ql_param_type_not_supported.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ql_param_wrong_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ql_tag_name_is_a_constant.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_join_table_reused.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_keyless_find.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_keyless_has_many.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_morph_column_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_reversible_without_direction.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_revert_migration_closure.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_view_id_is_not_key.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/r2_view_writes.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_create.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_delete.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_delete_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_generic_executor.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_update.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_update_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_readonly_attribute.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_readonly_change.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_readonly_delete.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_readonly_related.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_readonly_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_readonly_touch.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_token_and_generate.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_token_too_short.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/rr_touch_readonly_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_first_keyless.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_first_n_keyless.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_has_many_default_foreign_key_unknown.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_has_many_foreign_key_unknown.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_has_one_foreign_key_unknown.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_last_keyless.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_model_first_keyless.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_relation_name_becomes.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_relation_name_touch.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_through_has_many_source_push.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_through_has_many_source_replace.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_through_has_one_source_delete.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_upsert_set_then_update.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sa_upsert_update_then_set.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sc_default_load_needs_a_list.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sc_default_load_unknown_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sc_unscoped_has_no_default_load.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sg_keyless_find_signed.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sg_keyless_token.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sg_new_record_signed_id.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sg_purpose_is_a_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/sg_unknown_token_purpose.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_replica_delete_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_replica_force_delete.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_replica_force_delete_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_replica_restore.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_restore_plain_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_soft_delete_not_option.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_soft_delete_not_timestamp.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/so_with_deleted_plain_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/va_generate_bare_on_key.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/va_unique_conditions_not_callable.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/va_validator_other_model_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/va_validator_wrong_signature.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/vi_children_on_not_a_context.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/vi_decimal_setter_bool.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/vi_range_digits_text.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/vi_transient_unknown_option.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/vi_unknown_attribute.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/vi_valid_wrong_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_correlated_other_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_cte_wrong_shape.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_exists_scope.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_in_query_two_columns.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_in_query_wrong_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_lock_after_terminal.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_lock_on_replica.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_select_union_other_row.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w1_union_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_lock_version_setter.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_lock_version_text.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_lock_version_with_timestamp.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_returning_with_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_timestamp_wrong_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_touch_non_timestamp.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_upsert_expr_target_after_on_conflict.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_upsert_expr_target_not_expression.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_upsert_expr_target_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_upsert_many_on_connection.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_upsert_target_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2a_upsert_without_action.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2b_hooks_without_impl.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2b_savepoint_released_twice.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2c_hooked_write_on_connection.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2c_touch_on_connection.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w2c_touch_with_a_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w4_change_default_without_from.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/w4_duplicate_version.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ok_b7m_crate_path.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_cr_composite.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_d187_composite.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_d191_int_enum.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_kq_constraints.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_transaction_closure_send.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_unmanaged_timestamp.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+test [0m[1mtests/ui/ok_w1_same_scope.rs[0m [should pass] ... [0m[32mok
+[0m
+[0m[1m[33mSTDERR:
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m[33mwarning: unused variable: `record_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:14
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+[0m[33m     |
+[0m[33m     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: unused variable: `shape_check_in`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:6976:31
+[0m[33m     |
+[0m[33m6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+[0m[33m     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+[0m[33m
+[0m[33mwarning: unused variable: `morph`
+[0m[33m    --> /home/user/loco/loco-orm-macros/src/lib.rs:7972:37
+[0m[33m     |
+[0m[33m7972 |             if let FieldKind::Morph(morph) = &field.kind {
+[0m[33m     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+[0m[33m
+[0m[33mwarning: unused import: `SqlType`
+[0m[33m  --> /home/user/loco/loco-orm/src/write/counters.rs:15:39
+[0m[33m   |
+[0m[33m15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+[0m[33m   |                                       ^^^^^^^
+[0m[33m   |
+[0m[33m   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+[0m[33m
+[0m[33mwarning: type `ContextSlot` is more private than the item `Hooks::tag`
+[0m[33m   --> /home/user/loco/loco-orm/src/exec/instrument.rs:200:5
+[0m[33m    |
+[0m[33m200 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+[0m[33m    |
+[0m[33mnote: but type `ContextSlot` is only usable at visibility `pub(crate)`
+[0m[33m   --> /home/user/loco/loco-orm/src/query_logs.rs:376:1
+[0m[33m    |
+[0m[33m376 | pub(crate) struct ContextSlot {
+[0m[33m    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    = note: `#[warn(private_interfaces)]` on by default
+[0m[33m
+[0m[33mwarning: function pointer comparisons do not produce meaningful results since their addresses are not guaranteed to be unique
+[0m[33m   --> /home/user/loco/loco-orm/src/load.rs:337:5
+[0m[33m    |
+[0m[33m316 | #[derive(Clone, Debug, PartialEq)]
+[0m[33m    |                        --------- in this derive macro expansion
+[0m[33m...
+[0m[33m337 |     pub key: Option<fn(&crate::driver::Row, usize) -> Result<Option<Bind>>>,
+[0m[33m    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[0m[33m    |
+[0m[33m    = note: the address of the same function can vary between different codegen units
+[0m[33m    = note: furthermore, different functions could have the same address after being merged together
+[0m[33m    = note: for more information visit <https://doc.rust-lang.org/nightly/core/ptr/fn.fn_addr_eq.html>
+[0m[33m    = note: `#[warn(unpredictable_function_pointer_comparisons)]` on by default
+[0m[33m┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+[0m
+
+
+test ui ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 169.12s
+
+     Running tests/v1_validations.rs (target/debug/deps/v1_validations-9de82b2754c9049c)
+
+running 3 tests
+test nothing_to_render_offline ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/va_features.rs (target/debug/deps/va_features-c6be3e9d6263ab7f)
+
+running 4 tests
+test messages_and_human_names ... ok
+test declarative_children ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/vi2_features.rs (target/debug/deps/vi2_features-efdf3fcc24076804)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/vi_features.rs (target/debug/deps/vi_features-dbe3c31f117aa1e5)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/w1_features.rs (target/debug/deps/w1_features-3ff10cfae0a5bb58)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/w1_query.rs (target/debug/deps/w1_query-909d5fd8dbc76bfc)
+
+running 3 tests
+test snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/w2_features.rs (target/debug/deps/w2_features-a5cfa31dcee38a57)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/w2a_persistence.rs (target/debug/deps/w2a_persistence-9231bd9c51118c11)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/w2b_persistence.rs (target/debug/deps/w2b_persistence-1f368106ec1d6c44)
+
+running 1 test
+test hooks_on_both_dialects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/w2c_locking.rs (target/debug/deps/w2c_locking-71e3bd86e3624097)
+
+running 1 test
+test nullable_lock_version_on_both_dialects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/w2c_touch.rs (target/debug/deps/w2c_touch-a6f1353057d67e9c)
+
+running 1 test
+test touch_on_both_dialects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/w2e_validations.rs (target/debug/deps/w2e_validations-2aeef199db55a899)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/w4_drift.rs (target/debug/deps/w4_drift-63cd6d4de6d91145)
+
+running 1 test
+test models_against_tables ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/w4_macro.rs (target/debug/deps/w4_macro-2a85359882e41206)
+
+running 1 test
+test the_list_runs_in_version_order ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/w4_ops.rs (target/debug/deps/w4_ops-d11d3665f5f5dc3b)
+
+running 34 tests
+test add_column_default_sql ... ok
+test add_column_not_null_with_default ... ok
+test add_check ... ok
+test add_column_unique ... ok
+test add_foreign_key ... ok
+test add_column_with_index ... ok
+test add_index_expression ... ok
+test add_index_partial_unique ... ok
+test add_reference ... ok
+test change_column_with_from ... ok
+test change_default ... ok
+test change_default_to_none ... ok
+test change_null_to_not_null ... ok
+test change_table ... ok
+test create_enum_and_column ... ok
+test change_null_to_nullable ... ok
+test concurrently_index ... ok
+test create_view ... ok
+test create_table ... ok
+test create_join_table ... ok
+test drop_enum ... ok
+test drop_table_with ... ok
+test drop_view ... ok
+test on_dialect ... ok
+test execute_with_down ... ok
+test remove_column_with ... ok
+test remove_check ... ok
+test remove_foreign_key ... ok
+test remove_index ... ok
+test remove_reference ... ok
+test rename_column ... ok
+test rename_then_rebuild ... ok
+test rename_table ... ok
+test revert_block ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.00s
+
+     Running tests/w4_rebuild.rs (target/debug/deps/w4_rebuild-1270d78065e39598)
+
+running 5 tests
+test range_and_length_checks_are_typed ... ok
+test add_enum_value_rebuilds_the_check ... ok
+test tables_changed_by_execute_are_refused ... ok
+test data_indexes_and_views_survive ... ok
+test foreign_keys_are_checked_before_commit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/w4_runner.rs (target/debug/deps/w4_runner-359fce1e4010597b)
+
+running 13 tests
+test duplicate_versions_are_refused ... ok
+test bad_definitions_fail_before_any_statement ... ok
+test events_in_order ... ok
+test failed_migration_leaves_no_trace ... ok
+test plan_without_a_database ... ok
+test missing_and_late_merged_versions ... ok
+test non_transactional_dirty_and_repair ... ok
+test sqlite_lock_times_out ... ok
+test two_runners_apply_once ... ok
+test up_only_and_up_down ... ok
+test postgres_lock_times_out ... ok
+test up_status_down_redo_reset ... ok
+test irreversible_fails_before_any_statement ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+
+     Running tests/x1_features.rs (target/debug/deps/x1_features-8b878a393cc3b850)
+
+running 7 tests
+test remote_databases_are_left_alone ... ok
+test sqlite ... ok
+test sqlite_files ... ok
+test truncate_resets_counters_and_ignores_foreign_keys ... ok
+test postgres_types_without_a_dsl_name_are_added_by_alter ... ok
+test postgres ... ok
+test postgres_databases ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+
+     Running tests/y1_features.rs (target/debug/deps/y1_features-90825ade96d93f2c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/z1_features.rs (target/debug/deps/z1_features-96acaf3b6bdebb7a)
+
+running 4 tests
+test explainable_statements ... ok
+test a_deprecated_relation_joins_like_any_other ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+

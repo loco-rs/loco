@@ -121,6 +121,23 @@ mailer:
     # hello_name:
 {%- endif %}
 
+# Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
+cache:
+  {%- if settings.db %}
+  # Stored in the app database, so it is shared across processes. The table is
+  # created automatically.
+  kind: Database
+  {%- else %}
+  # Per-process; use Redis when running more than one process.
+  kind: InMem
+  {%- endif %}
+
+# Error responses. A failed validation answers `422` with
+# `{ error, description, errors: { field: [messages] } }`. Remove this block
+# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+errors:
+  validation_response: unprocessable_entity
+
 # Initializers Configuration
 # initializers:
 #  oauth2:
@@ -169,3 +186,9 @@ auth:
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 {%- endif %}
+
+# The app's own settings, read as `AppSettings` (src/settings.rs). A block
+# that does not match the struct fails boot.
+settings:
+  # Required in production: no default, so a missing value fails boot.
+  support_email: <%= get_env(name="SUPPORT_EMAIL") %>

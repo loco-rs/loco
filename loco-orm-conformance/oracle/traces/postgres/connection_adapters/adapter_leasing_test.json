@@ -1,0 +1,271 @@
+{
+  "file": "test/cases/connection_adapters/adapter_leasing_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/adapter_leasing_test.rb::ActiveRecord::ConnectionAdapters::AdapterLeasingTest#test_close",
+      "class": "ActiveRecord::ConnectionAdapters::AdapterLeasingTest",
+      "name": "test_close",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "__opaque": "Thread"
+              }
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/adapter_leasing_test.rb::ActiveRecord::ConnectionAdapters::AdapterLeasingTest#test_expire_mutates_in_use",
+      "class": "ActiveRecord::ConnectionAdapters::AdapterLeasingTest",
+      "name": "test_expire_mutates_in_use",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "__opaque": "Thread"
+              }
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/adapter_leasing_test.rb::ActiveRecord::ConnectionAdapters::AdapterLeasingTest#test_in_use?",
+      "class": "ActiveRecord::ConnectionAdapters::AdapterLeasingTest",
+      "name": "test_in_use?",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "__opaque": "Thread"
+              }
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/adapter_leasing_test.rb::ActiveRecord::ConnectionAdapters::AdapterLeasingTest#test_lease_twice",
+      "class": "ActiveRecord::ConnectionAdapters::AdapterLeasingTest",
+      "name": "test_lease_twice",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ActiveRecordError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ActiveRecordError",
+            "message": "Cannot lease connection, it is already leased by the current thread."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

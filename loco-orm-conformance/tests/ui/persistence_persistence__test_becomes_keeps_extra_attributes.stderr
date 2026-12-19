@@ -1,0 +1,7 @@
+error[E0609]: no field `extra_size` on type `Company`
+  --> tests/ui/persistence_persistence__test_becomes_keeps_extra_attributes.rs:13:13
+   |
+13 |     company.extra_size
+   |             ^^^^^^^^^^ unknown field
+   |
+   = note: available fields are: `id`, `name`

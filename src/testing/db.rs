@@ -1,16 +1,16 @@
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 use crate::hash;
 use crate::{
     app::{AppContext, Hooks},
     db, Error, Result,
 };
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 use sqlx::{AssertSqlSafe, Pool, Postgres};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use tree_fs::TreeBuilder;
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 use url::Url;
 
 /// Seeds data into the database.
@@ -39,7 +39,17 @@ use url::Url;
 /// ```
 pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
     let path = std::path::Path::new("src/fixtures");
-    H::seed(ctx, path).await
+    ctx.db_scope(|| H::seed(ctx, path)).await
+}
+
+/// Applies the app's migrations to the context's database, for tests that boot with
+/// `auto_migrate: false`.
+///
+/// # Errors
+/// When a migration fails.
+#[cfg(loco_db)]
+pub async fn migrate<H: Hooks>(ctx: &AppContext) -> Result<()> {
+    db::migrate::<H>(&ctx.db).await
 }
 
 /// Initializes a test database connection.
@@ -47,7 +57,7 @@ pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
 /// # Errors
 /// Returns an error if could not create a new test db.
 pub fn init_test_db_creation(conn_str: &str) -> Result<Box<dyn TestSupport>> {
-    #[cfg(feature = "db-postgres")]
+    #[cfg(feature = "postgres")]
     if conn_str.starts_with("postgres://") {
         return PostgresTest::new(conn_str).map(|test| Box::new(test) as Box<dyn TestSupport>);
     }
@@ -67,14 +77,14 @@ pub trait TestSupport: Send + Sync {
     fn cleanup_db(&self);
 }
 
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 pub struct PostgresTest {
     root_connection_string: String,
     connection_string: String,
     schema_name: String,
 }
 
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 impl PostgresTest {
     /// Creates a new `PostgreSQL` test database.
     ///
@@ -117,7 +127,7 @@ impl PostgresTest {
     }
 }
 
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 impl TestSupport for PostgresTest {
     fn get_connection_str(&self) -> &str {
         &self.connection_string
@@ -125,15 +135,24 @@ impl TestSupport for PostgresTest {
 
     fn init_db<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
-            let pool = Pool::<Postgres>::connect(&self.root_connection_string)
-                .await
-                .expect("db connection should success");
-            let query = format!("CREATE DATABASE {};", self.schema_name);
+            #[cfg(loco_db)]
+            {
+                loco_orm::Db::create_database(&self.connection_string, None)
+                    .await
+                    .expect("create DB schema");
+            }
+            #[cfg(not(loco_db))]
+            {
+                let pool = Pool::<Postgres>::connect(&self.root_connection_string)
+                    .await
+                    .expect("db connection should success");
+                let query = format!("CREATE DATABASE {};", self.schema_name);
 
-            sqlx::query(AssertSqlSafe(query))
-                .execute(&pool)
-                .await
-                .expect("create DB schema");
+                sqlx::query(AssertSqlSafe(query))
+                    .execute(&pool)
+                    .await
+                    .expect("create DB schema");
+            }
         })
     }
 
@@ -157,7 +176,9 @@ impl TestSupport for PostgresTest {
                 let pool = Pool::<Postgres>::connect(&connection_string)
                     .await
                     .expect("db connection should success");
-                let query = format!("drop database if exists {table_name};");
+                // `WITH (FORCE)`: the booted app's pool may still hold
+                // connections while the wrapper is dropped.
+                let query = format!("drop database if exists \"{table_name}\" with (force);");
                 sqlx::query(AssertSqlSafe(query))
                     .execute(&pool)
                     .await
@@ -181,7 +202,7 @@ impl SqliteTest {
     /// # Errors
     /// Returns an error if could not prepare the connection string
     pub fn new(conn_str: &str) -> Result<Self> {
-        let db_name = db::extract_db_name(conn_str)?;
+        db::extract_db_name(conn_str)?;
 
         let tree = TreeBuilder::default()
             .add_empty_file("test.sqlite")
@@ -192,10 +213,13 @@ impl SqliteTest {
                 ))
             })?;
 
+        // Swap the whole path (not just the file name, which may also appear in
+        // a directory of an absolute path) and keep the query (`?mode=rwc`).
+        let query = conn_str.find('?').map_or("", |at| &conn_str[at..]);
         Ok(Self {
-            connection_string: conn_str.replace(
-                db_name,
-                &tree.root.join("test.sqlite").display().to_string(),
+            connection_string: format!(
+                "sqlite://{}{query}",
+                tree.root.join("test.sqlite").display()
             ),
             db_folder: tree.root.clone(),
             _tree: tree,
@@ -243,8 +267,10 @@ impl TestSupport for Any {
 mod tests {
 
     use super::*;
+    #[cfg(feature = "postgres")]
     use sqlx::Row;
 
+    #[cfg(feature = "postgres")]
     async fn schema_exists(pool: &sqlx::PgPool, schema_name: &str) -> bool {
         let row =
             sqlx::query("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_database  WHERE datname = $1)")
@@ -269,9 +295,10 @@ mod tests {
         assert!(!sqlite.db_folder.exists());
     }
 
+    #[cfg(feature = "postgres")]
     #[tokio::test]
     async fn postgres_test_support() {
-        let (conn, _container) = crate::tests_cfg::postgres::setup_postgres_container().await;
+        let (conn, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
         let pg: PostgresTest = PostgresTest::new(&conn).expect("create Postgres test support");
 
         pg.init_db().await;
@@ -289,6 +316,7 @@ mod tests {
         assert!(!schema_exists(&pool, &pg.schema_name).await);
     }
 
+    #[cfg(feature = "postgres")]
     #[test]
     fn postgres_test_new_does_not_corrupt_host_or_user_when_db_name_is_substring() {
         // The db name "loco" is also a substring of the user ("loco") and the

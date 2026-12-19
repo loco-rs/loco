@@ -1,0 +1,1004 @@
+{
+  "file": "test/cases/explain_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_collecting_queries_for_explain",
+      "class": "ExplainTest",
+      "name": "test_collecting_queries_for_explain",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT",
+          "value": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"name\" = ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"name\" = ?",
+              "name": "Car Load",
+              "binds": [
+                "honda"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "honda",
+          "value": "honda",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_exec_explain_with_binds",
+      "class": "ExplainTest",
+      "name": "test_exec_explain_with_binds",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 144,
+          "expected": "EXPLAIN for: foo [[\"wadus\", 1]]\nquery plan foo\n\nEXPLAIN for: bar [[\"chaflan\", 2]]\nquery plan bar\n",
+          "value": "EXPLAIN for: foo [[\"wadus\", 1]]\nquery plan foo\n\nEXPLAIN for: bar [[\"chaflan\", 2]]\nquery plan bar\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_exec_explain_with_no_binds",
+      "class": "ExplainTest",
+      "name": "test_exec_explain_with_no_binds",
+      "line": 128,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 133,
+          "expected": "EXPLAIN for: foo\nquery plan foo\nEXPLAIN for: bar\nquery plan bar",
+          "value": "EXPLAIN for: foo\nquery plan foo\nEXPLAIN for: bar\nquery plan bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain",
+      "class": "ExplainTest",
+      "name": "test_relation_explain",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"name\" = ? [[\"name\", \"honda\"]]\n2|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"cars\";\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:03:12.952707', '2026-12-02 17:03:12.952707'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:03:12.952707', '2026-12-02 17:03:12.952707')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"name\" = ?",
+              "name": "Car Load",
+              "binds": [
+                "honda"
+              ]
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"name\" = ?",
+              "name": "EXPLAIN"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_average",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_average",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT AVG(\"cars\".\"id\") FROM \"cars\"\n3|0|209|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT AVG(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Average"
+            },
+            {
+              "sql": "SELECT AVG(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Average"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT AVG(\"cars\".\"id\") FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT AVG(\"cars\".\"id\") FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT AVG(\"cars\".\"id\") FROM \"cars\"\n3|0|209|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_count",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_count",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT COUNT(*) FROM \"cars\"\n4|0|0|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"cars\"",
+              "name": "Car Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"cars\"",
+              "name": "Car Count"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT COUNT(*) FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT COUNT(*) FROM \"cars\"\n4|0|0|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_count_and_argument",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_count_and_argument",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT COUNT(\"cars\".\"id\") FROM \"cars\"\n3|0|209|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Count"
+            },
+            {
+              "sql": "SELECT COUNT(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Count"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT COUNT(\"cars\".\"id\") FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT COUNT(\"cars\".\"id\") FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT COUNT(\"cars\".\"id\") FROM \"cars\"\n3|0|209|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_first",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_first",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC LIMIT ? [[\"LIMIT\", 1]]\n6|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC LIMIT ?",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC ",
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC LIMIT ? [[\"LIMIT\", 1]]\n6|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_last",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_last",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" DESC LIMIT ? [[\"LIMIT\", 1]]\n6|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" DESC LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" DESC LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" DESC LIMIT ?",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" DESC ",
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" DESC LIMIT ? [[\"LIMIT\", 1]]\n6|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_maximum",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_maximum",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT MAX(\"cars\".\"id\") FROM \"cars\"\n3|0|216|SEARCH cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT MAX(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Maximum"
+            },
+            {
+              "sql": "SELECT MAX(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Maximum"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT MAX(\"cars\".\"id\") FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT MAX(\"cars\".\"id\") FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT MAX(\"cars\".\"id\") FROM \"cars\"\n3|0|216|SEARCH cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_minimum",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_minimum",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT MIN(\"cars\".\"id\") FROM \"cars\"\n3|0|216|SEARCH cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT MIN(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Minimum"
+            },
+            {
+              "sql": "SELECT MIN(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Minimum"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT MIN(\"cars\".\"id\") FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT MIN(\"cars\".\"id\") FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT MIN(\"cars\".\"id\") FROM \"cars\"\n3|0|216|SEARCH cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_pluck",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_pluck",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\"\n2|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\"",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\"",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT \"cars\".* FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT \"cars\".* FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT \"cars\".* FROM \"cars\"\n2|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_pluck_with_args",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_pluck_with_args",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT \"cars\".\"id\", \"cars\".\"name\" FROM \"cars\"\n2|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".\"id\", \"cars\".\"name\" FROM \"cars\"",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "SELECT \"cars\".\"id\", \"cars\".\"name\" FROM \"cars\"",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT \"cars\".\"id\", \"cars\".\"name\" FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT \"cars\".\"id\", \"cars\".\"name\" FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT \"cars\".\"id\", \"cars\".\"name\" FROM \"cars\"\n2|0|216|SCAN cars\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_sum",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_sum",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN for: SELECT SUM(\"cars\".\"id\") FROM \"cars\"\n3|0|209|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT SUM(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Sum"
+            },
+            {
+              "sql": "SELECT SUM(\"cars\".\"id\") FROM \"cars\"",
+              "name": "Car Sum"
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT SUM(\"cars\".\"id\") FROM \"cars\"",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT SUM(\"cars\".\"id\") FROM \"cars\"",
+          "value": "EXPLAIN for: SELECT SUM(\"cars\".\"id\") FROM \"cars\"\n3|0|209|SCAN cars USING COVERING INDEX index_cars_on_person_id\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

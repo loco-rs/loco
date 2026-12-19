@@ -20,8 +20,171 @@ Loco is built on top of great libraries. It's wise to be mindful of their versio
 
 These are the major ones:
 
-- [SeaORM](https://www.sea-ql.org/SeaORM), [CHANGELOG](https://github.com/SeaQL/sea-orm/blob/master/CHANGELOG.md)
+- loco-orm, Loco's own ORM, which lives in the Loco repository (`loco-orm/`) and ships with each Loco release. Before it, Loco used [SeaORM](https://www.sea-ql.org/SeaORM); see [Migrating from SeaORM to loco-orm](#migrating-from-seaorm-to-loco-orm).
+- [SQLx](https://github.com/launchbadge/sqlx), [CHANGELOG](https://github.com/launchbadge/sqlx/blob/main/CHANGELOG.md)
 - [Axum](https://github.com/tokio-rs/axum), [CHANGELOG](https://github.com/tokio-rs/axum/blob/main/axum/CHANGELOG.md)
+
+## loco-orm queries and writes no longer take a database argument
+
+Awaiting a loco-orm statement now runs it on the database in scope. A request, a background job and a task always have one, so in a handler, a worker's `perform` or a task's `run` you drop the argument:
+
+```rust
+// before
+let post = Post::find(id, &ctx.db).await?;
+let posts = Post::query().order(Post::id.desc()).all(&ctx.db).await?;
+let post = Post::new().set(Post::title, "Hello").create(&ctx.db).await?;
+
+// after
+let post = Post::find(id).await?;
+let posts = Post::query().order(Post::id.desc()).all().await?;
+let post = Post::new().set(Post::title, "Hello").create().await?;
+```
+
+This applies to every terminal: `find`, `find_by`, `all`, `first`, `one`, `count`, `exists`, `pluck`, `paginate`, `create`, `update`, `destroy`, `delete_all`, `update_all`, `insert_all(..).run()`, association and relation reads and writes, and raw SQL's `run`/`all`/`first`.
+
+Where the code is not scoped, or you mean one specific database, move the argument to `.on(..)` before the `.await`: a function that takes `db: &Db`, a test body, a second database from `MultiDb`, a replica, a transaction handle.
+
+```rust
+// before
+let reports = Report::query().all(third_db).await?;
+// after
+let reports = Report::query().all().on(third_db).await?;
+```
+
+Your own model methods that take `db: &Db` keep their signature, and so do their callers. Inside them, change the loco-orm calls to `.on(db)`. See [How a query finds its database](/docs/explanation/finding-the-database) for where the database comes from, transactions, spawned tasks and the error you get when there is none.
+
+## Migrating from SeaORM to loco-orm
+
+Loco no longer depends on SeaORM, `sea-orm-migration` or sea-query. Its only
+ORM is **loco-orm**, re-exported as `loco_rs::orm` (`pub use loco_orm as orm`)
+and globbed into `loco_rs::prelude`. `AppContext::db` is a `loco_rs::orm::Db`
+instead of a `DatabaseConnection`. The `with-db` feature (on by default) now
+means loco-orm + sqlx; `orm` is kept as an alias of `with-db`.
+
+The full guide to the ORM lives in the Loco repository under
+`loco-orm/docs/guide/`, and `examples/orm_saas/src/models/` is a worked example
+of every model shape below.
+
+### Entities are gone: the `#[model]` struct is the model
+
+There is no `src/models/_entities/` and no `cargo loco db entities`. For each
+`_entities/<name>.rs` + `models/<name>.rs` pair, write one struct in
+`src/models/<name>.rs`:
+
+```rust
+use super::users::User;
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+#[belongs_to(user: User)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    #[validate(presence)]
+    pub title: String,
+    pub content: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+```
+
+- Fields are the columns; the primary key is `Id<Self>`; `created_at` /
+  `updated_at` are `Timestamp`.
+- Relations are `#[belongs_to(..)]` / `#[has_many(..)]` on the struct, not a
+  `Relation` enum plus `Related` impls.
+- Validations are `#[validate(..)]` on the fields, not a `Validator` struct and
+  an `ActiveModelBehavior::before_save`.
+- Methods you had on `impl Model` and `impl ActiveModel` both move to
+  `impl Post`. Delete `_entities/`.
+
+### Migrations move to `src/migrations/` and use the Schema DSL
+
+The separate `migration/` crate is gone. Drop it from the workspace and from
+your dependencies, along with `sea-orm` and `sea-orm-migration`.
+
+1. Port each `migration/src/m*.rs` to `src/migrations/m*.rs`, written with the
+   [Schema DSL](/docs/reference/schema-dsl) (`use loco_rs::orm::migrate::prelude::*;`,
+   `impl Change for Migration { fn change(&self, s: &mut Schema) { .. } }`).
+   `table_auto_tz`, `pk_auto`, `string_null` and the other
+   `sea_orm_migration` helpers become `s.create_table(..)` with `t.id()`,
+   `t.string(..).null()`, `t.timestamps()` and so on.
+2. List them in `src/migrations/mod.rs`:
+
+   ```rust
+   loco_rs::orm::migrations!(crate = loco_rs::orm;
+       m20220101_000001_users,
+       // inject-above (do not remove this comment)
+   );
+   ```
+
+3. Implement the new required hook in `src/app.rs`, and drop the `Migrator`
+   type parameter everywhere:
+
+   ```rust
+   fn migrations() -> loco_rs::orm::migrate::Migrations {
+       crate::migrations::all()
+   }
+   ```
+
+   - `create_app::<Self, Migrator>` → `create_app::<Self>`
+   - `cli::main::<App, Migrator>()` → `cli::main::<App>()` in `src/bin/main.rs`
+
+4. **Existing databases.** SeaORM recorded applied versions in
+   `seaql_migrations`; loco-orm records them in `schema_migrations`. Insert
+   the versions of the ported migrations that are already applied into
+   `schema_migrations` (or start from one baseline migration of the current
+   schema) instead of re-running them.
+
+`Hooks::truncate`, `Hooks::seed`, `connect_workers` and `register_tasks` now
+have defaults, so delete bodies that did nothing. `db seed --dump-tables` is
+gone: `db seed --dump` calls `Hooks::dump`, which you override.
+
+### Query API mapping
+
+| SeaORM | loco-orm |
+|---|---|
+| `posts::Entity::find()` | `Post::query()` (in the prelude as `ModelQuery<Post>`) |
+| `.filter(posts::Column::Title.eq(v))` | `Post::filter(Post::title.eq(v))` or `Post::query().filter(..)` |
+| `.one(db)` | `.first()` (returns `Option`) |
+| `Entity::find().filter(c).one(db)` | `Post::find_by(c)` |
+| `Entity::find_by_id(id).one(db)` + `ok_or(EntityNotFound)` | `Post::find(id)` (`orm::Error::NotFound` when missing) |
+| `.all(db)` | `.all()` |
+| `.order_by_desc(Column::CreatedAt)` | `.order(Post::created_at.desc())` |
+| `.count(db)` (`PaginatorTrait`) | `.count()` |
+| `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page)` → `orm::Page<T>` |
+| `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
+| `.find_also_related(..)` / `.find_with_related(..)` | `.with(Post::user)` on the query (eager loading) |
+| `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create()` |
+| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update()` |
+| `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy()` / `Post::filter(c).delete_all()` |
+| `db.transaction(\|txn\| Box::pin(async move { .. }))` | `db.transaction(async \|tx\| { .. })` |
+| `DbErr` / `ModelError::DbErr(e)` | `orm::Error` / `ModelError::Orm(e)` (boxed) |
+| `loco_rs::model::query::*` (`condition()`, `date_range`, `paginate`) | removed: use `Cond`, `between` / `in_range`, and `.paginate(..)` ([Query DSL & pagination](/docs/reference/query-pagination)) |
+| `TenantEntity` / `TenantActiveModelExt` | `TenantModel` / `TenantQueryExt` (`multi-tenancy` feature) |
+
+Other API changes that come with it:
+
+- **`Authenticable`** takes the database last:
+  `find_by_api_key(key, db)` / `find_by_claims_key(key, db)`, with
+  `db: &Db`.
+- **The `Db` extractor is removed.** Use `State(db): State<Db>` or `&ctx.db`.
+- **Validation rules** (`ValidateWith`) take conditions:
+  `r.unique("slug", Post::slug.eq(slug))`, `r.exists("user_id", User::id.eq(id))`,
+  `r.unique_except(field, cond, Post::id.eq(id))`.
+- **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
+  404, `UniqueViolation` / `Stale` 409, the rest 500. `ModelError` converts
+  `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
+  and validation errors → `Validation`.
+- **Tests**: use `boot_test_with_create_db::<App>()` instead of hand-written
+  truncate/seed, and `Post::query().count().await?` instead of SeaORM assertions.
+
+### `sea-orm-cli` is no longer needed
+
+`cargo loco db entities` no longer exists, so you can uninstall `sea-orm-cli`
+and drop it from CI. `cargo loco doctor` no longer checks for it. The
+database commands are `cargo loco db create | migrate | down | redo | reset |
+status | truncate | seed | schema` (see the [CLI reference](/docs/reference/cli)).
 
 ## Upgrade from 1.0.x to 1.1
 

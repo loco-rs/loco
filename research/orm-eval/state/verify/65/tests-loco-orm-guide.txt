@@ -1,0 +1,385 @@
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:6384:37
+     |
+6384 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm-macros` (lib) generated 1 warning (run `cargo fix --lib -p loco-orm-macros` to apply 1 suggestion)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+warning: unused import: `crate::expr::*`
+ --> loco-orm/src/scope/bookstore.rs:5:5
+  |
+5 | use crate::expr::*;
+  |     ^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `exists`, `not_exists`, and `select`
+ --> loco-orm/src/scope/bookstore.rs:7:20
+  |
+7 | use crate::query::{exists, not_exists, select};
+  |                    ^^^^^^  ^^^^^^^^^^  ^^^^^^
+
+warning: unused import: `SqlType`
+  --> loco-orm/src/write/counters.rs:15:39
+   |
+15 | use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+   |                                       ^^^^^^^
+
+warning: type `ContextSlot` is more private than the item `Hooks::tag`
+   --> loco-orm/src/exec/instrument.rs:114:5
+    |
+114 |     pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Hooks::tag` is reachable at visibility `pub`
+    |
+note: but type `ContextSlot` is only usable at visibility `pub(crate)`
+   --> loco-orm/src/query_logs.rs:376:1
+    |
+376 | pub(crate) struct ContextSlot {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: function `redundant_wrapper` is never used
+  --> loco-orm/src/render/select.rs:29:15
+   |
+29 | pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
+   |               ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `merge` is never used
+   --> loco-orm/src/load.rs:382:8
+    |
+369 | impl HopScope {
+    | ------------- method in this implementation
+...
+382 |     fn merge(&mut self, other: Self) {
+    |        ^^^^^
+
+warning: methods `from_sets` and `from_eq` are never used
+   --> loco-orm/src/load.rs:568:19
+    |
+532 | impl Hop {
+    | -------- methods in this implementation
+...
+568 |     pub(crate) fn from_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
+    |                   ^^^^^^^^^
+...
+578 |     pub(crate) fn from_eq(&self, table: &'static str, key: Bind) -> Node {
+    |                   ^^^^^^^
+
+warning: `loco-orm` (lib) generated 7 warnings (run `cargo fix --lib -p loco-orm` to apply 3 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 16.27s
+   Doc-tests loco_orm
+
+running 294 tests
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 161) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 189) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 230) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 110) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 151) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 317) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 25) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 352) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 390) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 240) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 329) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 414) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 287) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 496) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 45) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 440) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 585) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 511) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 527) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 59) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 645) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 625) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 95) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 398) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1215) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 72) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1053) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1140) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1339) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1412) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1450) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1306) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1262) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1630) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1677) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1530) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1590) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 245) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 26) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1703) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 303) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 280) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 350) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 374) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 398) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 318) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 410) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 463) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 504) ... ignored
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 521) ... ignored
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 428) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 484) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 545) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 436) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 614) ... ignored
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 647) ... ignored
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 588) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 725) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 686) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 760) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 82) ... ignored
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 875) ... ignored
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 883) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 851) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 909) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 794) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 974) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 933) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 998) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 170) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 252) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 191) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 299) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 18) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 374) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 450) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 50) ... ignored
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 417) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 335) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 488) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 548) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 511) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1007) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1019) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1076) ... ignored
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 64) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1048) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 585) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1104) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 121) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1223) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1159) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1139) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1245) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1120) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1277) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1307) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1355) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1430) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 139) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1548) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1468) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1594) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1395) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1492) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1609) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1724) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1756) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1680) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 179) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1820) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1785) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1850) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 168) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1915) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1895) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1870) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 194) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1934) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1956) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2005) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2027) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2063) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2129) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2207) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 211) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2104) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2231) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2257) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2292) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2151) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2385) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2418) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2502) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 237) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2325) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2538) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2578) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2608) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2641) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2687) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2700) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2661) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2440) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 253) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 271) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2712) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2736) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2756) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2773) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2812) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2839) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2864) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2877) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2929) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2961) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3003) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3015) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3026) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3037) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3056) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3081) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3091) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3107) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 295) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3146) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 311) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3202) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3229) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3246) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3267) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3275) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3285) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3299) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3322) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3336) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3346) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3361) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3375) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3392) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3407) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3433) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3459) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2891) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2907) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 320) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3490) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3508) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3526) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3547) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3584) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3599) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3618) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3634) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3653) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3676) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3686) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3693) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3701) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3715) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3746) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3773) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3809) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3831) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3887) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3905) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3925) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3947) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3976) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 399) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3991) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 386) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4007) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4030) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4057) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4092) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4112) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 349) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4142) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4163) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4195) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4227) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4261) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 429) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4290) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4307) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4317) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4343) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4367) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4388) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4416) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4445) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4518) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 373) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4531) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 40) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4591) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4620) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4645) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4678) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4701) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4737) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4763) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4775) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4783) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4791) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4801) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4813) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4829) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4848) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4880) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4893) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4928) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4950) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5002) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 508) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 413) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 538) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 488) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 570) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 556) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 453) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 525) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 634) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 682) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 604) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 593) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 648) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 697) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 789) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 764) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 746) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 724) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 821) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 85) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 863) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 926) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 801) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 849) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 889) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 95) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 947) ... ok
+test loco-orm/src/exec.rs - exec::Db::on_statement (line 896) - compile ... ok
+test loco-orm/src/exec.rs - exec::Db::transaction_with (line 1104) - compile ... ok
+test loco-orm/src/exec/cache.rs - exec::cache::Cached (line 107) - compile ... ok
+test loco-orm/src/migrate/blocks.rs - migrate::blocks::Schema::reversible (line 84) ... ignored
+test loco-orm/src/migrate/mod.rs - migrate (line 4) ... ignored
+test loco-orm/src/migrate/recorder.rs - migrate::recorder::JoinTable (line 87) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 994) ... ok
+test loco-orm/src/statement_cache.rs - statement_cache (line 8) ... ignored
+test loco-orm/src/upsert.rs - upsert (line 4) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 974) ... ok
+test loco-orm/src/query_logs.rs - query_logs::TagName (line 20) ... ok
+test loco-orm/src/exec/tx_options.rs - exec::tx_options::TxOptions (line 97) ... ok
+
+test result: ok. 150 passed; 0 failed; 144 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+
+running 5 tests
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4123) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4713) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4726) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4906) ... ignored
+test loco-orm/src/query.rs - query::Query<M,S,L>::in_order_of (line 535) ... ignored
+
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 16.70s; merged doctests compilation took 16.56s

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index 9e52f347f..4a35c4027 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -104,7 +104,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
+         .before_acquire(|conn, meta| {
+             Box::pin(async move {
+                 use sqlx::Connection as _;
+-                if meta.idle_for < super::VERIFY_AFTER_IDLE {
++                if meta.idle_for <= super::VERIFY_AFTER_IDLE {
+                     return Ok(true);
+                 }
+                 Ok(conn.ping().await.is_ok())

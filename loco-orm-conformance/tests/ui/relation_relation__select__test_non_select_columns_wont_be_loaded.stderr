@@ -1,0 +1,5 @@
+error[E0609]: no field `body` on type `Option<std::string::String>`
+  --> tests/ui/relation_relation__select__test_non_select_columns_wont_be_loaded.rs:22:18
+   |
+22 |     Ok(titles[0].body.clone())
+   |                  ^^^^ unknown field

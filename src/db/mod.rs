@@ -1,33 +1,596 @@
-//! # Database Operations
+//! # Database operations
 //!
-//! This module defines functions and operations related to the application's
-//! database interactions.
+//! A thin layer over [`loco_orm`], Loco's ORM: connecting from the app's
+//! `database:` config, running the app's migrations (from [`Hooks::migrations`]),
+//! the boot-time convergence switches, seeding from YAML fixtures and dumping the
+//! schema.
 //!
-//! ## Supported backends
-//!
-//! Loco officially supports **`PostgreSQL`** and **`SQLite`**. Schema
-//! introspection, seeding, and autoincrement/sequence handling are implemented
-//! for those two backends only; any other backend returns
-//! [`sea_orm::DbErr::BackendNotSupported`] (with the operation name as its
-//! context). Core migration and connection paths may work against additional
-//! backends via Sea-ORM, but they are neither guaranteed nor tested here.
+//! Loco supports **PostgreSQL** and **SQLite** (features `postgres` and
+//! `sqlite`).
 
-mod connect;
-mod entities;
-mod introspect;
-mod migrate;
-mod seed;
+use std::{collections::HashMap, path::Path, time::Duration};
 
-pub use connect::*;
-pub use entities::*;
-pub use introspect::*;
-pub use migrate::*;
-pub use seed::*;
+use loco_orm::{
+    migrate::{Migrator, Status},
+    Db, Writable,
+};
 
+mod clock;
+pub(crate) mod own;
+#[cfg(test)]
+mod scope_tests;
+
+pub use clock::OrmClock;
+
+use crate::{
+    app::{AppContext, Hooks},
+    config, env_vars,
+    errors::Error,
+    Result,
+};
+
+/// Tables Loco itself owns (cache, queue, session store, migration bookkeeping): left
+/// out of `cargo loco db schema` and never truncated as app data.
 pub(crate) const IGNORED_TABLES: &[&str] = &[
-    "seaql_migrations",
+    "schema_migrations",
+    "ar_internal_metadata",
     "loco_cache",
+    "loco_sessions",
     "pg_loco_queue",
     "sqlt_loco_queue",
     "sqlt_loco_queue_lock",
 ];
+
+/// Several named databases, opened from a `name: database-config` map (the
+/// `multi_db` initializer puts one in the router as an `Extension`).
+#[derive(Clone, Debug, Default)]
+pub struct MultiDb {
+    pub db: HashMap<String, Db>,
+}
+
+impl MultiDb {
+    /// Open every database in `dbs_config`, on the system clock.
+    ///
+    /// # Errors
+    ///
+    /// When one of the databases cannot be opened.
+    pub async fn new(dbs_config: HashMap<String, config::Database>) -> Result<Self> {
+        let clock = crate::clock::Clock::system();
+        let mut multi_db = Self::default();
+        for (name, cfg) in dbs_config {
+            multi_db.db.insert(name, connect(&cfg, &clock).await?);
+        }
+        Ok(multi_db)
+    }
+
+    /// The database called `name`.
+    ///
+    /// # Errors
+    ///
+    /// When there is no database by that name.
+    pub fn get(&self, name: &str) -> Result<&Db> {
+        self.db
+            .get(name)
+            .ok_or_else(|| Error::Message(format!("db `{name}` not found")))
+    }
+}
+
+/// Rails' `ActiveRecord.message_verifiers`, derived from `secret_key_base` at boot: install the
+/// process-wide verifiers that signed ids and `generate_token_for` sign with, keyed off
+/// `auth.session.secret`, so token code needs no database in scope. Returns whether it did.
+///
+/// With the secret unset, empty or left at the development default, it follows the cookie
+/// policy (`auth::cookies::key_for`'s): outside production it installs verifiers built from
+/// the development default and warns once; in production it installs nothing, so signing
+/// answers a configuration error naming `auth.session.secret` rather than minting tokens
+/// anyone could forge.
+///
+/// # Errors
+///
+/// When the verifiers cannot be built from the secret.
+pub(crate) fn install_message_verifiers(
+    config: &config::Config,
+    environment: &crate::environment::Environment,
+) -> Result<bool> {
+    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    let secret = if config::uses_default_session_secret(config) {
+        if *environment == crate::environment::Environment::Production {
+            tracing::warn!(
+                "auth.session.secret is not set; signed ids and generated tokens are off"
+            );
+            return Ok(false);
+        }
+        WARNED.get_or_init(|| {
+            tracing::warn!(
+                "auth.session.secret is not set; signing ids and tokens with the development \
+                 default"
+            );
+        });
+        config::DEV_SESSION_SECRET
+    } else {
+        config
+            .auth
+            .as_ref()
+            .and_then(|auth| auth.session.as_ref())
+            .and_then(|session| session.secret.as_deref())
+            .unwrap_or(config::DEV_SESSION_SECRET)
+    };
+    loco_orm::MessageVerifiers::new(secret)?.install();
+    Ok(true)
+}
+
+/// Open the pool described by `config`, with the app's clock.
+///
+/// Applies `min/max_connections`, `acquire_timeout` (falling back to `connect_timeout`),
+/// `idle_timeout` and `enable_logging` (an `on_statement` hook logging at DEBUG under the
+/// target `loco_rs::db`), then runs `run_on_start`.
+///
+/// `replica_uri` becomes `ConnectOptions::replica_url`: a second pool with the same
+/// settings that reads go to.
+///
+/// `sqlite.pragmas` go to `ConnectOptions::pragma`, run on every new SQLite connection
+/// after loco-orm's own defaults.
+///
+/// # Errors
+///
+/// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
+pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
+    let mut options = loco_orm::ConnectOptions::new(config.uri.clone())
+        .max_connections(config.max_connections)
+        .min_connections(config.min_connections)
+        .acquire_timeout(Duration::from_millis(
+            config.acquire_timeout.unwrap_or(config.connect_timeout),
+        ))
+        .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
+        .clock(OrmClock(clock.clone()));
+    if let Some(replica) = &config.replica_uri {
+        options = options.replica_url(replica.clone());
+    }
+    for (name, value) in &config.sqlite.pragmas {
+        options = options.pragma(name.clone(), value.clone());
+    }
+    if config.enable_logging {
+        options = options.on_statement(|event| {
+            tracing::debug!(
+                target: "loco_rs::db",
+                sql = event.sql(),
+                elapsed_ms = u64::try_from(event.elapsed().as_millis()).unwrap_or(u64::MAX),
+                "statement"
+            );
+        });
+    }
+    let db = Db::connect_with(options).await?;
+    if let Some(run_on_start) = &config.run_on_start {
+        loco_orm::raw::execute(run_on_start).run().on(&db).await?;
+    }
+    Ok(db)
+}
+
+/// The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`).
+///
+/// # Errors
+///
+/// When the string has no database name.
+pub fn extract_db_name(conn_str: &str) -> Result<&str> {
+    let after_scheme = conn_str
+        .split_once("://")
+        .map_or(conn_str, |(_, rest)| rest);
+    let without_query = after_scheme.split(['?', '#']).next().unwrap_or("");
+    without_query
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| Error::string("could not extract db_name"))
+}
+
+/// `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
+/// database); on SQLite the file is created (an existing file is not an error).
+///
+/// The statement's options come from `LOCO_POSTGRES_DB_OPTIONS` (default
+/// `ENCODING='UTF8'`).
+///
+/// # Errors
+///
+/// When a PostgreSQL database already exists, the URI has no database name, or the
+/// server refuses.
+pub async fn create(db_uri: &str) -> Result<()> {
+    let options = std::env::var(env_vars::POSTGRES_DB_OPTIONS).ok();
+    let created = Db::create_database(db_uri, options.as_deref()).await?;
+    if !created && !db_uri.starts_with("sqlite:") {
+        tracing::info!(db_uri = %redact(db_uri), "database already exists");
+        return Err(Error::string("database already exists"));
+    }
+    Ok(())
+}
+
+/// The URI without its credentials, for logs.
+fn redact(uri: &str) -> String {
+    match (uri.find("://"), uri.rfind('@')) {
+        (Some(scheme), Some(at)) if at > scheme => {
+            format!("{}://***{}", &uri[..scheme], &uri[at..])
+        }
+        _ => uri.to_string(),
+    }
+}
+
+/// The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO.
+pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
+    use loco_orm::migrate::Event;
+    Migrator::new(db, H::migrations()).on_event(|event| match event {
+        Event::MigrationStarted {
+            version,
+            name,
+            direction,
+        } => tracing::info!(
+            version,
+            name = name.as_str(),
+            ?direction,
+            "migration started"
+        ),
+        Event::MigrationFinished(applied) => tracing::info!(
+            version = applied.version,
+            name = applied.name.as_str(),
+            direction = ?applied.direction,
+            elapsed_ms = u64::try_from(applied.elapsed.as_millis()).unwrap_or(u64::MAX),
+            "migration finished"
+        ),
+        _ => {}
+    })
+}
+
+/// The line `cargo loco db migrate|down|redo|reset` prints for each migration that ran,
+/// as Rails does: `== 20240101000001 create_posts: migrated (0.0012s)` (`reverted` when
+/// rolled back).
+pub(crate) fn progress_line(applied: &loco_orm::migrate::Applied) -> String {
+    let verb = match applied.direction {
+        loco_orm::migrate::Direction::Up => "migrated",
+        loco_orm::migrate::Direction::Down => "reverted",
+    };
+    format!(
+        "== {} {}: {verb} ({:.4}s)",
+        applied.version,
+        applied.name,
+        applied.elapsed.as_secs_f64()
+    )
+}
+
+/// `migrator` hands [`progress_line`] of each finished migration to `report`, and nothing
+/// else: the CLI's migrator, which prints the lines instead of logging them.
+pub(crate) fn with_progress<'a, F>(migrator: Migrator<'a>, report: F) -> Migrator<'a>
+where
+    F: Fn(&str) + Send + Sync + 'static,
+{
+    migrator.on_event(move |event| {
+        if let loco_orm::migrate::Event::MigrationFinished(applied) = event {
+            report(&progress_line(applied));
+        }
+    })
+}
+
+/// The migrator `cargo loco db` uses: one plain [`progress_line`] per migration on stdout.
+pub(crate) fn cli_migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
+    with_progress(Migrator::new(db, H::migrations()), |line| {
+        use std::io::Write;
+        // A closed stdout (`| head`) is not a reason to fail the migration.
+        let _ = writeln!(std::io::stdout().lock(), "{line}");
+    })
+}
+
+/// Apply every pending migration.
+///
+/// # Errors
+///
+/// When a migration fails or another process holds the migration lock.
+pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
+    migrator::<H>(db).up().await?;
+    Ok(())
+}
+
+/// Roll back the last `steps` migrations.
+///
+/// # Errors
+///
+/// When a migration cannot be reversed or fails.
+pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
+    migrator::<H>(db).down(steps).await?;
+    Ok(())
+}
+
+/// Roll back the last `steps` migrations and apply them again.
+///
+/// # Errors
+///
+/// When a migration cannot be reversed or fails.
+pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
+    migrator::<H>(db).redo(steps).await?;
+    Ok(())
+}
+
+/// Drop every table, then apply every migration.
+///
+/// # Errors
+///
+/// When dropping or a migration fails.
+pub async fn reset<H: Hooks>(db: &Db) -> Result<()> {
+    migrator::<H>(db).reset().await?;
+    Ok(())
+}
+
+/// Every migration in the code or the database, in version order.
+///
+/// # Errors
+///
+/// When the migration table cannot be read.
+pub async fn status<H: Hooks>(db: &Db) -> Result<Vec<Status>> {
+    Ok(migrator::<H>(db).status().await?)
+}
+
+/// The table `cargo loco db status` prints: `Migrator::status_table`.
+///
+/// # Errors
+///
+/// When the migration table cannot be read.
+pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
+    Ok(migrator::<H>(db).status_table().await?)
+}
+
+/// Boot-time convergence, with the config switches Loco has always had:
+/// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
+/// `dangerously_truncate` calls [`Hooks::truncate`].
+///
+/// # Errors
+///
+/// When a migration or the app's `truncate` fails.
+pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> Result<()> {
+    if config.dangerously_recreate {
+        tracing::info!("recreating schema");
+        reset::<H>(&ctx.db).await?;
+        return Ok(());
+    }
+
+    if config.auto_migrate {
+        tracing::info!("auto migrating");
+        migrate::<H>(&ctx.db).await?;
+    }
+
+    if config.dangerously_truncate {
+        tracing::info!("truncating tables");
+        ctx.db_scope(|| H::truncate(ctx)).await?;
+    }
+    Ok(())
+}
+
+/// The live schema as loco-orm migration source (Rails' `schema.rb`): one
+/// `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
+/// tables. Loco's own tables ([`IGNORED_TABLES`]) are left out.
+///
+/// # Errors
+///
+/// When the catalog cannot be read.
+pub async fn dump_schema(db: &Db) -> Result<String> {
+    let mut options = loco_orm::migrate::DumpOptions::new();
+    for table in IGNORED_TABLES {
+        options = options.ignore(table);
+    }
+    Ok(db.dump_schema(&options).await?.render())
+}
+
+/// Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn truncate<M: Writable>(db: &Db) -> Result<u64>
+where
+    Db: loco_orm::Writes<M>,
+    loco_orm::Current: loco_orm::Writes<M>,
+{
+    Ok(M::query().all_rows().delete_all().on(db).await?)
+}
+
+/// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
+/// `Deserialize`, inserted whole (keys and timestamps as written) with one
+/// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
+/// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
+///
+/// # Errors
+///
+/// When the file cannot be read or parsed, or the insert fails.
+pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
+where
+    M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
+    M::Key: loco_orm::expr::KeyType,
+    <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
+    Db: loco_orm::Writes<M>,
+    loco_orm::Current: loco_orm::Writes<M>,
+{
+    let text = std::fs::read_to_string(path)?;
+    let rows: Vec<M> = serde_yaml::from_str(&text)?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    loco_orm::InsertMany::<M>::new(rows).run().on(db).await?;
+    db.reset_key_sequence::<M>().await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod replica_tests {
+    use loco_orm::Role;
+
+    use crate::{clock::Clock, tests_cfg::config::get_database_config};
+
+    #[tokio::test]
+    async fn replica_uri_opens_a_reading_pool_of_its_own() {
+        let clock = Clock::default();
+        let mut config = get_database_config();
+        let db = super::connect(&config, &clock).await.unwrap();
+        assert_eq!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+
+        config.replica_uri = Some("sqlite::memory:".to_string());
+        let db = super::connect(&config, &clock).await.unwrap();
+        assert_ne!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+    }
+}
+
+#[cfg(test)]
+mod progress_tests {
+    use std::sync::{Arc, Mutex};
+
+    use loco_orm::migrate::{prelude::*, Applied, Direction, Migrator};
+
+    use super::{connect, progress_line, with_progress};
+
+    struct CreatePosts;
+    impl Change for CreatePosts {
+        fn change(&self, s: &mut Schema) {
+            s.create_table("posts", |t| {
+                t.id();
+                t.string("title");
+            });
+        }
+    }
+
+    struct CreateComments;
+    impl Change for CreateComments {
+        fn change(&self, s: &mut Schema) {
+            s.create_table("comments", |t| {
+                t.id();
+                t.text("content");
+            });
+        }
+    }
+
+    fn migrations() -> Migrations {
+        Migrations::new()
+            .add(20_240_101_000_001, "create_posts", CreatePosts)
+            .add(20_240_101_000_002, "create_comments", CreateComments)
+    }
+
+    /// `== <version> <name>: migrated|reverted (<seconds, 4 places>s)`.
+    fn assert_progress_line(line: &str, version: i64, name: &str, verb: &str) {
+        let prefix = format!("== {version} {name}: {verb} (");
+        let seconds = line
+            .strip_prefix(&prefix)
+            .and_then(|rest| rest.strip_suffix("s)"))
+            .unwrap_or_else(|| panic!("`{line}` is not `{prefix}<secs>s)`"));
+        let (whole, fraction) = seconds.split_once('.').expect("a decimal point");
+        assert!(whole.parse::<u64>().is_ok(), "line: {line}");
+        assert_eq!(fraction.len(), 4, "line: {line}");
+        assert!(fraction.chars().all(|c| c.is_ascii_digit()), "line: {line}");
+    }
+
+    #[test]
+    fn progress_line_is_rails_banner_without_padding() {
+        let mut applied = Applied {
+            version: 20_240_101_000_001,
+            name: "create_posts".to_string(),
+            direction: Direction::Up,
+            elapsed: std::time::Duration::from_micros(1_234),
+        };
+        assert_eq!(
+            progress_line(&applied),
+            "== 20240101000001 create_posts: migrated (0.0012s)"
+        );
+        applied.direction = Direction::Down;
+        applied.elapsed = std::time::Duration::from_millis(2_500);
+        assert_eq!(
+            progress_line(&applied),
+            "== 20240101000001 create_posts: reverted (2.5000s)"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_cli_migrator_reports_one_line_per_migration() {
+        let db = connect(
+            &crate::tests_cfg::config::test_config().database,
+            &crate::clock::Clock::system(),
+        )
+        .await
+        .unwrap();
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let report = {
+            let lines = lines.clone();
+            move |line: &str| lines.lock().unwrap().push(line.to_string())
+        };
+        let take = || std::mem::take(&mut *lines.lock().unwrap());
+
+        with_progress(Migrator::new(&db, migrations()), report.clone())
+            .up()
+            .await
+            .unwrap();
+        let up = take();
+        assert_eq!(up.len(), 2, "one line per migration: {up:?}");
+        assert_progress_line(&up[0], 20_240_101_000_001, "create_posts", "migrated");
+        assert_progress_line(&up[1], 20_240_101_000_002, "create_comments", "migrated");
+
+        // Nothing pending: nothing printed.
+        with_progress(Migrator::new(&db, migrations()), report.clone())
+            .up()
+            .await
+            .unwrap();
+        assert!(take().is_empty());
+
+        with_progress(Migrator::new(&db, migrations()), report.clone())
+            .down(1)
+            .await
+            .unwrap();
+        let down = take();
+        assert_eq!(down.len(), 1, "{down:?}");
+        assert_progress_line(&down[0], 20_240_101_000_002, "create_comments", "reverted");
+
+        with_progress(Migrator::new(&db, migrations()), report)
+            .redo(1)
+            .await
+            .unwrap();
+        let redo = take();
+        assert_eq!(redo.len(), 2, "{redo:?}");
+        assert_progress_line(&redo[0], 20_240_101_000_001, "create_posts", "reverted");
+        assert_progress_line(&redo[1], 20_240_101_000_001, "create_posts", "migrated");
+        db.close().await;
+    }
+}
+
+#[cfg(test)]
+mod verifier_tests {
+    use crate::{
+        config::{Auth, SessionConfig, DEV_SESSION_SECRET},
+        environment::Environment,
+    };
+
+    fn with_secret(secret: Option<&str>) -> crate::config::Config {
+        let mut config = crate::tests_cfg::config::test_config();
+        config.auth = Some(Auth {
+            session: Some(SessionConfig {
+                secret: secret.map(str::to_owned),
+                ..SessionConfig::default()
+            }),
+            ..Auth::default()
+        });
+        config
+    }
+
+    #[test]
+    fn verifiers_follow_the_cookie_secret_policy() {
+        let mut bare = crate::tests_cfg::config::test_config();
+        bare.auth = None;
+        let defaults = [None, Some(""), Some(DEV_SESSION_SECRET)];
+        for env in [Environment::Development, Environment::Test] {
+            assert!(super::install_message_verifiers(&bare, &env).unwrap());
+            for secret in defaults {
+                assert!(super::install_message_verifiers(&with_secret(secret), &env).unwrap());
+            }
+        }
+        let production = Environment::Production;
+        assert!(!super::install_message_verifiers(&bare, &production).unwrap());
+        for secret in defaults {
+            assert!(!super::install_message_verifiers(&with_secret(secret), &production).unwrap());
+        }
+        for env in [Environment::Development, Environment::Production] {
+            assert!(
+                super::install_message_verifiers(&with_secret(Some("an app secret")), &env)
+                    .unwrap()
+            );
+        }
+    }
+}

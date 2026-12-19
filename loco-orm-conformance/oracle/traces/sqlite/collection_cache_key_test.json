@@ -1,0 +1,2499 @@
+{
+  "file": "test/cases/collection_cache_key_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_a_loaded_relation_with_a_NULL_timestamp_matches_the_unloaded_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_a_loaded_relation_with_a_NULL_timestamp_matches_the_unloaded_key",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "topics/query-087cbe1b71671c9c658dcb591afd73e9-2-20261208043736971301",
+          "value": "topics/query-087cbe1b71671c9c658dcb591afd73e9-2-20261208043736971301",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "with timestamp",
+                "test@test.com",
+                "2026-12-08 04:37:36.971334",
+                "2026-12-08 04:37:36.971301",
+                "2026-12-08 04:37:36.971301"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "without timestamp",
+                "test@test.com",
+                "2026-12-08 04:37:36.972222",
+                "2026-12-08 04:37:36.972211",
+                "2026-12-08 04:37:36.972211"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "Topic Update All",
+              "binds": [
+                null,
+                7
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"topics\".\"updated_at\") AS timestamp FROM \"topics\" WHERE \"topics\".\"id\" IN (?, ?)",
+              "name": null,
+              "binds": [
+                6,
+                7
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" IN (?, ?)",
+              "name": "Topic Load",
+              "binds": [
+                6,
+                7
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_empty_relation",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_empty_relation",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-0\\z"
+          },
+          "value": "developers/query-305de5c5be7daf726d746c0f482b798f-0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "Non Existent Developer"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_loaded_collection_with_zero_size",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_loaded_collection_with_zero_size",
+      "line": 223,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Acomments/query-(\\h+)-0\\z"
+          },
+          "value": "comments/query-73bf82778e650811950745ecd4d03126-0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"comments\"",
+              "name": "Comment Delete All"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_loaded_relation",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_loaded_relation",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-7beb13adf820a468b6ee8592702a7b33-5-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                100000,
+                5
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "7beb13adf820a468b6ee8592702a7b33",
+          "value": "7beb13adf820a468b6ee8592702a7b33",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "5",
+          "value": "5",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM (SELECT 1 AS one FROM \"developers\" WHERE \"developers\".\"salary\" = ? LIMIT ?) AS subquery_for_count",
+              "name": "Developer Count",
+              "binds": [
+                100000,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20261208043736844990",
+          "value": "20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_loaded_relation_with_includes",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_loaded_relation_with_includes",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Acomments/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "comments/query-0cd37da143393e04640175101121697e-8-20261208043736842796",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".\"id\" AS t0_r0, \"comments\".\"post_id\" AS t0_r1, \"comments\".\"body\" AS t0_r2, \"comments\".\"type\" AS t0_r3, \"comments\".\"label\" AS t0_r4, \"comments\".\"tags_count\" AS t0_r5, \"comments\".\"children_count\" AS t0_r6, \"comments\".\"parent_id\" AS t0_r7, \"comments\".\"author_type\" AS t0_r8, \"comments\".\"author_id\" AS t0_r9, \"comments\".\"resource_id\" AS t0_r10, \"comments\".\"resource_type\" AS t0_r11, \"comments\".\"origin_id\" AS t0_r12, \"comments\".\"origin_type\" AS t0_r13, \"comments\".\"developer_id\" AS t0_r14, \"comments\".\"updated_at\" AS t0_r15, \"comments\".\"deleted_at\" AS t0_r16, \"comments\".\"comments\" AS t0_r17, \"comments\".\"company\" AS t0_r18, \"posts\".\"id\" AS t1_r0, \"posts\".\"author_id\" AS t1_r1, \"posts\".\"title\" AS t1_r2, \"posts\".\"body\" AS t1_r3, \"posts\".\"type\" AS t1_r4, \"posts\".\"legacy_comments_count\" AS t1_r5, \"posts\".\"taggings_with_delete_all_count\" AS t1_r6, \"posts\".\"taggings_with_destroy_count\" AS t1_r7, \"posts\".\"tags_count\" AS t1_r8, \"posts\".\"indestructible_tags_count\" AS t1_r9, \"posts\".\"tags_with_destroy_count\" AS t1_r10, \"posts\".\"tags_with_nullify_count\" AS t1_r11, \"posts\".\"deleted_at\" AS t1_r12 FROM \"comments\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"id\" = \"comments\".\"post_id\" WHERE \"posts\".\"type\" = ?",
+              "name": "Comment Eager Load",
+              "binds": [
+                "Post"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_queries_with_offset_which_return_0_rows",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_queries_with_offset_which_return_0_rows",
+      "line": 231,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 233,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-0\\z"
+          },
+          "value": "developers/query-b93363c500596ee37e029dafbca250f4-0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(subquery_for_cache_key.collection_cache_key_timestamp) AS timestamp FROM (SELECT \"developers\".\"legacy_updated_at\" AS collection_cache_key_timestamp FROM \"developers\" LIMIT -1 OFFSET ?) AS subquery_for_cache_key",
+              "name": null,
+              "binds": [
+                20
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_relation",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_relation",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-62869e3b7484992dc2f26ae95af8ae2c-8-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                100000,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"salary\" = ?",
+              "name": null,
+              "binds": [
+                100000
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "62869e3b7484992dc2f26ae95af8ae2c",
+          "value": "62869e3b7484992dc2f26ae95af8ae2c",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "8",
+          "value": "8",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"developers\" WHERE \"developers\".\"salary\" = ?",
+              "name": "Developer Count",
+              "binds": [
+                100000
+              ]
+            }
+          ]
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20261208043736844990",
+          "value": "20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_relation_with_custom_select_and_limit",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_relation_with_custom_select_and_limit",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-02d1c5bd7f3de2adde3e8a460bdc91ad-5-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                100000,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(subquery_for_cache_key.collection_cache_key_timestamp) AS timestamp FROM (SELECT developers.*, \"developers\".\"legacy_updated_at\" AS collection_cache_key_timestamp FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?) AS subquery_for_cache_key",
+              "name": null,
+              "binds": [
+                100000,
+                5
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "02d1c5bd7f3de2adde3e8a460bdc91ad",
+          "value": "02d1c5bd7f3de2adde3e8a460bdc91ad",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "5",
+          "value": "5",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM (SELECT 1 AS one FROM \"developers\" WHERE \"developers\".\"salary\" = ? LIMIT ?) AS subquery_for_count",
+              "name": "Developer Count",
+              "binds": [
+                100000,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20261208043736844990",
+          "value": "20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_relation_with_includes",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_relation_with_includes",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Acomments/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "comments/query-0cd37da143393e04640175101121697e-8-20261208043736842796",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"comments\".\"updated_at\") AS timestamp FROM \"comments\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"id\" = \"comments\".\"post_id\" WHERE \"posts\".\"type\" = ?",
+              "name": null,
+              "binds": [
+                "Post"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_relation_with_limit",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_relation_with_limit",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-7beb13adf820a468b6ee8592702a7b33-5-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                100000,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(subquery_for_cache_key.collection_cache_key_timestamp) AS timestamp FROM (SELECT \"developers\".\"legacy_updated_at\" AS collection_cache_key_timestamp FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?) AS subquery_for_cache_key",
+              "name": null,
+              "binds": [
+                100000,
+                5
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "7beb13adf820a468b6ee8592702a7b33",
+          "value": "7beb13adf820a468b6ee8592702a7b33",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "5",
+          "value": "5",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM (SELECT 1 AS one FROM \"developers\" WHERE \"developers\".\"salary\" = ? LIMIT ?) AS subquery_for_count",
+              "name": "Developer Count",
+              "binds": [
+                100000,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20261208043736844990",
+          "value": "20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_for_relation_with_table_alias",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_for_relation_with_table_alias",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-b3aa4165b7ca66659b4c91576df8174f-8-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"omg_developers\".\"id\", \"omg_developers\".\"name\", \"omg_developers\".\"salary\", \"omg_developers\".\"firm_id\", \"omg_developers\".\"mentor_id\", \"omg_developers\".\"legacy_created_at\", \"omg_developers\".\"legacy_updated_at\", \"omg_developers\".\"legacy_created_on\", \"omg_developers\".\"legacy_updated_on\" FROM \"developers\" AS \"omg_developers\" WHERE \"omg_developers\".\"salary\" = ? ORDER BY \"omg_developers\".\"legacy_updated_at\" DESC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                100000,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"omg_developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" AS \"omg_developers\" WHERE \"omg_developers\".\"salary\" = ?",
+              "name": null,
+              "binds": [
+                100000
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "b3aa4165b7ca66659b4c91576df8174f",
+          "value": "b3aa4165b7ca66659b4c91576df8174f",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "8",
+          "value": "8",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"developers\" AS \"omg_developers\" WHERE \"omg_developers\".\"salary\" = ?",
+              "name": "Developer Count",
+              "binds": [
+                100000
+              ]
+            }
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20261208043736844990",
+          "value": "20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_should_be_stable_when_using_collection_cache_versioning",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_should_be_stable_when_using_collection_cache_versioning",
+      "line": 255,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 259,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 256,
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)\\z"
+          },
+          "value": "developers/query-ff43329fd0517faf6d33aca16cfb94e0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 256,
+          "expected": "ff43329fd0517faf6d33aca16cfb94e0",
+          "value": "ff43329fd0517faf6d33aca16cfb94e0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_a_relation_having_custom_select_and_order",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_with_a_relation_having_custom_select_and_order",
+      "line": 249,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-a7d67840be376ed33084b014ce715038-5-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(subquery_for_cache_key.collection_cache_key_timestamp) AS timestamp FROM (SELECT name AS dev_name, \"developers\".\"legacy_updated_at\" AS collection_cache_key_timestamp FROM \"developers\" ORDER BY dev_name DESC LIMIT ?) AS subquery_for_cache_key",
+              "name": null,
+              "binds": [
+                5
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_a_relation_having_distinct_and_order",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_with_a_relation_having_distinct_and_order",
+      "line": 242,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-58c0adf29694d1c734daa222a858d0c6-5-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(subquery_for_cache_key.collection_cache_key_timestamp) AS timestamp FROM (SELECT DISTINCT \"developers\".\"legacy_updated_at\" AS collection_cache_key_timestamp, \"developers\".* FROM \"developers\" ORDER BY \"developers\".\"salary\" ASC LIMIT ?) AS subquery_for_cache_key",
+              "name": null,
+              "binds": [
+                5
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_a_relation_having_selected_columns",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_with_a_relation_having_selected_columns",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-df934bd2f8d76e2379749016accdf614-11-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"comments\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"developers_projects\";\nDELETE FROM \"posts\";\nDELETE FROM \"projects\";\nDELETE FROM \"topics\";\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.842796', NULL, NULL, 15);\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-08 04:37:36.844990', '2026-12-08 04:37:36.844990');\nINSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\", \"joined_on\", \"access_level\") VALUES (1, 2, '2004-10-10', '1'), (1, 1, '2004-10-10', '1'), (2, 1, NULL, '1'), (11, 1, NULL, '1');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.849662', '2026-12-08 04:37:36.849662'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-08 04:37:36.849662', '2026-12-08 04:37:36.849662'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.849662', '2026-12-08 04:37:36.849662'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-08 04:37:36.849662', '2026-12-08 04:37:36.849662'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:36.849662', '2026-12-08 04:37:36.849662')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 27
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_custom_timestamp_column",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_with_custom_timestamp_column",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "20130713111100009900",
+          "value": "topics/query-d653aa46ee702fe2611ba8fe469cc911-5-20130713111100009900",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 48
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"topics\".\"written_on\") AS timestamp FROM \"topics\" WHERE (title like ?)",
+              "name": null,
+              "binds": [
+                "%Topic%"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_unknown_timestamp_column",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_with_unknown_timestamp_column",
+      "line": 213,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "SQLite3::SQLException: no such column: topics.published_at:\nSELECT COUNT(*) AS \"size\", MAX(\"topics\".\"published_at\") AS timestamp FROM \"topics\" WHERE (title like ?)\n                               ^"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"topics\".\"published_at\") AS timestamp FROM \"topics\" WHERE (title like ?)",
+              "name": null,
+              "binds": [
+                "%Topic%"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_key_with_version_contains_key_and_version_regardless_of_collection_cache_versioning_setting",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_key_with_version_contains_key_and_version_regardless_of_collection_cache_versioning_setting",
+      "line": 294,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 298,
+          "expected": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736844990",
+          "value": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_cache_version_for_relation",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_cache_version_for_relation",
+      "line": 267,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 268,
+          "expected": {
+            "__regexp": "(\\d+)-(\\d+)\\z"
+          },
+          "value": "8-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"salary\" = ? ORDER BY \"developers\".\"legacy_updated_at\" DESC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                100000,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"salary\" = ?",
+              "name": null,
+              "binds": [
+                100000
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 268,
+          "expected": "8",
+          "value": "8",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"developers\" WHERE \"developers\".\"salary\" = ?",
+              "name": "Developer Count",
+              "binds": [
+                100000
+              ]
+            }
+          ]
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 268,
+          "expected": "20261208043736844990",
+          "value": "20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_collection_cache_key_on_model",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_collection_cache_key_on_model",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_collection_proxy_provides_a_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_collection_proxy_provides_a_cache_key",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Adevelopers/query-(\\h+)-(\\d+)-(\\d+)\\z"
+          },
+          "value": "developers/query-8e10754c09903cac0bbe501bbc64760a-3-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"projects\".* FROM \"projects\" WHERE \"projects\".\"id\" = ? LIMIT ?",
+              "name": "Project Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT DISTINCT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" INNER JOIN \"developers_projects\" ON \"developers\".\"id\" = \"developers_projects\".\"developer_id\" WHERE \"developers_projects\".\"project_id\" = ?",
+              "name": null,
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_delete_all_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_delete_all_will_update_cache_key",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-4202abcd4169fef9845aefe509818880-1-20261208043736844990",
+          "value": "developers/query-4202abcd4169fef9845aefe509818880-0",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": "Developer Delete All",
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_delete_all_with_includes_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_delete_all_with_includes_will_update_cache_key",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-f6fdfa239afdff07e38a8379079eafb3-3-20261208043736844990",
+          "value": "developers/query-f6fdfa239afdff07e38a8379079eafb3-0",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" LEFT OUTER JOIN \"developers_projects\" ON \"developers_projects\".\"developer_id\" = \"developers\".\"id\" LEFT OUTER JOIN \"projects\" ON \"projects\".\"id\" = \"developers_projects\".\"project_id\" WHERE \"projects\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "Active Record"
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers\" WHERE (\"developers\".\"id\") IN (SELECT \"developers\".\"id\" FROM \"developers\" LEFT OUTER JOIN \"developers_projects\" ON \"developers_projects\".\"developer_id\" = \"developers\".\"id\" LEFT OUTER JOIN \"projects\" ON \"projects\".\"id\" = \"developers_projects\".\"project_id\" WHERE \"projects\".\"name\" = ?)",
+              "name": "Developer Delete All",
+              "binds": [
+                "Active Record"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" LEFT OUTER JOIN \"developers_projects\" ON \"developers_projects\".\"developer_id\" = \"developers\".\"id\" LEFT OUTER JOIN \"projects\" ON \"projects\".\"id\" = \"developers_projects\".\"project_id\" WHERE \"projects\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "Active Record"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_destroy_all_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_destroy_all_will_update_cache_key",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-4202abcd4169fef9845aefe509818880-1-20261208043736844990",
+          "value": "developers/query-4202abcd4169fef9845aefe509818880-0",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": "Developer Load",
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"ships\".* FROM \"ships\" WHERE \"ships\".\"developer_id\" = ? LIMIT ?",
+              "name": "Ship Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_SymSpecialProjects Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_SpecialProjects Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_StrictLoadingProjects Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_ProjectsExtendedByNameAndBlock Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_ProjectsExtendedByNameTwice Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_ProjectsExtendedByName Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"computers_developers\" WHERE \"computers_developers\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_SharedComputers Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"developer_id\" = ?",
+              "name": "Developer::HABTM_Projects Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers\" WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_insert_all_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_insert_all_will_update_cache_key",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736844990",
+          "value": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-13-20261208043736884000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"name\",\"legacy_created_at\",\"legacy_created_on\",\"legacy_updated_at\",\"legacy_updated_on\") VALUES ('Alice', STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')), ('Bob', STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) ON CONFLICT  DO NOTHING RETURNING \"id\"",
+              "name": "Developer Bulk Insert"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_it_doesn't_trigger_any_query_if_collection_cache_versioning_is_enabled",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_it_doesn't_trigger_any_query_if_collection_cache_versioning_is_enabled",
+      "line": 188,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "at": 189,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_it_doesn't_trigger_any_query_if_the_relation_is_already_loaded",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_it_doesn't_trigger_any_query_if_the_relation_is_already_loaded",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": "Developer Load",
+              "binds": [
+                "David"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_it_triggers_at_most_one_query",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_it_triggers_at_most_one_query",
+      "line": 176,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_relation_cache_key_changes_when_the_sql_query_changes",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_relation_cache_key_changes_when_the_sql_query_changes",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-4202abcd4169fef9845aefe509818880-1-20261208043736844990",
+          "value": "developers/query-543104dcc63be4d80ca6d7f0097e6228-1-20261208043736844990",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ? AND (1 = 1)",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_reset_will_reset_cache_version",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_reset_will_reset_cache_version",
+      "line": 281,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 282,
+          "expected": "11-20261208043736844990",
+          "value": "11-20261208043736844990",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 282,
+          "expected": "11-20261208043737947185",
+          "value": "11-20261208043737947185",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?",
+              "name": "Developer Update All",
+              "binds": [
+                "2026-12-08 04:37:37.947185"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_update_all_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_update_all_will_update_cache_key",
+      "line": 131,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-4202abcd4169fef9845aefe509818880-1-20261208043736844990",
+          "value": "developers/query-4202abcd4169fef9845aefe509818880-1-20261208043736885775",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"name\" = ?",
+              "name": "Developer Update All",
+              "binds": [
+                "2026-12-08 04:37:36.885775",
+                "David"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" WHERE \"developers\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "David"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_update_all_with_includes_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_update_all_with_includes_will_update_cache_key",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-f6fdfa239afdff07e38a8379079eafb3-3-20261208043736844990",
+          "value": "developers/query-f6fdfa239afdff07e38a8379079eafb3-3-20261208043736870477",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" LEFT OUTER JOIN \"developers_projects\" ON \"developers_projects\".\"developer_id\" = \"developers\".\"id\" LEFT OUTER JOIN \"projects\" ON \"projects\".\"id\" = \"developers_projects\".\"project_id\" WHERE \"projects\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "Active Record"
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" AS \"__active_record_update_alias\" SET \"legacy_updated_at\" = ? FROM \"developers\" LEFT OUTER JOIN \"developers_projects\" ON \"developers_projects\".\"developer_id\" = \"developers\".\"id\" LEFT OUTER JOIN \"projects\" ON \"projects\".\"id\" = \"developers_projects\".\"project_id\" WHERE \"projects\".\"name\" = ? AND \"developers\".\"id\" = \"__active_record_update_alias\".\"id\"",
+              "name": "Developer Update All",
+              "binds": [
+                "2026-12-08 04:37:36.870477",
+                "Active Record"
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\" LEFT OUTER JOIN \"developers_projects\" ON \"developers_projects\".\"developer_id\" = \"developers\".\"id\" LEFT OUTER JOIN \"projects\" ON \"projects\".\"id\" = \"developers_projects\".\"project_id\" WHERE \"projects\".\"name\" = ?",
+              "name": null,
+              "binds": [
+                "Active Record"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/collection_cache_key_test.rb::ActiveRecord::CollectionCacheKeyTest#test_upsert_all_will_update_cache_key",
+      "class": "ActiveRecord::CollectionCacheKeyTest",
+      "name": "test_upsert_all_will_update_cache_key",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736844990",
+          "value": "developers/query-ec0734ae89b0095cf54fe06c8d24ae55-11-20261208043736962000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"id\",\"name\",\"legacy_created_at\",\"legacy_created_on\",\"legacy_updated_at\",\"legacy_updated_on\") VALUES (1, 'Alice', STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')), (2, 'Bob', STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW'), STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) ON CONFLICT (\"id\") DO UPDATE SET legacy_updated_at=(CASE WHEN (\"name\" IS excluded.\"name\") THEN \"developers\".legacy_updated_at ELSE STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW') END),legacy_updated_on=(CASE WHEN (\"name\" IS excluded.\"name\") THEN \"developers\".legacy_updated_on ELSE STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW') END),\"name\"=excluded.\"name\" RETURNING \"id\"",
+              "name": "Developer Bulk Upsert"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"size\", MAX(\"developers\".\"legacy_updated_at\") AS timestamp FROM \"developers\"",
+              "name": null
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

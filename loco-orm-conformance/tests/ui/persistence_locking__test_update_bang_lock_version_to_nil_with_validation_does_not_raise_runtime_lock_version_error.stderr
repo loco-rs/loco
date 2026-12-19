@@ -1,0 +1,16 @@
+error[E0277]: `.set` takes a settable column of `Person` and a value for it
+  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:16:25
+   |
+16 |     person.change().set(Person::lock_version, None).update().on(db).await
+   |                     --- ^^^^^^^^^^^^^^^^^^^^ not a settable column of `Person`, or not a value of its type
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::write::ChangeKey<Person, _, _>` is not implemented for `loco_orm::col::Col<Person, __names::lock_version, 0, 2>`
+   = note: the key and the lock version have no setter, nor has a `#[column(readonly)]` column
+note: required by a bound in `PersonChangeset::<T>::set`
+  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:7:1
+   |
+ 7 | #[model(table_name = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PersonChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

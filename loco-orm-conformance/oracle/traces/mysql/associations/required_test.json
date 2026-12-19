@@ -1,0 +1,531 @@
+{
+  "file": "test/cases/associations/required_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_belongs_to_associations_can_be_optional_by_default",
+      "class": "RequiredAssociationsTest",
+      "name": "test_belongs_to_associations_can_be_optional_by_default",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `children` VALUES ()",
+              "name": "#<Class:0x00007f36feef5e70> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `parents` VALUES ()",
+              "name": "RequiredAssociationsTest::Parent Create"
+            },
+            {
+              "sql": "INSERT INTO `children` (`parent_id`) VALUES (1)",
+              "name": "#<Class:0x00007f36feef5e70> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_belongs_to_associations_can_be_required_by_default",
+      "class": "RequiredAssociationsTest",
+      "name": "test_belongs_to_associations_can_be_required_by_default",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Parent must exist"
+          ],
+          "value": [
+            "Parent must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `parents` VALUES ()",
+              "name": "RequiredAssociationsTest::Parent Create"
+            },
+            {
+              "sql": "INSERT INTO `children` (`parent_id`) VALUES (1)",
+              "name": "#<Class:0x00007f36fe3bc450> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_has_one_associations_are_not_required_by_default",
+      "class": "RequiredAssociationsTest",
+      "name": "test_has_one_associations_are_not_required_by_default",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `parents` VALUES ()",
+              "name": "#<Class:0x00007f36fe314750> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `parents` VALUES ()",
+              "name": "#<Class:0x00007f36fe314750> Create"
+            },
+            {
+              "sql": "INSERT INTO `children` (`parent_id`) VALUES (2)",
+              "name": "RequiredAssociationsTest::Child Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_belongs_to_associations_have_a_correct_error_message",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_belongs_to_associations_have_a_correct_error_message",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Parent must exist"
+          ],
+          "value": [
+            "Parent must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_belongs_to_associations_have_presence_validated",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_belongs_to_associations_have_presence_validated",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Parent must exist"
+          ],
+          "value": [
+            "Parent must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `parents` VALUES ()",
+              "name": "RequiredAssociationsTest::Parent Create"
+            },
+            {
+              "sql": "INSERT INTO `children` (`parent_id`) VALUES (1)",
+              "name": "#<Class:0x00007f36fe23e240> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_has_one_associations_have_a_correct_error_message",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_has_one_associations_have_a_correct_error_message",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Child must exist"
+          ],
+          "value": [
+            "Child must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_has_one_associations_have_presence_validated",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_has_one_associations_have_presence_validated",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `children`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `children` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_children_on_parent_id` (`parent_id`))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Child must exist"
+          ],
+          "value": [
+            "Child must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `parents` VALUES ()",
+              "name": "#<Class:0x00007f36fe1a0e78> Create"
+            },
+            {
+              "sql": "INSERT INTO `children` (`parent_id`) VALUES (1)",
+              "name": "RequiredAssociationsTest::Child Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

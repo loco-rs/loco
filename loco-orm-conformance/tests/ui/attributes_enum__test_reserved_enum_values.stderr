@@ -1,0 +1,5 @@
+error: You tried to define an enum named "status" on the model "Book", but this will generate a class method "new", which is already defined by Loco.
+ --> tests/ui/attributes_enum__test_reserved_enum_values.rs:9:5
+  |
+9 |     New = 0,
+  |     ^^^

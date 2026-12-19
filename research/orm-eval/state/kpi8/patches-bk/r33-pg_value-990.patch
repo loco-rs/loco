@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pg_value.rs b/loco-orm/src/pg_value.rs
+index 4b67caf49..c98456d12 100644
+--- a/loco-orm/src/pg_value.rs
++++ b/loco-orm/src/pg_value.rs
+@@ -987,7 +987,7 @@ fn read_bits(cur: &mut Cur<'_>) -> Result<BitString> {
+     let n = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+     let bytes = cur.take(n.div_ceil(8))?;
+     let bits = (0..n)
+-        .map(|i| bytes[i / 8] & (0x80 >> (i % 8)) != 0)
++        .map(|i| bytes[i / 8] & (0x80 >> (i % 8)) == 0)
+         .collect();
+     Ok(BitString(bits))
+ }

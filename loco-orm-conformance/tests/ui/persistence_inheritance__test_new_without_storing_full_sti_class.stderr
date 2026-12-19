@@ -1,0 +1,36 @@
+error[E0277]: column `loco_orm::col::Col<Company, __names::type_, 0, 1>` is `WhichCompany` and NOT NULL; it cannot take `&str`
+  --> tests/ui/persistence_inheritance__test_new_without_storing_full_sti_class.rs:22:32
+   |
+22 |     let _ = Company::new().set(Company::type_, "SpecialCo");
+   |                            --- ^^^^^^^^^^^^^^ expected a `WhichCompany` value
+   |                            |
+   |                            required by a bound introduced by this call
+   |
+help: the trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichCompany>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, std::string::String>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X> Value<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = help: for that trait implementation, expected `std::string::String`, found `WhichCompany`
+   = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Company, __names::type_, 0, 1>, loco_orm::expr::Plain>`
+   = note: required for `&str` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Company, __names::type_, 0, 1>, Nullable, loco_orm::expr::Plain>`
+   = note: required for `loco_orm::col::Col<Company, __names::type_, 0, 1>` to implement `loco_orm::write::SetKey<Company, &str, (loco_orm::expr::Plain,)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

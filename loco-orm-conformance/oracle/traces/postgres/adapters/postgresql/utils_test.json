@@ -1,0 +1,563 @@
+{
+  "file": "test/cases/adapters/postgresql/utils_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLNameTest#test_can_be_used_as_hash_key",
+      "class": "PostgreSQLNameTest",
+      "name": "test_can_be_used_as_hash_key",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "success",
+          "value": "success",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLNameTest#test_equality_based_on_state",
+      "class": "PostgreSQLNameTest",
+      "name": "test_equality_based_on_state",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLNameTest#test_prevents_double_quoting",
+      "class": "PostgreSQLNameTest",
+      "name": "test_prevents_double_quoting",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "quoted_schema.quoted_table",
+          "value": "quoted_schema.quoted_table",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"quoted_schema\".\"quoted_table\"",
+          "value": "\"quoted_schema\".\"quoted_table\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLNameTest#test_quoted_returns_a_string_representation_usable_in_a_query",
+      "class": "PostgreSQLNameTest",
+      "name": "test_quoted_returns_a_string_representation_usable_in_a_query",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"articles\"",
+          "value": "\"articles\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"public\".\"articles\"",
+          "value": "\"public\".\"articles\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLNameTest#test_represents_itself_as_schema.name",
+      "class": "PostgreSQLNameTest",
+      "name": "test_represents_itself_as_schema.name",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "public.articles",
+          "value": "public.articles",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLNameTest#test_without_schema,_represents_itself_as_name_only",
+      "class": "PostgreSQLNameTest",
+      "name": "test_without_schema,_represents_itself_as_name_only",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "articles",
+          "value": "articles",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/utils_test.rb::PostgreSQLUtilsTest#test_extract_schema_qualified_name",
+      "class": "PostgreSQLUtilsTest",
+      "name": "test_extract_schema_qualified_name",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 5,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "at": 20,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

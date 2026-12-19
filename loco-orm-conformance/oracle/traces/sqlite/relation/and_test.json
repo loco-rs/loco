@@ -1,0 +1,268 @@
+{
+  "file": "test/cases/relation/and_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/relation/and_test.rb::ActiveRecord::AndTest#test_and",
+      "class": "ActiveRecord::AndTest",
+      "name": "test_and",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Author",
+              "attributes": {
+                "id": 2,
+                "name": "Mary",
+                "author_address_id": 3,
+                "author_address_extra_id": null,
+                "organization_id": null,
+                "owned_essay_id": null,
+                "published_author_id": null
+              }
+            }
+          ],
+          "value": {
+            "__relation": "Author",
+            "records": [
+              {
+                "__record": "Author",
+                "attributes": {
+                  "id": 2,
+                  "name": "Mary",
+                  "author_address_id": 3,
+                  "author_address_extra_id": null,
+                  "organization_id": null,
+                  "owned_essay_id": null,
+                  "published_author_id": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" IN (?, ?) AND \"authors\".\"id\" IN (?, ?) ORDER BY \"authors\".\"id\" ASC",
+              "name": "Author Load",
+              "binds": [
+                1,
+                2,
+                2,
+                3
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/relation/and_test.rb::ActiveRecord::AndTest#test_and_with_non_relation_attribute",
+      "class": "ActiveRecord::AndTest",
+      "name": "test_and_with_non_relation_attribute",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "You have passed Hash object to #and. Pass an ActiveRecord::Relation object instead."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "You have passed Hash object to #and. Pass an ActiveRecord::Relation object instead.",
+          "value": "You have passed Hash object to #and. Pass an ActiveRecord::Relation object instead.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/and_test.rb::ActiveRecord::AndTest#test_and_with_structurally_incompatible_scope",
+      "class": "ActiveRecord::AndTest",
+      "name": "test_and_with_structurally_incompatible_scope",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Relation passed to #and must be structurally compatible. Incompatible values: [:order, :offset]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Relation passed to #and must be structurally compatible. Incompatible values: [:order, :offset]",
+          "value": "Relation passed to #and must be structurally compatible. Incompatible values: [:order, :offset]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

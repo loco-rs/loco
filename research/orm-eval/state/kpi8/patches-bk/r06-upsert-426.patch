@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/upsert.rs b/loco-orm/src/upsert.rs
+index d1bb5dead..b4f1f84e9 100644
+--- a/loco-orm/src/upsert.rs
++++ b/loco-orm/src/upsert.rs
+@@ -423,7 +423,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
+             .rev()
+             .filter(|row| match target_key(row, target) {
+                 Some(key) => seen.insert(key),
+-                None => true,
++                None => false,
+             })
+             .collect();
+         kept.reverse();

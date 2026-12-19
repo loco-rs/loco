@@ -6,7 +6,7 @@ the Rust backend via `ts-rs`** (no OpenAPI). It is the exact target the rebuilt 
 `docs/superpowers/specs/2026-07-04-golden-reference-stack-design.md`.
 
 ## Stack
-- **Backend:** Loco/axum JSON API under `/api`; sea-orm 2.0; JWT auth.
+- **Backend:** Loco/axum JSON API under `/api`; loco-orm (`loco_rs::orm`); JWT auth.
 - **Typed contract:** Rust DTOs (`src/dtos/`) `#[derive(ts_rs::TS)]` → committed TS bindings in
   `frontend/src/bindings/`. No OpenAPI; the DTO *is* the source of truth for both sides.
 - **Frontend:** Vite + React 19 + react-router v8 + TanStack Query v5 (`frontend/`). A typed fetch

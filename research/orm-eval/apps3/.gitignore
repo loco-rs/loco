@@ -1,0 +1,12 @@
+target/
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.sqlite-*
+log/
+tmp/
+node_modules/
+config/master.key
+master.key
+.claude/
+.agents/

@@ -31,19 +31,7 @@ tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 regex = { version = "1.11" }
 {%- if settings.db %}
-migration = { path = "migration" }
-sea-orm = { version = "2.0", features = [
-{%- if settings.db.kind == "sqlite" %}
-  "sqlx-sqlite",
-{%- else %}
-  "sqlx-postgres",
-{%- endif %}
-  "runtime-tokio-rustls",
-  "macros",
-] }
-chrono = { version = "0.4" }
-validator = { version = "0.20" }
-uuid = { version = "1.6", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
 # ts-rs derives the TypeScript bindings for the `dtos` (the typed JSON API
 # contract). Present for every db app; the SPA frontend consumes the exports,
 # and a headless app can still emit them for external consumers.
@@ -77,14 +65,57 @@ required-features = []
 {%- endif %}
 
 [dev-dependencies]
-# `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
-# switch to `testing` to get them, at the cost of a slower first `cargo test`.
-loco-rs = { workspace = true, features = ["testing-core"] }
+# `testing` leaves out the HTML selector assertions (`assert_css_*`); use
+# `features = ["testing-html"]` to get them, at the cost of a slower first
+# `cargo test`.
+loco-rs = { workspace = true, features = ["testing"] }
 serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 
-# Dependencies build without debug info. Your own crates keep it, so
-# breakpoints and backtraces in app code work as before; this roughly halves
-# the size of target/.
+
+# Dev builds keep file and line tables (backtraces, panics, `RUST_BACKTRACE`)
+# but skip full variable debug info. This roughly halves the rebuild time after
+# an edit and the size of `target/`. For a debugger, use the `debugging`
+# profile: `cargo build --profile debugging`.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies build without debug info. Your own crates keep line tables, so
+# backtraces in app code work as before.
 [profile.dev.package."*"]
 debug = false
+opt-level = 0
+
+# The few dependencies that dominate runtime (hashing, SQL, templates) build
+# optimised; everything else stays unoptimised for a fast first build. Remove
+# these overrides to opt out.
+{%- if settings.db %}
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+{%- if settings.db.kind == "pg" %}
+[profile.dev.package.sqlx-postgres]
+opt-level = 3
+{%- else %}
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.sqlx-sqlite]
+opt-level = 3
+{%- endif %}
+[profile.dev.package.sqlx-core]
+opt-level = 3
+{%- endif %}
+[profile.dev.package.tera]
+opt-level = 3
+{%- if settings.db %}
+[profile.dev.package.loco-orm]
+opt-level = 1
+{%- endif %}
+[profile.dev.package.loco-rs]
+opt-level = 1
+
+# Full debug info for stepping through code in a debugger.
+[profile.debugging]
+inherits = "dev"
+debug = true

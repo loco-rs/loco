@@ -1,0 +1,26 @@
+error[E0599]: the method `touch` exists for struct `loco_orm::Build<Company>`, but its trait bounds were not satisfied
+  --> tests/ui/misc_base__test_touch_should_raise_error_on_a_new_object.rs:17:11
+   |
+17 |     draft.touch(tx).await
+   |           ^^^^^ method cannot be called on `loco_orm::Build<Company>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy 5 bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `<loco_orm::Build<Company> as ChangeSet>::Rows = ManyRows`
+           which is required by `loco_orm::Build<Company>: ChangeSetMany`
+           `loco_orm::Build<Company>: ChangeSet`
+           which is required by `loco_orm::Build<Company>: ChangeSetMany`
+           `loco_orm::Build<Company>: Keyed`
+           which is required by `loco_orm::Build<Company>: Record`
+           `<&loco_orm::Build<Company> as ChangeSet>::Rows = ManyRows`
+           which is required by `&loco_orm::Build<Company>: ChangeSetMany`
+           `&loco_orm::Build<Company>: ChangeSet`
+           which is required by `&loco_orm::Build<Company>: ChangeSetMany`
+           `<&mut loco_orm::Build<Company> as ChangeSet>::Rows = ManyRows`
+           which is required by `&mut loco_orm::Build<Company>: ChangeSetMany`
+           `&mut loco_orm::Build<Company>: ChangeSet`
+           which is required by `&mut loco_orm::Build<Company>: ChangeSetMany`

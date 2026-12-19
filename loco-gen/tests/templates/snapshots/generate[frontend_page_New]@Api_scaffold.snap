@@ -13,6 +13,8 @@ const STATUS_OPTIONS: PostStatus[] = ["draft", "published", "archived"];
 export function New() {
   const navigate = useNavigate();
   const createPost = useCreatePost();
+  // Messages the server attached to a field when it rejected the form.
+  const fieldErrors = createPost.error?.errors ?? {};
 
   const [form, setForm] = useState<CreatePost>({
     title: "",
@@ -44,6 +46,11 @@ export function New() {
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             required
           />
+          {fieldErrors.title?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
         <div>
           <label htmlFor="content">Content</label>
@@ -53,6 +60,11 @@ export function New() {
             onChange={(e) => setForm({ ...form, content: e.target.value })}
             required
           />
+          {fieldErrors.content?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
         <div>
           <label htmlFor="status">Status</label>
@@ -69,6 +81,11 @@ export function New() {
               </option>
             ))}
           </select>
+          {fieldErrors.status?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
         <div>
           <label htmlFor="price">Price</label>
@@ -79,6 +96,11 @@ export function New() {
             onChange={(e) => setForm({ ...form, price: e.target.value })}
             required
           />
+          {fieldErrors.price?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
         <div>
           <label htmlFor="published_at">Published at</label>
@@ -93,6 +115,11 @@ export function New() {
               })
             }
           />
+          {fieldErrors.published_at?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
         <button type="submit" disabled={createPost.isPending}>
           {createPost.isPending ? "Creating…" : "Create"}

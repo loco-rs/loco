@@ -1,0 +1,5 @@
+error: relation option `class_name` is not supported here (SPEC §5.1)
+ --> tests/ui/associations_reflection__test_class_for_class_name.rs:8:29
+  |
+8 | #[has_many(clients: Client, class_name = Client)]
+  |                             ^^^^^^^^^^

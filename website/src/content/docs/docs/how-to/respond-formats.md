@@ -138,12 +138,11 @@ use loco_rs::prelude::*;
 pub async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,
-    Path(id): Path<i32>,
-    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
 ) -> Result<Response> {
-    let post = Model::find_by_id(&ctx.db, id).await?;
+    let post = Post::find(Id::new(id)).await?;
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({"post": &post})))
+        .html(|| format::render().view(&v, "posts/show.html", data!({"post": PostResponse::from(&post)})))
         .json(|| format::json(PostResponse::from(&post)))
         .render()
 }

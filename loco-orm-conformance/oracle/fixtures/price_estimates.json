@@ -1,0 +1,79 @@
+{
+  "set": "price_estimates",
+  "model_class": "PriceEstimate",
+  "table": "price_estimates",
+  "labels": {
+    "diamond": 307951437,
+    "honda": 893924740,
+    "sapphire_1": 646331080,
+    "sapphire_2": 1066363776
+  },
+  "tables": [
+    {
+      "table": "price_estimates",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "estimate_of_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "estimate_of_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "price",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "currency",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 307951437,
+          "estimate_of_type": "Treasure",
+          "estimate_of_id": 307951437,
+          "price": 30,
+          "currency": null
+        },
+        {
+          "id": 646331080,
+          "estimate_of_type": "Treasure",
+          "estimate_of_id": 25772709,
+          "price": 10,
+          "currency": null
+        },
+        {
+          "id": 893924740,
+          "estimate_of_type": "Car",
+          "estimate_of_id": 1,
+          "price": 40,
+          "currency": null
+        },
+        {
+          "id": 1066363776,
+          "estimate_of_type": "Treasure",
+          "estimate_of_id": 25772709,
+          "price": 20,
+          "currency": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

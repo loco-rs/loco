@@ -1,0 +1,381 @@
+{
+  "set": "comments",
+  "model_class": "Comment",
+  "table": "comments",
+  "labels": {
+    "check_eager_sti_on_associations": 9,
+    "check_eager_sti_on_associations2": 10,
+    "does_it_hurt": 3,
+    "eager_other_comment1": 11,
+    "eager_sti_on_associations_comment": 8,
+    "eager_sti_on_associations_s_comment1": 6,
+    "eager_sti_on_associations_s_comment2": 7,
+    "eager_sti_on_associations_vs_comment": 5,
+    "greetings": 1,
+    "more_greetings": 2,
+    "recursive_association_comment": 13,
+    "sub_special_comment": 12
+  },
+  "tables": [
+    {
+      "table": "comments",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "post_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "body",
+          "sql_type": "TEXT",
+          "null": false
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "label",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "children_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "parent_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "author_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "resource_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "resource_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "origin_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "origin_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "developer_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "deleted_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "comments",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "company",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "post_id": 1,
+          "body": "Thank you for the welcome",
+          "type": "Comment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 2,
+          "post_id": 1,
+          "body": "Thank you again for the welcome",
+          "type": "Comment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": 1,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 3,
+          "post_id": 2,
+          "body": "Don't think too hard",
+          "type": "SpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 5,
+          "post_id": 4,
+          "body": "Very Special type",
+          "type": "VerySpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 6,
+          "post_id": 4,
+          "body": "Special type",
+          "type": "SpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 7,
+          "post_id": 4,
+          "body": "Special type 2",
+          "type": "SpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 8,
+          "post_id": 4,
+          "body": "Normal type",
+          "type": "Comment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 9,
+          "post_id": 5,
+          "body": "Normal type",
+          "type": "Comment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 10,
+          "post_id": 5,
+          "body": "Special Type",
+          "type": "SpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 11,
+          "post_id": 7,
+          "body": "go wild",
+          "type": "SpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 12,
+          "post_id": 4,
+          "body": "Sub special comment",
+          "type": "SubSpecialComment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": null
+        },
+        {
+          "id": 13,
+          "post_id": 5,
+          "body": "afrase",
+          "type": "Comment",
+          "label": 0,
+          "tags_count": 0,
+          "children_count": 0,
+          "parent_id": null,
+          "author_type": null,
+          "author_id": null,
+          "resource_id": null,
+          "resource_type": null,
+          "origin_id": null,
+          "origin_type": null,
+          "developer_id": null,
+          "updated_at": "2026-12-02T17:01:03.652326Z",
+          "deleted_at": null,
+          "comments": null,
+          "company": 15
+        }
+      ],
+      "volatile_columns": [
+        "updated_at"
+      ]
+    }
+  ]
+}

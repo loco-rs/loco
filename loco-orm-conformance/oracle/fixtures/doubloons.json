@@ -1,0 +1,43 @@
+{
+  "set": "doubloons",
+  "model_class": "Doubloon",
+  "table": "doubloons",
+  "labels": {
+    "blackbeards_doubloon": 674941638
+  },
+  "tables": [
+    {
+      "table": "doubloons",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "pirate_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "weight",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 674941638,
+          "pirate_id": 959118195,
+          "weight": 2
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

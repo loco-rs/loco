@@ -1,0 +1,1417 @@
+{
+  "file": "test/cases/migration/change_table_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_add_belongs_to_works_like_add_references",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_add_belongs_to_works_like_add_references",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_add_column_with_if_not_exists_raises_error",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_add_column_with_if_not_exists_raises_error",
+      "line": 401,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 402,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Option if_not_exists will be ignored. If you are calling an expression like\n`t.column(.., if_not_exists: true)` from inside a change_table block, try a\nconditional clause instead, as in `t.column(..) unless t.column_exists?(..)`\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_bigint_creates_bigint_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_bigint_creates_bigint_column",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_change_changes_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_change_changes_column",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_change_changes_column_with_options",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_change_changes_column_with_options",
+      "line": 290,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_change_default_changes_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_change_default_changes_column",
+      "line": 297,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_change_null_changes_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_change_null_changes_column",
+      "line": 304,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_check_constraint_creates_check_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_check_constraint_creates_check_constraint",
+      "line": 352,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_check_constraint_exists",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_check_constraint_exists",
+      "line": 359,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 362,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 360,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_column_creates_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_column_creates_column",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_column_creates_column_with_index",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_column_creates_column_with_index",
+      "line": 209,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_column_creates_column_with_options",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_column_creates_column_with_options",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_exclusion_constraint_creates_exclusion_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_exclusion_constraint_creates_exclusion_constraint",
+      "line": 166,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_index_creates_index",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_index_creates_index",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_index_creates_index_with_options",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_index_creates_index_with_options",
+      "line": 255,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_index_exists",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_index_exists",
+      "line": 262,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_index_exists_with_options",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_index_exists_with_options",
+      "line": 269,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_integer_creates_integer_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_integer_creates_integer_column",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_json_creates_json_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_json_creates_json_column",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_primary_key_creates_primary_key_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_primary_key_creates_primary_key_column",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_references_column_type_adds_id",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_references_column_type_adds_id",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_references_column_type_with_polymorphic_adds_type",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_references_column_type_with_polymorphic_adds_type",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_references_column_type_with_polymorphic_and_options_null_is_false_adds_table_flag",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_references_column_type_with_polymorphic_and_options_null_is_false_adds_table_flag",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_references_column_type_with_polymorphic_and_type",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_references_column_type_with_polymorphic_and_type",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_belongs_to_works_like_remove_references",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_belongs_to_works_like_remove_references",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_check_constraint_removes_check_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_check_constraint_removes_check_constraint",
+      "line": 366,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_column_with_if_exists_raises_error",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_column_with_if_exists_raises_error",
+      "line": 393,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Option if_exists will be ignored. If you are calling an expression like\n`t.column(.., if_exists: true)` from inside a change_table block, try a\nconditional clause instead, as in `t.column(..) if t.column_exists?(..)`\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_drops_multiple_columns",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_drops_multiple_columns",
+      "line": 318,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_drops_multiple_columns_when_column_options_are_given",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_drops_multiple_columns_when_column_options_are_given",
+      "line": 325,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_drops_single_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_drops_single_column",
+      "line": 311,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_exclusion_constraint_removes_exclusion_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_exclusion_constraint_removes_exclusion_constraint",
+      "line": 173,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_index_removes_index_with_options",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_index_removes_index_with_options",
+      "line": 332,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_references_column_type_removes_id",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_references_column_type_removes_id",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_references_column_type_with_polymorphic_and_options_null_is_false_removes_table_flag",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_references_column_type_with_polymorphic_and_options_null_is_false_removes_table_flag",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_references_column_type_with_polymorphic_and_type",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_references_column_type_with_polymorphic_and_type",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_references_column_type_with_polymorphic_removes_type",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_references_column_type_with_polymorphic_removes_type",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_timestamps_creates_updated_at_and_created_at",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_timestamps_creates_updated_at_and_created_at",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_remove_unique_constraint_removes_unique_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_remove_unique_constraint_removes_unique_constraint",
+      "line": 187,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_rename_index_renames_index",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_rename_index_renames_index",
+      "line": 276,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_rename_renames_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_rename_renames_column",
+      "line": 339,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_string_creates_string_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_string_creates_string_column",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_table_name_set",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_table_name_set",
+      "line": 346,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 347,
+          "expected": {
+            "__sym": "delete_me"
+          },
+          "value": {
+            "__sym": "delete_me"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_timestamps_creates_updated_at_and_created_at",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_timestamps_creates_updated_at_and_created_at",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_unique_constraint_creates_unique_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_unique_constraint_creates_unique_constraint",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_validate_check_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_validate_check_constraint",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_validate_constraint",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_validate_constraint",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_table_test.rb::ActiveRecord::Migration::TableTest#test_xml_creates_xml_column",
+      "class": "ActiveRecord::Migration::TableTest",
+      "name": "test_xml_creates_xml_column",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

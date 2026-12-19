@@ -167,7 +167,7 @@ fn a_second_provider_reuses_the_controller_and_joins_the_providers() {
     assert_eq!(providers["okta"]["strategy"], "generic");
     assert!(providers["okta"]["authorize_url"].is_string());
     assert_eq!(
-        read(&tree, "Cargo.toml").matches("\"auth_oauth\"").count(),
+        read(&tree, "Cargo.toml").matches("\"oauth\"").count(),
         1,
         "the feature is added once"
     );

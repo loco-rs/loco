@@ -1,0 +1,159 @@
+{
+  "file": "test/cases/type/unsigned_integer_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/unsigned_integer_test.rb::ActiveRecord::Type::UnsignedIntegerTest#test_minus_value_is_out_of_range",
+      "class": "ActiveRecord::Type::UnsignedIntegerTest",
+      "name": "test_minus_value_is_out_of_range",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "-1 is out of range for ActiveRecord::Type::UnsignedInteger with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/unsigned_integer_test.rb::ActiveRecord::Type::UnsignedIntegerTest#test_serialize_cast_value_enforces_range",
+      "class": "ActiveRecord::Type::UnsignedIntegerTest",
+      "name": "test_serialize_cast_value_enforces_range",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "-1 is out of range for ActiveRecord::Type::UnsignedInteger with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "4294967296 is out of range for ActiveRecord::Type::UnsignedInteger with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/type/unsigned_integer_test.rb::ActiveRecord::Type::UnsignedIntegerTest#test_unsigned_int_max_value_is_in_range",
+      "class": "ActiveRecord::Type::UnsignedIntegerTest",
+      "name": "test_unsigned_int_max_value_is_in_range",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4294967295,
+          "value": 4294967295,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

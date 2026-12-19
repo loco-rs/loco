@@ -1,0 +1,55 @@
+{
+  "set": "cpk_order_agreements",
+  "model_class": "Cpk::OrderAgreement",
+  "table": "cpk_order_agreements",
+  "labels": {
+    "order_agreement_one": 272881403,
+    "order_agreement_three": 390138791,
+    "order_agreement_two": 1004919405
+  },
+  "tables": [
+    {
+      "table": "cpk_order_agreements",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "order_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "signature",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 272881403,
+          "order_id": null,
+          "signature": "abc123"
+        },
+        {
+          "id": 390138791,
+          "order_id": 115020421,
+          "signature": "def321"
+        },
+        {
+          "id": 1004919405,
+          "order_id": null,
+          "signature": "xyz789"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

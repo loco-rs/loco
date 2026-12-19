@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `instance_method_already_implemented` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_raises_activerecord_dangerousattributeerror_when_defining_an_ar_method_or_dangerous_object_method_in_a_model.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `instance_method_already_implemented` not found for this struct
+...
+13 |     Topic::instance_method_already_implemented("save");
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

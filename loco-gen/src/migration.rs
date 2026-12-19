@@ -1,11 +1,13 @@
 use std::path::Path;
 
 use crate::RRgen;
-use chrono::Utc;
+use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 use serde_json::json;
 
 use crate::{
-    infer, model::get_columns_and_references, render_template, AppInfo, GenerateResults, Result,
+    infer,
+    model::{get_columns_and_references, morph_vars},
+    render_template, AppInfo, GenerateResults, Result,
 };
 
 /// skipping some fields from the generated models.
@@ -21,19 +23,19 @@ pub fn generate(
     appinfo: &AppInfo,
 ) -> Result<GenerateResults> {
     let pkg_name: &str = &appinfo.app_name;
-    let ts = Utc::now();
+    let ts = next_timestamp(&appinfo.working_dir);
 
     let res = infer::guess_migration_type(name);
     match res {
         // NOTE: re-uses the 'new model' migration template!
         infer::MigrationType::CreateTable { table } => {
             let (columns, references) = get_columns_and_references(fields)?;
-            let vars = json!({"name": table, "ts": ts, "with_tz": with_tz,"pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references});
-            render_template(rrgen, Path::new("model/model.t"), &vars)
+            let vars = json!({"name": table, "ts": ts, "with_tz": with_tz,"pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references, "morphs": morph_vars(fields)?});
+            render_template(rrgen, Path::new("model/migration.t"), &vars)
         }
         infer::MigrationType::AddColumns { table } => {
             let (columns, references) = get_columns_and_references(fields)?;
-            let vars = json!({"name": name, "table": table, "ts": ts, "pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references});
+            let vars = json!({"name": name, "table": table, "ts": ts, "pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references, "morphs": morph_vars(fields)?});
             render_template(rrgen, Path::new("migration/add_columns.t"), &vars)
         }
         infer::MigrationType::RemoveColumns { table } => {
@@ -54,17 +56,37 @@ pub fn generate(
             let table = format!("{table_a}_{table_b}");
             let (columns, extra_references) = get_columns_and_references(fields)?;
 
-            let references = [(table_a, String::new()), (table_b, String::new())]
-                .into_iter()
-                .chain(extra_references)
-                .collect::<Vec<_>>();
-
-            let vars = json!({"name": name, "table": table, "ts": ts, "pkg_name": pkg_name, "columns": columns, "references": references});
+            // The join table's own keys (`<a>_id`, `<b>_id`) come from
+            // `create_join_table`; only extra references are written out.
+            let vars = json!({"name": name, "table": table, "table_a": table_a, "table_b": table_b, "ts": ts, "with_tz": with_tz, "pkg_name": pkg_name, "columns": columns, "references": extra_references});
             render_template(rrgen, Path::new("migration/join_table.t"), &vars)
         }
         infer::MigrationType::Empty => {
             let vars = json!({"name": name, "ts": ts, "pkg_name": pkg_name});
             render_template(rrgen, Path::new("migration/empty.t"), &vars)
         }
+    }
+}
+
+/// The timestamp for a new migration: now, but strictly after every migration
+/// already in `src/migrations/`. Generating several migrations within one
+/// second would otherwise give them the same version, which loco-orm rejects.
+pub fn next_timestamp(root: &Path) -> DateTime<Utc> {
+    let now = Utc::now();
+    let now = now - TimeDelta::nanoseconds(i64::from(now.timestamp_subsec_nanos()));
+    let latest = std::fs::read_dir(root.join("src/migrations"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let stamp = name.strip_prefix('m')?.get(..15)?.to_string();
+            NaiveDateTime::parse_from_str(&stamp, "%Y%m%d_%H%M%S").ok()
+        })
+        .max()
+        .map(|n| n.and_utc());
+    match latest {
+        Some(l) if l >= now => l + TimeDelta::seconds(1),
+        _ => now,
     }
 }

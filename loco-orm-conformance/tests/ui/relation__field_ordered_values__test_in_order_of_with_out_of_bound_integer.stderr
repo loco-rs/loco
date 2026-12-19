@@ -1,0 +1,9 @@
+error: literal out of range for `i64`
+  --> tests/ui/relation__field_ordered_values__test_in_order_of_with_out_of_bound_integer.rs:12:58
+   |
+12 |     let _ = Post::query().in_order_of(Post::id, [Id::new(9223372036854775808), Id::new(1)]);
+   |                                                          ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: the literal `9223372036854775808` does not fit into the type `i64` whose range is `-9223372036854775808..=9223372036854775807`
+   = help: consider using the type `u64` instead
+   = note: `#[deny(overflowing_literals)]` on by default

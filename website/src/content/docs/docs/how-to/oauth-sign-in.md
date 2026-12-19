@@ -166,7 +166,7 @@ The state cookie (`loco_oauth_state_<provider>`, prefix set by `auth.oauth.state
 
 ```rust
 pub fn routes() -> Routes {
-    oauth::routes::<OAuth>().add("/github/setup", get(github_app_setup))
+    oauth::routes::<OAuth>().get("/github/setup", github_app_setup)
 }
 
 async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
@@ -230,17 +230,20 @@ To get a model instead, implement `SessionUser` for it:
 ```rust
 use loco_rs::{auth::session::SessionUser, prelude::*};
 
+use crate::models::users::User;
+
 #[async_trait]
-impl SessionUser for users::Model {
+impl SessionUser for User {
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        Ok(users::Entity::find()
-            .filter(users::Column::Pid.eq(id))
-            .one(&ctx.db)
-            .await?)
+        // Not a UUID: no such user.
+        let Ok(pid) = Uuid::parse_str(id) else {
+            return Ok(None);
+        };
+        Ok(Self::find_by(Self::pid.eq(pid)).on(&ctx.db).await?)
     }
 }
 
-async fn profile(CurrentUser(user): CurrentUser<users::Model>) -> Result<Response> {
+async fn profile(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
     format::json(user.name)
 }
 ```
@@ -256,9 +259,9 @@ use axum::http::request::Parts;
 use loco_rs::{auth::session::{self, SessionUser}, prelude::*};
 
 #[async_trait]
-impl SessionUser for users::Model {
+impl SessionUser for User {
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        Ok(users::Model::find_by_pid(&ctx.db, id).await.ok())
+        Ok(User::find_by_pid(id, &ctx.db).await.ok())
     }
 
     async fn on_signed_out(ctx: &AppContext, parts: &Parts) -> Response {

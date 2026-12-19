@@ -1,0 +1,2586 @@
+{
+  "file": "test/cases/associations/eager_load_includes_full_sti_class_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::FullStiClassNamesTest#test_class_names",
+      "class": "FullStiClassNamesTest",
+      "name": "test_class_names",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::FullStiClassNamesTest#test_class_names_with_eager_load",
+      "class": "FullStiClassNamesTest",
+      "name": "test_class_names_with_eager_load",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Namespaced::Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Namespaced::Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::FullStiClassNamesTest#test_class_names_with_find_by",
+      "class": "FullStiClassNamesTest",
+      "name": "test_class_names_with_find_by",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::FullStiClassNamesTest#test_class_names_with_includes",
+      "class": "FullStiClassNamesTest",
+      "name": "test_class_names_with_includes",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::NonFullStiClassNamesTest#test_class_names",
+      "class": "NonFullStiClassNamesTest",
+      "name": "test_class_names",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::NonFullStiClassNamesTest#test_class_names_with_eager_load",
+      "class": "NonFullStiClassNamesTest",
+      "name": "test_class_names_with_eager_load",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Namespaced::Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Namespaced::Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::NonFullStiClassNamesTest#test_class_names_with_find_by",
+      "class": "NonFullStiClassNamesTest",
+      "name": "test_class_names_with_find_by",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::NonFullStiClassNamesTest#test_class_names_with_includes",
+      "class": "NonFullStiClassNamesTest",
+      "name": "test_class_names_with_includes",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicFullClassNamesTest#test_class_names",
+      "class": "PolymorphicFullClassNamesTest",
+      "name": "test_class_names",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicFullClassNamesTest#test_class_names_with_eager_load",
+      "class": "PolymorphicFullClassNamesTest",
+      "name": "test_class_names_with_eager_load",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Namespaced::Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicFullClassNamesTest#test_class_names_with_find_by",
+      "class": "PolymorphicFullClassNamesTest",
+      "name": "test_class_names_with_find_by",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Post",
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicFullClassNamesTest#test_class_names_with_includes",
+      "class": "PolymorphicFullClassNamesTest",
+      "name": "test_class_names_with_includes",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Namespaced::Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicNonFullClassNamesTest#test_class_names",
+      "class": "PolymorphicNonFullClassNamesTest",
+      "name": "test_class_names",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicNonFullClassNamesTest#test_class_names_with_eager_load",
+      "class": "PolymorphicNonFullClassNamesTest",
+      "name": "test_class_names_with_eager_load",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Namespaced::Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"taggings\".\"id\" AS t1_r0, \"taggings\".\"tag_id\" AS t1_r1, \"taggings\".\"super_tag_id\" AS t1_r2, \"taggings\".\"taggable_type\" AS t1_r3, \"taggings\".\"taggable_id\" AS t1_r4, \"taggings\".\"comment\" AS t1_r5, \"taggings\".\"type\" AS t1_r6 FROM \"posts\" LEFT OUTER JOIN \"taggings\" ON \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = \"posts\".\"id\" WHERE \"posts\".\"title\" = $2 LIMIT $3",
+              "name": "Namespaced::Post Eager Load",
+              "binds": [
+                "Post",
+                "Great stuff",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicNonFullClassNamesTest#test_class_names_with_find_by",
+      "class": "PolymorphicNonFullClassNamesTest",
+      "name": "test_class_names_with_find_by",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                "Post",
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_load_includes_full_sti_class_test.rb::PolymorphicNonFullClassNamesTest#test_class_names_with_includes",
+      "class": "PolymorphicNonFullClassNamesTest",
+      "name": "test_class_names_with_includes",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "Namespaced::Post Create",
+              "binds": [
+                1,
+                "Great stuff",
+                "This is not"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"taggings\" (\"taggable_type\", \"taggable_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Tagging Create",
+              "binds": [
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"tags_count\" = COALESCE(\"posts\".\"tags_count\", 0) + $1 WHERE \"posts\".\"id\" = $2",
+              "name": "Namespaced::Post Update All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Namespaced::Post",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "value": {
+            "__record": "Tagging",
+            "attributes": {
+              "id": 1,
+              "tag_id": null,
+              "super_tag_id": null,
+              "taggable_type": "Post",
+              "taggable_id": 1,
+              "comment": null,
+              "type": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = $1 LIMIT $2",
+              "name": "Namespaced::Post Load",
+              "binds": [
+                "Great stuff",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_type\" = $1 AND \"taggings\".\"taggable_id\" = $2",
+              "name": "Tagging Load",
+              "binds": [
+                "Post",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

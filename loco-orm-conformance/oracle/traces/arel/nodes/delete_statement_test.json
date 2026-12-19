@@ -1,0 +1,97 @@
+{
+  "file": "test/cases/arel/nodes/delete_statement_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/delete_statement_test.rb::Arel::Nodes::DeleteStatementTest::#clone#test_0001_clones wheres",
+      "class": "Arel::Nodes::DeleteStatementTest::#clone",
+      "name": "test_0001_clones wheres",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "a",
+            "b",
+            "c"
+          ],
+          "value": [
+            "a",
+            "b",
+            "c"
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 0,
+          "kind": "refute_same",
+          "expected": [
+            "a",
+            "b",
+            "c"
+          ],
+          "value": [
+            "a",
+            "b",
+            "c"
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/delete_statement_test.rb::Arel::Nodes::DeleteStatementTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::DeleteStatementTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 24,
+          "at": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/delete_statement_test.rb::Arel::Nodes::DeleteStatementTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::DeleteStatementTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 27,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 33,
+          "at": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

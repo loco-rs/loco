@@ -1,0 +1,10 @@
+error[E0599]: no method named `comments` found for struct `Post` in the current scope
+ --> tests/ui/p5_plain_record.rs:5:18
+  |
+5 |     let _ = post.comments();
+  |                  ^^^^^^^^ method not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- method `comments` not found for this struct

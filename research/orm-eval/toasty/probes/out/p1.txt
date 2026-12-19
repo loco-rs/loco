@@ -1,0 +1,24 @@
+error[E0277]: the trait bound `&str: IntoExpr<i64>` is not satisfied
+   --> probes/p1.rs:6:52
+    |
+  6 |     let r = Post::filter(Post::fields().votes().gt("10")).exec(&mut db).await?;
+    |                                                 -- ^^^^ the trait `IntoExpr<i64>` is not implemented for `&str`
+    |                                                 |
+    |                                                 required by a bound introduced by this call
+    |
+help: `&str` implements trait `IntoExpr<T>`
+   --> /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/toasty/crates/toasty/src/stmt/into_expr.rs:216:1
+    |
+216 | impl IntoExpr<String> for &str {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IntoExpr<std::string::String>`
+...
+227 | impl IntoExpr<Option<String>> for &str {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IntoExpr<Option<std::string::String>>`
+note: required by a bound in `toasty::stmt::Path::<T, U>::gt`
+   --> /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/toasty/crates/toasty/src/stmt/path.rs:193:31
+    |
+193 |     pub fn gt(self, rhs: impl IntoExpr<U>) -> Expr<bool> {
+    |                               ^^^^^^^^^^^ required by this bound in `Path::<T, U>::gt`
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `bench-toasty` (example "p1") due to 1 previous error

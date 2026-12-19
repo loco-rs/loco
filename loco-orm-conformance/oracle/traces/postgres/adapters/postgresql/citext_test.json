@@ -1,0 +1,527 @@
+{
+  "file": "test/cases/adapters/postgresql/citext_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_case_insensitiveness",
+      "class": "PostgresqlCitextTest",
+      "name": "test_case_insensitiveness",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "lower"
+          },
+          "value": "\"citexts\".\"cival\" IS NULL",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "lower",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_change_table_supports_json",
+      "class": "PostgresqlCitextTest",
+      "name": "test_change_table_supports_json",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 42,
+          "expected": {
+            "__sym": "citext"
+          },
+          "value": {
+            "__sym": "citext"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"citexts\" ADD \"username\" citext",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_citext_enabled",
+      "class": "PostgresqlCitextTest",
+      "name": "test_citext_enabled",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_column",
+      "class": "PostgresqlCitextTest",
+      "name": "test_column",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "citext"
+          },
+          "value": {
+            "__sym": "citext"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "citext",
+          "value": "citext",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlCitextTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.citext \"cival\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"citext\"\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"citexts\", force: :cascade do |t|\n    t.citext \"cival\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1021
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 56
+    },
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_select_case_insensitive",
+      "class": "PostgresqlCitextTest",
+      "name": "test_select_case_insensitive",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Cased Text",
+          "value": "Cased Text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            },
+            {
+              "sql": "insert into citexts (cival) values('Cased Text')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"citexts\".* FROM \"citexts\" WHERE \"citexts\".\"cival\" = $1 ORDER BY \"citexts\".\"id\" ASC LIMIT $2",
+              "name": "PostgresqlCitextTest::Citext Load",
+              "binds": [
+                "cased text",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/citext_test.rb::PostgresqlCitextTest#test_write",
+      "class": "PostgresqlCitextTest",
+      "name": "test_write",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Some CI Text",
+          "value": "Some CI Text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"citext\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"citexts\" (\"id\" bigserial primary key, \"cival\" citext)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"citexts\" (\"cival\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlCitextTest::Citext Create",
+              "binds": [
+                "Some CI Text"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"citexts\".* FROM \"citexts\" ORDER BY \"citexts\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlCitextTest::Citext Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Some NEW CI Text",
+          "value": "Some NEW CI Text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"citexts\" SET \"cival\" = $1 WHERE \"citexts\".\"id\" = $2",
+              "name": "PostgresqlCitextTest::Citext Update",
+              "binds": [
+                "Some NEW CI Text",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"citexts\".* FROM \"citexts\" WHERE \"citexts\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlCitextTest::Citext Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

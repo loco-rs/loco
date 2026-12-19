@@ -1,0 +1,75 @@
+{
+  "file": "test/cases/arel/nodes/binary_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/binary_test.rb::Arel::Nodes::NodesTest::Binary::#hash#test_0001_generates a hash based on its value",
+      "class": "Arel::Nodes::NodesTest::Binary::#hash",
+      "name": "test_0001_generates a hash based on its value",
+      "line": 10,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -2085066614900735921,
+          "value": -2085066614900735921,
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 16,
+          "at": 16,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": -2085066614900735921,
+          "value": -409335501463946178,
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/binary_test.rb::Arel::Nodes::NodesTest::Binary::#hash#test_0002_generates a hash specific to its class",
+      "class": "Arel::Nodes::NodesTest::Binary::#hash",
+      "name": "test_0002_generates a hash specific to its class",
+      "line": 19,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 23,
+          "at": 23,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": -2085066614900735921,
+          "value": -4522356660678522196,
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,172 @@
+{
+  "file": "test/cases/arel/nodes/bin_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_default_to_sql",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_default_to_sql",
+      "line": 12,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 15,
+          "at": 15,
+          "node": "Arel::Nodes::Bin",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "zomg"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "zomg"
+            },
+            "mysql": {
+              "sql": "CAST(zomg AS BINARY)"
+            },
+            "sqlite": {
+              "sql": "zomg"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_equality_with_same_ivars",
+      "line": 24,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_inequality_with_different_ivars",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_mysql_to_sql",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_mysql_to_sql",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 21,
+          "at": 21,
+          "node": "Arel::Nodes::Bin",
+          "own": {
+            "visitor": "Arel::Visitors::MySQL",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CAST(zomg AS BINARY)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "zomg"
+            },
+            "mysql": {
+              "sql": "CAST(zomg AS BINARY)"
+            },
+            "sqlite": {
+              "sql": "zomg"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 21,
+          "at": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CAST(zomg AS BINARY)",
+          "value": "CAST(zomg AS BINARY)",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_new",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_new",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__node": "Arel::Nodes::Bin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

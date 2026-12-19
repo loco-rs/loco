@@ -1,0 +1,18 @@
+error[E0599]: `Matey` is not an iterator
+  --> tests/ui/relation_finder__test_find_without_primary_key.rs:25:12
+   |
+20 | pub struct Matey {
+   | ---------------- associated function or constant `find` not found for this struct because it doesn't satisfy `Matey: Iterator`
+...
+25 |     Matey::find(1, db).await
+   |            ^^^^ `Matey` is not an iterator
+   |
+   = note: the following trait bounds were not satisfied:
+           `Matey: Iterator`
+           which is required by `&mut Matey: Iterator`
+note: the trait `Iterator` must be implemented
+  --> $RUST/core/src/iter/traits/iterator.rs
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `find`, perhaps you need to implement one of them:
+           candidate #1: `Iterator`
+           candidate #2: `Keyed`

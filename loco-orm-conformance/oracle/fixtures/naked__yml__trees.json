@@ -1,0 +1,4 @@
+{
+  "set": "naked/yml/trees",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'naked_yml_trees'"
+}

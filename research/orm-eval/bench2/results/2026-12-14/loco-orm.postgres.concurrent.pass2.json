@@ -1,0 +1,11 @@
+{
+  "orm": "loco-orm",
+  "backend": "postgres",
+  "scenario": "b1 find by pk, N concurrent tasks, one pool of 32 connections, fixed duration",
+  "unit": "ops/s",
+  "concurrent_b1_ops_per_s": {
+    "1": 18639.952381270425,
+    "8": 71366.42436352237,
+    "32": 129152.90754839049
+  }
+}

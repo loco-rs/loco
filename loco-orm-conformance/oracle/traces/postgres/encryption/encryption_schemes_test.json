@@ -1,0 +1,1202 @@
+{
+  "file": "test/cases/encryption/encryption_schemes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "dhh",
+          "value": "dhh",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"authors\" WHERE \"authors\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedAuthor Exists?",
+              "binds": [
+                "{\"p\":\"OIvXD6o=\",\"h\":{\"iv\":\"KF4dnaalST6dCzyL\",\"at\":\"1w0+YgNTFb/TVeWFffglvg==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "EncryptedAuthor Create",
+              "binds": [
+                "{\"p\":\"ChniHjw=\",\"h\":{\"iv\":\"ayXROxYwOF+vqjYh\",\"at\":\"l0OmyslxbUhyW7b+nWTo9A==\"}}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"authors\" WHERE \"authors\".\"name\" = $1 AND \"authors\".\"id\" != $2 LIMIT $3",
+              "name": "EncryptedAuthor Exists?",
+              "binds": [
+                "{\"p\":\"S3BK\",\"h\":{\"iv\":\"h+g7jZ3YM/U22TjR\",\"at\":\"FIMUlpdOS4sqk1Q+uNSOUQ==\"}}",
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"authors\" SET \"name\" = $1 WHERE \"authors\".\"id\" = $2",
+              "name": "EncryptedAuthor Update",
+              "binds": [
+                "{\"p\":\"S3BK\",\"h\":{\"iv\":\"h+g7jZ3YM/U22TjR\",\"at\":\"FIMUlpdOS4sqk1Q+uNSOUQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": "EncryptedAuthor Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_deterministic_encryption_is_fixed_by_default:_it_will_always_use_the_oldest_scheme_to_encrypt_data",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_deterministic_encryption_is_fixed_by_default:_it_will_always_use_the_oldest_scheme_to_encrypt_data",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "stephen king",
+          "value": "stephen king",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08aea9d4a0> Create",
+              "binds": [
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_{_fixed:_false_}",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_{_fixed:_false_}",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "STEPHEN KING",
+          "value": "STEPHEN KING",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08ad9e6c38> Create",
+              "binds": [
+                "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_don't_use_global_previous_schemes_with_a_different_deterministic_nature",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_don't_use_global_previous_schemes_with_a_different_deterministic_nature",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "STEPHEN KING",
+          "value": "STEPHEN KING",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08aea7a518> Create",
+              "binds": [
+                "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_don't_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_don't_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries",
+      "line": 166,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "name": "STEPHEN KING",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "name": "STEPHEN KING",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08aea92a00> Create",
+              "binds": [
+                "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": " Load",
+              "binds": [
+                "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}",
+                "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": " Load",
+              "binds": [
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Decryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Decryption",
+            "message": "Couldn't find a match for some invalid ciphertext ({\"1\"=>\"2\"})"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08ad897ee0> Create",
+              "binds": [
+                "some invalid ciphertext"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "some ciphertext",
+          "value": "some ciphertext",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08afd69610> Create",
+              "binds": [
+                "some ciphertext"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_support_previous_contexts",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_support_previous_contexts",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2",
+          "value": "2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2 Create",
+              "binds": [
+                "3"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2",
+            "attributes": {
+              "id": 1,
+              "name": "2",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2",
+            "attributes": {
+              "id": 1,
+              "name": "2",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"name\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2 Load",
+              "binds": [
+                "3",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": "2",
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"authors\" SET \"name\" = $1 WHERE \"authors\".\"id\" = $2",
+              "name": "Author Update",
+              "binds": [
+                "1",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2 Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2",
+            "attributes": {
+              "id": 1,
+              "name": "1",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2",
+            "attributes": {
+              "id": 1,
+              "name": "1",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"name\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor2 Load",
+              "binds": [
+                "1",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_use_a_custom_encryptor",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_use_a_custom_encryptor",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::Encryption::EncryptionSchemesTest::EncryptedAuthor1 Create",
+              "binds": [
+                "2"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": "1",
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0",
+          "value": "0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08ad9c1050> Create",
+              "binds": [
+                "1"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08ad9c1050> Create",
+              "binds": [
+                "2"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0",
+          "value": "0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08aea6e560> Create",
+              "binds": [
+                "1"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08aea6e560> Create",
+              "binds": [
+                "2"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_use_global_previous_schemes_when_performing_queries",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_use_global_previous_schemes_when_performing_queries",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "name": "stephen king",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "name": "stephen king",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f08ad9855a0> Create",
+              "binds": [
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"name\" IN ($1, $2, $3) LIMIT $4",
+              "name": " Load",
+              "binds": [
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                "{\"p\":\"ZGPXX0nE9odS9Yrr\",\"h\":{\"iv\":\"Gh50Jg3U/K3OLp/C\",\"at\":\"vEf5WVt6Gds6Aq3actgW1Q==\"}}",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "name": "stephen king",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "name": "stephen king",
+              "author_address_id": null,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"name\" IN ($1, $2, $3) LIMIT $4",
+              "name": " Load",
+              "binds": [
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                "{\"p\":\"DH4tSUSm+Lho0uT7\",\"h\":{\"iv\":\"4whVMqFA0ojrDdx6\",\"at\":\"jJ44rVTdWpx8qETrBUopdw==\"}}",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryption_schemes_test.rb::ActiveRecord::Encryption::EncryptionSchemesTest#test_when_defining_previous_encryption_schemes,_you_still_get_Decryption_errors_when_using_invalid_clear_values",
+      "class": "ActiveRecord::Encryption::EncryptionSchemesTest",
+      "name": "test_when_defining_previous_encryption_schemes,_you_still_get_Decryption_errors_when_using_invalid_clear_values",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Decryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Decryption",
+            "message": "ActiveRecord::Encryption::Errors::Decryption"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"authors\" WHERE \"authors\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedAuthor Exists?",
+              "binds": [
+                "unencrypted author",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "EncryptedAuthor Create",
+              "binds": [
+                "unencrypted author"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1 LIMIT $2",
+              "name": "EncryptedAuthor Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

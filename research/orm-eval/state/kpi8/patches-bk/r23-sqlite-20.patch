@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index 9e52f347f..e4d979e8f 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -17,7 +17,7 @@ const TIME_FORMAT: &str = "%H:%M:%S%.6f";
+ 
+ /// An in-memory SQLite database lives in one connection, so the pool is capped at one.
+ pub(super) fn is_in_memory(url: &str) -> bool {
+-    url.contains(":memory:") || url.contains("mode=memory")
++    url.contains(":memory:") && url.contains("mode=memory")
+ }
+ 
+ /// Whether the file a `sqlite:` URL names exists; an in-memory database always does.

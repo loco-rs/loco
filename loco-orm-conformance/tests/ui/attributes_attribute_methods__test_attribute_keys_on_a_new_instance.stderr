@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `title2` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_attribute_keys_on_a_new_instance.rs:13:35
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `title2` not found for this struct
+...
+13 |     Topic::new().attribute(Topic::title2)
+   |                                   ^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated constant `title` with a similar name
+   |
+13 -     Topic::new().attribute(Topic::title2)
+13 +     Topic::new().attribute(Topic::title)
+   |

@@ -1,0 +1,5 @@
+error: You tried to define an enum named "category" on the model "Book", but this will generate a class method "records", which is already defined by Query.
+  --> tests/ui/attributes_enum__test_reserved_enum_values_for_relation.rs:10:5
+   |
+10 |     Records = 1,
+   |     ^^^^^^^

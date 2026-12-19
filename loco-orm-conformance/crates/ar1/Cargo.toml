@@ -1,0 +1,24 @@
+[package]
+name = "loco-orm-conformance-ar1"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Loco ORM conformance suite, ar1 layer (D268: the library is split so no single rustc compiles more than ~350 models)"
+
+[dependencies]
+loco-orm-conformance-core = { path = "../core" }
+
+loco-orm = { path = "../../../loco-orm", features = ["sqlite", "postgres"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.3"
+# Raw schema/fixture loader only; tests never touch sqlx.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
+chrono = "0.4.45"
+rust_decimal = "1.43"
+base64 = "0.22"
+regex = "1"
+
+[dev-dependencies]
+tracing = { workspace = true }

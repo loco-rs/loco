@@ -1,0 +1,17 @@
+warning: unreachable statement
+  --> tests/ui/persistence__test_becomes_keeps_extra_attributes.rs:15:5
+   |
+14 |     let company: Company = todo!();
+   |                            ------- any code following this expression is unreachable
+15 |     let _ = company.extra_size;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+error[E0609]: no field `extra_size` on type `Company`
+  --> tests/ui/persistence__test_becomes_keeps_extra_attributes.rs:15:21
+   |
+15 |     let _ = company.extra_size;
+   |                     ^^^^^^^^^^ unknown field
+   |
+   = note: available fields are: `id`, `name`

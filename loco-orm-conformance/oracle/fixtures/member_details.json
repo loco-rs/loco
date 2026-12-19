@@ -1,0 +1,56 @@
+{
+  "set": "member_details",
+  "model_class": "MemberDetail",
+  "table": "member_details",
+  "labels": {
+    "groucho": 1,
+    "some_other_guy": 2
+  },
+  "tables": [
+    {
+      "table": "member_details",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "member_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "organization_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "extra_data",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "member_id": 1,
+          "organization_id": 61818053,
+          "extra_data": null
+        },
+        {
+          "id": 2,
+          "member_id": 2,
+          "organization_id": 61818053,
+          "extra_data": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

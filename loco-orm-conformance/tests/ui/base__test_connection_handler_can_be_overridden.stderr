@@ -1,0 +1,5 @@
+error[E0599]: no method named `set_connection_handler` found for struct `Registry` in the current scope
+ --> tests/ui/base__test_connection_handler_can_be_overridden.rs:8:14
+  |
+8 |     registry.set_connection_handler(Registry::new());
+  |              ^^^^^^^^^^^^^^^^^^^^^^ method not found in `Registry`

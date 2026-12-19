@@ -1,0 +1,18 @@
+== V0
+  - fmt
+    FAILED (1), see /home/user/loco/research/orm-eval/state/verify/31.running/fmt.log
+  fmt: not clean (reported only; --strict enforces)
+  - layers
+  - oracle_lint
+  - manifest_lint
+  - banned
+  - guide_cov: reported, gated in V5 -- guide coverage: 243/346 mapped
+  - traces
+== V1
+side  errs  codes  file
+total: 0 impl errors, 0 test errors in 0 files
+== V2
+  clippy: skipped (--strict runs it)
+== V3
+== V4
+summary: {"V0": "pass", "V1": "pass", "V2": "pass", "V3": "pass", "V4": "pass"}

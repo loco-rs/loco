@@ -1,0 +1,1 @@
+p2 => Err(Database(SqliteError { code: 1, message: "no such column: subject" }))

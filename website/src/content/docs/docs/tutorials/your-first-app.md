@@ -11,11 +11,10 @@ You need a working Rust toolchain (stable, via [rustup](https://rustup.rs)) and 
 
 ## 1. Install the tooling
 
-Loco ships as two things: the `loco` app generator (a small standalone CLI), and `loco-rs`, the framework your generated app depends on. You also need `sea-orm-cli` because your app will use a database.
+Loco ships as two things: the `loco` app generator (a small standalone CLI), and `loco-rs`, the framework your generated app depends on. The ORM (`loco_rs::orm`) and its migrations ship inside `loco-rs`, so there is no separate database CLI to install.
 
 ```sh
 cargo install loco
-cargo install sea-orm-cli
 ```
 
 ## 2. Generate a new app
@@ -41,8 +40,8 @@ You now have a `hello_loco/` folder with a runnable app inside it. Here's the pa
 |---|---|
 | `src/app.rs` | Wires routes, workers, and tasks together — the one file that ties everything to `Hooks`. |
 | `src/controllers/` | Request handlers, one file per resource. |
-| `src/models/` | Your database entities (`_entities/`, generated) and your own model logic. |
-| `migration/src/` | One file per schema change, applied in order. |
+| `src/models/` | One file per model: a `#[model]` struct plus your own model logic. |
+| `src/migrations/` | One file per schema change, listed in order in `src/migrations/mod.rs`. |
 | `config/development.yaml` | Settings for the `development` environment — port, database URI, logging, etc. |
 
 `--db sqlite` picked SQLite (a local file, zero setup) as the database, `--bg async` runs background jobs in-process, and `--assets none` skips generating server- or client-rendered view scaffolding — you're building a pure JSON API.
@@ -73,7 +72,7 @@ Stop the server with `Ctrl+C` before continuing — you'll restart it after gene
 
 ## 4. Generate a CRUD resource
 
-This is where Loco earns its keep. A **scaffold** generates a database migration, a Sea-ORM model/entity, typed request/response DTOs, and a full CRUD controller — in one command:
+This is where Loco earns its keep. A **scaffold** generates a database migration, a model, typed request/response DTOs, and a full CRUD controller — in one command:
 
 ```sh
 cargo loco generate scaffold posts title:string content:text --no-auth
@@ -82,8 +81,9 @@ cargo loco generate scaffold posts title:string content:text --no-auth
 The scaffold is **adaptive** — no kind flag to pick. In a headless app (like this one) it produces a JSON API controller; if your app has a React frontend (`frontend/`), it also emits typed hooks and pages for the resource. The output ends with a few confirmation lines:
 
 ```sh
-* Migration for `posts` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
-* A test for model `Posts` was added. Run with `cargo test`.
+* Migration for `posts` added! Apply it with `$ cargo loco db migrate`.
+* Model `Post` added in `src/models/posts.rs`.
+* A test for model `Post` was added. Run with `cargo test`.
 * Controller `Post` was added successfully.
 * DTO `PostDto` was added successfully.
 ```
@@ -92,17 +92,32 @@ The scaffold is **adaptive** — no kind flag to pick. In a headless app (like t
 <strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: every handler takes an <code>auth::JWT</code> extractor, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller with public routes. To see the authenticated flavor — register, log in, send the bearer token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
 </div>
 
-Unlike a plain `migration` generator, `scaffold` (like `model`) already **applied** the migration and regenerated the Sea-ORM entities for you — there's nothing left to run manually. You should now have:
+The generator writes files; it doesn't touch the database. Apply the new migration, as the first line of output says:
+
+```sh
+cargo loco db migrate
+```
+
+It prints one line per migration, with the migration's version, name and how long it took (yours will carry a different version for `posts`, and different timings):
+
+```
+== 20220101000001 users: migrated (0.0009s)
+== 20261219074813 posts: migrated (0.0007s)
+```
+
+Add `--verbose` to also see every SQL statement.
+
+You should now have:
 
 ```
 src/
-  controllers/posts.rs      <- CRUD handlers + routes
-  dtos/posts.rs             <- request/response types
-  models/_entities/posts.rs <- generated Sea-ORM entity
-  models/posts.rs           <- your extension point
-migration/
-  src/mYYYYMMDD_HHMMSS_posts.rs
+  controllers/posts.rs                 <- CRUD handlers + routes
+  dtos/posts.rs                        <- request/response types
+  models/posts.rs                      <- the `Post` model: its fields, and your logic
+  migrations/mYYYYMMDD_HHMMSS_posts.rs <- creates the `posts` table
 ```
+
+`src/models/posts.rs` is the whole model — a plain `#[model]` struct with one field per column. There is no generated entity layer behind it to keep in sync.
 
 `title:string` and `content:text` are both nullable columns here (no `!`/`^` suffix) — that's intentional to keep this first pass simple. The field-type suffixes (required, unique) and the full type list are covered in [Generators & field types](/docs/reference/generators).
 
@@ -132,15 +147,15 @@ $ curl localhost:5150/api/posts
 
 The list endpoint is paginated, so it answers with a page envelope rather than a bare array. `page` and `page_size` are query parameters — `curl 'localhost:5150/api/posts?page=2&page_size=10'` — and the metadata field names are the same ones the framework's own [pagination helpers](/docs/how-to/paginate) use.
 
-That's a full round trip: a generated migration created the `posts` table, a generated Sea-ORM entity modeled it, and a generated controller exposed it over HTTP — with zero hand-written Rust.
+That's a full round trip: a generated migration created the `posts` table, a generated model mapped it, and a generated controller exposed it over HTTP — with zero hand-written Rust.
 
 ## What you built
 
 In a few minutes, without writing a line of Rust yourself, you:
 
-- Installed the Loco CLI and `sea-orm-cli`.
+- Installed the Loco CLI.
 - Generated a new app with an explicit, reproducible `loco new` command.
-- Started it and hit two built-in endpoints (`/api`, `/_ping`).
+- Started it and hit the built-in `/_ping` endpoint.
 - Generated a complete CRUD API for a `posts` resource and exercised it with `curl`.
 
 ## Next

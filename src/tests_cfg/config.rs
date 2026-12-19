@@ -26,7 +26,7 @@ pub fn test_config() -> Config {
             ident: None,
             middlewares: middleware::Config::default(),
         },
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         database: get_database_config(),
         queue: None,
         auth: None,
@@ -38,6 +38,7 @@ pub fn test_config() -> Config {
         webhooks: std::collections::BTreeMap::new(),
         initializers: None,
         settings: None,
+        errors: config::Errors::default(),
         scheduler: Some(scheduler::Config {
             jobs: HashMap::from([(
                 "job 1".to_string(),
@@ -54,13 +55,9 @@ pub fn test_config() -> Config {
             output: scheduler::Output::STDOUT,
         }),
         // Always use in-memory cache for tests if available
-        #[cfg(feature = "cache_inmem")]
         cache: config::CacheConfig::InMem(config::InMemCacheConfig {
             max_capacity: 32 * 1024 * 1024, // Use explicit value instead of default
         }),
-        // If cache_inmem is not enabled, use null cache
-        #[cfg(not(feature = "cache_inmem"))]
-        cache: config::CacheConfig::Null,
         storage: config::StorageConfig::Null,
     }
 }
@@ -80,6 +77,7 @@ pub fn get_database_config() -> config::Database {
         dangerously_truncate: false,
         dangerously_recreate: false,
         run_on_start: None,
+        replica_uri: None,
     }
 }
 

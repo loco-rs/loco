@@ -1,0 +1,29 @@
+error[E0599]: the method `with_deleted` exists for struct `Query<Post>`, but its trait bounds were not satisfied
+ --> tests/ui/so_with_deleted_plain_model.rs:6:27
+  |
+6 |     let _ = Post::query().with_deleted();
+  |                           ^^^^^^^^^^^^
+  |
+ ::: src/query.rs
+  |
+  | pub struct Query<M, S = M, L = ()> {
+  | ---------------------------------- doesn't satisfy `Query<Post>: RelationOps` or `Query<Post>: Relation`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- doesn't satisfy `Post: SoftDelete`
+  |
+  = note: the following trait bounds were not satisfied:
+          `Post: SoftDelete`
+          `Query<Post>: Relation`
+          which is required by `Query<Post>: RelationOps`
+          `&Query<Post>: Relation`
+          which is required by `&Query<Post>: RelationOps`
+          `&mut Query<Post>: Relation`
+          which is required by `&mut Query<Post>: RelationOps`
+note: the trait `SoftDelete` must be implemented
+ --> src/model.rs
+  |
+  | pub trait SoftDelete: Record {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

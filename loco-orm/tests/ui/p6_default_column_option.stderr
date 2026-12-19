@@ -1,0 +1,29 @@
+error[E0277]: column `post::__names::votes` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
+ --> tests/ui/p6_default_column_option.rs:5:29
+  |
+5 |     let _ = Post::new().set(Post::votes, Some(1));
+  |                         --- ^^^^^^^^^^^ expected a `i32` value
+  |                         |
+  |                         required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::expr::Value<post::__names::votes, i32>` is not implemented for `Option<{integer}>`
+  = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+            `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
+            `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+            `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+            `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+            `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+            `&str` implements `loco_orm::expr::Value<X, std::string::String>`
+            `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
+            `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
+          and $N others
+  = note: required for `Option<{integer}>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, NotNull, ()>`
+  = note: required for `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` to implement `loco_orm::write::SetKey<Post, Option<{integer}>, ((),)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+ --> src/write/build.rs
+  |
+  |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         K: SetKey<M, V, W>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

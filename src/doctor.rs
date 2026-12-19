@@ -11,6 +11,9 @@
 //! When you run `cargo loco doctor`, any initializers that implement the `check` method
 //! will have their health checks executed and displayed in the output.
 
+mod spawn;
+mod wiring;
+
 use colored::Colorize;
 use regex::Regex;
 use semver::Version;
@@ -27,16 +30,11 @@ use crate::{
     depcheck, Error, Result,
 };
 
-const SEAORM_INSTALLED: &str = "SeaORM CLI is installed";
-const SEAORM_NOT_INSTALLED: &str = "SeaORM CLI was not found";
-const SEAORM_NOT_FIX: &str = r"To fix, run:
-      $ cargo install sea-orm-cli";
 const QUEUE_CONN_OK: &str = "queue connection: success";
 const QUEUE_CONN_FAILED: &str = "queue connection: failed";
 const QUEUE_NOT_CONFIGURED: &str = "queue not configured?";
 
 // versions health
-const MIN_SEAORMCLI_VER: &str = "2.0.0-rc";
 static MIN_DEP_VERSIONS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
 static RE_CRATE_VERSION: OnceLock<Regex> = OnceLock::new();
 
@@ -49,7 +47,6 @@ fn get_min_dep_versions() -> &'static HashMap<&'static str, &'static str> {
         let mut min_vers = HashMap::new();
 
         min_vers.insert("tokio", "1.33.0");
-        min_vers.insert("sea-orm", "2.0.0-rc");
         min_vers.insert("validator", "0.20.0");
         min_vers.insert("axum", "0.8.1");
 
@@ -102,12 +99,44 @@ pub fn check_cratesio_version(crate_name: &str, current_version: &str) -> Result
 pub enum Resource {
     /// Settings that are safe in development and dangerous in production.
     ProductionSafety,
-    SeaOrmCLI,
     Database,
     Queue,
     Deps,
     PublishedLocoVersion,
     Initializer(String),
+    /// Hand-written code that exists but is never reached
+    /// (`cargo loco doctor --wiring`).
+    Wiring,
+    /// Which `.env*` files fed config rendering, and whether they are safe.
+    Dotenv,
+    /// Route conflicts (which stop the boot) and suspicious routes.
+    Routes,
+    /// A toolchain that links slowly on this platform.
+    Linker,
+    /// A bare `tokio::spawn` whose future reaches the ORM.
+    ///
+    /// The spawned task loses the database scope it was spawned from.
+    Spawn,
+}
+
+/// The boot-time route check, without booting: every conflict the router
+/// would refuse, and the routes that are probably a mistake.
+#[must_use]
+pub fn check_routes<H: crate::app::Hooks>(app_context: &crate::app::AppContext) -> Check {
+    let entries = crate::boot::list_route_entries::<H>(app_context);
+    let report = crate::controller::route_table::check(&entries);
+    if !report.errors.is_empty() {
+        return Check {
+            status: CheckStatus::NotOk,
+            message: format!("routes: {} conflict(s)", report.errors.len()),
+            description: Some(report.error_message()),
+        };
+    }
+    Check {
+        status: CheckStatus::Ok,
+        message: format!("routes: {} routed, no conflicts", entries.len()),
+        description: (!report.warnings.is_empty()).then(|| report.warning_message()),
+    }
 }
 
 /// Represents the status of a resource check.
@@ -181,12 +210,12 @@ pub async fn run_all<H: crate::app::Hooks>(
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         [(
             Resource::Database,
             check_db(&app_context.config.database).await,
         )],
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_db))]
         [],
     );
 
@@ -205,6 +234,10 @@ pub async fn run_all<H: crate::app::Hooks>(
         }
     }
 
+    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
+    checks.insert(Resource::Routes, check_routes::<H>(app_context));
+
     if production {
         checks.insert(
             Resource::ProductionSafety,
@@ -212,7 +245,11 @@ pub async fn run_all<H: crate::app::Hooks>(
         );
     } else {
         checks.insert(Resource::Deps, check_deps()?);
-        checks.insert(Resource::SeaOrmCLI, check_seaorm_cli()?);
+        #[cfg(loco_db)]
+        checks.insert(Resource::Spawn, check_spawn(&dir));
+        if let Some(check) = check_linker() {
+            checks.insert(Resource::Linker, check);
+        }
         checks.insert(
             Resource::PublishedLocoVersion,
             check_published_loco_version()?,
@@ -222,10 +259,67 @@ pub async fn run_all<H: crate::app::Hooks>(
     Ok(checks)
 }
 
+/// Finds code that exists but is never reached.
+///
+/// That is a file under `src/controllers`,
+/// `workers`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
+/// declare, and a worker, task or controller that the app's hooks
+/// ([`Hooks::connect_workers`](crate::app::Hooks::connect_workers),
+/// [`register_tasks`](crate::app::Hooks::register_tasks),
+/// [`routes`](crate::app::Hooks::routes)) never register. Each problem names
+/// the line to add. This is `cargo loco doctor --wiring`; it is not part of
+/// [`run_all`].
+///
+/// The hooks are called once to see what they register: workers against a
+/// queue with no provider, so nothing connects to Redis or the database.
+///
+/// `root` is the app directory (the one holding `src/`).
+///
+/// # Errors
+/// Reserved for failures that stop the checks from running at all; problems
+/// found in the app are returned as [`Check`]s.
+pub async fn check_wiring<H: crate::app::Hooks>(
+    ctx: &crate::app::AppContext,
+    root: &std::path::Path,
+) -> Result<Vec<Check>> {
+    wiring::check::<H>(ctx, root).await
+}
+
+/// Records, while `check_wiring` runs the app's hooks, that a worker was
+/// registered. Does nothing otherwise.
+pub(crate) fn record_worker(type_name: &str) {
+    wiring::record(|recorded| recorded.workers.push(type_name.to_string()));
+}
+
+/// Records that a task was registered. Does nothing outside `check_wiring`.
+pub(crate) fn record_task(type_name: &str) {
+    wiring::record(|recorded| recorded.tasks.push(type_name.to_string()));
+}
+
+/// Records the source file that built a [`Routes`](crate::controller::Routes).
+/// Does nothing outside `check_wiring`.
+pub(crate) fn record_routes_file(file: &str) {
+    wiring::record(|recorded| recorded.route_files.push(file.to_string()));
+}
+
+/// Finds each bare `tokio::spawn` whose future reaches the ORM.
+///
+/// The spawned task loses the database scope of the request, job or task that
+/// spawned it. Each one is listed as `file:line`, with `loco_rs::spawn` as the
+/// fix.
+///
+/// A source scan of `root/src` (`root` is the app directory): it sees a
+/// future that names the database, `Current`, a transaction or a model, not
+/// one that reaches the ORM only through a function it calls.
+#[must_use]
+pub fn check_spawn(root: &std::path::Path) -> Check {
+    spawn::check(root)
+}
+
 /// Flags configuration that is fine in development and harmful in production.
 ///
-/// The checks skipped in production — the dependency audit, the `sea-orm-cli`
-/// probe, the crates.io version lookup — are all about the machine you develop
+/// The checks skipped in production — the dependency audit and the
+/// crates.io version lookup — are all about the machine you develop
 /// on, and they have nothing to say about a server. Dropping them without
 /// putting anything in their place left `doctor` doing *less* work in the one
 /// environment where being wrong is expensive. These are the settings that make
@@ -252,7 +346,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     {
         if config.database.dangerously_truncate {
             problems
@@ -271,7 +365,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         problems.push("the queue is configured to flush all jobs on startup.".to_string());
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     {
         let secret = config
             .auth
@@ -307,6 +401,71 @@ pub fn check_production_safety(config: &Config) -> Check {
             description: Some(problems.join("\n   ")),
         }
     }
+}
+
+/// Reports which `.env*` files config rendering read, and warns when `.env`
+/// exists in production (it is skipped there unless `LOCO_DOTENV=1`) or is
+/// not listed in the app's `.gitignore`.
+///
+/// `dir` is the app directory (where `.env` and `.gitignore` live).
+#[must_use]
+pub fn check_dotenv(dir: &std::path::Path, production: bool) -> Check {
+    let loaded: Vec<String> = crate::env_vars::loaded()
+        .map(|dotenv| {
+            dotenv
+                .files()
+                .iter()
+                .map(|file| {
+                    file.file_name().map_or_else(
+                        || file.display().to_string(),
+                        |n| n.to_string_lossy().into(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut problems = Vec::new();
+    let dotenv_exists = dir.join(".env").is_file();
+    if dotenv_exists && production {
+        problems.push(
+            ".env exists, but production reads only the real environment (set LOCO_DOTENV=1 to \
+             read it anyway). Set these variables on the server instead."
+                .to_string(),
+        );
+    }
+    if dotenv_exists && !gitignores_dotenv(dir) {
+        problems.push(
+            ".env is not in .gitignore; it usually holds secrets. Add `.env` and \
+             `.env.*.local` to .gitignore."
+                .to_string(),
+        );
+    }
+
+    let message = if loaded.is_empty() {
+        ".env files: none loaded".to_string()
+    } else {
+        format!(".env files: loaded {}", loaded.join(", "))
+    };
+    Check {
+        status: if problems.is_empty() {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::NotConfigure
+        },
+        message,
+        description: (!problems.is_empty()).then(|| problems.join("\n   ")),
+    }
+}
+
+/// Whether the app's `.gitignore` has a line that ignores `.env`.
+fn gitignores_dotenv(dir: &std::path::Path) -> bool {
+    std::fs::read_to_string(dir.join(".gitignore")).is_ok_and(|content| {
+        content
+            .lines()
+            .map(str::trim)
+            .any(|line| matches!(line, ".env" | "/.env" | ".env*" | "/.env*" | "*.env"))
+    })
 }
 
 /// Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
@@ -349,30 +508,68 @@ pub fn check_deps() -> Result<Check> {
     })
 }
 
+/// The first stable release that links with `rust-lld` by default on
+/// `x86_64-unknown-linux-gnu`.
+const RUST_LLD_DEFAULT_MINOR: u32 = 90;
+
+/// Advice for a toolchain whose default linker is slow, `None` when there is
+/// nothing to say. Only x86_64 Linux with a stable older than 1.90 is
+/// affected: newer releases link with `rust-lld`, and other platforms already
+/// use a fast linker.
+fn linker_advice(os: &str, arch: &str, rustc_minor: Option<u32>) -> Option<String> {
+    if os != "linux" || arch != "x86_64" {
+        return None;
+    }
+    let minor = rustc_minor?;
+    (minor < RUST_LLD_DEFAULT_MINOR).then(|| {
+        format!(
+            "rustc 1.{minor} links with the system linker. Run `rustup update stable` \
+             (1.{RUST_LLD_DEFAULT_MINOR}+ uses rust-lld), or install lld or mold and add \
+             `rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]` under `[target.x86_64-unknown-linux-gnu]` \
+             in .cargo/config.toml"
+        )
+    })
+}
+
+fn rustc_minor() -> Option<u32> {
+    let out = std::process::Command::new("rustc")
+        .arg("-V")
+        .output()
+        .ok()?;
+    let text = String::from_utf8(out.stdout).ok()?;
+    // "rustc 1.97.0 (...)"
+    text.split_whitespace()
+        .nth(1)?
+        .split('.')
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
+/// Warns when the toolchain's default linker is slow. See [`linker_advice`].
+#[must_use]
+pub fn check_linker() -> Option<Check> {
+    linker_advice(std::env::consts::OS, std::env::consts::ARCH, rustc_minor()).map(|advice| Check {
+        status: CheckStatus::NotConfigure,
+        message: "linker: slow default".to_string(),
+        description: Some(advice),
+    })
+}
+
 /// Checks the database connection.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
-    match crate::db::connect(config).await {
-        Ok(conn) => match conn.ping().await {
-            Ok(()) => match crate::db::verify_access(&conn).await {
-                Ok(()) => Check {
-                    status: CheckStatus::Ok,
-                    message: db_connection_success.to_string(),
-                    description: None,
-                },
-                Err(err) => Check {
-                    status: CheckStatus::NotOk,
-                    message: db_connection_failed.to_string(),
-                    description: Some(err.to_string()),
-                },
-            },
-            Err(err) => Check {
-                status: CheckStatus::NotOk,
-                message: db_connection_failed.to_string(),
-                description: Some(err.to_string()),
-            },
+    let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
+        Ok(db) => db.ping().await.map_err(crate::Error::from),
+        Err(err) => Err(err),
+    };
+    match outcome {
+        Ok(()) => Check {
+            status: CheckStatus::Ok,
+            message: db_connection_success.to_string(),
+            description: None,
         },
         Err(err) => Check {
             status: CheckStatus::NotOk,
@@ -402,57 +599,6 @@ pub async fn check_queue(config: &Config) -> Check {
             message: QUEUE_NOT_CONFIGURED.to_string(),
             description: None,
         },
-    }
-}
-
-/// Checks the presence and version of `SeaORM` CLI.
-/// # Panics
-/// On illegal regex
-/// # Errors
-/// Fails when cannot check version
-pub fn check_seaorm_cli() -> Result<Check> {
-    match Command::new("sea-orm-cli").arg("--version").output() {
-        Ok(out) => {
-            let input = String::from_utf8_lossy(&out.stdout);
-            // Extract the version from the input string
-            let re = Regex::new(r"(\d+\.\d+\.\d+)").unwrap();
-
-            let version_str = re
-                .captures(&input)
-                .and_then(|caps| caps.get(0))
-                .map(|m| m.as_str())
-                .ok_or("SeaORM CLI version not found")
-                .map_err(Box::from)?;
-
-            // Parse the extracted version using semver
-            let version = Version::parse(version_str).map_err(Box::from)?;
-
-            // Parse the minimum version for comparison
-            let min_version = Version::parse(MIN_SEAORMCLI_VER).map_err(Box::from)?;
-
-            // Compare the extracted version with the minimum version
-            if version >= min_version {
-                Ok(Check {
-                    status: CheckStatus::Ok,
-                    message: SEAORM_INSTALLED.to_string(),
-                    description: None,
-                })
-            } else {
-                Ok(Check {
-                    status: CheckStatus::NotOk,
-                    message: format!(
-                        "SeaORM CLI minimal version is `{min_version}` (you have `{version}`). \
-                         Run `cargo install sea-orm-cli` to update."
-                    ),
-                    description: Some(SEAORM_NOT_FIX.to_string()),
-                })
-            }
-        }
-        Err(_) => Ok(Check {
-            status: CheckStatus::NotOk,
-            message: SEAORM_NOT_INSTALLED.to_string(),
-            description: Some(SEAORM_NOT_FIX.to_string()),
-        }),
     }
 }
 
@@ -541,6 +687,7 @@ auth:
         }
     }
 
+    #[cfg(loco_db)]
     #[test]
     fn destructive_database_flags_are_reported() {
         let mut cfg = config("");
@@ -565,6 +712,7 @@ auth:
 
     /// Every problem is reported at once, so a deploy is not a sequence of
     /// one-at-a-time discoveries.
+    #[cfg(loco_db)]
     #[test]
     fn all_problems_are_reported_together() {
         let mut cfg = config("");
@@ -578,7 +726,7 @@ auth:
         assert_eq!(description.lines().count(), 3, "got:\n{description}");
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     #[test]
     fn a_missing_short_or_default_session_secret_is_reported() {
         use crate::config::DEV_SESSION_SECRET;
@@ -605,5 +753,54 @@ auth:
         let mut cfg = config("");
         cfg.auth = None;
         assert_eq!(check_production_safety(&cfg).status, CheckStatus::NotOk);
+    }
+
+    fn dotenv_dir(name: &str, gitignore: Option<&str>) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("loco-doctor-dotenv-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".env"), "A=1\n").unwrap();
+        match gitignore {
+            Some(content) => std::fs::write(dir.join(".gitignore"), content).unwrap(),
+            None => {
+                let _ = std::fs::remove_file(dir.join(".gitignore"));
+            }
+        }
+        dir
+    }
+
+    #[test]
+    fn dotenv_gitignored_in_development_is_ok() {
+        let dir = dotenv_dir("ok", Some("target/\n.env\n.env.*.local\n"));
+        let check = super::check_dotenv(&dir, false);
+        assert_eq!(check.status, CheckStatus::Ok, "{check}");
+    }
+
+    #[test]
+    fn dotenv_not_gitignored_warns() {
+        let dir = dotenv_dir("not-ignored", Some("target/\n"));
+        let check = super::check_dotenv(&dir, false);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check.description.unwrap_or_default().contains(".gitignore"));
+    }
+
+    #[test]
+    fn dotenv_in_production_warns() {
+        let dir = dotenv_dir("production", Some(".env\n"));
+        let check = super::check_dotenv(&dir, true);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check
+            .description
+            .unwrap_or_default()
+            .contains("LOCO_DOTENV"));
+    }
+
+    #[test]
+    fn linker_advice_only_for_old_x86_64_linux() {
+        assert!(super::linker_advice("linux", "x86_64", Some(85)).is_some());
+        assert!(super::linker_advice("linux", "x86_64", Some(90)).is_none());
+        assert!(super::linker_advice("linux", "x86_64", None).is_none());
+        assert!(super::linker_advice("macos", "aarch64", Some(70)).is_none());
+        assert!(super::linker_advice("windows", "x86_64", Some(70)).is_none());
     }
 }

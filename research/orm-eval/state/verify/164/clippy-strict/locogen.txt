@@ -1,0 +1,24 @@
+   Compiling syn v3.0.10
+   Compiling rstest_macros v0.26.1
+    Checking loco-inflector v0.1.0 (/home/user/loco/loco-inflector)
+   Compiling serde_derive v1.0.230
+   Compiling futures-macro v0.3.34
+   Compiling clap_derive v4.6.9
+   Compiling thiserror-impl v2.0.21
+    Checking futures-util v0.3.34
+   Compiling tracing-attributes v0.1.32
+    Checking clap v4.6.10
+    Checking thiserror v2.0.21
+   Compiling tokio-macros v2.7.2
+    Checking futures-executor v0.3.34
+    Checking serial_test v3.5.0
+    Checking tracing v0.1.45
+    Checking tokio v1.54.2
+    Checking rstest v0.26.1
+    Checking serde v1.0.230
+    Checking tera v2.4.0
+    Checking chrono v0.4.46
+    Checking serde_yaml_ng v0.10.0
+    Checking tree-fs v0.3.1
+    Checking loco-gen v1.4.0 (/home/user/loco/loco-gen)
+    Finished `dev` profile [unoptimized] target(s) in 6.09s

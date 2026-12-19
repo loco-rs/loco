@@ -1,0 +1,187 @@
+{
+  "set": "taggings",
+  "model_class": "Tagging",
+  "table": "taggings",
+  "labels": {
+    "fake": 3,
+    "godfather": 4,
+    "misc_by_bob_blue_first": 8,
+    "misc_by_bob_blue_second": 9,
+    "misc_post_by_bob": 6,
+    "misc_post_by_mary": 7,
+    "normal_comment_rating": 13,
+    "orphaned": 5,
+    "other_by_bob_blue": 10,
+    "other_by_mary_blue": 11,
+    "special_comment_rating": 12,
+    "thinking_general": 2,
+    "welcome_general": 1
+  },
+  "tables": [
+    {
+      "table": "taggings",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "tag_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "super_tag_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "taggable_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "taggable_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "comment",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "tag_id": 1,
+          "super_tag_id": 2,
+          "taggable_type": "Post",
+          "taggable_id": 1,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 2,
+          "tag_id": 1,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 2,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 3,
+          "tag_id": 1,
+          "super_tag_id": null,
+          "taggable_type": "FakeModel",
+          "taggable_id": 1,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 4,
+          "tag_id": 1,
+          "super_tag_id": null,
+          "taggable_type": "Item",
+          "taggable_id": 1,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 5,
+          "tag_id": 1,
+          "super_tag_id": null,
+          "taggable_type": null,
+          "taggable_id": null,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 6,
+          "tag_id": 2,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 8,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 7,
+          "tag_id": 2,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 9,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 8,
+          "tag_id": 3,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 8,
+          "comment": "first",
+          "type": null
+        },
+        {
+          "id": 9,
+          "tag_id": 3,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 8,
+          "comment": "second",
+          "type": null
+        },
+        {
+          "id": 10,
+          "tag_id": 3,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 10,
+          "comment": "first",
+          "type": null
+        },
+        {
+          "id": 11,
+          "tag_id": 3,
+          "super_tag_id": null,
+          "taggable_type": "Post",
+          "taggable_id": 11,
+          "comment": "first",
+          "type": null
+        },
+        {
+          "id": 12,
+          "tag_id": null,
+          "super_tag_id": null,
+          "taggable_type": "Rating",
+          "taggable_id": 2,
+          "comment": null,
+          "type": null
+        },
+        {
+          "id": 13,
+          "tag_id": null,
+          "super_tag_id": null,
+          "taggable_type": "Rating",
+          "taggable_id": 1,
+          "comment": null,
+          "type": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

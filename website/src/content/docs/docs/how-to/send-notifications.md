@@ -157,7 +157,6 @@ Then tell Loco how to turn a key into a destination:
 
 ```rust
 // src/app.rs
-use loco_rs::model::ModelError;
 use loco_rs::notifications::{self, Destination, Destinations};
 
 struct ProjectHooks;
@@ -170,11 +169,12 @@ impl Destinations for ProjectHooks {
         channel: &str, // "slack" or "webhook"
         key: &str,
     ) -> Result<Option<Destination>> {
-        let project = match projects::Model::find_by_pid(&ctx.db, key).await {
-            Ok(project) => project,
-            // The project was deleted after the job was queued.
-            Err(ModelError::EntityNotFound) => return Ok(None),
-            Err(err) => return Err(err.into()),
+        let Ok(pid) = Uuid::parse_str(key) else {
+            return Ok(None);
+        };
+        // `None`: the project was deleted after the job was queued.
+        let Some(project) = Project::find_by(Project::pid.eq(pid)).await? else {
+            return Ok(None);
         };
         Ok(match channel {
             "slack" => project.slack_url.map(Destination::new),
@@ -194,7 +194,7 @@ impl Hooks for App {
 }
 ```
 
-- `Ok(None)`, or an empty URL, means the destination is gone (the project was deleted, the hook removed). The delivery is logged and dropped, not retried. Map "not found" to `Ok(None)` as above: `find_by_pid` returns `Err(ModelError::EntityNotFound)` for a missing row, and passing that on with `?` would retry a delivery that can never succeed.
+- `Ok(None)`, or an empty URL, means the destination is gone (the project was deleted, the hook removed). The delivery is logged and dropped, not retried. Map "not found" to `Ok(None)` as above: `find_by` returns `Ok(None)` for a missing row, whereas `find` (or `.required()`) returns a not-found error, and passing that on with `?` would retry a delivery that can never succeed.
 - When the delivery runs inline (`deliver_now`, `workers.mode: ForegroundBlocking`, or while recording in tests), a destination that is gone counts as `skipped` in the `Report`, not `accepted`. A queued delivery only finds out when the job runs.
 - An error (the database is down) fails the job, and the queue retries it.
 - `Destination::header(name, value)` adds webhook headers. A header set on the channel (`Channel::webhook_for(key).header(..)`) wins over one from the destination.

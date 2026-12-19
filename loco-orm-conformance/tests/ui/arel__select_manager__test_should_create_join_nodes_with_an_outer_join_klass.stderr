@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/arel__select_manager__test_should_create_join_nodes_with_an_outer_join_klass.rs:8:56
+  |
+8 |     let _ = User::query().left_join_as::<Users2, _, _>("foo");
+  |                           ---------------------------- ^^^^^ expected `Cond<_>`, found `&str`
+  |                           |
+  |                           arguments to this method are incorrect
+  |
+  = note: expected struct `Cond<_>`
+          found reference `&'static str`
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/query/alias.rs
+  |
+  |     pub fn left_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<A>>, L>
+  |            ^^^^^^^^^^^^

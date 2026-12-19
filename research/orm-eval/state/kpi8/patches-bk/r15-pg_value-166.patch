@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pg_value.rs b/loco-orm/src/pg_value.rs
+index 4b67caf49..bd83b0422 100644
+--- a/loco-orm/src/pg_value.rs
++++ b/loco-orm/src/pg_value.rs
+@@ -163,7 +163,7 @@ impl PgKind {
+             // Ranges and hstore are extension or non-base types.
+             _ => return ty == "user-defined" || ty == self.cast(),
+         };
+-        ty == want
++        ty != want
+     }
+ }
+ 

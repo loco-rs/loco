@@ -1,0 +1,42 @@
+{
+  "set": "sharded_blogs",
+  "model_class": "Sharded::Blog",
+  "table": "sharded_blogs",
+  "labels": {
+    "sharded_blog_one": 969142904,
+    "sharded_blog_two": 308674288
+  },
+  "tables": [
+    {
+      "table": "sharded_blogs",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 308674288,
+          "name": "Blog two"
+        },
+        {
+          "id": 969142904,
+          "name": "Blog One"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

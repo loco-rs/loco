@@ -1,0 +1,71 @@
+{
+  "set": "members",
+  "model_class": "Member",
+  "table": "members",
+  "labels": {
+    "blarpy_winkup": 3,
+    "groucho": 1,
+    "some_other_guy": 2
+  },
+  "tables": [
+    {
+      "table": "members",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "member_type_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "admittable_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "admittable_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Groucho Marx",
+          "member_type_id": 1,
+          "admittable_type": null,
+          "admittable_id": null
+        },
+        {
+          "id": 2,
+          "name": "Englebert Humperdink",
+          "member_type_id": 2,
+          "admittable_type": null,
+          "admittable_id": null
+        },
+        {
+          "id": 3,
+          "name": "Blarpy Winkup",
+          "member_type_id": null,
+          "admittable_type": null,
+          "admittable_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1593 @@
+{
+  "file": "test/cases/asynchronous_queries_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousExecutorTypeTest#test_concurrency_can_be_set_on_global_thread_pool",
+      "class": "AsynchronousExecutorTypeTest",
+      "name": "test_concurrency_can_be_set_on_global_thread_pool",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 203,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 8,
+          "value": 8,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 32,
+          "value": 32,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 8,
+          "value": 8,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 32,
+          "value": 32,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "value": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousExecutorTypeTest#test_concurrency_cannot_be_set_with_null_executor_or_multi_thread_pool",
+      "class": "AsynchronousExecutorTypeTest",
+      "name": "test_concurrency_cannot_be_set_with_null_executor_or_multi_thread_pool",
+      "line": 224,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "`global_executor_concurrency` cannot be set when the executor is nil or set to `:multi_thread_pool`. For multiple thread pools, please set the concurrency in your database configuration."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "`global_executor_concurrency` cannot be set when the executor is nil or set to `:multi_thread_pool`. For multiple thread pools, please set the concurrency in your database configuration."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousExecutorTypeTest#test_multi_thread_pool_executor_configuration",
+      "class": "AsynchronousExecutorTypeTest",
+      "name": "test_multi_thread_pool_executor_configuration",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 259,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 40,
+          "value": 40,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 265,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 20,
+          "value": 20,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "value": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousExecutorTypeTest#test_multi_thread_pool_is_used_only_by_configurations_that_enable_it",
+      "class": "AsynchronousExecutorTypeTest",
+      "name": "test_multi_thread_pool_is_used_only_by_configurations_that_enable_it",
+      "line": 275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 298,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 40,
+          "value": 40,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousExecutorTypeTest#test_null_configuration_uses_a_single_null_executor_by_default",
+      "class": "AsynchronousExecutorTypeTest",
+      "name": "test_null_configuration_uses_a_single_null_executor_by_default",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousExecutorTypeTest#test_one_global_thread_pool_is_used_when_set_with_default_concurrency",
+      "class": "AsynchronousExecutorTypeTest",
+      "name": "test_one_global_thread_pool_is_used_when_set_with_default_concurrency",
+      "line": 154,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "caller_runs"
+          },
+          "value": {
+            "__sym": "caller_runs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "value": {
+            "__opaque": "Concurrent::ThreadPoolExecutor"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesTest#test_async_query_cache",
+      "class": "AsynchronousQueriesTest",
+      "name": "test_async_query_cache",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::FutureResult::Complete"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::Complete"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM posts",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM posts",
+              "name": null,
+              "cached": true
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesTest#test_async_query_foreground_fallback",
+      "class": "AsynchronousQueriesTest",
+      "name": "test_async_query_foreground_fallback",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "at": 55,
+          "expected": {
+            "__class": "ActiveRecord::FutureResult"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 55,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1146: Table 'orm_oracle_w3_1.does_not_exists' doesn't exist (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM does_not_exists",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesTest#test_async_query_from_transaction",
+      "class": "AsynchronousQueriesTest",
+      "name": "test_async_query_from_transaction",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 27,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AsynchronousQueryInsideTransactionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AsynchronousQueryInsideTransactionError",
+            "message": "Asynchronous queries are not allowed inside transactions"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesTest#test_async_select_all",
+      "class": "AsynchronousQueriesTest",
+      "name": "test_async_select_all",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::FutureResult"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::Result"
+          },
+          "value": {
+            "__class": "ActiveRecord::Result"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM posts",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesTest#test_async_select_failure",
+      "class": "AsynchronousQueriesTest",
+      "name": "test_async_select_failure",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::FutureResult"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1146: Table 'orm_oracle_w3_1.does_not_exists' doesn't exist (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM does_not_exists",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesWithTransactionalTest#test_async_query_cache",
+      "class": "AsynchronousQueriesWithTransactionalTest",
+      "name": "test_async_query_cache",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::FutureResult::Complete"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::Complete"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT * FROM posts",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM posts",
+              "name": null,
+              "cached": true
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesWithTransactionalTest#test_async_query_foreground_fallback",
+      "class": "AsynchronousQueriesWithTransactionalTest",
+      "name": "test_async_query_foreground_fallback",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "at": 55,
+          "expected": {
+            "__class": "ActiveRecord::FutureResult"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 55,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1146: Table 'orm_oracle_w3_1.does_not_exists' doesn't exist (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM does_not_exists",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesWithTransactionalTest#test_async_query_from_transaction",
+      "class": "AsynchronousQueriesWithTransactionalTest",
+      "name": "test_async_query_from_transaction",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 27,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AsynchronousQueryInsideTransactionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AsynchronousQueryInsideTransactionError",
+            "message": "Asynchronous queries are not allowed inside transactions"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/asynchronous_queries_test.rb::AsynchronousQueriesWithTransactionalTest#test_async_select_failure",
+      "class": "AsynchronousQueriesWithTransactionalTest",
+      "name": "test_async_select_failure",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveRecord::FutureResult"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::SelectAll"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1146: Table 'orm_oracle_w3_1.does_not_exists' doesn't exist (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM does_not_exists",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

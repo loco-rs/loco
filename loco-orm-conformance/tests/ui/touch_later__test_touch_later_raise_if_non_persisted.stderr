@@ -1,0 +1,14 @@
+error[E0599]: the method `touch_later` exists for struct `loco_orm::Build<Account>`, but its trait bounds were not satisfied
+  --> tests/ui/touch_later__test_touch_later_raise_if_non_persisted.rs:24:28
+   |
+24 |     let _ = Account::new().touch_later(db).await;
+   |                            ^^^^^^^^^^^ method cannot be called on `loco_orm::Build<Account>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Account>: Keyed` or `loco_orm::Build<Account>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm::Build<Account>: Keyed`
+           which is required by `loco_orm::Build<Account>: Record`

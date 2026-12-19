@@ -408,7 +408,13 @@ pub async fn fetch_identity(provider: &Provider, tokens: Tokens) -> Result<Ident
             .ok(),
         _ => None,
     };
-    normalize(provider, profile, emails.as_ref(), tokens, Utc::now())
+    normalize(
+        provider,
+        profile,
+        emails.as_ref(),
+        tokens,
+        crate::clock::now(),
+    )
 }
 
 fn text(value: &Value, keys: &[&str]) -> Option<String> {
@@ -513,6 +519,16 @@ mod tests {
             client_secret: "secret".to_string(),
             ..Default::default()
         }
+    }
+
+    /// `raw` keeps the provider's key order when serde_json's `preserve_order` is on
+    /// (loco-orm turns it on) and sorts it when it is off. Sort it here so the
+    /// snapshot does not depend on the feature set.
+    fn sorted_raw(mut id: Identity) -> Identity {
+        if let Value::Object(map) = &mut id.raw {
+            map.sort_keys();
+        }
+        id
     }
 
     fn tokens() -> Tokens {
@@ -650,7 +666,9 @@ mod tests {
             {"email": "old@example.com", "primary": false, "verified": true},
             {"email": "octo@example.com", "primary": true, "verified": true}
         ]);
-        assert_debug_snapshot!(normalize(&p, profile, Some(&emails), tokens(), now()).unwrap());
+        assert_debug_snapshot!(sorted_raw(
+            normalize(&p, profile, Some(&emails), tokens(), now()).unwrap()
+        ));
     }
 
     #[test]
@@ -675,7 +693,9 @@ mod tests {
             "sub": "1100", "name": "Ada Lovelace", "email": "ada@example.com",
             "email_verified": true, "picture": "https://lh3.example/photo.jpg"
         });
-        assert_debug_snapshot!(normalize(&p, profile, None, tokens(), now()).unwrap());
+        assert_debug_snapshot!(sorted_raw(
+            normalize(&p, profile, None, tokens(), now()).unwrap()
+        ));
     }
 
     #[test]

@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `no_column_exists` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_write_attribute_raises_activemodel_missingattributeerror_when_the_attribute_does_not_exist.rs:15:31
+   |
+ 9 | pub struct Topic {
+   | ---------------- associated function or constant `no_column_exists` not found for this struct
+...
+15 |     topic.change().set(Topic::no_column_exists, "Hello!").update().on(db).await
+   |                               ^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated function `__in_exists` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

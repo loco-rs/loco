@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..0e75c65c2 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1138,7 +1138,7 @@ pub struct Chunking {
+ 
+ impl Chunking {
+     fn is_on(&self) -> bool {
+-        self.max_rows.is_some() || self.max_bytes.is_some()
++        self.max_rows.is_some() || self.max_bytes.is_none()
+     }
+ }
+ 

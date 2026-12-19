@@ -1,0 +1,415 @@
+{
+  "file": "test/cases/encryption/message_serializer_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_detects_JSON_hashes_with_a_'p'_key_that_is_not_encoded_in_base64",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_detects_JSON_hashes_with_a_'p'_key_that_is_not_encoded_in_base64",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Encoding"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Encoding",
+            "message": "ActiveRecord::Encryption::Errors::Encoding"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_detects_random_JSON_data_and_raises_a_decryption_error",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_detects_random_JSON_data_and_raises_a_decryption_error",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Decryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Decryption",
+            "message": "Invalid data format: hash without payload"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_detects_random_JSON_hashes_and_raises_a_decryption_error",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_detects_random_JSON_hashes_and_raises_a_decryption_error",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Decryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Decryption",
+            "message": "Invalid data format: hash without payload"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_raises_Decryption_when_trying_to_parse_message_with_more_than_one_nested_message",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_raises_Decryption_when_trying_to_parse_message_with_more_than_one_nested_message",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Decryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Decryption",
+            "message": "More than one level of hash nesting in headers is not supported"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_raises_ForbiddenClass_when_trying_to_serialize_other_data_types",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_raises_ForbiddenClass_when_trying_to_serialize_other_data_types",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::ForbiddenClass"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::ForbiddenClass",
+            "message": "ActiveRecord::Encryption::Errors::ForbiddenClass"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_raises_a_TypeError_when_trying_to_deserialize_other_data_types",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_raises_a_TypeError_when_trying_to_deserialize_other_data_types",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "TypeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "TypeError",
+            "message": "no implicit conversion of Symbol into String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_serializes_messages",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_serializes_messages",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_serializes_messages_with_nested_messages_in_their_headers",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_serializes_messages_with_nested_messages_in_their_headers",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_serializer_test.rb::ActiveRecord::Encryption::MessageSerializerTest#test_won't_load_classes_from_JSON",
+      "class": "ActiveRecord::Encryption::MessageSerializerTest",
+      "name": "test_won't_load_classes_from_JSON",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "p": "U29tZSBwYXlsb2Fk",
+            "json_class": "MessageSerializerTest::SomeClassThatWillNeverExist"
+          },
+          "value": {
+            "p": "U29tZSBwYXlsb2Fk",
+            "json_class": "MessageSerializerTest::SomeClassThatWillNeverExist"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -15,10 +15,14 @@ const {{ e.options_const }}: {{ e.enum_type }}[] = [{% for v in e.variants %}"{{
 export function New() {
   const navigate = useNavigate();
   const create{{ pascal_singular }} = useCreate{{ pascal_singular }}();
+  // Messages the server attached to a field when it rejected the form.
+  const fieldErrors = create{{ pascal_singular }}.error?.errors ?? {};
 
   const [form, setForm] = useState<Create{{ pascal_singular }}>({
 {%- for f in fields %}
+{%- if not f.owner %}
     {{ f.field_name }}: {{ f.initial_value }},
+{%- endif %}
 {%- endfor %}
   });
 
@@ -36,6 +40,7 @@ export function New() {
       <h1>New {{ pascal_singular }}</h1>
       <form onSubmit={handleSubmit}>
 {%- for f in fields %}
+{%- if not f.owner %}
         <div>
           <label htmlFor="{{ f.field_name }}">{{ f.label }}</label>
 {%- if f.input_kind == "select" %}
@@ -133,7 +138,13 @@ export function New() {
 {%- endif %}
           />
 {%- endif %}
+          {fieldErrors.{{ f.field_name }}?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
+{%- endif %}
 {%- endfor %}
         <button type="submit" disabled={create{{ pascal_singular }}.isPending}>
           {create{{ pascal_singular }}.isPending ? "Creating…" : "Create"}

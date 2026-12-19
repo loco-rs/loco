@@ -1,0 +1,24 @@
+error[E0599]: the associated function or constant `find_signed` exists for struct `Matey`, but its trait bounds were not satisfied
+  --> tests/ui/sg_keyless_find_signed.rs:12:12
+   |
+ 6 | pub struct Matey {
+   | ---------------- associated function or constant `find_signed` not found for this struct because it doesn't satisfy `Matey: Keyed` or `Matey: SignedId`
+...
+12 |     Matey::find_signed("this will not be even verified", db).await?;
+   |            ^^^^^^^^^^^ associated function or constant cannot be called on `Matey` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Matey: Keyed`
+           which is required by `Matey: SignedId`
+           `&Matey: Keyed`
+           which is required by `&Matey: SignedId`
+           `&mut Matey: Keyed`
+           which is required by `&mut Matey: SignedId`
+note: the trait `Keyed` must be implemented
+  --> src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `find_signed`, perhaps you need to implement it:
+           candidate #1: `SignedId`

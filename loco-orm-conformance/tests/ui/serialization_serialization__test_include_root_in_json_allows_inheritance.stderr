@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `set_include_root_in_json` found for struct `Topic` in the current scope
+  --> tests/ui/serialization_serialization__test_include_root_in_json_allows_inheritance.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `set_include_root_in_json` not found for this struct
+...
+13 |     Topic::set_include_root_in_json(true);
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

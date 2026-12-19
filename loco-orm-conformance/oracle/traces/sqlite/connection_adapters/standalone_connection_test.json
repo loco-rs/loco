@@ -1,0 +1,231 @@
+{
+  "file": "test/cases/connection_adapters/standalone_connection_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/standalone_connection_test.rb::ActiveRecord::ConnectionAdapters::StandaloneConnectionTest#test_async_fallback",
+      "class": "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest",
+      "name": "test_async_fallback",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveRecord::FutureResult::Complete"
+          },
+          "value": {
+            "__class": "ActiveRecord::FutureResult::Complete"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              1
+            ]
+          ],
+          "value": [
+            [
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/connection_adapters/standalone_connection_test.rb::ActiveRecord::ConnectionAdapters::StandaloneConnectionTest#test_can_close",
+      "class": "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest",
+      "name": "test_can_close",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/standalone_connection_test.rb::ActiveRecord::ConnectionAdapters::StandaloneConnectionTest#test_can_query",
+      "class": "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest",
+      "name": "test_can_query",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              1
+            ]
+          ],
+          "value": [
+            [
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/connection_adapters/standalone_connection_test.rb::ActiveRecord::ConnectionAdapters::StandaloneConnectionTest#test_can_throw_away",
+      "class": "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest",
+      "name": "test_can_throw_away",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/standalone_connection_test.rb::ActiveRecord::ConnectionAdapters::StandaloneConnectionTest#test_database_version_with_null_pool",
+      "class": "ActiveRecord::ConnectionAdapters::StandaloneConnectionTest",
+      "name": "test_database_version_with_null_pool",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

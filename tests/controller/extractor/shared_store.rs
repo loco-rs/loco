@@ -1,3 +1,6 @@
+// Exercises the deprecated `SharedStore<T>` extractor until it is removed in 2.0.
+#![allow(deprecated)]
+
 use axum::extract::State;
 use loco_rs::{controller::format, prelude::*, tests_cfg};
 use rstest::rstest;

@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `default_internal_encoding` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_respect_internal_encoding.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `default_internal_encoding` not found for this struct
+...
+13 |     Topic::default_internal_encoding();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

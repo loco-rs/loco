@@ -12,7 +12,8 @@
 //! migration *command* name with `cruet`'s snake-casing before splitting it into
 //! `create`/`add`/`to`/... keyword parts. This is deliberate and load-bearing —
 //! it is tuned to the tokens this parser matches; do not swap it for `heck`.
-use cruet::{case::snake::to_snake_case, Inflector};
+use crate::inflect::Inflect;
+use cruet::case::snake::to_snake_case;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum MigrationType {

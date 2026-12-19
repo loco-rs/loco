@@ -14,10 +14,10 @@ use serde::{
 ///   jwt:
 ///     secret: <your secret>
 ///     expiration: 604800 # 7 days
-///   # Signed cookies and the cookie session (`auth_session` feature).
+///   # Signed cookies and the cookie session (`auth` feature).
 ///   session:
 ///     secret: <a long random string>
-///   # Sign in with an OAuth2 provider (`auth_oauth` feature).
+///   # Sign in with an OAuth2 provider (`oauth` feature).
 ///   oauth:
 ///     providers:
 ///       github:
@@ -29,10 +29,10 @@ pub struct Auth {
     /// JWT authentication config
     pub jwt: Option<JWT>,
     /// Signed cookies and the cookie-backed session. Read by the
-    /// `auth_session` feature; absent means development defaults.
+    /// `auth` feature; absent means development defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<SessionConfig>,
-    /// `OAuth2` / `OpenID` Connect sign-in providers. Read by the `auth_oauth`
+    /// `OAuth2` / `OpenID` Connect sign-in providers. Read by the `oauth`
     /// feature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<OAuthConfig>,
@@ -45,6 +45,18 @@ pub struct Auth {
 /// a production app refuses to sign or read cookies with it.
 pub const DEV_SESSION_SECRET: &str =
     "loco-development-session-secret-do-not-use-in-production-0123456789";
+
+/// Whether `config` leaves `auth.session.secret` unset, empty or at
+/// [`DEV_SESSION_SECRET`].
+#[must_use]
+pub fn uses_default_session_secret(config: &super::Config) -> bool {
+    config
+        .auth
+        .as_ref()
+        .and_then(|a| a.session.as_ref())
+        .and_then(|s| s.secret.as_deref())
+        .is_none_or(|s| s.is_empty() || s == DEV_SESSION_SECRET)
+}
 
 /// Signed cookies and the cookie session, Rails' `secret_key_base` plus its
 /// cookie store.
@@ -140,9 +152,9 @@ pub enum SessionStoreKind {
     /// from the server.
     #[default]
     Cookie,
-    /// A `loco_sessions` table in the app database (`with-db`).
+    /// A `loco_sessions` table in the app database (`sqlite` or `postgres`).
     Database,
-    /// Redis keys with a TTL (`cache_redis` feature).
+    /// Redis keys with a TTL (`redis` feature).
     Redis,
 }
 

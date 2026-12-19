@@ -1,0 +1,8 @@
+error[E0599]: no variant, associated function, or constant named `Bogus` found for enum `Status` in the current scope
+  --> tests/ui/relation_relation__field_ordered_values__test_in_order_of_with_unknown_enum_key_does_not_match_nulls.rs:33:91
+   |
+21 | pub enum Status {
+   | --------------- variant, associated function, or constant `Bogus` not found for this enum
+...
+33 |     Book::query().in_order_of(Book::nullable_status, [Some(Status::Married), Some(Status::Bogus), Some(Status::Single)])
+   |                                                                                           ^^^^^ variant, associated function, or constant not found in `Status`

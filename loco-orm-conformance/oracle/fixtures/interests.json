@@ -1,0 +1,115 @@
+{
+  "set": "interests",
+  "model_class": "Interest",
+  "table": "interests",
+  "labels": {
+    "birdwatching": 861870411,
+    "hunting": 321649943,
+    "llama_wrangling": 438942711,
+    "stamp_collecting": 1043598266,
+    "survival": 660985040,
+    "trainspotting": 636861409,
+    "woodsmanship": 1059641602
+  },
+  "tables": [
+    {
+      "table": "interests",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "topic",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "human_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "polymorphic_human_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "polymorphic_human_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "zine_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 321649943,
+          "topic": "Hunting",
+          "human_id": 380377255,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "zine_id": 96939498
+        },
+        {
+          "id": 438942711,
+          "topic": "Llama Wrangling",
+          "human_id": null,
+          "polymorphic_human_id": 970345986,
+          "polymorphic_human_type": "Human",
+          "zine_id": null
+        },
+        {
+          "id": 636861409,
+          "topic": "Trainspotting",
+          "human_id": 970345986,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "zine_id": 550984916
+        },
+        {
+          "id": 660985040,
+          "topic": "Survival",
+          "human_id": 380377255,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "zine_id": 96939498
+        },
+        {
+          "id": 861870411,
+          "topic": "Birdwatching",
+          "human_id": 970345986,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "zine_id": 550984916
+        },
+        {
+          "id": 1043598266,
+          "topic": "Stamp Collecting",
+          "human_id": 970345986,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "zine_id": 550984916
+        },
+        {
+          "id": 1059641602,
+          "topic": "Woodsmanship",
+          "human_id": 380377255,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "zine_id": 96939498
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

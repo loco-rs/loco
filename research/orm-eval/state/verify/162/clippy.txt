@@ -1,0 +1,1 @@
+see clippy-strict/summary.txt (rc 0 on all 5 targets)

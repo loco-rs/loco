@@ -1,0 +1,4 @@
+test arel::x::arel__x__test_a1 ... ok
+test arel::x::arel__x__test_a2 ... ok
+test associations::a::associations__a__test_p1 ... ok
+test associations::a::associations__a__test_p2 ... ok

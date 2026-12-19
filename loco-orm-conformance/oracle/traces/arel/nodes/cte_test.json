@@ -1,0 +1,171 @@
+{
+  "file": "test/cases/arel/nodes/cte_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::#to_cte#test_0001_returns self",
+      "class": "Arel::Nodes::CteTest::#to_cte",
+      "name": "test_0001_returns self",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Cte",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::Cte",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::#to_table#test_0001_returns an Arel::Table using the Cte's name",
+      "class": "Arel::Nodes::CteTest::#to_table",
+      "name": "test_0001_returns an Arel::Table using the Cte's name",
+      "line": 37,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 40,
+          "at": 40,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Table"
+          },
+          "value": {
+            "__class": "Arel::Table"
+          },
+          "subject": {
+            "__node": "Arel::Table",
+            "sql": {
+              "postgresql": {
+                "sql": "\"foo\""
+              },
+              "mysql": {
+                "sql": "\"foo\""
+              },
+              "sqlite": {
+                "sql": "\"foo\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 41,
+          "at": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"foo\""
+            },
+            "mysql": {
+              "sql": "\"foo\""
+            },
+            "sqlite": {
+              "sql": "\"foo\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::CteTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 15,
+          "at": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::equality#test_0002_is not equal with unequal ivars",
+      "class": "Arel::Nodes::CteTest::equality",
+      "name": "test_0002_is not equal with unequal ivars",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 24,
+          "at": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

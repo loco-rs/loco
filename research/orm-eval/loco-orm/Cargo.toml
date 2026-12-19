@@ -1,0 +1,29 @@
+[package]
+name = "loco-orm-eval-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "b1-b5 + concurrency bench of loco-orm (bench2 harness)"
+
+# Own workspace: built in its own target dir, independent of the repo workspace.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+loco-orm = { path = "../../../loco-orm", features = ["sqlite", "postgres"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time"] }
+serde_json = "1"
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[bin]]
+name = "scope_bench"
+path = "src/bin/scope_bench.rs"
+
+[[bin]]
+name = "scope_cg"
+path = "src/bin/scope_cg.rs"

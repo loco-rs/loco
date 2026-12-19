@@ -1,0 +1,11 @@
+error[E0599]: no method named `if_exists` found for unit type `()` in the current scope
+  --> tests/ui/mig_migration__change_table__test_remove_column_with_if_exists_raises_error.rs:12:26
+   |
+12 |         t.remove("name").if_exists();
+   |                          ^^^^^^^^^ method not found in `()`
+   |
+note: method `remove` modifies its receiver in-place
+  --> tests/ui/mig_migration__change_table__test_remove_column_with_if_exists_raises_error.rs:12:11
+   |
+12 |         t.remove("name").if_exists();
+   |           ^^^^^^ this call modifies `t` in-place

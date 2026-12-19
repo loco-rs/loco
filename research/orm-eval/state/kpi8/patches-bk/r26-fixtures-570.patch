@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..ea0f587fc 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -567,7 +567,7 @@ impl Fixtures {
+                 let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
+                 for row in &rows {
+                     let table = row.get_string(0)?.unwrap_or_default();
+-                    if !mine.contains(&table.as_str()) {
++                    if mine.contains(&table.as_str()) {
+                         continue;
+                     }
+                     let parent = row.get_string(2)?.unwrap_or_default();

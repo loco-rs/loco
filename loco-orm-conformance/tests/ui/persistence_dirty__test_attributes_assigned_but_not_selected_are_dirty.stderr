@@ -1,0 +1,5 @@
+error[E0609]: no field `first_name` on type `loco_orm::Id<Person>`
+  --> tests/ui/persistence_dirty__test_attributes_assigned_but_not_selected_are_dirty.rs:15:12
+   |
+15 |     ids[0].first_name = Some("Sean".to_owned());
+   |            ^^^^^^^^^^ unknown field

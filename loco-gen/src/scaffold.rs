@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
+use crate::inflect::Inflect;
 use crate::RRgen;
-use cruet::Inflector;
 use heck::{ToLowerCamelCase, ToUpperCamelCase};
 use serde_json::{json, Value};
 
@@ -37,7 +37,20 @@ pub fn generate(
     // - scaffold is never a link table
     // - never run with migration_only, because the controllers will refer to the
     //   models. the models only arrive after migration and entities sync.
+    if let Some((field, _)) = fields.iter().find(|(n, s)| {
+        matches!(
+            column::parse_column(n, s).map(|c| c.kind),
+            Ok(ColumnKind::Morph { .. })
+        )
+    }) {
+        return Err(crate::Error::Message(format!(
+            "`{field}` is a polymorphic reference, which a scaffold cannot edit as a form field: \
+             generate the model (`generate model`) and write the controller by hand"
+        )));
+    }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
+    ensure_dtos_module(rrgen, appinfo)?;
+    ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let mut api_vars = build_api_context(name, &api_columns, with_tz, auth, appinfo);
@@ -65,18 +78,83 @@ pub fn generate(
     Ok(gen_result)
 }
 
-/// The `sea_orm::prelude` type this column's Rust type needs imported, or
-/// `None` when it maps to a primitive/`String`/enum type that needs no
-/// prelude import.
+/// A JSON literal the generated request test can send for this column, if one
+/// is obvious. `Null` for kinds that need more than a literal (keys to other
+/// rows, dates, numbers with a scale, binary).
+fn sample_json(col: &Column) -> Value {
+    let lit = match &col.kind {
+        ColumnKind::Scalar(ScalarType::String | ScalarType::Text) => "\"sample\"",
+        ColumnKind::Scalar(
+            ScalarType::SmallInt
+            | ScalarType::Int
+            | ScalarType::BigInt
+            | ScalarType::SmallUnsigned
+            | ScalarType::Unsigned
+            | ScalarType::BigUnsigned,
+        ) => "1",
+        ColumnKind::Scalar(ScalarType::Bool) => "true",
+        _ => return Value::Null,
+    };
+    Value::String(lit.to_string())
+}
+
+/// The DTO files are injected into `src/dtos/mod.rs` and reached as
+/// `crate::dtos`. An app that does not have the module yet (the lightweight
+/// starter, or one written before DTOs) gets it here, so the scaffold never
+/// needs a hand-written `mod` line.
+fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+    let root = &appinfo.working_dir;
+    if !rrgen.exists("src/dtos/mod.rs") {
+        std::fs::create_dir_all(root.join("src/dtos"))?;
+        std::fs::write(root.join("src/dtos/mod.rs"), "")?;
+    }
+    let lib = root.join("src/lib.rs");
+    if let Ok(src) = std::fs::read_to_string(&lib)
+        && !src.lines().any(|l| l.trim() == "pub mod dtos;")
+    {
+        let sep = if src.ends_with('\n') { "" } else { "\n" };
+        std::fs::write(&lib, format!("{src}{sep}pub mod dtos;\n"))?;
+    }
+    Ok(())
+}
+
+/// The request test is injected into `tests/requests/mod.rs`; an app written
+/// before request tests existed gets the (empty) file here, and its
+/// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
+fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+    if !rrgen.exists("tests/requests/mod.rs") {
+        let dir = appinfo.working_dir.join("tests/requests");
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join("mod.rs"), "")?;
+    }
+    let tests_mod = appinfo.working_dir.join("tests/mod.rs");
+    if let Ok(content) = std::fs::read_to_string(&tests_mod) {
+        let declared = content.lines().any(|l| {
+            let l = l.split("//").next().unwrap_or_default().trim();
+            l.strip_prefix("pub ").unwrap_or(l) == "mod requests;"
+        });
+        if !declared {
+            let sep = if content.is_empty() || content.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            std::fs::write(&tests_mod, format!("{content}{sep}mod requests;\n"))?;
+        }
+    }
+    Ok(())
+}
+
+/// The `loco_rs::prelude` name this column's DTO type (or its conversion)
+/// needs imported, or `None` when it maps to a primitive/`String`/enum type.
 const fn prelude_import_for(col: &Column) -> Option<&'static str> {
     let scalar = match &col.kind {
-        ColumnKind::Reference { .. } => return None,
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => return None,
         ColumnKind::Array(scalar) | ColumnKind::Scalar(scalar) => scalar,
     };
     match scalar {
         ScalarType::Decimal | ScalarType::DecimalLen { .. } | ScalarType::Money => Some("Decimal"),
-        ScalarType::DateTimeTz => Some("DateTimeWithTimeZone"),
-        ScalarType::DateTime => Some("DateTime"),
+        ScalarType::DateTimeTz => Some("Timestamp"),
         ScalarType::Date => Some("Date"),
         ScalarType::Time => Some("Time"),
         ScalarType::Uuid => Some("Uuid"),
@@ -105,7 +183,7 @@ fn humanize_label(field_name: &str) -> String {
 /// from true numeric types.
 const fn frontend_input_kind(col: &Column) -> &'static str {
     match &col.kind {
-        ColumnKind::Reference { .. } => "number",
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => "number",
         ColumnKind::Array(_) => "textarea",
         ColumnKind::Scalar(scalar) => match scalar {
             ScalarType::Enum { .. } => "select",
@@ -162,7 +240,12 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 /// `is_enum`/`enum_type`/`options_const`/`nullable`/`input_kind`/
 /// `initial_value` keys are frontend-only additions consumed by the
 /// `frontend_*.t` templates (`loco-gen/src/templates/scaffold/api/`).
-fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
+fn build_field(
+    col: &Column,
+    pascal_singular: &str,
+    snake_plural: &str,
+    auth: bool,
+) -> (Value, Option<Value>) {
     // A reference contributes a foreign-key column, not a column named after
     // the field: `user:references` is `user_id`. When the spec names the
     // column explicitly (`user:references:admin_id`), that name is what the
@@ -171,9 +254,9 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
     // Deriving `{target}_id` unconditionally made the scaffold reference a
     // column the entity does not have, and the generated app did not compile.
     let field_name = match &col.kind {
-        ColumnKind::Reference { target, fk_field } => {
-            fk_field.clone().unwrap_or_else(|| format!("{target}_id"))
-        }
+        ColumnKind::Reference { fk_field, .. } => fk_field
+            .clone()
+            .unwrap_or_else(|| format!("{}_id", col.name)),
         _ => col.name.clone(),
     };
     let label = humanize_label(&field_name);
@@ -187,26 +270,25 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
             .iter()
             .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
             .collect();
-        let match_arms: Vec<Value> = values[1..]
-            .iter()
-            .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
-            .collect();
-        let fallback_variant = values[0].to_upper_camel_case();
 
         let rust_type = if col.nullable {
             format!("Option<{enum_type}>")
         } else {
             enum_type.clone()
         };
+        // The model's enum (`#[db_enum]`) and the DTO's are two types with the
+        // same variants; `From` impls in the DTO file convert between them.
         let from_expr = if col.nullable {
             format!("m.{field_name}.map({enum_type}::from)")
         } else {
             format!("{enum_type}::from(m.{field_name})")
         };
+        // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
+        let model_enum = format!("{snake_plural}::{enum_type}");
         let set_expr = if col.nullable {
-            format!("params.{field_name}.map(|v| v.as_str().to_string())")
+            format!("params.{field_name}.map({model_enum}::from)")
         } else {
-            format!("params.{field_name}.as_str().to_string()")
+            format!("{model_enum}::from(params.{field_name})")
         };
 
         let field = json!({
@@ -217,6 +299,8 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
             "set_expr": set_expr,
             "label": label,
             "nullable": col.nullable,
+            "owner": false,
+            "sample": format!("\"{}\"", values[0]),
             "is_enum": true,
             "enum_type": enum_type,
             "options_const": options_const,
@@ -226,8 +310,6 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
         let enum_entry = json!({
             "enum_type": enum_type,
             "variants": variants,
-            "match_arms": match_arms,
-            "fallback_variant": fallback_variant,
             "options_const": options_const,
         });
         return (field, Some(enum_entry));
@@ -236,14 +318,54 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
     let input_kind = frontend_input_kind(col);
     let initial_value = frontend_initial_value(col, input_kind);
 
+    // What the model stores differs from what the wire carries for two kinds:
+    // a key is an `Id<Target>` in the model and a plain number on the wire,
+    // and a json column is wrapped in `orm::Json`.
+    let (from_expr, set_expr) = match &col.kind {
+        ColumnKind::Reference { .. } if col.nullable => (
+            format!("m.{field_name}.map(Id::into_inner)"),
+            format!("params.{field_name}.map(Id::new)"),
+        ),
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => (
+            format!("m.{field_name}.into_inner()"),
+            format!("Id::new(params.{field_name})"),
+        ),
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) if col.nullable => (
+            format!("m.{field_name}.map(|j| j.0)"),
+            format!("params.{field_name}.map(orm::Json)"),
+        ),
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => (
+            format!("m.{field_name}.0"),
+            format!("orm::Json(params.{field_name})"),
+        ),
+        _ => (format!("m.{field_name}"), format!("params.{field_name}")),
+    };
+    let rust_type = match &col.kind {
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => {
+            if col.nullable {
+                "Option<serde_json::Value>".to_string()
+            } else {
+                "serde_json::Value".to_string()
+            }
+        }
+        _ => col.orm_rust_type(),
+    };
+
+    // A key to the auth model is the caller's, never the client's: the controller sets it from
+    // the JWT's user, and the create/update DTOs do not carry it.
+    let owner = auth
+        && matches!(&col.kind, ColumnKind::Reference { target, .. }
+            if matches!(target.as_str(), "user" | "users"));
     let field = json!({
         "field_name": field_name,
-        "rust_type": col.dto_rust_type(),
+        "rust_type": rust_type,
         "ts_override": col.ts_type(),
-        "from_expr": format!("m.{field_name}"),
-        "set_expr": format!("params.{field_name}"),
+        "from_expr": from_expr,
+        "set_expr": set_expr,
         "label": label,
         "nullable": col.nullable,
+        "owner": owner,
+        "sample": sample_json(col),
         "is_enum": false,
         "enum_type": Value::Null,
         "options_const": Value::Null,
@@ -256,7 +378,7 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
 /// Builds the full Tera context for the API scaffold's `dto.t`/`controller.t`
 /// templates: resource name forms (`cruet` for plural/singular, `heck` for
 /// case -- see `infer.rs`'s inflection note), per-column field data, enum
-/// definitions, and the `sea_orm::prelude` import line.
+/// definitions, and the `loco_rs::prelude` import line.
 fn build_api_context(
     name: &str,
     columns: &[Column],
@@ -288,7 +410,7 @@ fn build_api_context(
         if let Some(import) = prelude_import_for(col) {
             prelude_imports.insert(import);
         }
-        let (field, enum_entry) = build_field(col, &pascal_singular);
+        let (field, enum_entry) = build_field(col, &pascal_singular, &snake_plural, auth);
         fields.push(field);
         if let Some(enum_entry) = enum_entry {
             enums.push(enum_entry);
@@ -296,14 +418,26 @@ fn build_api_context(
     }
 
     if with_tz {
-        prelude_imports.insert("DateTimeWithTimeZone");
+        prelude_imports.insert("Timestamp");
+    }
+    if columns.iter().any(|c| {
+        matches!(
+            &c.kind,
+            ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb)
+        )
+    }) {
+        prelude_imports.insert("orm");
     }
 
     let prelude_use = if prelude_imports.is_empty() {
         Value::Null
     } else {
-        let joined = prelude_imports.into_iter().collect::<Vec<_>>().join(", ");
-        Value::String(format!("use sea_orm::prelude::{{{joined}}};"))
+        let names = prelude_imports.into_iter().collect::<Vec<_>>();
+        if let [one] = names.as_slice() {
+            Value::String(format!("use loco_rs::prelude::{one};"))
+        } else {
+            Value::String(format!("use loco_rs::prelude::{{{}}};", names.join(", ")))
+        }
     };
 
     // `Show.tsx`'s `<h1>` picks the first bare (non-`text`, non-nullable-vs-
@@ -371,7 +505,19 @@ fn build_api_context(
     let frontend_nav_injection =
         format!("          <li><Link to=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
 
+    let has_owner = fields.iter().any(|f| f["owner"] == true);
+    // The generated request test creates a row only when every field the client
+    // sends has a value it can invent; a key to another table has none.
+    let crud_test = fields
+        .iter()
+        .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
+        "has_owner": has_owner,
+        // rustfmt sorts `use` trees alphabetically, so the template has to
+        // emit them in that order or `cargo fmt --check` fails.
+        "dtos_before_common": snake_plural.as_str() < "common",
+        "model_after_users": snake_plural.as_str() > "users",
+        "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,
         "camel_singular": camel_singular,

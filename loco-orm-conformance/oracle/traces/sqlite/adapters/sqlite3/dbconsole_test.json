@@ -1,0 +1,184 @@
+{
+  "file": "test/cases/adapters/sqlite3/dbconsole_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/dbconsole_test.rb::ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest#test_sqlite3",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest",
+      "name": "test_sqlite3",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 14,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/dbconsole_test.rb::ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest#test_sqlite3_can_use_alternative_cli",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest",
+      "name": "test_sqlite3_can_use_alternative_cli",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 60,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/dbconsole_test.rb::ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest#test_sqlite3_db_absolute_path",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest",
+      "name": "test_sqlite3_db_absolute_path",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 38,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/dbconsole_test.rb::ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest#test_sqlite3_db_with_defined_rails_root",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest",
+      "name": "test_sqlite3_db_with_defined_rails_root",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 49,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/dbconsole_test.rb::ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest#test_sqlite3_header",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest",
+      "name": "test_sqlite3_header",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 30,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/dbconsole_test.rb::ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest#test_sqlite3_mode",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest",
+      "name": "test_sqlite3_mode",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 22,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

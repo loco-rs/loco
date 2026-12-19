@@ -1,0 +1,2745 @@
+{
+  "file": "test/cases/adapters/postgresql/uuid_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_auto_create_uuid",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_auto_create_uuid",
+      "line": 263,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "f65c1fc9-5c43-49ac-a996-f8d82dfc48ec",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuids\" DEFAULT VALUES RETURNING \"id\", \"other_uuid\"",
+              "name": "PostgresqlUUIDGenerationTest::UUID Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_uuids\".* FROM \"pg_uuids\" WHERE \"pg_uuids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlUUIDGenerationTest::UUID Load",
+              "binds": [
+                "04955b82-f4d2-11f1-ac2d-02fc00000001",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_id_has_a_default",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_id_has_a_default",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "0470f210-f4d2-11f1-ac2d-02fc00000001",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuids\" DEFAULT VALUES RETURNING \"id\", \"other_uuid\"",
+              "name": "PostgresqlUUIDGenerationTest::UUID Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_id_is_uuid",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_id_is_uuid",
+      "line": 253,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "uuid"
+          },
+          "value": {
+            "__sym": "uuid"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": "id",
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_pk_and_sequence_for_uuid_primary_key",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_pk_and_sequence_for_uuid_primary_key",
+      "line": 269,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 271,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "id",
+          "value": "id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_schema_dumper_for_uuid_primary_key",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_schema_dumper_for_uuid_primary_key",
+      "line": 275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\bcreate_table \"pg_uuids\", id: :uuid, default: -> { \"uuid_generate_v1\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids\", id: :uuid, default: -> { \"uuid_generate_v1()\" }, force: :cascade do |t|\n    t.string \"name\"\n    t.uuid \"other_uuid\", default: -> { \"uuid_generate_v4()\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.uuid \"other_uuid\", default: -> { \"uuid_generate_v4\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids\", id: :uuid, default: -> { \"uuid_generate_v1()\" }, force: :cascade do |t|\n    t.string \"name\"\n    t.uuid \"other_uuid\", default: -> { \"uuid_generate_v4()\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1063
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 25
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_schema_dumper_for_uuid_primary_key_default",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_schema_dumper_for_uuid_primary_key_default",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\bcreate_table \"pg_uuids_3\", id: :uuid, default: -> { \"gen_random_uuid\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids_3\", id: :uuid, default: -> { \"gen_random_uuid()\" }, force: :cascade do |t|\n    t.string \"name\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 25
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration",
+      "line": 296,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\bcreate_table \"pg_uuids_4\", id: :uuid, default: -> { \"uuid_generate_v4\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 101) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids_4\", id: :uuid, default: -> { \"uuid_generate_v4()\" }, force: :cascade do |t|\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 944
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_4\" (\"id\" uuid DEFAULT uuid_generate_v4() NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('101') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 29
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDGenerationTest#test_schema_dumper_for_uuid_primary_key_with_custom_default",
+      "class": "PostgresqlUUIDGenerationTest",
+      "name": "test_schema_dumper_for_uuid_primary_key_with_custom_default",
+      "line": 281,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\bcreate_table \"pg_uuids_2\", id: :uuid, default: -> { \"my_uuid_generator\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids_2\", id: :uuid, default: -> { \"my_uuid_generator()\" }, force: :cascade do |t|\n    t.string \"name\"\n    t.uuid \"other_uuid_2\", default: -> { \"my_uuid_generator()\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid DEFAULT uuid_generate_v1() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid\" uuid DEFAULT uuid_generate_v4())",
+              "name": null
+            },
+            {
+              "sql": "CREATE OR REPLACE FUNCTION my_uuid_generator() RETURNS uuid\nAS $$ SELECT * FROM gen_random_uuid() $$\nLANGUAGE SQL VOLATILE;\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_2\" (\"id\" uuid DEFAULT my_uuid_generator() NOT NULL PRIMARY KEY, \"name\" character varying, \"other_uuid_2\" uuid DEFAULT my_uuid_generator())",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_3\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.uuid \"other_uuid_2\", default: -> { \"my_uuid_generator\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids_2\", id: :uuid, default: -> { \"my_uuid_generator()\" }, force: :cascade do |t|\n    t.string \"name\"\n    t.uuid \"other_uuid_2\", default: -> { \"my_uuid_generator()\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1066
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 25
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDHasManyThroughDisableJoinsTest#test_uuid_primary_key_and_disable_joins_with_delegate_cache",
+      "class": "PostgresqlUUIDHasManyThroughDisableJoinsTest",
+      "name": "test_uuid_primary_key_and_disable_joins_with_delegate_cache",
+      "line": 466,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 476,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "11cd4366-9dda-43eb-9420-d7829be54f27",
+            "137a6c56-68fe-4097-8fbe-7628504806b2",
+            "619b637f-8259-4015-b3da-c33f741e6544",
+            "8d80d206-e82c-4d2c-abe1-dfcfab5d0405",
+            "fd82e28a-e198-4231-a60a-13e1f04e95b1"
+          ],
+          "value": [
+            "11cd4366-9dda-43eb-9420-d7829be54f27",
+            "137a6c56-68fe-4097-8fbe-7628504806b2",
+            "619b637f-8259-4015-b3da-c33f741e6544",
+            "8d80d206-e82c-4d2c-abe1-dfcfab5d0405",
+            "fd82e28a-e198-4231-a60a-13e1f04e95b1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_forums\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_posts\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"uuid_forum_id\" uuid, \"title\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_pg_uuid_posts_on_uuid_forum_id\" ON \"pg_uuid_posts\" (\"uuid_forum_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_comments\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"uuid_post_id\" uuid, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_pg_uuid_comments_on_uuid_post_id\" ON \"pg_uuid_comments\" (\"uuid_post_id\")",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_forums\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidForum Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_posts\" (\"uuid_forum_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidPost Create",
+              "binds": [
+                "9afdcb11-fad4-4f85-a5b8-c7aa9ded2c39"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
+              "binds": [
+                "381afc20-a86c-44bc-a644-8d1b04be369c"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
+              "binds": [
+                "381afc20-a86c-44bc-a644-8d1b04be369c"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_posts\" (\"uuid_forum_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidPost Create",
+              "binds": [
+                "9afdcb11-fad4-4f85-a5b8-c7aa9ded2c39"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
+              "binds": [
+                "56399148-1988-41a5-b396-37edda84cd7e"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
+              "binds": [
+                "56399148-1988-41a5-b396-37edda84cd7e"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Create",
+              "binds": [
+                "56399148-1988-41a5-b396-37edda84cd7e"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_uuid_posts\".\"id\" FROM \"pg_uuid_posts\" WHERE \"pg_uuid_posts\".\"uuid_forum_id\" = $1 ORDER BY title DESC",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidPost Pluck",
+              "binds": [
+                "9afdcb11-fad4-4f85-a5b8-c7aa9ded2c39"
+              ]
+            },
+            {
+              "sql": "SELECT \"pg_uuid_comments\".* FROM \"pg_uuid_comments\" WHERE \"pg_uuid_comments\".\"uuid_post_id\" IN ($1, $2) ORDER BY \"pg_uuid_comments\".\"id\" ASC",
+              "name": "PostgresqlUUIDHasManyThroughDisableJoinsTest::UuidComment Load",
+              "binds": [
+                "381afc20-a86c-44bc-a644-8d1b04be369c",
+                "56399148-1988-41a5-b396-37edda84cd7e"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected[0]",
+            "expected[1]",
+            "expected[2]",
+            "expected[3]",
+            "expected[4]",
+            "value[0]",
+            "value[1]",
+            "value[2]",
+            "value[3]",
+            "value[4]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_acceptable_uuid_regex",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_acceptable_uuid_regex",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 158,
+          "occurrence": 1,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 158,
+          "occurrence": 2,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 158,
+          "occurrence": 3,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 158,
+          "occurrence": 4,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 158,
+          "occurrence": 5,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 158,
+          "occurrence": 6,
+          "kind": "assert_instance_of",
+          "at": 156,
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 2,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 3,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 4,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 5,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 6,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 7,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 8,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 9,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 174,
+          "occurrence": 10,
+          "kind": "assert_nil",
+          "at": 172,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_add_column_with_default_array",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_add_column_with_default_array",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"uuid_data_type\" ADD \"thingy\" uuid[] DEFAULT '{}'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{}",
+          "value": "{}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.uuid \"thingy\", default: \\[\\], array: true$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"uuid_data_type\", force: :cascade do |t|\n    t.uuid \"guid\"\n    t.uuid \"thingy\", default: [], array: true\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1018
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 51
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_add_column_with_null_true_and_default_nil",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_add_column_with_null_true_and_default_nil",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"uuid_data_type\" ADD \"thingy\" uuid DEFAULT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_change_column_default",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_change_column_default",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uuid_generate_v1()",
+          "value": "uuid_generate_v1()",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"uuid_data_type\" ADD \"thingy\" uuid DEFAULT uuid_generate_v1() NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uuid_generate_v4()",
+          "value": "uuid_generate_v4()",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"uuid_data_type\" ALTER COLUMN \"thingy\" TYPE uuid, ALTER COLUMN \"thingy\" SET DEFAULT uuid_generate_v4(), ALTER COLUMN \"thingy\" SET NOT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_data_type_of_uuid_types",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_data_type_of_uuid_types",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "uuid"
+          },
+          "value": {
+            "__sym": "uuid"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uuid",
+          "value": "uuid",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 30
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_invalid_uuid_dont_match_to_nil",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_invalid_uuid_dont_match_to_nil",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__relation": "PostgresqlUUIDTest::UUIDType",
+            "unloaded_sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" WHERE \"uuid_data_type\".\"guid\" = NULL"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"uuid_data_type\" WHERE \"uuid_data_type\".\"guid\" = $1 LIMIT $2",
+              "name": "PostgresqlUUIDTest::UUIDType Exists?",
+              "binds": [
+                null,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__relation": "PostgresqlUUIDTest::UUIDType",
+            "unloaded_sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" WHERE \"uuid_data_type\".\"guid\" = NULL"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM \"uuid_data_type\" WHERE \"uuid_data_type\".\"guid\" = $1 LIMIT $2",
+              "name": "PostgresqlUUIDTest::UUIDType Exists?",
+              "binds": [
+                null,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_invalid_uuid_dont_modify_before_type_cast",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_invalid_uuid_dont_modify_before_type_cast",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foobar",
+          "value": "foobar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 32
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.uuid \"guid\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"uuid_data_type\", force: :cascade do |t|\n    t.uuid \"guid\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1000
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 49
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_treat_blank_uuid_as_nil",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_treat_blank_uuid_as_nil",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" ORDER BY \"uuid_data_type\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlUUIDTest::UUIDType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_treat_invalid_uuid_as_nil",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_treat_invalid_uuid_as_nil",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_uniqueness_validation_ignores_uuid",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_uniqueness_validation_ignores_uuid",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"uuid_data_type\" WHERE \"uuid_data_type\".\"guid\" = $1 LIMIT $2",
+              "name": "UUIDType Exists?",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007fda7f5d42e0> Create",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM \"uuid_data_type\" WHERE \"uuid_data_type\".\"guid\" = $1 LIMIT $2",
+              "name": "UUIDType Exists?",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_uuid_change_format_does_not_mark_dirty",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_uuid_change_format_does_not_mark_dirty",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create",
+              "binds": [
+                "abcd0123-4567-89ef-dead-beef01011010"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_uuid_column_default",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_uuid_column_default",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "gen_random_uuid()",
+          "value": "gen_random_uuid()",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"uuid_data_type\" ADD \"thingy\" uuid DEFAULT gen_random_uuid() NOT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTest#test_uuid_formats",
+      "class": "PostgresqlUUIDTest",
+      "name": "test_uuid_formats",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 183,
+          "expected": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"uuid_data_type\" (\"id\" bigserial primary key, \"guid\" uuid)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" ORDER BY \"uuid_data_type\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlUUIDTest::UUIDType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 183,
+          "expected": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" ORDER BY \"uuid_data_type\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlUUIDTest::UUIDType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 183,
+          "expected": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" ORDER BY \"uuid_data_type\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlUUIDTest::UUIDType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 183,
+          "expected": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" ORDER BY \"uuid_data_type\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlUUIDTest::UUIDType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 183,
+          "expected": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "value": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_data_type\" (\"guid\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTest::UUIDType Create",
+              "binds": [
+                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"uuid_data_type\".* FROM \"uuid_data_type\" ORDER BY \"uuid_data_type\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlUUIDTest::UUIDType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTestInverseOf#test_collection_association_with_uuid",
+      "class": "PostgresqlUUIDTestInverseOf",
+      "name": "test_collection_association_with_uuid",
+      "line": 402,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 405,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlUUIDTestInverseOf::UuidComment",
+            "attributes": {
+              "id": "c7550e76-a5cb-4383-b0e8-c126f6a0abdc",
+              "uuid_post_id": "c9ab63a2-297f-4760-b2c1-81c4954b50dd",
+              "content": null
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_posts\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"title\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_comments\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"uuid_post_id\" uuid, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_pg_uuid_comments_on_uuid_post_id\" ON \"pg_uuid_comments\" (\"uuid_post_id\")",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_posts\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDTestInverseOf::UuidPost Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_comments\" (\"uuid_post_id\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlUUIDTestInverseOf::UuidComment Create",
+              "binds": [
+                "c9ab63a2-297f-4760-b2c1-81c4954b50dd"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_uuid_comments\".* FROM \"pg_uuid_comments\" WHERE \"pg_uuid_comments\".\"uuid_post_id\" = $1 AND \"pg_uuid_comments\".\"id\" = $2 LIMIT $3",
+              "name": "PostgresqlUUIDTestInverseOf::UuidComment Load",
+              "binds": [
+                "c9ab63a2-297f-4760-b2c1-81c4954b50dd",
+                "c7550e76-a5cb-4383-b0e8-c126f6a0abdc",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.id",
+            "value.attributes.uuid_post_id"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTestInverseOf#test_find_by_with_uuid",
+      "class": "PostgresqlUUIDTestInverseOf",
+      "name": "test_find_by_with_uuid",
+      "line": 415,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 417,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_posts\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"title\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_comments\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"uuid_post_id\" uuid, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_pg_uuid_comments_on_uuid_post_id\" ON \"pg_uuid_comments\" (\"uuid_post_id\")",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_posts\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDTestInverseOf::UuidPost Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_uuid_posts\".* FROM \"pg_uuid_posts\" WHERE \"pg_uuid_posts\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlUUIDTestInverseOf::UuidPost Load",
+              "binds": [
+                null,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTestInverseOf#test_find_with_uuid",
+      "class": "PostgresqlUUIDTestInverseOf",
+      "name": "test_find_with_uuid",
+      "line": 408,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 410,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find PostgresqlUUIDTestInverseOf::UuidPost with 'id'=123456"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_posts\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"title\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuid_comments\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY, \"uuid_post_id\" uuid, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_pg_uuid_comments_on_uuid_post_id\" ON \"pg_uuid_comments\" (\"uuid_post_id\")",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_uuid_posts\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlUUIDTestInverseOf::UuidPost Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_uuid_posts\".* FROM \"pg_uuid_posts\" WHERE \"pg_uuid_posts\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlUUIDTestInverseOf::UuidPost Load",
+              "binds": [
+                null,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTestNilDefault#test_id_allows_default_override_via_nil",
+      "class": "PostgresqlUUIDTestNilDefault",
+      "name": "test_id_allows_default_override_via_nil",
+      "line": 335,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 340,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_get_expr(d.adbin, d.adrelid) as default\n                                  FROM pg_attribute a\n                                  LEFT JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum\n                                  WHERE a.attname='id' AND a.attrelid = 'pg_uuids'::regclass",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTestNilDefault#test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration",
+      "class": "PostgresqlUUIDTestNilDefault",
+      "name": "test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration",
+      "line": 348,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 363,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\bcreate_table \"pg_uuids_4\", id: :uuid, default: nil"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 101) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids_4\", id: :uuid, default: nil, force: :cascade do |t|\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 944
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-10 19:43:47.700590' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids_4\" (\"id\" uuid NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('101') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 23
+    },
+    {
+      "id": "test/cases/adapters/postgresql/uuid_test.rb::PostgresqlUUIDTestNilDefault#test_schema_dumper_for_uuid_primary_key_with_default_override_via_nil",
+      "class": "PostgresqlUUIDTestNilDefault",
+      "name": "test_schema_dumper_for_uuid_primary_key_with_default_override_via_nil",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 345,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\bcreate_table \"pg_uuids\", id: :uuid, default: nil"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_uuids\", id: :uuid, default: nil, force: :cascade do |t|\n    t.string \"name\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_uuids\" (\"id\" uuid NOT NULL PRIMARY KEY, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

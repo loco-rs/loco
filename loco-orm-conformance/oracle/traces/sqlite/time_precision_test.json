@@ -1,0 +1,614 @@
+{
+  "file": "test/cases/time_precision_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_formatting_time_according_to_precision",
+      "class": "TimePrecisionTest",
+      "name": "test_formatting_time_according_to_precision",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "TimePrecisionTest::Foo",
+            "attributes": {
+              "id": 1,
+              "start": "2000-01-01T12:30:00.000000Z",
+              "finish": "2000-01-01T12:30:00.999900Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"start\" time(0), \"finish\" time(4))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"foos\" (\"start\", \"finish\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TimePrecisionTest::Foo Create",
+              "binds": [
+                "2000-01-01 12:30:00",
+                "2000-01-01 12:30:00.999900"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"foos\".* FROM \"foos\" WHERE \"foos\".\"start\" = ? LIMIT ?",
+              "name": "TimePrecisionTest::Foo Load",
+              "binds": [
+                "2000-01-01 12:30:00",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"foos\" WHERE \"foos\".\"finish\" = ?",
+              "name": "TimePrecisionTest::Foo Count",
+              "binds": [
+                "2000-01-01 12:30:00.999900"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2000-01-01 12:30:00 UTC",
+          "value": "2000-01-01 12:30:00 UTC",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2000-01-01 12:30:00 UTC",
+          "value": "2000-01-01 12:30:00 UTC",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 999900,
+          "value": 999900,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_invalid_time_precision_raises_error",
+      "class": "TimePrecisionTest",
+      "name": "test_invalid_time_precision_raises_error",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No time type has precision of 7. The allowed range of precision is from 0 to 6"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_no_time_precision_isnt_truncated_on_assignment",
+      "class": "TimePrecisionTest",
+      "name": "test_no_time_precision_isnt_truncated_on_assignment",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"foos\" ADD \"start\" time",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"foos\" ADD \"finish\" time(6)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"foos\" (\"start\", \"finish\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TimePrecisionTest::Foo Create",
+              "binds": [
+                "2000-01-01 04:37:17",
+                "2000-01-01 04:37:17"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"foos\".* FROM \"foos\" WHERE \"foos\".\"id\" = ? LIMIT ?",
+              "name": "TimePrecisionTest::Foo Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_passing_precision_to_time_does_not_set_limit",
+      "class": "TimePrecisionTest",
+      "name": "test_passing_precision_to_time_does_not_set_limit",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"start\" time(3), \"finish\" time(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_schema_dump_includes_time_precision",
+      "class": "TimePrecisionTest",
+      "name": "test_schema_dump_includes_time_precision",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.time\\s+\"start\",\\s+precision: 4$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"foos\", force: :cascade do |t|\n    t.time \"start\", precision: 4\n    t.time \"finish\", precision: 6\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 808
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"start\" time(4), \"finish\" time(6))",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.time\\s+\"finish\",\\s+precision: 6$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"foos\", force: :cascade do |t|\n    t.time \"start\", precision: 4\n    t.time \"finish\", precision: 6\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 841
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 15
+    },
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_time_data_type_with_precision",
+      "class": "TimePrecisionTest",
+      "name": "test_time_data_type_with_precision",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"foos\" ADD \"start\" time(3)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"foos\" ADD \"finish\" time(6)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/time_precision_test.rb::TimePrecisionTest#test_time_precision_is_truncated_on_assignment",
+      "class": "TimePrecisionTest",
+      "name": "test_time_precision_is_truncated_on_assignment",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"foos\" ADD \"start\" time(0)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"foos\" ADD \"finish\" time(6)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123456000,
+          "value": 123456000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"foos\" (\"start\", \"finish\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TimePrecisionTest::Foo Create",
+              "binds": [
+                "2000-01-01 04:37:17",
+                "2000-01-01 04:37:17.123456"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"foos\".* FROM \"foos\" WHERE \"foos\".\"id\" = ? LIMIT ?",
+              "name": "TimePrecisionTest::Foo Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123456000,
+          "value": 123456000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

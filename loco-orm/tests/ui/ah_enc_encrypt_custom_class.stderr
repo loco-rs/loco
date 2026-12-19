@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/ah_enc_encrypt_custom_class.rs:9:25
+  |
+9 |     let _ = enc.encrypt(&Custom, &key, false);
+  |                 ------- ^^^^^^^ expected `&[u8]`, found `&Custom`
+  |                 |
+  |                 arguments to this method are incorrect
+  |
+  = note: expected reference `&[u8]`
+             found reference `&Custom`
+note: method defined here
+ --> src/crypto.rs
+  |
+  |     fn encrypt(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<String>;
+  |        ^^^^^^^

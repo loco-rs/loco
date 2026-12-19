@@ -1,0 +1,127 @@
+{
+  "file": "test/cases/arel/nodes/fragments_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0001_is equal with equal values",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0001_is equal with equal values",
+      "line": 10,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 12,
+          "at": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0002_is not equal with different values",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0002_is not equal with different values",
+      "line": 15,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 17,
+          "at": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0003_can be joined with other nodes",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0003_can be joined with other nodes",
+      "line": 20,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar"
+          ],
+          "value": [
+            "foo",
+            "bar"
+          ],
+          "passed": true
+        },
+        {
+          "line": 26,
+          "at": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar",
+            "SELECT"
+          ],
+          "value": [
+            "foo",
+            "bar",
+            "SELECT"
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0004_fails if joined with something that is not an Arel node",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0004_fails if joined with something that is not an Arel node",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 31,
+          "at": 31,
+          "expected": [
+            "ArgumentError"
+          ],
+          "error": "ArgumentError",
+          "message": "Expected Arel node"
+        }
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

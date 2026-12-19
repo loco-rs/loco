@@ -84,10 +84,68 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
+      # Every feature compiles on its own, the compatibility names included:
+      # the database layer follows the `sqlite`/`postgres` driver features
+      # (the `loco_db` cfg from build.rs).
       - run: cargo hack check --each-feature
-      # Pairs that --each-feature cannot see: the Redis session store needs
-      # cache_redis alone to bring in everything it compiles against.
-      - run: cargo check --lib --no-default-features --features auth_session,cache_redis
+      # Combinations apps actually use, beyond the single features above.
+      - run: |
+          for f in sqlite,redis postgres,testing auth,redis; do
+            cargo check --lib --no-default-features --features "$f"
+          done
+
+  # loco-rs on loco-orm (features `sqlite`/`postgres`): the seam compiles on its own, and
+  # the seam tests boot an app, migrate and serve requests on SQLite and PostgreSQL.
+  orm-seam:
+    needs: [check]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: orm
+          POSTGRES_PASSWORD: orm
+          POSTGRES_DB: orm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ORM_FEATURES: auth,cli,mailer,sqlite,postgres,testing
+      ORM_LIB_FEATURES: auth,cli,mailer,sqlite,postgres,testing
+      ORM_PG_URL: postgres://orm:orm@localhost:5432/orm_test
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+      - name: Check the loco-orm build
+        run: cargo check -p loco-rs --no-default-features --features "$ORM_FEATURES" --tests
+      - name: Test the seam on SQLite and PostgreSQL
+        run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --test orm_seam
+      - name: Test the docs samples on SQLite and PostgreSQL
+        run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --test docs_samples
+      # Docker-backed tests (PostgreSQL containers) are skipped: the service above stands in.
+      - name: Test the library under loco-orm
+        run: >-
+          cargo test -p loco-rs --no-default-features --features "$ORM_LIB_FEATURES" --lib
+          -- --skip bgworker:: --skip postgres_test_support --skip redis
+      - name: Clippy the loco-orm build
+        run: cargo clippy -p loco-rs --no-deps --no-default-features --features "$ORM_LIB_FEATURES" --lib --test orm_seam -- -D warnings
+      - name: Test the prelude guard
+        run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --doc orm_prelude_guard
 
   build:
     needs: [check]
@@ -129,7 +187,7 @@ jobs:
       - name: Test queue dumps with arbitrary-precision JSON
         run: cargo test -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
 
-  # `--all-features` turns `embedded_assets` ON, which `#[cfg]`s out
+  # `--all-features` turns `embedded-assets` ON, which `#[cfg]`s out
   # `controller/views/engine.rs` in favour of `engine_embedded.rs`. That file's
   # test module — the on-disk Tera engine, hot reloading, autoescaping,
   # template inheritance — was therefore compiled by no job at all: `cargo hack
@@ -154,7 +212,7 @@ jobs:
       - name: Run cargo test (on-disk view engine)
         run: >-
           cargo test --lib --no-default-features
-          --features auth,cli,with-db,db-postgres,compression-full,generators,testing,all_storage,cache_inmem,cache_redis,worker,worker_redis
+          --features auth,cli,postgres,compression-full,testing,testing-html,storage-s3,storage-azure,storage-gcs,redis
 
   # Vulnerabilities, unmaintained crates, licenses and registry sources — see
   # `deny.toml`, which carries a written reason for every exemption.

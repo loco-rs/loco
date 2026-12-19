@@ -1,0 +1,1440 @@
+{
+  "file": "test/cases/result_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_cast_values_can_receive_types_to_use_instead",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_cast_values_can_receive_types_to_use_instead",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              1.1,
+              2.2
+            ],
+            [
+              3.3,
+              4.4
+            ]
+          ],
+          "value": [
+            [
+              1.1,
+              2.2
+            ],
+            [
+              3.3,
+              4.4
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_cast_values_returns_rows_after_type_casting",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_cast_values_returns_rows_after_type_casting",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              1,
+              2.2
+            ],
+            [
+              3,
+              4.4
+            ]
+          ],
+          "value": [
+            [
+              1,
+              2.2
+            ],
+            [
+              3,
+              4.4
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_cast_values_returns_single_dimensional_array_if_single_column",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_cast_values_returns_single_dimensional_array_if_single_column",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            3
+          ],
+          "value": [
+            1,
+            3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_cast_values_uses_identity_type_for_unknown_types",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_cast_values_uses_identity_type_for_unknown_types",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              1,
+              "2.2"
+            ],
+            [
+              3,
+              "4.4"
+            ]
+          ],
+          "value": [
+            [
+              1,
+              "2.2"
+            ],
+            [
+              3,
+              "4.4"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_column_types_handles_nil_types_in_the_column_types_array",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_column_types_handles_nil_types_in_the_column_types_array",
+      "line": 153,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveModel::Type::Integer"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": "test value",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_dup_preserve_all_attributes",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_dup_preserve_all_attributes",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+          },
+          "value": {
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "row 1 col 1",
+              "row 1 col 2"
+            ],
+            [
+              "row 2 col 1",
+              "row 2 col 2"
+            ],
+            [
+              "row 3 col 1",
+              "row 3 col 2"
+            ]
+          ],
+          "value": [
+            [
+              "row 1 col 1",
+              "row 1 col 2"
+            ],
+            [
+              "row 2 col 1",
+              "row 2 col 2"
+            ],
+            [
+              "row 3 col 1",
+              "row 3 col 2"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "col_1": 0,
+            "col_2": 1
+          },
+          "value": {
+            "col_1": 0,
+            "col_2": 1
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+          },
+          "value": {
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "row 1 col 1",
+              "row 1 col 2"
+            ],
+            [
+              "row 2 col 1",
+              "row 2 col 2"
+            ],
+            [
+              "row 3 col 1",
+              "row 3 col 2"
+            ]
+          ],
+          "value": [
+            [
+              "row 1 col 1",
+              "row 1 col 2"
+            ],
+            [
+              "row 2 col 1",
+              "row 2 col 2"
+            ],
+            [
+              "row 3 col 1",
+              "row 3 col 2"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "col_1": 0,
+            "col_2": 1
+          },
+          "value": {
+            "col_1": 0,
+            "col_2": 1
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_each_when_two_columns_have_the_same_name",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_each_when_two_columns_have_the_same_name",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 127,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 127,
+          "expected": "col 2",
+          "value": "col 2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 127,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 129,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 127,
+          "expected": "col 2",
+          "value": "col 2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 127,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 129,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 127,
+          "expected": "col 2",
+          "value": "col 2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_each_with_block_returns_row_hashes",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_each_with_block_returns_row_hashes",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_each_without_block_returns_a_sized_enumerator",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_each_without_block_returns_a_sized_enumerator",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_each_without_block_returns_an_enumerator",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_each_without_block_returns_an_enumerator",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 73,
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "at": 73,
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 73,
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 1,
+          "kind": "assert_kind_of",
+          "at": 73,
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 73,
+          "expected": [
+            "col_1",
+            "col_2"
+          ],
+          "value": [
+            "col_1",
+            "col_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 2,
+          "kind": "assert_kind_of",
+          "at": 73,
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_first_returns_first_row_as_a_hash",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_first_returns_first_row_as_a_hash",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "col_1": "row 1 col 1",
+            "col_2": "row 1 col 2"
+          },
+          "value": {
+            "col_1": "row 1 col 1",
+            "col_2": "row 1 col 2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_includes_column?",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_includes_column?",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_last_returns_last_row_as_a_hash",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_last_returns_last_row_as_a_hash",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "col_1": "row 3 col 1",
+            "col_2": "row 3 col 2"
+          },
+          "value": {
+            "col_1": "row 3 col 1",
+            "col_2": "row 3 col 2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_length",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_length",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/result_test.rb::ActiveRecord::ResultTest#test_to_a_returns_row_hashes",
+      "class": "ActiveRecord::ResultTest",
+      "name": "test_to_a_returns_row_hashes",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "value": [
+            {
+              "col_1": "row 1 col 1",
+              "col_2": "row 1 col 2"
+            },
+            {
+              "col_1": "row 2 col 1",
+              "col_2": "row 2 col 2"
+            },
+            {
+              "col_1": "row 3 col 1",
+              "col_2": "row 3 col 2"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -1,0 +1,20 @@
+error[E0382]: use of moved value: `c`
+  --> tests/ui/associations_autosave_association__test_circular_autosave_does_not_validate_children.rs:16:47
+   |
+15 |     let c = Graph::create(Reader::new());
+   |         - move occurs because `c` has type `loco_orm::Graph<Reader>`, which does not implement the `Copy` trait
+16 |     let _cycle = c.has_many(Reader::children, c);
+   |                    ---------------------------^-
+   |                    |                          |
+   |                    |                          value used here after move
+   |                    `c` moved due to this method call
+   |
+note: `loco_orm::Graph::<M, K>::has_many` takes ownership of the receiver `self`, which moves `c`
+  --> $WORKSPACE/loco-orm/src/write/graph.rs
+   |
+   |     pub fn has_many<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>
+   |                              ^^^^
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+   |
+16 |     let _cycle = c.clone().has_many(Reader::children, c);
+   |                   ++++++++

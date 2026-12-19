@@ -1,11 +1,8 @@
 use async_trait::async_trait;
-use chrono::{offset::Local, Duration};
+use chrono::Duration;
 use loco_rs::{auth::jwt, hash, prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
-use uuid::Uuid;
-
-pub use super::_entities::users::{self, ActiveModel, Entity, Model};
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
@@ -24,88 +21,65 @@ pub struct RegisterParams {
     pub name: String,
 }
 
-#[derive(Debug, Validate, Deserialize)]
-pub struct Validator {
-    #[validate(length(min = 2, message = "Name must be at least 2 characters long."))]
-    pub name: String,
-    #[validate(email(message = "invalid email"))]
+/// A new user's API key: `lo-` and a random UUID.
+fn new_api_key() -> String {
+    format!("lo-{}", Uuid::new_v4())
+}
+
+#[model(crate = loco_rs::orm)]
+#[derive(Deserialize)]
+pub struct User {
+    pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    #[validate(email, uniqueness)]
     pub email: String,
-}
-
-impl Validatable for ActiveModel {
-    fn validator(&self) -> Box<dyn Validate> {
-        Box::new(Validator {
-            name: self.name.as_ref().to_owned(),
-            email: self.email.as_ref().to_owned(),
-        })
-    }
-}
-
-#[async_trait::async_trait]
-impl ActiveModelBehavior for super::_entities::users::ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        self.validate()?;
-        if insert {
-            let mut this = self;
-            this.pid = ActiveValue::Set(Uuid::new_v4());
-            this.api_key = ActiveValue::Set(format!("lo-{}", Uuid::new_v4()));
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
+    pub password: String,
+    #[column(generate = new_api_key)]
+    pub api_key: String,
+    #[validate(length(minimum = 2))]
+    pub name: String,
+    pub reset_token: Option<String>,
+    pub reset_sent_at: Option<Timestamp>,
+    pub email_verification_token: Option<String>,
+    pub email_verification_sent_at: Option<Timestamp>,
+    pub email_verified_at: Option<Timestamp>,
+    pub magic_link_token: Option<String>,
+    pub magic_link_expiration: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[async_trait]
-impl Authenticable for Model {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        Self::find_by_api_key(db, api_key).await
+impl Authenticable for User {
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::api_key.eq(api_key)).on(db)
+            .await
+            .required()?)
     }
 
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
-        Self::find_by_pid(db, claims_key).await
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
+        Self::find_by_pid(claims_key, db).await
     }
 }
 
-impl Model {
+impl User {
     /// finds a user by the provided email
     ///
     /// # Errors
     ///
-    /// When could not find user by the given token or DB query error
-    pub async fn find_by_email(db: &DatabaseConnection, email: &str) -> ModelResult<Self> {
-        let user = users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::Email, email)
-                    .build(),
-            )
-            .one(db)
-            .await?;
-        user.ok_or_else(|| ModelError::EntityNotFound)
+    /// On a DB query error
+    pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email)).on(db).await
     }
 
     /// finds a user by the provided verification token
     ///
     /// # Errors
     ///
-    /// When could not find user by the given token or DB query error
-    pub async fn find_by_verification_token(
-        db: &DatabaseConnection,
-        token: &str,
-    ) -> ModelResult<Self> {
-        let user = users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::EmailVerificationToken, token)
-                    .build(),
-            )
-            .one(db)
-            .await?;
-        user.ok_or_else(|| ModelError::EntityNotFound)
+    /// On a DB query error
+    pub async fn find_by_verification_token(token: &str, db: &Db) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email_verification_token.eq(token)).on(db).await
     }
 
     /// finds a user by the magic token and verify and token expiration
@@ -113,19 +87,12 @@ impl Model {
     /// # Errors
     ///
     /// When could not find user by the given token or DB query error ot token expired
-    pub async fn find_by_magic_token(db: &DatabaseConnection, token: &str) -> ModelResult<Self> {
-        let user = users::Entity::find()
-            .filter(
-                query::condition()
-                    .eq(users::Column::MagicLinkToken, token)
-                    .build(),
-            )
-            .one(db)
-            .await?;
-
-        let user = user.ok_or_else(|| ModelError::EntityNotFound)?;
+    pub async fn find_by_magic_token(token: &str, db: &Db) -> ModelResult<Self> {
+        let user = Self::find_by(Self::magic_link_token.eq(token)).on(db)
+            .await
+            .required()?;
         if let Some(expired_at) = user.magic_link_expiration {
-            if expired_at >= Local::now() {
+            if expired_at >= db.now() {
                 Ok(user)
             } else {
                 tracing::debug!(
@@ -149,19 +116,12 @@ impl Model {
     /// # Errors
     ///
     /// When could not find user by the given token or DB query error
-    pub async fn find_by_reset_token(db: &DatabaseConnection, token: &str) -> ModelResult<Self> {
-        let user = users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::ResetToken, token)
-                    .build(),
-            )
-            .one(db)
-            .await?;
-
-        let user = user.ok_or_else(|| ModelError::EntityNotFound)?;
+    pub async fn find_by_reset_token(token: &str, db: &Db) -> ModelResult<Self> {
+        let user = Self::find_by(Self::reset_token.eq(token)).on(db)
+            .await
+            .required()?;
         if let Some(sent_at) = user.reset_sent_at {
-            if sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= Local::now() {
+            if sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= db.now() {
                 Ok(user)
             } else {
                 tracing::debug!(
@@ -184,41 +144,12 @@ impl Model {
     /// # Errors
     ///
     /// When could not find user  or DB query error
-    pub async fn find_by_pid(db: &DatabaseConnection, pid: &str) -> ModelResult<Self> {
-        let parse_uuid = Uuid::parse_str(pid).map_err(|e| ModelError::Any(e.into()))?;
-        let user = users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::Pid, parse_uuid)
-                    .build(),
-            )
-            .one(db)
-            .await?;
-        user.ok_or_else(|| ModelError::EntityNotFound)
-    }
-
-    /// finds a user by the provided api key
-    ///
-    /// # Errors
-    ///
-    /// When could not find user by the given token or DB query error
-    pub async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        let user = users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::ApiKey, api_key)
-                    .build(),
-            )
-            .one(db)
-            .await?;
-        user.ok_or_else(|| ModelError::EntityNotFound)
+    pub async fn find_by_pid(pid: &str, db: &Db) -> ModelResult<Self> {
+        let pid = Uuid::parse_str(pid).map_err(|e| ModelError::Any(e.into()))?;
+        Ok(Self::find_by(Self::pid.eq(pid)).on(db).await.required()?)
     }
 
     /// Verifies whether the provided plain password matches the hashed password
-    ///
-    /// # Errors
-    ///
-    /// when could not verify password
     #[must_use]
     pub fn verify_password(&self, password: &str) -> bool {
         hash::verify_password(password, &self.password)
@@ -230,39 +161,117 @@ impl Model {
     /// # Errors
     ///
     /// When could not save the user into the DB
-    pub async fn create_with_password(
-        db: &DatabaseConnection,
-        params: &RegisterParams,
-    ) -> ModelResult<Self> {
-        let txn = db.begin().await?;
-
-        if users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::Email, &params.email)
-                    .build(),
-            )
-            .one(&txn)
-            .await?
-            .is_some()
-        {
-            return Err(ModelError::EntityAlreadyExists {});
-        }
-
+    pub async fn create_with_password(params: &RegisterParams, db: &Db) -> ModelResult<Self> {
         let password_hash =
             hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
-        let user = users::ActiveModel {
-            email: ActiveValue::set(params.email.clone()),
-            password: ActiveValue::set(password_hash),
-            name: ActiveValue::set(params.name.clone()),
-            ..Default::default()
-        }
-        .insert(&txn)
-        .await?;
+        // `#[validate(uniqueness)]` on `email` is the existence check; its `Taken` is the starter's
+        // `EntityAlreadyExists`. `transaction` lets the block fail with `ModelError`.
+        db.transaction(async |tx| {
+            Self::new()
+                .set(Self::email, params.email.as_str())
+                .set(Self::password, password_hash)
+                .set(Self::name, params.name.as_str())
+                .create().on(tx)
+                .await
+                .map_err(|err| match err {
+                    orm::Error::Validation(ref errors)
+                        if errors
+                            .kinds_on(Self::email)
+                            .any(|kind| matches!(kind, orm::error::ErrorKind::Taken)) =>
+                    {
+                        ModelError::EntityAlreadyExists
+                    }
+                    err => ModelError::from(err),
+                })
+        })
+        .await
+    }
 
-        txn.commit().await?;
+    /// Sets the email verification information for the user and
+    /// updates it in the database.
+    ///
+    /// # Errors
+    ///
+    /// when has DB query error
+    pub async fn set_email_verification_sent(self, db: &Db) -> orm::Result<Self> {
+        self.change()
+            .set(Self::email_verification_sent_at, Some(db.now()))
+            .set(
+                Self::email_verification_token,
+                Some(Uuid::new_v4().to_string()),
+            )
+            .update().on(db)
+            .await
+    }
 
-        Ok(user)
+    /// Sets the information for a reset password request and generates a
+    /// unique reset password token.
+    ///
+    /// # Errors
+    ///
+    /// when has DB query error
+    pub async fn set_forgot_password_sent(self, db: &Db) -> orm::Result<Self> {
+        self.change()
+            .set(Self::reset_sent_at, Some(db.now()))
+            .set(Self::reset_token, Some(Uuid::new_v4().to_string()))
+            .update().on(db)
+            .await
+    }
+
+    /// Records the verification time when a user verifies their email.
+    ///
+    /// # Errors
+    ///
+    /// when has DB query error
+    pub async fn verified(self, db: &Db) -> orm::Result<Self> {
+        self.change()
+            .set(Self::email_verified_at, Some(db.now()))
+            // Invalidate the verification token so it cannot be replayed after use.
+            .set(Self::email_verification_token, None)
+            .update().on(db)
+            .await
+    }
+
+    /// Resets the current user password with a new password.
+    ///
+    /// # Errors
+    ///
+    /// when has DB query error or could not hashed the given password
+    pub async fn reset_password(self, password: &str, db: &Db) -> ModelResult<Self> {
+        let password = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
+        Ok(self
+            .change()
+            .set(Self::password, password)
+            .set(Self::reset_token, None)
+            .set(Self::reset_sent_at, None)
+            .update().on(db)
+            .await?)
+    }
+
+    /// Creates a magic link token for passwordless authentication.
+    ///
+    /// # Errors
+    /// - Returns an error if database update fails
+    pub async fn create_magic_link(self, db: &Db) -> orm::Result<Self> {
+        let random_str = hash::random_string(MAGIC_LINK_LENGTH as usize);
+        let expired = db.now() + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
+        self.change()
+            .set(Self::magic_link_token, Some(random_str))
+            .set(Self::magic_link_expiration, Some(expired))
+            .update().on(db)
+            .await
+    }
+
+    /// Verifies and invalidates the magic link after successful authentication.
+    ///
+    /// # Errors
+    /// - Returns an error if database update fails
+    pub async fn clear_magic_link(self, db: &Db) -> orm::Result<Self> {
+        self.change()
+            .set(Self::magic_link_token, None)
+            .set(Self::magic_link_expiration, None)
+            .update().on(db)
+            .await
     }
 
     /// Creates a JWT
@@ -274,109 +283,5 @@ impl Model {
         jwt::JWT::new(secret)
             .generate_token(expiration, self.pid.to_string(), Map::new())
             .map_err(ModelError::from)
-    }
-}
-
-impl ActiveModel {
-    /// Sets the email verification information for the user and
-    /// updates it in the database.
-    ///
-    /// This method is used to record the timestamp when the email verification
-    /// was sent and generate a unique verification token for the user.
-    ///
-    /// # Errors
-    ///
-    /// when has DB query error
-    pub async fn set_email_verification_sent(
-        mut self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Model> {
-        self.email_verification_sent_at = ActiveValue::set(Some(Local::now().into()));
-        self.email_verification_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
-        self.update(db).await.map_err(ModelError::from)
-    }
-
-    /// Sets the information for a reset password request,
-    /// generates a unique reset password token, and updates it in the
-    /// database.
-    ///
-    /// This method records the timestamp when the reset password token is sent
-    /// and generates a unique token for the user.
-    ///
-    /// # Arguments
-    ///
-    /// # Errors
-    ///
-    /// when has DB query error
-    pub async fn set_forgot_password_sent(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.reset_sent_at = ActiveValue::set(Some(Local::now().into()));
-        self.reset_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
-        self.update(db).await.map_err(ModelError::from)
-    }
-
-    /// Records the verification time when a user verifies their
-    /// email and updates it in the database.
-    ///
-    /// This method sets the timestamp when the user successfully verifies their
-    /// email.
-    ///
-    /// # Errors
-    ///
-    /// when has DB query error
-    pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.email_verified_at = ActiveValue::set(Some(Local::now().into()));
-        // Invalidate the verification token so it cannot be replayed after use.
-        self.email_verification_token = ActiveValue::Set(None);
-        self.update(db).await.map_err(ModelError::from)
-    }
-
-    /// Resets the current user password with a new password and
-    /// updates it in the database.
-    ///
-    /// This method hashes the provided password and sets it as the new password
-    /// for the user.
-    ///
-    /// # Errors
-    ///
-    /// when has DB query error or could not hashed the given password
-    pub async fn reset_password(
-        mut self,
-        db: &DatabaseConnection,
-        password: &str,
-    ) -> ModelResult<Model> {
-        self.password =
-            ActiveValue::set(hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?);
-        self.reset_token = ActiveValue::Set(None);
-        self.reset_sent_at = ActiveValue::Set(None);
-        self.update(db).await.map_err(ModelError::from)
-    }
-
-    /// Creates a magic link token for passwordless authentication.
-    ///
-    /// Generates a random token with a specified length and sets an expiration time
-    /// for the magic link. This method is used to initiate the magic link authentication flow.
-    ///
-    /// # Errors
-    /// - Returns an error if database update fails
-    pub async fn create_magic_link(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        let random_str = hash::random_string(MAGIC_LINK_LENGTH as usize);
-        let expired = Local::now() + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
-
-        self.magic_link_token = ActiveValue::set(Some(random_str));
-        self.magic_link_expiration = ActiveValue::set(Some(expired.into()));
-        self.update(db).await.map_err(ModelError::from)
-    }
-
-    /// Verifies and invalidates the magic link after successful authentication.
-    ///
-    /// Clears the magic link token and expiration time after the user has
-    /// successfully authenticated using the magic link.
-    ///
-    /// # Errors
-    /// - Returns an error if database update fails
-    pub async fn clear_magic_link(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.magic_link_token = ActiveValue::set(None);
-        self.magic_link_expiration = ActiveValue::set(None);
-        self.update(db).await.map_err(ModelError::from)
     }
 }

@@ -1,0 +1,5 @@
+error[E0063]: missing field `company_id` in initializer of `NewAccount`
+  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:21:21
+   |
+21 |     Account::create(NewAccount {}).on(db).await
+   |                     ^^^^^^^^^^ missing `company_id`

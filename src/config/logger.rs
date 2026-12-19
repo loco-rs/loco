@@ -31,20 +31,26 @@ pub struct Logger {
     /// Set the logger level.
     ///
     /// * options: `trace` | `debug` | `info` | `warn` | `error`
+    /// * default: `info`
+    #[serde(default)]
     pub level: logger::LogLevel,
 
     /// Set the logger format.
     ///
     /// * options: `compact` | `pretty` | `json`
+    /// * default: `compact`
+    #[serde(default)]
     pub format: logger::Format,
 
     /// Override our custom tracing filter.
     ///
     /// Set this to your own filter if you want to see traces from internal
     /// libraries. See more [here](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
+    #[serde(default)]
     pub override_filter: Option<String>,
 
     /// Set this if you want to write log to file
+    #[serde(default)]
     pub file_appender: Option<LoggerFileAppender>,
 }
 
@@ -83,4 +89,19 @@ pub struct LoggerFileAppender {
 
     /// Set the logger file appender keep max log files.
     pub max_log_files: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn level_and_format_default_when_left_out() {
+        let logger: Logger = serde_yaml::from_str("enable: true\n").expect("parse");
+        assert!(logger.enable);
+        assert!(matches!(logger.level, logger::LogLevel::Info));
+        assert!(matches!(logger.format, logger::Format::Compact));
+        assert!(logger.override_filter.is_none());
+        assert!(logger.file_appender.is_none());
+    }
 }

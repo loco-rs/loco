@@ -1,0 +1,19 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_nested_attributes__test_base_should_have_an_empty_nested_attributes_options.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no associated function or constant named `nested_attributes_options` found for struct `loco_orm_conformance::ar::assoc::n2::Pirate` in the current scope
+ --> tests/ui/associations_nested_attributes__test_base_should_have_an_empty_nested_attributes_options.rs:7:21
+  |
+7 |     let _ = Pirate::nested_attributes_options();
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::n2::Pirate`
+  |
+help: there is an associated function `filter_attributes` with a similar name
+  |
+7 -     let _ = Pirate::nested_attributes_options();
+7 +     let _ = Pirate::filter_attributes();
+  |

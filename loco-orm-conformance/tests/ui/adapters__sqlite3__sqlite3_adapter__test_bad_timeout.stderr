@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/adapters__sqlite3__sqlite3_adapter__test_bad_timeout.rs:7:68
+  |
+7 |     let _ = ConnectOptions::new("sqlite::memory:").acquire_timeout("usa");
+  |                                                    --------------- ^^^^^ expected `Duration`, found `&str`
+  |                                                    |
+  |                                                    arguments to this method are incorrect
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub const fn acquire_timeout(mut self, d: Duration) -> Self {
+  |                  ^^^^^^^^^^^^^^^

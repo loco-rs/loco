@@ -1,0 +1,11 @@
+{
+  "backend": "postgres",
+  "concurrent_b1_ops_per_s": {
+    "1": 6008.028102876788,
+    "32": 27856.990126930865,
+    "8": 20451.262963945217
+  },
+  "orm": "sea-orm 2.0.4",
+  "scenario": "b1 find by pk, N concurrent tasks, one pool of 32 connections, fixed duration",
+  "unit": "ops/s"
+}

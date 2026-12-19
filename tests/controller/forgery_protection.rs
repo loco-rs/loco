@@ -136,7 +136,7 @@ async fn disabled_by_default() {
     handle.abort();
 }
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 mod token {
     use loco_rs::{
         config::{Auth, SessionConfig},

@@ -1,0 +1,14 @@
+error[E0599]: the method `assoc` exists for struct `loco_orm::Build<Post>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_through_associations__test_create_on_new_record.rs:29:17
+   |
+29 |     Post::new().assoc(Post::people).create(Person::new().set(Person::first_name, "mew"), db).await
+   |                 ^^^^^ method cannot be called on `loco_orm::Build<Post>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Post>: Keyed` or `loco_orm::Build<Post>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm::Build<Post>: Keyed`
+           which is required by `loco_orm::Build<Post>: Record`

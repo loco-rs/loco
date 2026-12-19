@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `attribute_that_doesnt_exist` found for struct `Topic` in the current scope
+  --> tests/ui/associations_reflection__test_non_existent_types_are_identity_types.rs:14:20
+   |
+ 8 | pub struct Topic {
+   | ---------------- associated function or constant `attribute_that_doesnt_exist` not found for this struct
+...
+14 |     let _ = Topic::attribute_that_doesnt_exist;
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is a method `attribute_inspect` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn attribute_inspect<C: Column<Model = Self>>(&self, _column: C) -> String {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,353 @@
+{
+  "file": "test/cases/encryption/key_provider_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_serves_a_single_key_for_encrypting_and_decrypting",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_serves_a_single_key_for_encrypting_and_decrypting",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Encryption::Key"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Key"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            }
+          ],
+          "value": [
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_serves_the_last_key_for_encrypting",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_serves_the_last_key_for_encrypting",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Encryption::Key"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Key"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_when_store_key_references_is_false,_the_encryption_key_contains_a_reference_to_the_key_itself",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_when_store_key_references_is_false,_the_encryption_key_contains_a_reference_to_the_key_itself",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_when_store_key_references_is_true,_the_encryption_key_contains_a_reference_to_the_key_itself",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_when_store_key_references_is_true,_the_encryption_key_contains_a_reference_to_the_key_itself",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "9557",
+          "value": "9557",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_when_the_message_does_not_contain_any_key_reference,_it_returns_all_the_keys",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_when_the_message_does_not_contain_any_key_reference,_it_returns_all_the_keys",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            },
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            },
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            }
+          ],
+          "value": [
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            },
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            },
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_when_the_message_to_decrypt_contains_a_reference_to_the_key_id,_it_will_return_an_array_only_with_that_message",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_when_the_message_to_decrypt_contains_a_reference_to_the_key_id,_it_will_return_an_array_only_with_that_message",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            }
+          ],
+          "value": [
+            {
+              "__opaque": "ActiveRecord::Encryption::Key"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_work_with_multiple_keys_when_config.store_key_references_is_false",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_work_with_multiple_keys_when_config.store_key_references_is_false",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "some text",
+          "value": "some text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_provider_test.rb::ActiveRecord::Encryption::KeyProviderTest#test_work_with_multiple_keys_when_config.store_key_references_is_true",
+      "class": "ActiveRecord::Encryption::KeyProviderTest",
+      "name": "test_work_with_multiple_keys_when_config.store_key_references_is_true",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "some text",
+          "value": "some text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

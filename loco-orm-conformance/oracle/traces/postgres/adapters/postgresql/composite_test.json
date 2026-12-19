@@ -1,0 +1,533 @@
+{
+  "file": "test/cases/adapters/postgresql/composite_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/composite_test.rb::PostgresqlCompositeTest#test_column",
+      "class": "PostgresqlCompositeTest",
+      "name": "test_column",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 49,
+          "expected": {
+            "__regexp": "unknown OID \\d+: failed to recognize type of 'address'\\. It will be treated as String\\."
+          },
+          "value": "unknown OID 382791: failed to recognize type of 'address'. It will be treated as String.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TYPE full_address AS\n(\n  city VARCHAR(90),\n  street VARCHAR(90)\n);\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_composites\" (\"id\" bigserial primary key, \"address\" full_address)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "full_address",
+          "value": "full_address",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/composite_test.rb::PostgresqlCompositeTest#test_composite_mapping",
+      "class": "PostgresqlCompositeTest",
+      "name": "test_composite_mapping",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 61,
+          "expected": {
+            "__regexp": "unknown OID \\d+: failed to recognize type of 'address'\\. It will be treated as String\\."
+          },
+          "value": "unknown OID 382812: failed to recognize type of 'address'. It will be treated as String.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TYPE full_address AS\n(\n  city VARCHAR(90),\n  street VARCHAR(90)\n);\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_composites\" (\"id\" bigserial primary key, \"address\" full_address)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(Paris,Champs-Élysées)",
+          "value": "(Paris,Champs-Élysées)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO postgresql_composites VALUES (1, ROW('Paris', 'Champs-Élysées'));",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_composites\".* FROM \"postgresql_composites\" ORDER BY \"postgresql_composites\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(Paris,\"Rue Basse\")",
+          "value": "(Paris,\"Rue Basse\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_composites\" SET \"address\" = $1 WHERE \"postgresql_composites\".\"id\" = $2",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Update",
+              "binds": [
+                "(Paris,Rue Basse)",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_composites\".* FROM \"postgresql_composites\" WHERE \"postgresql_composites\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 21
+    },
+    {
+      "id": "test/cases/adapters/postgresql/composite_test.rb::PostgresqlCompositeWithCustomOIDTest#test_column",
+      "class": "PostgresqlCompositeWithCustomOIDTest",
+      "name": "test_column",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "full_address"
+          },
+          "value": {
+            "__sym": "full_address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TYPE full_address AS\n(\n  city VARCHAR(90),\n  street VARCHAR(90)\n);\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_composites\" (\"id\" bigserial primary key, \"address\" full_address)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "full_address",
+          "value": "full_address",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/composite_test.rb::PostgresqlCompositeWithCustomOIDTest#test_composite_mapping",
+      "class": "PostgresqlCompositeWithCustomOIDTest",
+      "name": "test_composite_mapping",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Paris",
+          "value": "Paris",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TYPE full_address AS\n(\n  city VARCHAR(90),\n  street VARCHAR(90)\n);\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_composites\" (\"id\" bigserial primary key, \"address\" full_address)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_composites VALUES (1, ROW('Paris', 'Champs-Élysées'));",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_composites\".* FROM \"postgresql_composites\" ORDER BY \"postgresql_composites\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Champs-Élysées",
+          "value": "Champs-Élysées",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Paris",
+          "value": "Paris",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_composites\" SET \"address\" = $1 WHERE \"postgresql_composites\".\"id\" = $2",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Update",
+              "binds": [
+                "(Paris,Rue Basse)",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_composites\".* FROM \"postgresql_composites\" WHERE \"postgresql_composites\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Rue Basse",
+          "value": "Rue Basse",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_composites\".* FROM \"postgresql_composites\" WHERE \"postgresql_composites\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlCompositeBehavior::PostgresqlComposite Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 22
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

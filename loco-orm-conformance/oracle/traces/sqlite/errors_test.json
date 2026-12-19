@@ -1,0 +1,365 @@
+{
+  "file": "test/cases/errors_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_can_be_instantiated_with_no_args",
+      "class": "ErrorsTest",
+      "name": "test_can_be_instantiated_with_no_args",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+            {
+              "__class": "ActiveRecord::ReadonlyAttributeError"
+            },
+            {
+              "__class": "ActiveRecord::EnvironmentStorageError"
+            },
+            {
+              "__class": "ActiveRecord::EnvironmentMismatchError"
+            },
+            {
+              "__class": "ActiveRecord::ProtectedEnvironmentError"
+            },
+            {
+              "__class": "ActiveRecord::NoEnvironmentInSchemaError"
+            },
+            {
+              "__class": "ActiveRecord::ConcurrentMigrationError"
+            },
+            {
+              "__class": "ActiveRecord::PendingMigrationError"
+            },
+            {
+              "__class": "ActiveRecord::InvalidMigrationTimestampError"
+            },
+            {
+              "__class": "ActiveRecord::IllegalMigrationNameError"
+            },
+            {
+              "__class": "ActiveRecord::UnknownMigrationVersionError"
+            },
+            {
+              "__class": "ActiveRecord::DuplicateMigrationNameError"
+            },
+            {
+              "__class": "ActiveRecord::DuplicateMigrationVersionError"
+            },
+            {
+              "__class": "ActiveRecord::IrreversibleMigration"
+            },
+            {
+              "__class": "ActiveRecord::MigrationError"
+            },
+            {
+              "__class": "ActiveRecord::DatabaseVersionError"
+            },
+            {
+              "__class": "ActiveRecord::UnknownAttributeReference"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionFailed"
+            },
+            {
+              "__class": "ActiveRecord::AdapterTimeout"
+            },
+            {
+              "__class": "ActiveRecord::QueryCanceled"
+            },
+            {
+              "__class": "ActiveRecord::StatementTimeout"
+            },
+            {
+              "__class": "ActiveRecord::LockWaitTimeout"
+            },
+            {
+              "__class": "ActiveRecord::QueryAborted"
+            },
+            {
+              "__class": "ActiveRecord::IrreversibleOrderError"
+            },
+            {
+              "__class": "ActiveRecord::MissingRequiredOrderError"
+            },
+            {
+              "__class": "ActiveRecord::Deadlocked"
+            },
+            {
+              "__class": "ActiveRecord::SerializationFailure"
+            },
+            {
+              "__class": "ActiveRecord::AsynchronousQueryInsideTransactionError"
+            },
+            {
+              "__class": "ActiveRecord::TransactionRollbackError"
+            },
+            {
+              "__class": "ActiveRecord::TransactionIsolationError"
+            },
+            {
+              "__class": "ActiveRecord::UnmodifiableRelation"
+            },
+            {
+              "__class": "ActiveRecord::UnknownPrimaryKey"
+            },
+            {
+              "__class": "ActiveRecord::MultiparameterAssignmentErrors"
+            },
+            {
+              "__class": "ActiveRecord::AttributeAssignmentError"
+            },
+            {
+              "__class": "ActiveRecord::DangerousAttributeError"
+            },
+            {
+              "__class": "ActiveRecord::Rollback"
+            },
+            {
+              "__class": "ActiveRecord::StrictLoadingViolationError"
+            },
+            {
+              "__class": "ActiveRecord::ReadOnlyRecord"
+            },
+            {
+              "__class": "ActiveRecord::ConfigurationError"
+            },
+            {
+              "__class": "ActiveRecord::StaleObjectError"
+            },
+            {
+              "__class": "ActiveRecord::PreparedStatementCacheExpired"
+            },
+            {
+              "__class": "ActiveRecord::DatabaseAlreadyExists"
+            },
+            {
+              "__class": "ActiveRecord::NoDatabaseError"
+            },
+            {
+              "__class": "ActiveRecord::PreparedStatementInvalid"
+            },
+            {
+              "__class": "ActiveRecord::SQLWarning"
+            },
+            {
+              "__class": "ActiveRecord::RangeError"
+            },
+            {
+              "__class": "ActiveRecord::ValueTooLong"
+            },
+            {
+              "__class": "ActiveRecord::ExclusionViolation"
+            },
+            {
+              "__class": "ActiveRecord::CheckViolation"
+            },
+            {
+              "__class": "ActiveRecord::NotNullViolation"
+            },
+            {
+              "__class": "ActiveRecord::MismatchedForeignKey"
+            },
+            {
+              "__class": "ActiveRecord::InvalidForeignKey"
+            },
+            {
+              "__class": "ActiveRecord::RecordNotUnique"
+            },
+            {
+              "__class": "ActiveRecord::WrappedDatabaseException"
+            },
+            {
+              "__class": "ActiveRecord::StatementInvalid"
+            },
+            {
+              "__class": "ActiveRecord::SoleRecordExceeded"
+            },
+            {
+              "__class": "ActiveRecord::RecordNotDestroyed"
+            },
+            {
+              "__class": "ActiveRecord::RecordNotSaved"
+            },
+            {
+              "__class": "ActiveRecord::RecordNotFound"
+            },
+            {
+              "__class": "ActiveRecord::ReadOnlyError"
+            },
+            {
+              "__class": "ActiveRecord::ExclusiveConnectionTimeoutError"
+            },
+            {
+              "__class": "ActiveRecord::DatabaseConnectionError"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionNotDefined"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionTimeoutError"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionNotEstablished"
+            },
+            {
+              "__class": "ActiveRecord::AdapterError"
+            },
+            {
+              "__class": "ActiveRecord::AdapterNotFound"
+            },
+            {
+              "__class": "ActiveRecord::TableNotSpecified"
+            },
+            {
+              "__class": "ActiveRecord::AdapterNotSpecified"
+            },
+            {
+              "__class": "ActiveRecord::SerializationTypeMismatch"
+            },
+            {
+              "__class": "ActiveRecord::AssociationTypeMismatch"
+            },
+            {
+              "__class": "ActiveRecord::SubclassNotFound"
+            },
+            {
+              "__class": "ActiveRecord::DeleteRestrictionError"
+            },
+            {
+              "__class": "ActiveRecord::EagerLoadPolymorphicError"
+            },
+            {
+              "__class": "ActiveRecord::HasOneThroughNestedAssociationsAreReadonly"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughNestedAssociationsAreReadonly"
+            },
+            {
+              "__class": "ActiveRecord::ThroughNestedAssociationsAreReadonly"
+            },
+            {
+              "__class": "ActiveRecord::HasOneThroughCantAssociateThroughHasOneOrManyReflection"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughCantAssociateThroughHasOneOrManyReflection"
+            },
+            {
+              "__class": "ActiveRecord::CompositePrimaryKeyMismatchError"
+            },
+            {
+              "__class": "ActiveRecord::ThroughCantAssociateThroughHasOneOrManyReflection"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughOrderError"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughSourceAssociationNotFoundError"
+            },
+            {
+              "__class": "ActiveRecord::HasOneAssociationPolymorphicThroughError"
+            },
+            {
+              "__class": "ActiveRecord::HasOneThroughCantAssociateThroughCollection"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughAssociationPointlessSourceTypeError"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughAssociationPolymorphicThroughError"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughAssociationPolymorphicSourceError"
+            },
+            {
+              "__class": "ActiveRecord::HasManyThroughAssociationNotFoundError"
+            },
+            {
+              "__class": "ActiveRecord::InverseOfAssociationRecursiveError"
+            },
+            {
+              "__class": "ActiveRecord::InverseOfAssociationNotFoundError"
+            },
+            {
+              "__class": "ActiveRecord::AssociationNotFoundError"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationAlreadyStartedError"
+            },
+            {
+              "__class": "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationNotStartedError"
+            },
+            {
+              "__class": "ActiveRecord::FixtureClassNotFound"
+            },
+            {
+              "__class": "ActiveRecord::NestedAttributes::TooManyRecords"
+            },
+            {
+              "__class": "ActiveRecord::RecordInvalid"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value[0].__class",
+            "value[1].__class",
+            "value[2].__class",
+            "value[3].__class",
+            "value[4].__class",
+            "value[5].__class",
+            "value[6].__class",
+            "value[7].__class",
+            "value[8].__class",
+            "value[9].__class",
+            "value[10].__class",
+            "value[11].__class",
+            "value[12].__class",
+            "value[13].__class",
+            "value[14].__class",
+            "value[15].__class",
+            "value[16].__class",
+            "value[17].__class",
+            "value[18].__class",
+            "value[19].__class"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

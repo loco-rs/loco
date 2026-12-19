@@ -1,0 +1,1387 @@
+{
+  "file": "test/cases/associations/deprecation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::ModeWriterTest#test_invalid_values",
+      "class": "AssociationDeprecationTest::ModeWriterTest",
+      "name": "test_invalid_values",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "invalid deprecated associations mode :invalid (valid modes are :warn, :raise, and :notify)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invalid deprecated associations mode :invalid (valid modes are :warn, :raise, and :notify)",
+          "value": "invalid deprecated associations mode :invalid (valid modes are :warn, :raise, and :notify)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::ModeWriterTest#test_the_backtrace_flag_becomes_a_true/false_singleton",
+      "class": "AssociationDeprecationTest::ModeWriterTest",
+      "name": "test_the_backtrace_flag_becomes_a_true/false_singleton",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::ModeWriterTest#test_valid_values",
+      "class": "AssociationDeprecationTest::ModeWriterTest",
+      "name": "test_valid_values",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 88,
+          "expected": {
+            "__sym": "warn"
+          },
+          "value": {
+            "__sym": "warn"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 88,
+          "expected": {
+            "__sym": "raise"
+          },
+          "value": {
+            "__sym": "raise"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 88,
+          "expected": {
+            "__sym": "notify"
+          },
+          "value": {
+            "__sym": "notify"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_HABTM_receives_the_user-facing_reflection_in_the_payload",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_HABTM_receives_the_user-facing_reflection_in_the_payload",
+      "line": 270,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 271,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 271,
+          "expected": {
+            "__reflection": "has_and_belongs_to_many",
+            "name": "deprecated_posts",
+            "active_record": "DATS::Category"
+          },
+          "value": {
+            "__reflection": "has_and_belongs_to_many",
+            "name": "deprecated_posts",
+            "active_record": "DATS::Category"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_belongs_to_receives_the_user-facing_reflection_in_the_payload",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_belongs_to_receives_the_user-facing_reflection_in_the_payload",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 259,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 259,
+          "expected": {
+            "__reflection": "belongs_to",
+            "name": "deprecated_car",
+            "active_record": "DATS::Bulb"
+          },
+          "value": {
+            "__reflection": "belongs_to",
+            "name": "deprecated_car",
+            "active_record": "DATS::Bulb"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_has_many_:through_receives_the_user-facing_reflection_in_the_payload",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_has_many_:through_receives_the_user-facing_reflection_in_the_payload",
+      "line": 262,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 263,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 263,
+          "expected": {
+            "__opaque": "ActiveRecord::Reflection::ThroughReflection"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Reflection::ThroughReflection"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_has_many_receives_the_user-facing_reflection_in_the_payload",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_has_many_receives_the_user-facing_reflection_in_the_payload",
+      "line": 250,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 251,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 251,
+          "expected": {
+            "__reflection": "has_many",
+            "name": "deprecated_posts",
+            "active_record": "DATS::Author"
+          },
+          "value": {
+            "__reflection": "has_many",
+            "name": "deprecated_posts",
+            "active_record": "DATS::Author"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_has_one_:through_receives_the_user-facing_reflection_in_the_payload",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_has_one_:through_receives_the_user-facing_reflection_in_the_payload",
+      "line": 266,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 267,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 267,
+          "expected": {
+            "__opaque": "ActiveRecord::Reflection::ThroughReflection"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Reflection::ThroughReflection"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_has_one_receives_the_user-facing_reflection_in_the_payload",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_has_one_receives_the_user-facing_reflection_in_the_payload",
+      "line": 254,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 255,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 255,
+          "expected": {
+            "__reflection": "has_one",
+            "name": "deprecated_post",
+            "active_record": "DATS::Author"
+          },
+          "value": {
+            "__reflection": "has_one",
+            "name": "deprecated_post",
+            "active_record": "DATS::Author"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::NotifyModeTest#test_report_publishes_an_Active_Support_notification_in_:notify_mode",
+      "class": "AssociationDeprecationTest::NotifyModeTest",
+      "name": "test_report_publishes_an_Active_Support_notification_in_:notify_mode",
+      "line": 227,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 236,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__reflection": "has_many",
+            "name": "deprecated_tires",
+            "active_record": "DATS::Car"
+          },
+          "value": {
+            "__reflection": "has_many",
+            "name": "deprecated_tires",
+            "active_record": "DATS::Car"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 241,
+          "expected": {
+            "__regexp": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked \\(/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:233:in"
+          },
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:233:in `block (2 levels) in <class:NotifyModeTest>')",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb",
+          "value": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 233,
+          "value": 233,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb",
+          "value": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 233,
+          "value": 233,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::OptionsTest#test_invalid_keys",
+      "class": "AssociationDeprecationTest::OptionsTest",
+      "name": "test_invalid_keys",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "invalid deprecated_associations_options key :invalid (valid keys are :mode and :backtrace)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invalid deprecated_associations_options key :invalid (valid keys are :mode and :backtrace)",
+          "value": "invalid deprecated_associations_options key :invalid (valid keys are :mode and :backtrace)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::OptionsTest#test_invalid_mode",
+      "class": "AssociationDeprecationTest::OptionsTest",
+      "name": "test_invalid_mode",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "invalid deprecated associations mode :invalid (valid modes are :warn, :raise, and :notify)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invalid deprecated associations mode :invalid (valid modes are :warn, :raise, and :notify)",
+          "value": "invalid deprecated associations mode :invalid (valid modes are :warn, :raise, and :notify)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::OptionsTest#test_not_a_hash",
+      "class": "AssociationDeprecationTest::OptionsTest",
+      "name": "test_not_a_hash",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "deprecated_associations_options must be a hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "deprecated_associations_options must be a hash",
+          "value": "deprecated_associations_options must be a hash",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::OptionsTest#test_valid_options,_backtrace_only",
+      "class": "AssociationDeprecationTest::OptionsTest",
+      "name": "test_valid_options,_backtrace_only",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "warn"
+          },
+          "value": {
+            "__sym": "warn"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::OptionsTest#test_valid_options,_both",
+      "class": "AssociationDeprecationTest::OptionsTest",
+      "name": "test_valid_options,_both",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "notify"
+          },
+          "value": {
+            "__sym": "notify"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::OptionsTest#test_valid_options,_mode_only",
+      "class": "AssociationDeprecationTest::OptionsTest",
+      "name": "test_valid_options,_mode_only",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "warn"
+          },
+          "value": {
+            "__sym": "warn"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::RaiseBacktraceModeTest#test_report_raises_an_error_in_:raise_mode",
+      "class": "AssociationDeprecationTest::RaiseBacktraceModeTest",
+      "name": "test_report_raises_an_error_in_:raise_mode",
+      "line": 194,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DeprecatedAssociationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DeprecatedAssociationError",
+            "message": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:196:in `block (2 levels) in <class:RaiseBacktraceModeTest>')"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 198,
+          "expected": {
+            "__regexp": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked \\(/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:196:in"
+          },
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:196:in `block (2 levels) in <class:RaiseBacktraceModeTest>')",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:196:in `block in <class:RaiseBacktraceModeTest>'",
+          "expected": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:196:in",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:196:in `block in <class:RaiseBacktraceModeTest>'"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::RaiseModeTest#test_report_raises_an_error_in_:raise_mode",
+      "class": "AssociationDeprecationTest::RaiseModeTest",
+      "name": "test_report_raises_an_error_in_:raise_mode",
+      "line": 181,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DeprecatedAssociationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DeprecatedAssociationError",
+            "message": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:182:in `block (2 levels) in <class:RaiseModeTest>')"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 183,
+          "expected": {
+            "__regexp": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked \\(/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:182:in"
+          },
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:182:in `block (2 levels) in <class:RaiseModeTest>')",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::WarnBacktraceModeTest#test_report_warns_in_:warn_mode",
+      "class": "AssociationDeprecationTest::WarnBacktraceModeTest",
+      "name": "test_report_warns_in_:warn_mode",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 151,
+          "expected": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "typed": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 50
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "\tdeprecation_test.rb:<line>:in",
+          "expected": "\tdeprecation_test.rb:<line>:in",
+          "typed": true,
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in `block in <class:WarnBacktraceModeTest>')\n\tdeprecation_test.rb:<line>:in `block in <class:WarnBacktraceModeTest>'\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::WarnModeNoLoggerTest#test_report_does_not_assume_the_logger_is_present",
+      "class": "AssociationDeprecationTest::WarnModeNoLoggerTest",
+      "name": "test_report_does_not_assume_the_logger_is_present",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__relation": "DATS::Tire",
+            "unloaded_sql": "SELECT \"tires\".* FROM \"tires\" WHERE \"tires\".\"car_id\" IS NULL AND (1=0)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/associations/deprecation_test.rb::AssociationDeprecationTest::WarnModeTest#test_report_warns_in_:warn_mode",
+      "class": "AssociationDeprecationTest::WarnModeTest",
+      "name": "test_report_warns_in_:warn_mode",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 127,
+          "expected": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "typed": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 50
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

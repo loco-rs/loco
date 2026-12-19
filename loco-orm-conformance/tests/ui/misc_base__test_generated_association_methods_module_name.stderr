@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `generated_association_methods` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_generated_association_methods_module_name.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `generated_association_methods` not found for this struct
+...
+13 |     Topic::generated_association_methods();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query/alias.rs b/loco-orm/src/query/alias.rs
+index feaa924d6..16f39674a 100644
+--- a/loco-orm/src/query/alias.rs
++++ b/loco-orm/src/query/alias.rs
+@@ -189,7 +189,7 @@ impl<M: Model, S, L> Query<M, S, L> {
+         F: Within<S, I>,
+         S: Scope,
+     {
+-        alias_join::<R>(&mut self.ast, F::NAME, A::NAME, false);
++        alias_join::<R>(&mut self.ast, F::NAME, A::NAME, true);
+         self.rescope()
+     }
+ 

@@ -1,0 +1,38 @@
+{
+  "set": "collections",
+  "model_class": null,
+  "table": {
+    "__sym": "collections"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "collections"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Collection"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

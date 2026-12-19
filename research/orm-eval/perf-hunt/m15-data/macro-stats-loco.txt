@@ -1,0 +1,17 @@
+macro-stats ===================================================================================
+macro-stats MACRO EXPANSION STATS: ct_loco
+macro-stats Macro Name                         Uses      Lines  Avg Lines      Bytes  Avg Bytes
+macro-stats -----------------------------------------------------------------------------------
+macro-stats #[model]                             30    105_178    3_505.9  4_553_573  151_785.8
+macro-stats ::std::vec!                         226      1_626        7.2    101_387      448.6
+macro-stats #[derive(Clone)]                    384      3_072        8.0     82_125      213.9
+macro-stats #[derive(Debug)]                    384      2_688        7.0     81_758      212.9
+macro-stats #[derive(::loco_orm::__private::serde::Serialize)]
+macro-stats                                      30        720       24.0     34_050    1_135.0
+macro-stats #[derive(::core::clone::Clone)]      30        578       19.3     25_668      855.6
+macro-stats #[derive(Copy)]                     384        768        2.0     24_943       65.0
+macro-stats #[derive(::core::cmp::PartialEq)]    30        489       16.3     24_110      803.7
+macro-stats #[derive(::core::fmt::Debug)]        30        480       16.0     22_566      752.2
+macro-stats _serde::__require_serde_not_serde_core!
+macro-stats                                      30         30        1.0          0        0.0
+macro-stats ===================================================================================

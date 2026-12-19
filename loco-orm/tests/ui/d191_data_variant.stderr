@@ -1,0 +1,5 @@
+error: `#[db_enum(int)]` variants cannot hold data
+ --> tests/ui/d191_data_variant.rs:6:5
+  |
+6 |     Read(i32) = 3,
+  |     ^^^^

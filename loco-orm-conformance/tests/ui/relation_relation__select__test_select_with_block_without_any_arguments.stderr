@@ -1,0 +1,16 @@
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+  --> tests/ui/relation_relation__select__test_select_with_block_without_any_arguments.rs:21:27
+   |
+21 |     let _ = Post::query().select(Post::title, || ());
+   |                           ^^^^^^              ----- unexpected argument #2 of type `{closure@$DIR/tests/ui/relation_relation__select__test_select_with_block_without_any_arguments.rs:21:47: 21:49}`
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+   |            ^^^^^^
+help: remove the extra argument
+   |
+21 -     let _ = Post::query().select(Post::title, || ());
+21 +     let _ = Post::query().select(Post::title);
+   |

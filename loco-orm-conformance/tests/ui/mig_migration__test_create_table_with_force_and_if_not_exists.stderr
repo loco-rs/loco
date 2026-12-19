@@ -1,0 +1,5 @@
+error[E0599]: no method named `force` found for mutable reference `&mut TableBuilder` in the current scope
+  --> tests/ui/mig_migration__test_create_table_with_force_and_if_not_exists.rs:11:11
+   |
+11 |         t.force().if_not_exists();
+   |           ^^^^^ method not found in `&mut TableBuilder`

@@ -1,0 +1,42 @@
+{
+  "set": "drink_designers",
+  "model_class": "DrinkDesigner",
+  "table": "drink_designers",
+  "labels": {
+    "sparrow": 3,
+    "turner": 1
+  },
+  "tables": [
+    {
+      "table": "drink_designers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": null
+        },
+        {
+          "id": 3,
+          "name": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

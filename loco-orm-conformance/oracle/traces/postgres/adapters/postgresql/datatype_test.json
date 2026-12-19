@@ -1,0 +1,682 @@
+{
+  "file": "test/cases/adapters/postgresql/datatype_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_data_type_of_oid_types",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_data_type_of_oid_types",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "oid"
+          },
+          "value": {
+            "__sym": "oid"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_data_type_of_time_types",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_data_type_of_time_types",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "interval"
+          },
+          "value": {
+            "__sym": "interval"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "interval"
+          },
+          "value": {
+            "__sym": "interval"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_oid_values",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_oid_values",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1234,
+          "value": 1234,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_text_columns_are_limitless_the_upper_limit_is_one_GB",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_text_columns_are_limitless_the_upper_limit_is_one_GB",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "text",
+          "value": "text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No text type has byte size 4294967295. The limit on text can be at most 1GB - 1byte."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_time_values",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_time_values",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P-1Y-2D",
+          "value": "P-1Y-2D",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__duration": "P-21D"
+          },
+          "value": {
+            "__duration": "P-21D"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_update_large_time_in_seconds",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_update_large_time_in_seconds",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_times\" SET \"scaled_time_interval\" = $1 WHERE \"postgresql_times\".\"id\" = $2",
+              "name": "PostgresqlTime Update",
+              "binds": [
+                "P70Y",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlTime",
+            "attributes": {
+              "id": 1,
+              "time_interval": "P-1Y-2D",
+              "scaled_time_interval": {
+                "__duration": "P70Y"
+              }
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__duration": "P70Y"
+          },
+          "value": {
+            "__duration": "P70Y"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlDataTypeTest#test_update_oid",
+      "class": "PostgresqlDataTypeTest",
+      "name": "test_update_oid",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_times\".* FROM \"postgresql_times\" WHERE \"postgresql_times\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlTime Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_oids\" SET \"obj_id\" = $1 WHERE \"postgresql_oids\".\"id\" = $2",
+              "name": "PostgresqlOid Update",
+              "binds": [
+                2147483648,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlOid",
+            "attributes": {
+              "id": 1,
+              "obj_id": 2147483648
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_oids\".* FROM \"postgresql_oids\" WHERE \"postgresql_oids\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlOid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2147483648,
+          "value": 2147483648,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlInternalDataTypeTest#test_char_column_type",
+      "class": "PostgresqlInternalDataTypeTest",
+      "name": "test_char_column_type",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 89,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(data \"char\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/datatype_test.rb::PostgresqlInternalDataTypeTest#test_name_column_type",
+      "class": "PostgresqlInternalDataTypeTest",
+      "name": "test_name_column_type",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 82,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(data name)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -1,11 +1,11 @@
 ---
 title: Add a model
-description: Generate a model with a migration, add fields to it, and run the migration to get working entities.
+description: Generate a model with a migration, add fields to it, and run the migration to get a working loco-orm model.
 sidebar:
   order: 1
 ---
 
-**Goal:** add a new database-backed model to a Loco app — a migration, a Sea-ORM entity, and your own model file to extend it — using the model generator.
+**Goal:** add a new database-backed model to a Loco app — a migration and a `#[model]` struct you extend with your own methods — using the model generator.
 
 This assumes a working Loco app with the `with-db` feature enabled (the default). For the full field-type mini-language and every generator kind, see [Generators & field types](/docs/reference/generators). For the migration DSL used under the hood, see [Schema & ColType DSL](/docs/reference/schema-dsl).
 
@@ -17,26 +17,51 @@ Run the model generator with a name and a list of `field:type` pairs:
 $ cargo loco generate model posts title:string! content:text user:references
 ```
 
-This does three things in one step:
+This writes source files and wires them in — nothing else:
 
-1. Writes a migration under `migration/src/` that creates a `posts` table.
-2. Applies the migration against your development database.
-3. Regenerates Sea-ORM entities into `src/models/_entities/`, and scaffolds `src/models/posts.rs` for your own model code.
+1. A migration under `src/migrations/` that creates a `posts` table, registered in `src/migrations/mod.rs`.
+2. `src/models/posts.rs` with a `#[model(crate = loco_rs::orm)]` struct `Post` — the model *is* that struct; there is no separate generated entity to keep in sync. The `user:references` column also adds `#[belongs_to(user: User)]` here and the matching `#[has_many(posts: ...)]` on `User`.
+3. A model test in `tests/models/posts.rs`.
 
 You end up with:
 
 ```
 src/
   models/
-    _entities/
-      posts.rs   <-- generated entity (Entity, Model, ActiveModel, Column, Relation)
-    posts.rs     <-- your extension point
-migration/
-  src/
+    posts.rs     <-- the model: #[model] struct + your own methods
+  migrations/
     m20240101_000002_posts.rs
+    mod.rs       <-- lists every migration in order
+tests/
+  models/
+    posts.rs
 ```
 
-Set the `SKIP_MIGRATION` environment variable if you want the generator to only write the migration file, without applying it or regenerating entities — useful when scripting several `generate model` calls back to back before running `db migrate` once at the end.
+The generator does not touch the database. Apply the migration yourself:
+
+```sh
+$ cargo loco db migrate
+```
+
+The model file looks like this — the struct is the schema as Rust sees it, so add methods to an `impl Post` block below it:
+
+```rust
+use super::users::User;
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm, timestamps)]
+#[derive(serde::Deserialize)]
+#[belongs_to(user: User)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    #[validate(presence)]
+    pub title: String,
+    pub content: Option<String>,
+}
+```
+
+`timestamps` stands for the `created_at` and `updated_at` columns the migration made: the model fills them in on create and update, and you read them as `post.created_at`.
 
 ## 2. Read the field syntax
 
@@ -51,7 +76,7 @@ So `title:string!` is a required `String`, and `content:text` is a nullable `Opt
 `user:references` is special: it doesn't name a column type, it declares a belongs-to foreign key. It adds a required `user_id` column referencing the `users` table (`user:references?` makes it nullable; `user:references:author_id` picks a custom column name). See [Generators & field types § References](/docs/reference/generators#references-belongs-to-foreign-keys) for the full syntax.
 
 <div class="infobox">
-1.0 change: the generator's <code>int</code>/<code>int!</code>/<code>int^</code> field type now maps to <b>i64 / BIGINT</b> (<code>big_integer</code>), not <code>i32</code> as in earlier Loco versions — matching the framework's i64 auto-increment primary keys. Use <code>small_int</code> if you specifically need a 16-bit column.
+1.0 change: the generator's <code>int</code>/<code>int!</code>/<code>int^</code> field type now maps to <b>i64 / BIGINT</b> (<code>bigint</code>), not <code>i32</code> as in earlier Loco versions — matching the framework's i64 auto-increment primary keys. Use <code>small_int</code> if you specifically need a 16-bit column.
 </div>
 
 ## 3. Add more fields to an existing model
@@ -62,11 +87,14 @@ To add columns to a table you already created, generate a plain migration instea
 $ cargo loco generate migration AddViewsToPosts views:int
 ```
 
-Apply it and regenerate entities:
+Apply it, then add the matching field to the struct in `src/models/posts.rs` yourself — nothing regenerates the model:
 
 ```sh
 $ cargo loco db migrate
-$ cargo loco db entities
+```
+
+```rust no-syntax-check="a struct field to paste, not a whole item"
+pub views: Option<i64>,
 ```
 
 Removing columns follows the mirror-image naming convention, `Remove<Columns>From<Table>`:
@@ -75,9 +103,108 @@ Removing columns follows the mirror-image naming convention, `Remove<Columns>Fro
 $ cargo loco generate migration RemoveViewsFromPosts views:int
 ```
 
-Expect a few test failures right after `db entities`: a generated app's tests snapshot whole models (`assert_debug_snapshot!(user)`), so an added column changes their output. Re-accept the snapshots in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
+A test that snapshots a whole model (`assert_debug_snapshot!(user)`) changes its output when a column is added; the generated tests snapshot only the fields they check for that reason. If one of your own does, re-accept it in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
 
-## 4. Generate without timestamps (optional)
+## 4. Link two models many-to-many
+
+A post has many tags and a tag has many posts. Generate the second model and a join table (the migration name `CreateJoinTable<A>And<B>` makes the generator write it):
+
+```sh
+$ cargo loco generate model tags name:string^
+$ cargo loco generate migration CreateJoinTablePostsAndTags
+$ cargo loco db migrate
+```
+
+The join table is `posts_tags` (both table names, sorted), with `post_id` and `tag_id` columns and no model of its own. Declare the relation on both models:
+
+```rust
+// src/models/posts.rs
+#[has_and_belongs_to_many(tags: crate::models::tags::Tag, join_table = "posts_tags")]
+pub struct Post { /* .. */ }
+
+// src/models/tags.rs
+#[has_and_belongs_to_many(posts: crate::models::posts::Post, join_table = "posts_tags")]
+pub struct Tag { /* .. */ }
+```
+
+Then link, read and unlink through the post:
+
+```rust
+post.assoc(Post::tags).push(&tag).await?;      // one join row
+let tags = post.related(Post::tags).order(Tag::name).all().await?;
+let tagged = Post::query()
+    .joins(Post::tags)
+    .filter(Tag::name.eq("rust"))
+    .all()
+    .await?;
+post.assoc(Post::tags).delete(&tag).await?;    // removes the join row only
+```
+
+Destroying a post or a tag deletes its own join rows. `has_many .. through`, preloading and counter caches are in [Relate models](/docs/how-to/model-associations); the loco-orm guide (`loco-orm/docs/guide/associations-loading.md`) covers the rest.
+
+## 5. Store an enum column
+
+A column that holds one of a fixed set of values (a post's status) is a Rust enum, declared with `#[db_enum]` next to the model. It is stored as text (`draft`, `published`, ...), and `#[column(default)]` lets the database default fill it in on create:
+
+```rust
+#[db_enum(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+pub enum PostStatus {
+    Draft,
+    Published,
+    Archived,
+}
+
+#[model(crate = loco_rs::orm, timestamps)]
+pub struct Post {
+    // ..
+    #[column(default)]
+    pub status: PostStatus,
+}
+```
+
+Generate the migration with the `string!` type, then add the default by hand — the generator writes a `NOT NULL` column with no default, which fails on a table that already has rows:
+
+```sh
+$ cargo loco generate migration AddStatusToPosts status:string!
+```
+
+```rust
+s.add_column("posts", "status", |c| {
+    c.string().default("draft");
+});
+```
+
+Values are typed in queries and writes, so a misspelled status is a compile error:
+
+```rust
+let post = Post::new()
+    .set(Post::user_id, user.id)
+    .set(Post::title, "p")
+    .create()
+    .await?;
+assert_eq!(post.status, PostStatus::Draft);
+
+let post = post
+    .change()
+    .set(Post::status, PostStatus::Published)
+    .update()
+    .await?;
+
+let live = Post::filter(Post::status.eq(PostStatus::Published))
+    .count()
+    .await?;
+let not_archived = Post::filter(Post::status.ne(PostStatus::Archived))
+    .count()
+    .await?;
+
+assert_eq!(post.status.as_db(), "published"); // the stored text
+assert_eq!(PostStatus::from_db("archived"), Some(PostStatus::Archived));
+```
+
+Integer-backed enums, enums with custom stored names and PostgreSQL native enums are in `loco-orm/docs/guide/models-and-types.md` §17 and §93. For [named queries over a status](/docs/how-to/query-data#6-name-a-query-with-a-scope), use a scope.
+
+## 6. Generate without timestamps (optional)
 
 By default every table generated through the DSL gets `created_at`/`updated_at` columns. To opt out, pass `--without-tz` to `model`, `migration`, or `scaffold`:
 
@@ -89,13 +216,12 @@ $ cargo loco generate model posts title:string! content:text --without-tz
 The flag is <code>--without-tz</code>, not <code>--without-timestamps</code> — an older spelling that no longer works.
 </div>
 
-## 5. Verify
+## 7. Verify
 
-Confirm the migration applied and entities exist:
+Confirm the migration applied:
 
 ```sh
 $ cargo loco db status
-$ ls src/models/_entities/
 ```
 
 Then write against the model directly — e.g. in a `cargo playground` script or a test:
@@ -103,23 +229,22 @@ Then write against the model directly — e.g. in a `cargo playground` script or
 ```rust
 use loco_rs::testing::prelude::*;
 use myapp::app::App;
-use myapp::models::_entities::posts;
+use myapp::models::posts::Post;
 
 let boot = boot_test::<App>().await?;
-let post = posts::ActiveModel {
-    title: sea_orm::ActiveValue::set("hello".to_string()),
-    user_id: sea_orm::ActiveValue::set(1),
-    ..Default::default()
-}
-.insert(&boot.app_context.db)
-.await?;
+let post = Post::new()
+    .set(Post::user_id, Id::new(1))
+    .set(Post::title, "hello")
+    .create().on(&boot.app_context.db)
+    .await?;
 
 assert_eq!(post.title, "hello");
 ```
 
-**Result:** a `posts` table exists in your database, `posts::Entity`/`Model`/`ActiveModel` compile, and `src/models/posts.rs` is where you add custom methods (e.g. `Model::find_by_title`) the same way `examples/demo/src/models/users.rs` extends the generated `users` entity.
+**Result:** a `posts` table exists in your database, the `Post` model compiles against it, and `src/models/posts.rs` is where you add custom methods (e.g. `Post::find_by_title`) the same way `src/models/users.rs` in a generated app adds `User::find_by_email`.
 
 ## Next
 
-- [Query data](/docs/how-to/query-data) with the `ConditionBuilder` DSL.
+- [Query data](/docs/how-to/query-data) with typed column conditions.
+- [Relate models](/docs/how-to/model-associations), [add validations and callbacks](/docs/how-to/model-validations-callbacks) and [use transactions and locks](/docs/how-to/transactions-locking).
 - [Foreign-key relationships](/docs/reference/schema-dsl#table-level-operations) and [request/model validation](/docs/how-to/validate-requests) beyond a single table.

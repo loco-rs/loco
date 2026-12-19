@@ -153,6 +153,8 @@ fn serverside_ships_the_assets_the_config_points_at() {
     for file in [
         "assets/static/404.html",
         "assets/views/home/hello.html",
+        "assets/views/errors/404.html",
+        "assets/views/errors/500.html",
         "assets/i18n/en-US/main.ftl",
         "assets/shared.ftl",
     ] {

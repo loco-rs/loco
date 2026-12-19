@@ -1,0 +1,40 @@
+{
+  "set": "mateys",
+  "model_class": "Matey",
+  "table": "mateys",
+  "tables": [
+    {
+      "table": "mateys",
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "pirate_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "target_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "weight",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "pirate_id": 959118195,
+          "target_id": 812997556,
+          "weight": 10
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,474 @@
+//! Procedural macros for loco-orm. Applications use them through `loco_orm::prelude`.
+//!
+//! `#[model]` generates everything listed in SPEC §2.5 for one struct; `#[db_enum]`
+//! maps a unit enum to a text column.
+
+// Token generators are long by nature.
+#![allow(clippy::too_many_lines, clippy::struct_excessive_bools)]
+
+mod args;
+mod enums;
+mod field_info;
+mod field_parse;
+mod gen_changes;
+mod gen_consts;
+mod gen_model;
+mod gen_module;
+mod gen_parts;
+mod gen_relations;
+mod gen_shape;
+mod inline_fns;
+mod model;
+mod relation_parse;
+mod row;
+mod static_sql;
+mod terminals;
+
+use args::*;
+use enums::*;
+use field_info::*;
+use field_parse::*;
+use model::*;
+use proc_macro::TokenStream;
+use proc_macro2::{Span, TokenStream as Tokens};
+use quote::{format_ident, quote, quote_spanned, ToTokens};
+use relation_parse::*;
+use row::*;
+use syn::ext::IdentExt;
+use syn::parse::{Parse, ParseStream, Parser};
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::{
+    Attribute, Error, Expr, ExprLit, Fields, GenericArgument, Ident, ItemEnum, ItemStruct, Lit,
+    Meta, PathArguments, Result, Token, Type, Visibility,
+};
+
+/// On an impl or trait: each method taking `db: &E` drops it and returns a `Run` (`.await`
+/// runs on the executor in scope, `.on(&e)` on `e`); the method stays as `__in_<name>`.
+/// `crate = path` names the ORM crate for the generated code (`::loco_orm` when not given).
+#[proc_macro_attribute]
+pub fn terminals(args: TokenStream, input: TokenStream) -> TokenStream {
+    match terminals::terminals_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Generate the model traits, column and relation constants, the create shape, the
+/// changeset setters and the loaded wrapper for a struct.
+#[proc_macro_attribute]
+pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
+    match model_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// A common table expression as a type: `#[cte] struct Ranked { post_id: Id<Post>, rank: i64 }`
+/// is a keyless read-only shape model named `ranked` (`#[cte(name = "..")]` renames it) with
+/// `Ranked::from(select)` and `Ranked::recursive(base, step)`, both returning a `Query<Ranked>`
+/// that carries its `WITH`. The select must return the fields in order, with their types.
+#[proc_macro_attribute]
+pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
+    match cte_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Read a raw statement's rows into a struct by column name (D1336): `#[derive(Row)]` on a struct
+/// of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
+/// that can be NULL; `#[row(rename = "total")]` names the column when it is not the field's name.
+#[proc_macro_derive(Row, attributes(row))]
+pub fn derive_row(input: TokenStream) -> TokenStream {
+    match derive_row_impl(input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// A named shape of a model's select list (D1336): `#[projection(Book)]` on a struct whose fields
+/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression, selected
+/// under the field's name as Rails' `select("expr AS name")`), selected with `Book::query().select_as::<Struct>()`.
+#[proc_macro_attribute]
+pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
+    match projection_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Map a unit enum to a text column holding the `snake_case` variant name.
+#[proc_macro_attribute]
+pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
+    match db_enum_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// The closed family of a single-table-inheritance hierarchy: one variant per subtype,
+/// each holding the subtype's model, named like the variant of the discriminator enum it
+/// stands for (`Firm(Firm)` is `Kind::Firm`). `#[sti_enum(base = Company, kind = Kind,
+/// column = kind)]`; a variant marked `#[base]` takes the rows whose discriminator is NULL.
+#[proc_macro_attribute]
+pub fn sti_enum(args: TokenStream, input: TokenStream) -> TokenStream {
+    match sti_enum_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Declare the migration modules of a directory and `pub fn all() -> Migrations`; the
+/// version is parsed from each module name, and a repeated version does not compile.
+#[proc_macro]
+pub fn migrations(input: TokenStream) -> TokenStream {
+    match migration_list::expand(input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+mod migration_list;
+
+/// Rails `scope :published, -> { .. }`: on an `impl Model` block, every fn marked `#[scope]`
+/// (taking the query first and returning it) becomes a model static (`Post::published()`)
+/// and a method of the `PostScopes` extension trait on the query, so scopes chain:
+/// `Post::published().recent().limit(5)`. Option: `crate = path`.
+#[proc_macro_attribute]
+pub fn scopes(args: TokenStream, input: TokenStream) -> TokenStream {
+    match scopes::expand(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Marks a query fn of a `#[scopes]` block as a scope; on its own it is an error.
+#[proc_macro_attribute]
+pub fn scope(_args: TokenStream, item: TokenStream) -> TokenStream {
+    scopes::lone(item.into()).into()
+}
+
+mod scopes;
+
+/// `#[cte]` options: `name = ".."` (the common table's name) and `crate = path`.
+fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let item: ItemStruct = syn::parse2(input.clone())?;
+    let mut name = snake_case(&item.ident.unraw().to_string());
+    let mut krate: Option<syn::Path> = None;
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in metas {
+        match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("name") => {
+                name = string_value(&pair.value)?
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                krate = Some(crate_path(&pair.value)?);
+            }
+            other => {
+                return Err(Error::new(
+                    other.span(),
+                    "unknown `#[cte]` option; expected `name = \"..\"` or `crate = path`",
+                ))
+            }
+        }
+    }
+    let k = crate_tokens(krate.as_ref());
+    let crate_arg = krate.as_ref().map(|path| quote!(, crate = #path));
+    let model_args = quote!(table_name = #name, view #crate_arg);
+    let model = model_impl(model_args, input)?;
+    let ident = &item.ident;
+    let p = quote!(#k::__private);
+    Ok(quote! {
+        #model
+        impl #ident {
+            /// The select as this common table: `WITH "name" (..) AS (select) SELECT .. FROM "name"`.
+            #[must_use]
+            pub fn from<S, R>(select: #k::Select<S, R>) -> #k::Query<Self>
+            where
+                R: #p::SameRows<<Self as #p::Shaped>::Row>,
+            {
+                #k::Query::<Self>::cte(select)
+            }
+
+            /// `WITH RECURSIVE`: `base`, then `UNION ALL` what `step` selects from the table so far.
+            pub fn recursive<S, S2, F>(base: #k::Select<S, <Self as #p::Shaped>::Row>, step: F) -> #k::Query<Self>
+            where
+                F: ::core::ops::FnOnce(#k::Query<Self>) -> #k::Select<S2, <Self as #p::Shaped>::Row>,
+            {
+                #k::Query::<Self>::recursive_cte(base, step)
+            }
+        }
+    })
+}
+
+// ---------------------------------------------------------------------------
+// names
+
+/// The module `#[model]` generates for a model written as a path: `crate::post::Post`
+/// gives `crate::post::post`, `Post` gives `post`.
+fn module_of(model: &Type) -> Option<Tokens> {
+    let Type::Path(path) = model else {
+        return None;
+    };
+    let mut path = path.path.clone();
+    let last = path.segments.last_mut()?;
+    last.ident = format_ident!("{}", snake_case(&last.ident.unraw().to_string()));
+    last.arguments = syn::PathArguments::None;
+    // The model's own module has the relations as items, so a bare `profile` there would
+    // be the relation `post::profile`: reach the target module from the parent scope.
+    let rooted = path.leading_colon.is_some()
+        || path.segments.first().is_some_and(|first| {
+            matches!(first.ident.to_string().as_str(), "crate" | "super" | "self")
+        });
+    Some(if rooted {
+        quote!(#path)
+    } else {
+        quote!(super::#path)
+    })
+}
+
+fn snake_case(name: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in name.chars().enumerate() {
+        if ch.is_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.extend(ch.to_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// A relation name as the `u64` const generic of `RelOf` (FNV-1a), so a `through` can name
+/// the type of its `source` relation on the join model.
+fn rel_hash(name: &str) -> u64 {
+    name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// Active Support's `singularize` (D1119), whole-string as Rails applies it: the name a
+/// `has_many … through` looks for on the join model when `source` is not written, the
+/// relation's name, singular (`tags` reads `tag`).
+fn singular(name: &str) -> String {
+    loco_inflector::singularize(name)
+}
+
+/// Active Support's `pluralize` (D1119): the table of a model (`Diagnosis` is `diagnoses`).
+fn pluralize(snake: &str) -> String {
+    loco_inflector::pluralize(snake)
+}
+
+fn type_text(ty: &Type) -> String {
+    let text = ty.to_token_stream().to_string().replace(' ', "");
+    // `Timestamp` is an alias; diagnostics name what it stands for.
+    if text == "Timestamp" {
+        "DateTime<Utc>".to_string()
+    } else {
+        text
+    }
+}
+
+/// The type is `Timestamp` (or the `DateTime<Utc>` it stands for), by its last path
+/// segment.
+fn is_naive_datetime(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "NaiveDateTime" && last.arguments.is_empty())
+}
+
+fn is_date(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "Date" || last.ident == "NaiveDate")
+}
+
+fn is_integer(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "i32" || last.ident == "i64")
+}
+
+fn is_timestamp(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    let Some(last) = path.path.segments.last() else {
+        return false;
+    };
+    if last.ident == "Timestamp" {
+        return last.arguments.is_empty();
+    }
+    last.ident == "DateTime"
+        && last
+            .arguments
+            .to_token_stream()
+            .to_string()
+            .replace(' ', "")
+            == "<Utc>"
+}
+
+fn option_inner(ty: &Type) -> Option<&Type> {
+    let Type::Path(path) = ty else { return None };
+    if path.qself.is_some() {
+        return None;
+    }
+    let last = path.path.segments.last()?;
+    if last.ident != "Option" {
+        return None;
+    }
+    let PathArguments::AngleBracketed(args) = &last.arguments else {
+        return None;
+    };
+    if args.args.len() != 1 {
+        return None;
+    }
+    match args.args.first()? {
+        GenericArgument::Type(inner) => Some(inner),
+        _ => None,
+    }
+}
+
+fn last_ident(ty: &Type) -> Option<String> {
+    match ty {
+        Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()),
+        _ => None,
+    }
+}
+
+fn is_numeric(ty: &Type) -> bool {
+    matches!(
+        last_ident(ty).as_deref(),
+        Some("i16" | "i32" | "i64" | "f32" | "f64" | "Decimal")
+    )
+}
+
+/// Names a field may not have because a model verb or a generated item uses them
+/// (SPEC §2.6).
+const RESERVED: &[&str] = &[
+    "new",
+    "query",
+    "filter",
+    "none",
+    "all",
+    "find",
+    "find_by",
+    "find_many",
+    "first",
+    "last",
+    "sole",
+    "exists",
+    "paginate",
+    "ids",
+    "count",
+    "change",
+    "delete",
+    "reload",
+    "related",
+    "key",
+    "create",
+    "update",
+    "into_model",
+    // The rest of what `Model`, `Keyed`, `Record` and `Writable` put on a model as `Post::verb`
+    // (D220): a relation of that name would shadow the verb.
+    "becomes",
+    "becomes_as",
+    "unscoped",
+    "touch",
+    "touch_columns",
+    "reload_unscoped",
+    "assoc",
+    "insert_select",
+    "query_constraints_list",
+];
+
+// ---------------------------------------------------------------------------
+// parsing
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn expand(args: &str, item: &str) -> String {
+        let args: Tokens = args.parse().unwrap();
+        let item: Tokens = item.parse().unwrap();
+        model_impl(args, item).unwrap().to_string()
+    }
+
+    const POST: &str = "pub struct Post { pub id: Id<Post>, \
+        #[column(generate = Uuid::new_v4)] pub pid: Uuid, \
+        #[validate(email, length(minimum = 1, message = \"x\"))] pub title: String }";
+
+    /// `#[model(crate = ..)]`: the generated code names the ORM only through the given path.
+    #[test]
+    fn crate_path_replaces_every_loco_orm() {
+        let out = expand("crate = my_reexport::orm", POST);
+        assert!(!out.contains("loco_orm"), "{out}");
+        assert!(out.contains("my_reexport :: orm"));
+        let default = expand("", POST);
+        assert!(default.contains(":: loco_orm"));
+    }
+
+    #[test]
+    fn hooks_keyword_names_callbacks() {
+        let args: Tokens = "hooks".parse().unwrap();
+        let item: Tokens = POST.parse().unwrap();
+        let error = model_impl(args, item).unwrap_err().to_string();
+        assert!(error.contains("callbacks"), "{error}");
+    }
+
+    #[test]
+    fn migrations_takes_a_crate_path() {
+        let out = migration_list::expand(
+            "crate = my_reexport::orm; m20240101_000001_create_posts"
+                .parse()
+                .unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains("loco_orm"), "{out}");
+        assert!(out.contains("my_reexport :: orm :: migrate :: Migrations"));
+    }
+
+    #[test]
+    fn db_enum_takes_a_crate_path() {
+        let enum_item = "pub enum Status { Open, Closed }";
+        let out = db_enum_impl(
+            "crate = my_reexport::orm".parse().unwrap(),
+            enum_item.parse().unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains("loco_orm"), "{out}");
+    }
+
+    #[test]
+    fn singular_follows_the_rails_inflector() {
+        for (plural, one) in [
+            ("tags", "tag"),
+            ("categories", "category"),
+            ("courses", "course"),
+            ("houses", "house"),
+            ("responses", "response"),
+            ("addresses", "address"),
+            ("boxes", "box"),
+            ("branches", "branch"),
+            ("statuses", "status"),
+            ("aliases", "alias"),
+            ("buses", "bus"),
+            ("sheep", "sheep"),
+            ("diagnoses", "diagnosis"),
+            ("analyses", "analysis"),
+        ] {
+            assert_eq!(singular(plural), one, "{plural}");
+        }
+    }
+}

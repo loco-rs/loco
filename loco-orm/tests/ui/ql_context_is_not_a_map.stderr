@@ -1,0 +1,29 @@
+warning: unused imports: `QueryContext`, `QueryLogs`, `TagName`, and `Tag`
+ --> tests/ui/ql_context_is_not_a_map.rs:4:28
+  |
+4 | use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};
+  |                            ^^^^^^^^^^^^  ^^^^^^^^^  ^^^  ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `loco_orm::statement_cache::StatementCache`
+ --> tests/ui/ql_context_is_not_a_map.rs:5:5
+  |
+5 | use loco_orm::statement_cache::StatementCache;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/ql_context_is_not_a_map.rs:15:27
+   |
+15 |     db.with_query_context(context);
+   |        ------------------ ^^^^^^^ expected `QueryContext`, found `HashMap<String, String>`
+   |        |
+   |        arguments to this method are incorrect
+   |
+   = note: expected struct `QueryContext`
+              found struct `HashMap<std::string::String, std::string::String>`
+note: method defined here
+  --> src/exec.rs
+   |
+   |     pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Db {
+   |            ^^^^^^^^^^^^^^^^^^

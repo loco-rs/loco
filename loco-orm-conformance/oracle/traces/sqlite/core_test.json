@@ -1,0 +1,1432 @@
+{
+  "file": "test/cases/core_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_composite_pk_models_added_to_a_set",
+      "class": "CoreTest",
+      "name": "test_composite_pk_models_added_to_a_set",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_composite_pk_models_equality",
+      "class": "CoreTest",
+      "name": "test_composite_pk_models_equality",
+      "line": 275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 279,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 280,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_composite_pk_models_hash",
+      "class": "CoreTest",
+      "name": "test_composite_pk_models_hash",
+      "line": 285,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 286,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -1493126615134134647,
+          "value": -1493126615134134647,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": -1493126615134134647,
+          "value": 868257589563887512,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": -1360274448094842849,
+          "value": -4455962482976298009,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 4265935533951730383,
+          "value": -3432853532701704794,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 291,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 677498190731973758,
+          "value": -1264564622155625307,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 292,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": -4062874344142854195,
+          "value": 4370652627848339173,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_find_by_cache_does_not_duplicate_entries",
+      "class": "CoreTest",
+      "name": "test_find_by_cache_does_not_duplicate_entries",
+      "line": 246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 251
+              },
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 254
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_full_inspect_lists_all_attributes",
+      "class": "CoreTest",
+      "name": "test_full_inspect_lists_all_attributes",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_class",
+      "class": "CoreTest",
+      "name": "test_inspect_class",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ActiveRecord::Base",
+          "value": "ActiveRecord::Base",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "LoosePerson(abstract)",
+          "value": "LoosePerson(abstract)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^Topic\\(id: integer, title: string"
+          },
+          "value": "Topic(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_class_without_table",
+      "class": "CoreTest",
+      "name": "test_inspect_class_without_table",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "NonExistentTable(Table doesn't exist)",
+          "value": "NonExistentTable(Table doesn't exist)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_includes_attributes_from_attributes_for_inspect",
+      "class": "CoreTest",
+      "name": "test_inspect_includes_attributes_from_attributes_for_inspect",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 26,
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_instance",
+      "class": "CoreTest",
+      "name": "test_inspect_instance",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_instance_with_lambda_date_formatter",
+      "class": "CoreTest",
+      "name": "test_inspect_instance_with_lambda_date_formatter",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 36,
+          "expected": "#<Topic id: 1, last_read: \"2004-04-15\">",
+          "value": "#<Topic id: 1, last_read: \"2004-04-15\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_instance_with_non_primary_key_id_attribute",
+      "class": "CoreTest",
+      "name": "test_inspect_instance_with_non_primary_key_id_attribute",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "id: 1"
+          },
+          "value": "#<TitlePrimaryKeyTopic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_limited_select_instance",
+      "class": "CoreTest",
+      "name": "test_inspect_limited_select_instance",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 55,
+          "expected": "#<Topic id: 1>",
+          "value": "#<Topic id: 1>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".\"id\" FROM \"topics\" WHERE (id = 1) ORDER BY \"topics\".\"id\" ASC LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 55,
+          "expected": "#<Topic id: 1, title: \"The First Topic\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT id, title FROM \"topics\" WHERE (id = 1) ORDER BY \"topics\".\"id\" ASC LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_new_instance",
+      "class": "CoreTest",
+      "name": "test_inspect_new_instance",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Topic id: nil"
+          },
+          "value": "#<Topic id: nil, title: nil, author_name: nil, author_email_address: \"test@test.com\", written_on: nil, bonus_time: nil, last_read: nil, content: nil, important: nil, binary_content: nil, approved: true, replies_count: 0, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: nil, updated_at: nil>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 2
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_relation_with_virtual_field",
+      "class": "CoreTest",
+      "name": "test_inspect_relation_with_virtual_field",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "virtual_field: 1"
+          },
+          "value": "#<Topic virtual_field: 1, id: nil>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-08 04:37:39.281395', '2026-12-08 04:37:39.281395')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 as virtual_field FROM \"topics\" ORDER BY \"topics\".\"id\" ASC LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_singleton_instance",
+      "class": "CoreTest",
+      "name": "test_inspect_singleton_instance",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "#<Class:#<Topic:\\w+>>"
+          },
+          "value": "#<Class:#<Topic:0x00007f1efdc05788>>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_with_attributes_for_inspect_all_lists_all_attributes",
+      "class": "CoreTest",
+      "name": "test_inspect_with_attributes_for_inspect_all_lists_all_attributes",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 71,
+          "expected": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "value": "#<Topic id: 1, title: \"The First Topic\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_inspect_with_overridden_attribute_for_inspect",
+      "class": "CoreTest",
+      "name": "test_inspect_with_overridden_attribute_for_inspect",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "title: \"THE FIRST TOPIC\""
+          },
+          "value": "#<Topic id: 1, title: \"THE FIRST TOPIC\", author_name: \"David\", author_email_address: \"david@loudthinking.com\", written_on: \"2003-07-16 14:28:11.223300000 +0000\", bonus_time: \"2000-01-01 14:28:00.000000000 +0000\", last_read: \"2004-04-15\", content: \"Have a nice day\", important: nil, binary_content: nil, approved: false, replies_count: 1, unique_replies_count: 0, parent_id: nil, parent_title: nil, type: nil, group: nil, created_at: \"2026-12-08 04:37:39.281395000 +0000\", updated_at: \"2026-12-08 04:37:39.281395000 +0000\">",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_full",
+      "class": "CoreTest",
+      "name": "test_pretty_print_full",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 169,
+          "expected": {
+            "__regexp": "\\A#<Topic:0x\\w+\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11\\.223300000 \\+0000\",\n bonus_time: \"2000-01-01 14:28:00\\.000000000 \\+0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: [^,]+,\n updated_at: [^,>]+>\n\\z"
+          },
+          "value": "#<Topic:0x00007f1efdc017c8\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_new",
+      "class": "CoreTest",
+      "name": "test_pretty_print_new",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_overridden_by_inspect",
+      "class": "CoreTest",
+      "name": "test_pretty_print_overridden_by_inspect",
+      "line": 208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "inspecting topic\n",
+          "value": "inspecting topic\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_persisted",
+      "class": "CoreTest",
+      "name": "test_pretty_print_persisted",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\A#<Topic:0x\\w+\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11\\.223300000 \\+0000\",\n bonus_time: \"2000-01-01 14:28:00\\.000000000 \\+0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: [^,]+,\n updated_at: [^,>]+>\n\\z"
+          },
+          "value": "#<Topic:0x00007f1efdc03fc8\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_uninitialized",
+      "class": "CoreTest",
+      "name": "test_pretty_print_uninitialized",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_with_non_primary_key_id_attribute",
+      "class": "CoreTest",
+      "name": "test_pretty_print_with_non_primary_key_id_attribute",
+      "line": 219,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "id: 1"
+          },
+          "value": "#<TitlePrimaryKeyTopic:0x00007f1efdc580c8\n id: 1,\n title: \"The First Topic\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 43
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/core_test.rb::CoreTest#test_pretty_print_with_overridden_attribute_for_inspect",
+      "class": "CoreTest",
+      "name": "test_pretty_print_with_overridden_attribute_for_inspect",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 239,
+          "expected": {
+            "__regexp": "title: \"THE FIRST TOPIC\""
+          },
+          "value": "#<Topic:0x00007f1efdc59c48\n id: 1,\n title: \"THE FIRST TOPIC\",\n author_name: \"David\",\n author_email_address: \"david@loudthinking.com\",\n written_on: \"2003-07-16 14:28:11.223300000 +0000\",\n bonus_time: \"2000-01-01 14:28:00.000000000 +0000\",\n last_read: \"2004-04-15\",\n content: \"Have a nice day\",\n important: nil,\n binary_content: nil,\n approved: false,\n replies_count: 1,\n unique_replies_count: 0,\n parent_id: nil,\n parent_title: nil,\n type: nil,\n group: nil,\n created_at: \"2026-12-08 04:37:39.281395000 +0000\",\n updated_at: \"2026-12-08 04:37:39.281395000 +0000\">\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 36
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

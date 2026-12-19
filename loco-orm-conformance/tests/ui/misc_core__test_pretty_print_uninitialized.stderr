@@ -1,0 +1,5 @@
+error[E0063]: missing fields `approved`, `author_email_address`, `author_name` and 16 other fields in initializer of `loco_orm_conformance::models::Topic`
+ --> tests/ui/misc_core__test_pretty_print_uninitialized.rs:8:5
+  |
+8 |     Topic {}
+  |     ^^^^^ missing `approved`, `author_email_address`, `author_name` and 16 other fields

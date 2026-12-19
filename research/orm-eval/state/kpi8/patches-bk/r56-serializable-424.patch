@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/serializable.rs b/loco-orm/src/serializable.rs
+index dae766ae9..cf42b86f1 100644
+--- a/loco-orm/src/serializable.rs
++++ b/loco-orm/src/serializable.rs
+@@ -421,7 +421,7 @@ fn parse_value(b: &[u8], at: &mut usize) -> Option<Node> {
+             {
+                 *at += 1;
+             }
+-            (*at > start)
++            (*at >= start)
+                 .then(|| Node::Scalar(String::from_utf8_lossy(&b[start..*at]).into_owned()))
+         }
+     }

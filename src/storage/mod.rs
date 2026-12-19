@@ -35,7 +35,7 @@ pub enum StorageError {
     #[error("store not found by the given key: {0}")]
     StoreNotFound(String),
 
-    #[cfg(feature = "storage_opendal")]
+    #[cfg(loco_opendal)]
     #[error(transparent)]
     Store(#[from] Box<opendal::Error>),
 
@@ -54,7 +54,7 @@ pub enum StorageError {
 
 pub type StorageResult<T> = std::result::Result<T, StorageError>;
 
-#[cfg(feature = "storage_opendal")]
+#[cfg(loco_opendal)]
 impl From<opendal::Error> for StorageError {
     fn from(val: opendal::Error) -> Self {
         Self::Store(Box::new(val))
@@ -82,7 +82,7 @@ pub fn create_storage_provider(config: &crate::config::Config) -> StorageResult<
     use crate::config::StorageConfig;
 
     let driver = match &config.storage {
-        #[cfg(feature = "storage_aws_s3")]
+        #[cfg(feature = "storage-s3")]
         StorageConfig::Aws(c) => {
             // An empty string means unset: `${AWS_KEY:-}` style templating
             // yields "" for a missing variable, and "" is never a real key.
@@ -111,9 +111,9 @@ pub fn create_storage_provider(config: &crate::config::Config) -> StorageResult<
                 },
             }
         }
-        #[cfg(feature = "storage_gcp")]
+        #[cfg(feature = "storage-gcs")]
         StorageConfig::Gcp(c) => drivers::gcp::new(&c.bucket, &c.credential_path)?,
-        #[cfg(feature = "storage_azure")]
+        #[cfg(feature = "storage-azure")]
         StorageConfig::Azure(c) => {
             drivers::azure::new(&c.container, &c.account_name, &c.access_key, &c.endpoint)?
         }
@@ -768,7 +768,7 @@ mod config_provider_tests {
         assert!(tree.root.join("probe.txt").exists());
     }
 
-    #[cfg(feature = "storage_aws_s3")]
+    #[cfg(feature = "storage-s3")]
     #[test]
     fn aws_empty_strings_count_as_unset_and_endpoint_alone_is_honored() {
         use crate::config::{AwsStorageConfig, StorageConfig};

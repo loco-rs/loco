@@ -1,0 +1,37 @@
+{
+  "set": "content_positions",
+  "model_class": "ContentPosition",
+  "table": "content_positions",
+  "labels": {
+    "content_positions": 1
+  },
+  "tables": [
+    {
+      "table": "content_positions",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "content_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "content_id": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

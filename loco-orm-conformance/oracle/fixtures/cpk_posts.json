@@ -1,0 +1,39 @@
+{
+  "set": "cpk_posts",
+  "model_class": "Cpk::Post",
+  "table": "cpk_posts",
+  "tables": [
+    {
+      "table": "cpk_posts",
+      "primary_key": [
+        "title",
+        "author"
+      ],
+      "columns": [
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "author",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "title": "So I was thinking",
+          "author": "Bob"
+        },
+        {
+          "title": "Welcome to the weblog",
+          "author": "David"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

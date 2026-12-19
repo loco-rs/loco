@@ -1,7 +1,7 @@
 //! This module contains the core components and traits for building a web
 //! server application.
-#[cfg(feature = "with-db")]
-use {sea_orm::DatabaseConnection, std::path::Path};
+#[cfg(loco_db)]
+use std::path::Path;
 
 use std::{
     any::{Any, TypeId},
@@ -23,10 +23,11 @@ use crate::{
     bgworker::{self, Queue},
     boot::{shutdown_signal, BootResult, ServeParams, StartMode},
     cache::{self},
+    clock::Clock,
     config::Config,
     controller::{
         middleware::{self, MiddlewareLayer},
-        AppRoutes,
+        AppRoutes, PathParams, RouteTable,
     },
     environment::Environment,
     storage::{self, Storage},
@@ -260,9 +261,10 @@ impl<T: 'static + Send + Sync> std::ops::Deref for RefGuard<'_, T> {
 pub struct AppContext {
     /// The environment in which the application is running.
     pub environment: Environment,
-    #[cfg(feature = "with-db")]
-    /// A database connection used by the application.
-    pub db: DatabaseConnection,
+    /// The database handle (loco-orm): a cloneable pool, also available to
+    /// handlers as `State<Db>`.
+    #[cfg(loco_db)]
+    pub db: loco_orm::Db,
     /// Queue provider
     pub queue_provider: Option<Arc<bgworker::Queue>>,
     /// Configuration settings for the application
@@ -276,6 +278,16 @@ pub struct AppContext {
     pub cache: Arc<cache::Cache>,
     /// Shared store for arbitrary application data
     pub shared_store: Arc<SharedStore>,
+    /// The app's clock: read the time with `ctx.clock.now()`, and move it in
+    /// tests with `ctx.clock.travel(..)` (feature `testing`). Requests run
+    /// with it as the clock [`crate::clock::now`] reads.
+    pub clock: Clock,
+    /// Every route of the app and the handler that answers it, filled at
+    /// boot (`create_context`) in every process: server, worker, task. Build URLs from it with
+    /// [`AppContext::path`] and [`AppContext::url_for`]; in a handler the
+    /// free function [`path`](crate::controller::path) does the same without
+    /// a `ctx`.
+    pub routes: RouteTable,
 }
 
 /// Builder for [`AppContext`].
@@ -288,8 +300,8 @@ pub struct AppContext {
 #[must_use]
 pub struct AppContextBuilder {
     environment: Environment,
-    #[cfg(feature = "with-db")]
-    db: DatabaseConnection,
+    #[cfg(loco_db)]
+    db: loco_orm::Db,
     config: Config,
     queue_provider: Option<Arc<bgworker::Queue>>,
     #[cfg(feature = "mailer")]
@@ -297,14 +309,16 @@ pub struct AppContextBuilder {
     storage: Option<Arc<Storage>>,
     cache: Option<Arc<cache::Cache>>,
     shared_store: Option<Arc<SharedStore>>,
+    clock: Option<Clock>,
+    routes: Option<RouteTable>,
 }
 
 impl AppContext {
-    /// Start building an [`AppContext`]. (with-db)
-    #[cfg(feature = "with-db")]
+    /// Start building an [`AppContext`] around a database handle.
+    #[cfg(loco_db)]
     pub fn builder(
         environment: Environment,
-        db: DatabaseConnection,
+        db: loco_orm::Db,
         config: Config,
     ) -> AppContextBuilder {
         AppContextBuilder {
@@ -317,11 +331,13 @@ impl AppContext {
             storage: None,
             cache: None,
             shared_store: None,
+            clock: None,
+            routes: None,
         }
     }
 
     /// Start building an [`AppContext`]. (no-db)
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_db))]
     pub fn builder(environment: Environment, config: Config) -> AppContextBuilder {
         AppContextBuilder {
             environment,
@@ -332,6 +348,8 @@ impl AppContext {
             storage: None,
             cache: None,
             shared_store: None,
+            clock: None,
+            routes: None,
         }
     }
 
@@ -358,7 +376,7 @@ impl AppContext {
     pub fn into_builder(self) -> AppContextBuilder {
         AppContextBuilder {
             environment: self.environment,
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             db: self.db,
             config: self.config,
             queue_provider: self.queue_provider,
@@ -367,7 +385,136 @@ impl AppContext {
             storage: Some(self.storage),
             cache: Some(self.cache),
             shared_store: Some(self.shared_store),
+            clock: Some(self.clock),
+            routes: Some(self.routes),
         }
+    }
+}
+
+/// Where [`AppContext::settings`] caches a parsed settings type. Private, so
+/// no app entry in the shared store can collide with it.
+struct SettingsCell<T>(Arc<T>);
+
+/// The settings [`AppContext::settings`] already parsed as `T`, if any.
+pub(crate) fn cached_settings<T>(store: &SharedStore) -> Option<Arc<T>>
+where
+    T: Send + Sync + 'static,
+{
+    store
+        .get_ref::<SettingsCell<T>>()
+        .map(|cell| cell.0.clone())
+}
+
+impl AppContext {
+    /// Runs `fut` with this app's clock as the one [`crate::clock::now`] reads
+    /// and this app's database as the one loco-orm statements use when none
+    /// is named (`loco_orm::Current`). Every task and worker job runs inside
+    /// it, as every request does. `make` builds the future inside the scope.
+    pub(crate) async fn db_scope<F: std::future::Future>(
+        &self,
+        make: impl FnOnce() -> F,
+    ) -> F::Output {
+        #[cfg(loco_db)]
+        let run = self.db.scope_with(make);
+        #[cfg(not(loco_db))]
+        let run = make();
+        self.clock.scope(run).await
+    }
+}
+
+impl AppContext {
+    /// The config's `settings:` block as `T`, parsed once per process and
+    /// shared after that.
+    ///
+    /// Call it in [`Hooks::after_context`] so a malformed block fails boot
+    /// rather than the first request that reads it, and read it in handlers
+    /// with the [`Settings`](crate::controller::extractor::app::Settings)
+    /// extractor.
+    ///
+    /// ```rust,ignore
+    /// async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    ///     ctx.settings::<AppSettings>()?;
+    ///     Ok(ctx)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the `settings:` block does not deserialize into `T`; the message
+    /// names the type and the field.
+    pub fn settings<T>(&self) -> Result<Arc<T>>
+    where
+        T: serde::de::DeserializeOwned + Send + Sync + 'static,
+    {
+        if let Some(cached) = cached_settings::<T>(&self.shared_store) {
+            return Ok(cached);
+        }
+        // Same reading as `Config::settings` (an absent block is an empty
+        // one), minus the backtrace wrapper, so the message stays one line.
+        let raw = self
+            .config
+            .settings
+            .clone()
+            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+        let parsed: T = serde_json::from_value(raw).map_err(|err| {
+            crate::Error::Message(format!(
+                "config `settings:` does not match `{}`: {err}",
+                std::any::type_name::<T>()
+            ))
+        })?;
+        let parsed = Arc::new(parsed);
+        // Two first calls racing both parse; either result is the same.
+        self.shared_store.insert(SettingsCell(parsed.clone()));
+        Ok(parsed)
+    }
+}
+
+impl AppContext {
+    /// The path of the route `handler` answers, with its `{params}` filled:
+    /// `ctx.path(posts::show, post.id)?` is `/posts/42`.
+    ///
+    /// In a handler, [`path`](crate::controller::path) from the prelude is
+    /// the same without a `ctx`; this one also works in workers, tasks,
+    /// seeds, the scheduler and mailers, because the boot fills the table in
+    /// every process, not just the server. A context made with
+    /// [`AppContext::builder`] has an empty table unless you set one.
+    ///
+    /// # Errors
+    ///
+    /// See [`RouteTable::path`].
+    pub fn path<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
+    where
+        H: axum::handler::Handler<T, Self>,
+        T: 'static,
+    {
+        self.routes.path(handler, params)
+    }
+
+    /// The absolute URL of the route `handler` answers: `server.host`, `:`,
+    /// `server.port` from the config, then [`AppContext::path`].
+    ///
+    /// ```rust,ignore
+    /// // server: { host: http://localhost, port: 5150 }
+    /// let link = ctx.url_for(auth::verify, token)?; // "http://localhost:5150/verify/abc"
+    /// ```
+    ///
+    /// The port is always written, even 80 or 443. Behind a proxy that serves
+    /// the app on its default port, build the URL from your own setting
+    /// instead: `format!("{base}{}", ctx.path(auth::verify, token)?)`.
+    ///
+    /// # Errors
+    ///
+    /// See [`RouteTable::path`].
+    pub fn url_for<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
+    where
+        H: axum::handler::Handler<T, Self>,
+        T: 'static,
+    {
+        Ok(format!(
+            "{}{}",
+            self.config.server.full_url(),
+            self.routes.path(handler, params)?
+        ))
     }
 }
 
@@ -398,13 +545,27 @@ impl AppContextBuilder {
         self.shared_store = Some(shared_store);
         self
     }
+    /// Set the clock (default: the system clock).
+    ///
+    /// The cache drivers built at boot read the clock they were built with;
+    /// a cache set on this builder keeps whichever clock it has.
+    pub fn clock(mut self, clock: Clock) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+    /// Set the route table (default: an empty one, which the router fills
+    /// when it is built).
+    pub fn routes(mut self, routes: RouteTable) -> Self {
+        self.routes = Some(routes);
+        self
+    }
     /// Finalize the [`AppContext`], filling any unset optional component with a
     /// no-op default.
     #[must_use]
     pub fn build(self) -> AppContext {
         AppContext {
             environment: self.environment,
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             db: self.db,
             queue_provider: self.queue_provider,
             config: self.config,
@@ -419,6 +580,8 @@ impl AppContextBuilder {
             shared_store: self
                 .shared_store
                 .unwrap_or_else(|| Arc::new(SharedStore::default())),
+            clock: self.clock.unwrap_or_default(),
+            routes: self.routes.unwrap_or_default(),
         }
     }
 }
@@ -430,7 +593,12 @@ impl AppContextBuilder {
 /// the application's routing, worker connections, task registration, and
 /// database actions according to their specific requirements and use cases.
 #[async_trait]
-pub trait Hooks: Send {
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Hooks`",
+    label = "the app type passed here must implement `Hooks`",
+    note = "`Hooks` is implemented once for your app struct in `src/app.rs` (`loco new` writes it); pass that type, e.g. `create_app::<App>`"
+)]
+pub trait Hooks: Send + 'static {
     /// Defines the composite app version
     #[must_use]
     fn app_version() -> String {
@@ -449,30 +617,18 @@ pub trait Hooks: Send {
     /// Initializes and boots the application based on the specified mode and
     /// environment.
     ///
-    /// The boot initialization process may vary depending on whether a DB
-    /// migrator is used or not.
-    ///
-    /// # Examples
-    ///
-    /// With DB:
-    /// ```rust,ignore
-    /// async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-    ///     create_app::<Self, Migrator>(mode, environment, config).await
-    /// }
-    /// ````
-    ///
-    /// Without DB:
-    /// ```rust,ignore
-    /// async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-    ///     create_app::<Self>(mode, environment, config).await
-    /// }
-    /// ````
-    ///
+    /// The default is [`create_app`](crate::boot::create_app), which builds the
+    /// context, converges the database (migrate, truncate, seed as configured)
+    /// and the queue, then runs the app. Override it only to boot differently.
     ///
     /// # Errors
     /// Could not boot the application
-    async fn boot(mode: StartMode, environment: &Environment, config: Config)
-        -> Result<BootResult>;
+    async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>
+    where
+        Self: Sized,
+    {
+        crate::boot::create_app::<Self>(mode, environment, config).await
+    }
 
     /// Start serving the Axum web application on the specified address and
     /// port.
@@ -566,41 +722,63 @@ pub trait Hooks: Send {
     }
 
     /// Connects custom workers to the application using the provided
-    /// [`Queue`] and [`AppContext`].
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()>;
+    /// [`Queue`] and [`AppContext`]. Defaults to registering no workers.
+    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
+        Ok(())
+    }
 
-    /// Registers custom tasks with the provided [`Tasks`] object.
-    fn register_tasks(tasks: &mut Tasks);
+    /// Registers custom tasks with the provided [`Tasks`] object. Defaults to
+    /// registering no tasks.
+    fn register_tasks(_tasks: &mut Tasks) {}
 
-    /// Truncates the database as required. Users should implement this
-    /// function. The truncate controlled from the [`crate::config::Database`]
-    /// by changing `dangerously_truncate` to true (default false).
-    /// Truncate can be useful when you want to truncate the database before any
-    /// test.
-    #[cfg(feature = "with-db")]
-    async fn truncate(_ctx: &AppContext) -> Result<()>;
+    /// The app's migrations, in order: `crate::migrations::all()` (built with
+    /// `loco_orm::migrations!`). Required, so a missing list is a compile error.
+    #[cfg(loco_db)]
+    fn migrations() -> loco_orm::migrate::Migrations;
 
-    /// Seeds the database with initial data.
-    #[cfg(feature = "with-db")]
-    async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>;
+    /// Empties the database. Runs when `database.dangerously_truncate` is set
+    /// (typically in `config/test.yaml`) and from the test helpers, so every
+    /// test starts from empty tables.
+    ///
+    /// The default empties every table except `schema_migrations` (Rails'
+    /// `truncate_all`). Override it to keep some tables, or to empty them in a
+    /// particular way.
+    #[cfg(loco_db)]
+    async fn truncate(ctx: &AppContext) -> Result<()> {
+        loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
+        Ok(())
+    }
+
+    /// Seeds the database with initial data from the fixtures under `path`
+    /// (`cargo loco db seed`, and `database.seed` at boot).
+    ///
+    /// The default seeds nothing. Override it to load fixtures model by model,
+    /// with [`crate::db::seed`]:
+    ///
+    /// ```rust,ignore
+    /// async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+    ///     db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    #[cfg(loco_db)]
+    async fn seed(_ctx: &AppContext, path: &Path) -> Result<()> {
+        tracing::info!(
+            path = %path.display(),
+            "Hooks::seed is not overridden; nothing to seed"
+        );
+        Ok(())
+    }
 
     /// Dumps database tables to YAML fixtures under `base`, the counterpart to
     /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
     ///
-    /// The default implementation dumps every table via schema introspection
-    /// ([`crate::db::dump_tables`]). Override it to dump specific entities with
-    /// the typed, streaming [`crate::db::dump`] for full type fidelity and
-    /// bounded memory:
-    ///
-    /// ```ignore
-    /// async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
-    ///     db::dump::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").to_string_lossy()).await?;
-    ///     Ok(())
-    /// }
-    /// ```
-    #[cfg(feature = "with-db")]
-    async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
-        crate::db::dump_tables(&ctx.db, base, None).await
+    /// There is no default: override it to write the models you want dumped.
+    #[cfg(loco_db)]
+    async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()> {
+        Err(crate::Error::string(
+            "`db seed --dump` is not implemented for this app: override Hooks::dump",
+        ))
     }
 
     /// Called when the application is shutting down.
@@ -617,6 +795,11 @@ pub trait Hooks: Send {
 /// the initializer's configuration and test its connections.
 #[async_trait]
 // <snip id="initializers-trait">
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Initializer`",
+    label = "this type must implement `Initializer`",
+    note = "implement `Initializer` (`name` and the hooks you need) on a struct, then return it from `Hooks::initializers` in `src/app.rs`"
+)]
 pub trait Initializer: Sync + Send {
     /// The initializer name or identifier
     fn name(&self) -> String;
@@ -915,6 +1098,7 @@ mod tests {
     /// keeps every component, so replacing one is not a way to lose the rest.
     #[tokio::test]
     async fn into_builder_carries_every_component_over() {
+        #[cfg_attr(not(feature = "mailer"), allow(unused_mut))]
         let mut ctx = get_app_context().await;
         #[cfg(feature = "mailer")]
         {

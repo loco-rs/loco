@@ -1,0 +1,23 @@
+error: use of deprecated struct `loco_rs::prelude::SharedStore`: use `Service<T>`
+  --> tests/ui/shared_store_deprecated.rs:10:41
+   |
+10 | async fn handler(SharedStore(_pricing): SharedStore<Pricing>) -> Result<Response> {
+   |                                         ^^^^^^^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/shared_store_deprecated.rs:3:9
+   |
+ 3 | #![deny(deprecated)]
+   |         ^^^^^^^^^^
+
+error: use of deprecated tuple struct `loco_rs::prelude::SharedStore`: use `Service<T>`
+  --> tests/ui/shared_store_deprecated.rs:10:18
+   |
+10 | async fn handler(SharedStore(_pricing): SharedStore<Pricing>) -> Result<Response> {
+   |                  ^^^^^^^^^^^
+
+error: use of deprecated field `loco_rs::prelude::SharedStore::0`: use `Service<T>`
+  --> tests/ui/shared_store_deprecated.rs:10:30
+   |
+10 | async fn handler(SharedStore(_pricing): SharedStore<Pricing>) -> Result<Response> {
+   |                              ^^^^^^^^

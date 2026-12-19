@@ -1,0 +1,17 @@
+warning: unused import: `DecimalInternals`
+   |
+13 | use crate::numeric::{Decimal, DecimalInternals as _};
+   |                               ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `HeadConfigInternals`
+   |
+50 | pub(crate) use laravel_http::head::{AssertableHeadInternals, HeadConfigInternals};
+   |                                                              ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+    Checking laravel-bench v0.1.0 (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/laravel)
+probes/p2.rs:12:44: error[E0599]: no associated function or constant named `subject` found for struct `Post` in the current scope: associated function or constant not found in `Post`
+error: could not compile `laravel-bench` (example "p2") due to 1 previous error

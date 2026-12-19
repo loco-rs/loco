@@ -1,0 +1,5 @@
+error: `source` and `source_type` go with `through`
+ --> tests/ui/associations_reflection__test_class_for_source_type.rs:8:12
+  |
+8 | #[has_many(clients: Client, source_type = Client)]
+  |            ^^^^^^^

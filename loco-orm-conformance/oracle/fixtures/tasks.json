@@ -1,0 +1,49 @@
+{
+  "set": "tasks",
+  "model_class": "Task",
+  "table": "tasks",
+  "labels": {
+    "another_task": 2,
+    "first_task": 1
+  },
+  "tables": [
+    {
+      "table": "tasks",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "starting",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "ending",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "starting": "2005-03-30T05:30:00.000000Z",
+          "ending": "2005-03-30T07:30:00.000000Z"
+        },
+        {
+          "id": 2,
+          "starting": null,
+          "ending": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

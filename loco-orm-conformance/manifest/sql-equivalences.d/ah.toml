@@ -1,0 +1,87 @@
+[[equivalent]]
+test = "autosave_association__test_assign_ids_with_belongs_to_cpk_model"
+key = "L987"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "cpk_order_agreements".* FROM "cpk_order_agreements" WHERE "cpk_order_agreements"."order_id" = 885633525'
+loco = 'SELECT "cpk_order_agreements"."id", "cpk_order_agreements"."order_id", "cpk_order_agreements"."signature" FROM "cpk_order_agreements" WHERE "cpk_order_agreements"."order_id" = ?'
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection"
+key = "L489"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = 'Rating' AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'Comment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = ? AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
+key = "L479"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'Comment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection"
+key = "L490"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = 'Rating' AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'SpecialComment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = ? AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
+key = "L480"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'SpecialComment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
+key = "L481"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'SubSpecialComment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection"
+key = "L489"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = 'Rating' AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'Comment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = ? AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
+key = "L479"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'Comment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection"
+key = "L490"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = 'Rating' AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'SpecialComment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" INNER JOIN \"taggings\" ON \"taggings\" . \"taggable_type\" = ? AND \"taggings\" . \"taggable_id\" = \"ratings\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
+key = "L480"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'SpecialComment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
+key = "L481"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+on-term-order"
+rails = "SELECT \"posts\" . * FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"deleted_at\" IS NULL AND \"comments\" . \"post_id\" = \"posts\" . \"id\" AND \"comments\" . \"type\" IN ( 'SpecialComment' , 'SubSpecialComment' ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = 4 AND \"comments\" . \"type\" = 'SubSpecialComment'"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" INNER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" AND ( \"comments\" . \"type\" IN ( ? , ? ) AND \"comments\" . \"deleted_at\" IS NULL ) INNER JOIN \"ratings\" ON \"ratings\" . \"comment_id\" = \"comments\" . \"id\" WHERE \"posts\" . \"id\" = ? AND \"comments\" . \"type\" = ?"

@@ -1,0 +1,507 @@
+{
+  "file": "test/cases/numeric_data_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/numeric_data_test.rb::NumericDataTest#test_big_decimal_conditions",
+      "class": "NumericDataTest",
+      "name": "test_big_decimal_conditions",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"numeric_data\" (\"bank_balance\", \"big_bank_balance\", \"world_population\", \"my_house_population\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "NumericData Create",
+              "binds": [
+                1586.43,
+                1000234000567.95,
+                6000000000,
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"numeric_data\" WHERE (bank_balance > ?)",
+              "name": "NumericData Count",
+              "binds": [
+                2000.0
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/numeric_data_test.rb::NumericDataTest#test_numeric_fields",
+      "class": "NumericDataTest",
+      "name": "test_numeric_fields",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"numeric_data\" (\"bank_balance\", \"big_bank_balance\", \"world_population\", \"my_house_population\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "NumericData Create",
+              "binds": [
+                1586.43,
+                1000234000567.95,
+                4611686018427387904,
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"numeric_data\".* FROM \"numeric_data\" WHERE \"numeric_data\".\"bank_balance\" = ? AND \"numeric_data\".\"big_bank_balance\" = ? LIMIT ?",
+              "name": "NumericData Load",
+              "binds": [
+                1586.43,
+                1000234000567.95,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4611686018427387904,
+          "value": 4611686018427387904,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "BigDecimal"
+          },
+          "value": {
+            "__class": "BigDecimal"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1586.43"
+          },
+          "value": {
+            "__decimal": "1586.43"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "BigDecimal"
+          },
+          "value": {
+            "__class": "BigDecimal"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1000234000567.95"
+          },
+          "value": {
+            "__decimal": "1000234000567.95"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/numeric_data_test.rb::NumericDataTest#test_numeric_fields_with_scale",
+      "class": "NumericDataTest",
+      "name": "test_numeric_fields_with_scale",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"numeric_data\" (\"bank_balance\", \"big_bank_balance\", \"world_population\", \"my_house_population\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "NumericData Create",
+              "binds": [
+                1586.43,
+                234000567.95,
+                4611686018427387904,
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"numeric_data\".* FROM \"numeric_data\" WHERE \"numeric_data\".\"bank_balance\" = ? AND \"numeric_data\".\"big_bank_balance\" = ? LIMIT ?",
+              "name": "NumericData Load",
+              "binds": [
+                1586.43,
+                234000567.95,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4611686018427387904,
+          "value": 4611686018427387904,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Integer"
+          },
+          "value": {
+            "__class": "Integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "BigDecimal"
+          },
+          "value": {
+            "__class": "BigDecimal"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1586.43"
+          },
+          "value": {
+            "__decimal": "1586.43"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "BigDecimal"
+          },
+          "value": {
+            "__class": "BigDecimal"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "234000567.95"
+          },
+          "value": {
+            "__decimal": "234000567.95"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

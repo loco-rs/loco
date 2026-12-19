@@ -1,0 +1,16 @@
+error[E0277]: `&str` is not a relation
+ --> tests/ui/associations_reflection__test_reflect_on_association_accepts_strings.rs:8:36
+  |
+8 |     let _ = RelationInfo::describe("departments");
+  |             ---------------------- ^^^^^^^^^^^^^ not a relation constant
+  |             |
+  |             required by a bound introduced by this call
+  |
+  = help: the trait `Relation` is not implemented for `&str`
+  = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+  = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+note: required by a bound in `RelationInfo::describe`
+ --> $WORKSPACE/loco-orm/src/load.rs
+  |
+  |     pub fn describe<R: Relation>(_relation: R) -> Self {
+  |                        ^^^^^^^^ required by this bound in `RelationInfo::describe`

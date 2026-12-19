@@ -1,24 +1,14 @@
+#[cfg(feature = "with-db")]
 use chrono::{Duration, Utc};
+#[cfg(feature = "with-db")]
 use std::path::{Path, PathBuf};
 
-pub const MIGRATION_SRC_LIB: &str = r"
-#![allow(elided_lifetimes_in_paths)]
-#![allow(clippy::wildcard_imports)]
-pub use sea_orm_migration::prelude::*;
-mod m20220101_000001_users;
-
-pub struct Migrator;
-
-#[async_trait::async_trait]
-impl MigratorTrait for Migrator {
-    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![
-            Box::new(m20220101_000001_users::Migration),
-            // inject-above (do not remove this comment)
-        ]
-    }
-}
-        ";
+#[cfg(feature = "with-db")]
+pub const MIGRATION_SRC_LIB: &str = r"loco_rs::orm::migrations!(crate = loco_rs::orm;
+    m20220101_000001_users,
+    // inject-above (do not remove this comment)
+);
+";
 
 pub const APP_ROUTS: &str = r"
 impl Hooks for App {
@@ -49,6 +39,7 @@ async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
 /// `// scaffold:imports` / `// scaffold:routes` anchor comments the Api
 /// scaffold's `frontend_list.t` injects into. The once-per-app base
 /// `routes.tsx` (workstream 2c) must ship these two markers for real apps.
+#[cfg(feature = "with-db")]
 pub const ROUTES_TSX_FIXTURE: &str = r"import { createBrowserRouter } from 'react-router'
 import { App } from './App'
 import { Login } from './auth/Login'
@@ -74,6 +65,7 @@ export const router = createBrowserRouter([
 ])
 ";
 
+#[cfg(feature = "with-db")]
 pub fn guess_file_by_time(path: &Path, file_format: &str, max_attempts: u32) -> Option<PathBuf> {
     let now = Utc::now();
 
@@ -93,6 +85,7 @@ pub fn guess_file_by_time(path: &Path, file_format: &str, max_attempts: u32) -> 
 
 /// A minimal `frontend/src/pages/Home.tsx` fixture carrying the
 /// `scaffold:nav` anchor the Api scaffold's `frontend_list.t` injects into.
+#[cfg(feature = "with-db")]
 pub const HOME_TSX_FIXTURE: &str = r"import { Link } from 'react-router'
 
 export function Home() {

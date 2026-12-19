@@ -1,0 +1,37 @@
+warning: unused imports: `QueryContext`, `QueryLogs`, `TagName`, and `Tag`
+ --> tests/ui/ql_param_type_not_supported.rs:5:28
+  |
+5 | use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};
+  |                            ^^^^^^^^^^^^  ^^^^^^^^^  ^^^  ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0277]: the trait bound `bool: loco_orm::statement_cache::ParamType` is not satisfied
+  --> tests/ui/ql_param_type_not_supported.rs:15:5
+   |
+15 |     StatementCache::<Item, (bool,)>::new(|(_flag,)| Item::query());
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::statement_cache::ParamType` is not implemented for `bool`
+   |
+   = help: the following other types implement trait `loco_orm::statement_cache::ParamType`:
+             i16
+             i32
+             i64
+             loco_orm::Id<M, K>
+             loco_orm::Uuid
+             std::string::String
+   = note: required for `(bool,)` to implement `loco_orm::statement_cache::Params`
+note: required by a bound in `StatementCache`
+  --> src/statement_cache.rs
+   |
+   | pub struct StatementCache<M: Model, A: Params> {
+   |                                        ^^^^^^ required by this bound in `StatementCache`
+
+error[E0599]: the associated function or constant `new` exists for struct `StatementCache<Item, (bool,)>`, but its trait bounds were not satisfied
+  --> tests/ui/ql_param_type_not_supported.rs:15:38
+   |
+15 |     StatementCache::<Item, (bool,)>::new(|(_flag,)| Item::query());
+   |                                      ^^^ associated function or constant cannot be called on `StatementCache<Item, (bool,)>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `bool: loco_orm::statement_cache::ParamType`
+           which is required by `(bool,): loco_orm::statement_cache::Params`

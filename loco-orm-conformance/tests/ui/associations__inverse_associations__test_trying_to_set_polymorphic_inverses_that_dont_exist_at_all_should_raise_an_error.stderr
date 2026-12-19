@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `puzzled_polymorphic_face` in module `super::human`
+  --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_at_all_should_raise_an_error.rs:14:73
+   |
+14 | #[belongs_to(puzzled_human: Human, foreign_key = human_id, inverse_of = puzzled_polymorphic_face)]
+   |                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^ not found in `super::human`

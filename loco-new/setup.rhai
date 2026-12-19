@@ -5,7 +5,8 @@
 // to the Rust environment, GitHub actions, and formatting settings.
 
 gen.copy_template(".github/workflows/ci.yaml.t");     // Actions ci template
-gen.copy_files([".gitignore", ".rustfmt.toml", "README.md", "AGENTS.md"]);
+gen.copy_files([".gitignore", ".rustfmt.toml", "README.md", "AGENTS.md", "rust-analyzer.toml"]);
+gen.copy_template(".env.example.t");                // The env vars production.yaml needs
 
 // The `loco` agent skill: doctrine, the generated API index, and task recipes.
 // Kept in sync with the repo's `skills/loco/` by `cargo xtask agent-skill` —
@@ -30,6 +31,7 @@ gen.copy_template("src/data/mod.rs.t");             // data loaders module
 // Main application and library templates
 gen.copy_template("src/app.rs.t");                  // App root file
 gen.copy_template("src/lib.rs.t");                  // Library entry file
+gen.copy_file("src/settings.rs");                  // Typed `settings:` block (AppSettings)
 gen.copy_template("Cargo.toml.t");                  // Project’s cargo configuration
 
 // bin
@@ -60,9 +62,9 @@ gen.copy_template("config/production.yaml.t");      // Production config templat
 // Database-Related Files
 // =====================
 if db {
-   // Database migrations configuration and setup
-    gen.copy_template("migration/Cargo.toml.t");                  // Database migrations Cargo configuration
-    gen.copy_template("migration/src/lib.rs.t");                  // Database migrations library
+    // loco-orm migrations live in the app crate: `src/migrations/mod.rs` lists them in order.
+    gen.copy_template("src/migrations/mod.rs.t");                 // Migration list (`generate migration` appends here)
+    gen.copy_template("tests/support/mod.rs.t");                      // Test boot with a database of its own
 
     // Typed JSON API contract (Page<T>, ApiError). Present for every db app —
     // the scaffolded API controller imports `Page` and `ApiError` whatever the
@@ -71,18 +73,14 @@ if db {
     gen.copy_file("src/dtos/mod.rs");
     gen.copy_template("src/dtos/common.rs.t");
 
-    // Entity modules for database models
-    gen.copy_template("src/models/_entities/mod.rs.t");            // Root module for database entities
-    gen.copy_template("src/models/_entities/prelude.rs.t");            // Root module for database entities
-    gen.copy_template("src/models/mod.rs.t");            // Root module for database entities
+    gen.copy_template("src/models/mod.rs.t");            // Root module for the models
 
     // Test modules related to database models
     gen.copy_template("tests/models/mod.rs.t");                   // Models tests root module
 
     if (settings.auth) {
         // Authentication-related models and migrations
-        gen.copy_file("migration/src/m20220101_000001_users.rs");  // Users migration file
-        gen.copy_file("src/models/_entities/users.rs");             // Users entity definition
+        gen.copy_file("src/migrations/m20220101_000001_users.rs"); // Users migration file
         gen.copy_file("src/models/users.rs");                      // Users model logic
         gen.copy_file("src/tasks/user_create.rs");
         gen.copy_file("src/tasks/user_delete.rs");
@@ -135,9 +133,14 @@ if settings.mailer {
 // =====================
 // Background Processing
 // =====================
-gen.copy_template("src/workers/mod.rs.t");       // Workers directory
-gen.copy_dir("tests/workers");                   // Workers test directory
-gen.copy_file("src/workers/downloader.rs");
+// Only with a background option: `lib.rs`, `app.rs` and `tests/mod.rs` declare
+// and register the worker under the same condition, so copying it without one
+// leaves a worker file nothing declares or registers.
+if settings.background != () {
+    gen.copy_template("src/workers/mod.rs.t");   // Workers directory
+    gen.copy_dir("tests/workers");               // Workers test directory
+    gen.copy_file("src/workers/downloader.rs");
+}
 
 // =====================
 // Server side

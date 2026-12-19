@@ -1,0 +1,10 @@
+error[E0609]: no field `user` on type `diesel_scenario::models::Post`
+  --> probes/p5.rs:11:24
+   |
+11 |     let _email = &post.user.email;
+   |                        ^^^^ unknown field
+   |
+   = note: available fields are: `id`, `user_id`, `title`, `body`, `votes` ... and 3 others
+
+For more information about this error, try `rustc --explain E0609`.
+error: could not compile `diesel-scenario` (example "p5") due to 1 previous error

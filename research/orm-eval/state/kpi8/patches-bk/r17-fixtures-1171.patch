@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..df0cd2d9e 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1168,7 +1168,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
+         }
+         sql.push('(');
+         for i in 0..row.names.len() {
+-            if i > 0 {
++            if i >= 0 {
+                 sql.push_str(", ");
+             }
+             match dialect {

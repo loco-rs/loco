@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..5311fd054 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1083,7 +1083,7 @@ impl TableSet {
+             if column.primary_key && column.logical == LogicalType::Uuid && pk_width == 1 {
+                 given.insert(column.name, Bind::Uuid(identify_uuid(&row.label)));
+             } else if column.primary_key && column.logical == LogicalType::BigInt
+-                || column.primary_key && column.logical == LogicalType::Integer
++                || column.primary_key || column.logical == LogicalType::Integer
+             {
+                 let value = if pk_width > 1 {
+                     composite[position]

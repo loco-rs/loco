@@ -185,10 +185,13 @@ impl Template {
         let context = Context::from_serialize(locals)
             .map_err(|e| Error::Message(format!("failed to create template context: {e}")))?;
 
+        // A subject is one header line: the newline that ends `subject.t` is not part of it.
         let subject = self
             .tera
             .render(SUBJECT, &context)
-            .map_err(|e| Error::Message(format!("failed to render subject template: {e}")))?;
+            .map_err(|e| Error::Message(format!("failed to render subject template: {e}")))?
+            .trim()
+            .to_string();
 
         let text = self
             .tera
@@ -237,6 +240,14 @@ mod tests {
         });
         let template = Template::new(&TEST_TEMPLATE_DIR).unwrap();
         assert_debug_snapshot!(template.render(&args));
+    }
+
+    #[test]
+    fn the_subject_has_no_trailing_newline() -> Result<()> {
+        let args = serde_json::json!({ "name": "Ann", "verifyToken": "t" });
+        let content = Template::new(&TEST_TEMPLATE_DIR)?.render(&args)?;
+        assert_eq!(content.subject, "Test Ann");
+        Ok(())
     }
 
     #[test]

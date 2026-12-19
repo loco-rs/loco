@@ -1,0 +1,25 @@
+error[E0277]: `Option<bool>` is not a condition over `Post`
+  --> tests/ui/relation_relation__where_chain__test_not_with_nil.rs:20:18
+   |
+20 |     Post::filter(None::<bool>)
+   |     ------------ ^^^^^^^^^^^^ not a condition
+   |     |
+   |     required by a bound introduced by this call
+   |
+   = note: a condition is built from a column constant: `Post::title.eq("x")`, `Post::views.gt(5)`, combined with `&`, `|` and `!` (Rails `where("title = 'x'")` has no text form)
+   = note: for SQL you must write by hand, `raw::condition(..)` is the explicit way
+help: the trait `IntoCond<Post, _>` is not implemented for `Option<bool>`
+      but trait `IntoCond<Post, loco_orm::expr::Maybe<_>>` is implemented for `Option<Cond<_>>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Cond<_>`, found `bool`
+note: required by a bound in `loco_orm::Model::filter`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn filter<C, I>(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>
+   |        ------ required by a bound in this associated function
+   |     where
+   |         C: IntoCond<Self::QueryScope, I>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Model::filter`

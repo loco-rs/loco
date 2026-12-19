@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<post as Relation>::Source == Post`
+ --> tests/ui/dy_association_changed_foreign_relation.rs:6:47
+  |
+6 |     let _ = post.change().association_changed(Comment::post);
+  |                           ------------------- ^^^^^^^^^^^^^ type mismatch resolving `<post as Relation>::Source == Post`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+note: expected this to be `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Comment {
+  |            ^^^^^^^
+note: required by a bound in `association_changed`
+ --> src/write/changeset.rs
+  |
+  |     fn association_changed<R: crate::load::Relation<Source = Self::Model>>(
+  |                                                     ^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::association_changed`

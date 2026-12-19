@@ -1,0 +1,5 @@
+error[E0599]: no method named `options` found for mutable reference `&mut IndexBuilder` in the current scope
+ --> tests/ui/mig_migration__command_recorder__test_invert_remove_index_with_positional_column.rs:9:45
+  |
+9 |     s.remove_index("table", ["one", "two"]).options(true);
+  |                                             ^^^^^^^ method not found in `&mut IndexBuilder`

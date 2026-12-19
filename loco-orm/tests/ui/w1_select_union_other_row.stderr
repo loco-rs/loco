@@ -1,0 +1,15 @@
+error[E0277]: the select returns `loco_orm::Id<Post>`, but `std::string::String` is needed here
+ --> tests/ui/w1_select_union_other_row.rs:8:26
+  |
+8 |     let _ = titles.union(ids);
+  |                    ----- ^^^ returns `loco_orm::Id<Post>`, not `std::string::String`
+  |                    |
+  |                    required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::query::SameRows<std::string::String>` is not implemented for `loco_orm::Id<Post>`
+  = note: both sides of a set operation, and a CTE or derived table against its model, must return the same row type
+note: required by a bound in `query::compose::<impl loco_orm::Select<S, T>>::union`
+ --> src/query/compose.rs
+  |
+  |     pub fn union<S2, T2: SameRows<T>>(self, other: Select<S2, T2>) -> Self {
+  |                          ^^^^^^^^^^^ required by this bound in `query::compose::<impl Select<S, T>>::union`

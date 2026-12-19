@@ -1,0 +1,48 @@
+{
+  "file": "test/cases/adapters/sqlite3/sqlite3_create_folder_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite3_create_folder_test.rb::ActiveRecord::ConnectionAdapters::SQLite3CreateFolder#test_sqlite_creates_directory",
+      "class": "ActiveRecord::ConnectionAdapters::SQLite3CreateFolder",
+      "name": "test_sqlite_creates_directory",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 10,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 10,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

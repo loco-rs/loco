@@ -1,0 +1,1257 @@
+{
+  "file": "test/cases/adapters/sqlite3/virtual_column_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_build_fixture_sql",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_build_fixture_sql",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"virtual_columns\";\nINSERT INTO \"virtual_columns\" (\"id\", \"name\", \"column1\") VALUES (NULL, 'hello', NULL), (NULL, 'world', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_change_table_with_explicit_virtual_generated_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_change_table_with_explicit_virtual_generated_column",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"virtual_columns\" ADD \"incr_column1\" integer GENERATED ALWAYS AS (column1 + 1) VIRTUAL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 11,
+          "value": 11,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_change_table_with_implicit_virtual_generated_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_change_table_with_implicit_virtual_generated_column",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"virtual_columns\" ADD \"sqr_column1\" integer GENERATED ALWAYS AS (pow(column1, 2)) VIRTUAL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 100,
+          "value": 100,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_change_table_with_stored_generated_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_change_table_with_stored_generated_column",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"avirtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"avirtual_columns\" (\"id\",\"name\",\"column1\")\n                     SELECT \"id\",\"name\",\"column1\" FROM \"virtual_columns\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer, \"decr_column1\" integer GENERATED ALWAYS AS (column1 - 1) STORED)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"id\",\"name\",\"column1\")\n                     SELECT \"id\",\"name\",\"column1\" FROM \"avirtual_columns\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"avirtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 9,
+          "value": 9,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_explicit_virtual_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_explicit_virtual_column",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "rails",
+          "value": "rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_implicit_virtual_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_implicit_virtual_column",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_schema_dumping",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_schema_dumping",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.virtual\\s+\"upper_name\",\\s+type: :string,\\s+as: \"UPPER\\(name\\)\", stored: true$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"virtual_columns\", force: :cascade do |t|\n    t.string \"name\"\n    t.virtual \"upper_name\", type: :string, as: \"UPPER(name)\", stored: true\n    t.virtual \"lower_name\", type: :string, as: \"LOWER(name)\", stored: false\n    t.virtual \"octet_name\", type: :integer, as: \"LENGTH(name)\", stored: false\n    t.virtual \"mutated_name\", type: :string, as: \"REPLACE(name, 'l', 'L')\", stored: false\n    t.integer \"column1\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 839
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_stored_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_stored_column",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "RAILS",
+          "value": "RAILS",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_virtual_column_does_not_deduplicate_with_regular_column",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_virtual_column_does_not_deduplicate_with_regular_column",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"regular_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"regular_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "hello",
+          "value": "hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"regular_columns\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f82e956bff8> Create",
+              "binds": [
+                "hello"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"regular_columns\".* FROM \"regular_columns\" WHERE \"regular_columns\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_virtual_column_with_comma_in_definition",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_virtual_column_with_comma_in_definition",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "virtual?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "REPLACE(name, 'l', 'L')",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "RaiLs",
+          "value": "RaiLs",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"virtual_columns\".* FROM \"virtual_columns\" LIMIT ?",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/virtual_column_test.rb::SQLite3VirtualColumnTest#test_virtual_column_with_full_inserts",
+      "class": "SQLite3VirtualColumnTest",
+      "name": "test_virtual_column_with_full_inserts",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__record": "SQLite3VirtualColumnTest::VirtualColumn",
+            "attributes": {
+              "id": 2,
+              "name": "Rails",
+              "upper_name": "RAILS",
+              "lower_name": "rails",
+              "octet_name": 5,
+              "mutated_name": "RaiLs",
+              "column1": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED, \"lower_name\" varchar GENERATED ALWAYS AS (LOWER(name)) VIRTUAL, \"octet_name\" integer GENERATED ALWAYS AS (LENGTH(name)) VIRTUAL, \"mutated_name\" varchar GENERATED ALWAYS AS (REPLACE(name, 'l', 'L')) VIRTUAL, \"column1\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                10
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns\" (\"name\", \"column1\") VALUES (?, ?) RETURNING \"id\", \"upper_name\", \"lower_name\", \"octet_name\", \"mutated_name\"",
+              "name": "SQLite3VirtualColumnTest::VirtualColumn Create",
+              "binds": [
+                "Rails",
+                null
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

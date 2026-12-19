@@ -1,4 +1,4 @@
-use crate::models::_entities::users;
+use crate::models::users::User;
 use loco_rs::prelude::*;
 
 pub struct UserDelete;
@@ -18,7 +18,7 @@ impl Task for UserDelete {
             .cli_arg("force")
             .is_ok_and(|v| v.trim().to_lowercase() == "true");
 
-        let user_to_delete = users::Model::find_by_pid(&app_context.db, input).await?;
+        let user_to_delete = User::find_by_pid(input, &app_context.db).await?;
 
         println!(
             "User to delete:\nUsername: {}\nEmail: {}\nPID: {}",
@@ -57,8 +57,7 @@ impl Task for UserDelete {
         let user_pid = user_to_delete.pid;
 
         user_to_delete
-            .into_active_model()
-            .delete(&app_context.db)
+            .destroy().on(&app_context.db)
             .await
             .map_err(|err| {
                 tracing::error!(message = err.to_string(), "could not delete user");

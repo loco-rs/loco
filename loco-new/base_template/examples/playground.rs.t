@@ -6,15 +6,17 @@ use {{settings.module_name}}::app::App;
 async fn main() -> loco_rs::Result<()> {
     let _ctx = playground::<App>().await?;
 
-    // let active_model: articles::ActiveModel = articles::ActiveModel {
-    //     title: Set(Some("how to build apps in 3 steps".to_string())),
-    //     content: Set(Some("use Loco: https://loco.rs".to_string())),
-    //     ..Default::default()
-    // };
-    // active_model.insert(&ctx.db).await.unwrap();
-
-    // let res = articles::Entity::find().all(&ctx.db).await.unwrap();
-    // println!("{:?}", res);
+    // use {{settings.module_name}}::models::articles::Article;
+    //
+    // let article = Article::new()
+    //     .set(Article::title, "how to build apps in 3 steps")
+    //     .set(Article::content, "use Loco: https://loco.rs")
+    //     .create()
+    //     .await?;
+    // println!("{article:?}");
+    //
+    // let res = Article::query().order(Article::id.asc()).all().await?;
+    // println!("{res:?}");
     println!("welcome to playground. edit me at `examples/playground.rs`");
 
     Ok(())

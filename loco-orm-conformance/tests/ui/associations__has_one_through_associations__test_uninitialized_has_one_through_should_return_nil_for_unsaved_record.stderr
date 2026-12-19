@@ -1,0 +1,5 @@
+error[E0599]: no method named `club` found for struct `loco_orm::Build<M>` in the current scope
+  --> tests/ui/associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record.rs:28:27
+   |
+28 |     let _ = Member::new().club();
+   |                           ^^^^ method not found in `loco_orm::Build<Member>`

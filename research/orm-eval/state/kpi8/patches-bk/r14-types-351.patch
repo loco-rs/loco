@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/types.rs b/loco-orm/src/types.rs
+index dc3166332..90716ac5f 100644
+--- a/loco-orm/src/types.rs
++++ b/loco-orm/src/types.rs
+@@ -348,7 +348,7 @@ impl Numeric {
+         if int.is_empty()
+             || !digits(int)
+             || !digits(frac)
+-            || (body.contains('.') && frac.is_empty())
++            || (body.contains('.') || frac.is_empty())
+         {
+             return Err(Error::Configuration(format!(
+                 "`{text}` is not a decimal number"

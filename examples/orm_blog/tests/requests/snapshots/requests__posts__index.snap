@@ -1,0 +1,62 @@
+---
+source: tests/requests/posts.rs
+assertion_line: 32
+expression: body
+---
+{
+  "items": [
+    {
+      "id": "[id]",
+      "slug": "second",
+      "title": "Second",
+      "status": "published",
+      "published_at": "[ts]",
+      "comments_count": 0,
+      "reading_minutes": null,
+      "author": {
+        "id": "[id]",
+        "name": "Grace"
+      },
+      "tags": [
+        {
+          "id": "[id]",
+          "name": "rust",
+          "slug": "rust"
+        },
+        {
+          "id": "[id]",
+          "name": "orm",
+          "slug": "orm"
+        }
+      ],
+      "created_at": "[ts]",
+      "updated_at": "[ts]"
+    },
+    {
+      "id": "[id]",
+      "slug": "first",
+      "title": "First",
+      "status": "published",
+      "published_at": "[ts]",
+      "comments_count": 0,
+      "reading_minutes": null,
+      "author": {
+        "id": "[id]",
+        "name": "Ada"
+      },
+      "tags": [
+        {
+          "id": "[id]",
+          "name": "rust",
+          "slug": "rust"
+        }
+      ],
+      "created_at": "[ts]",
+      "updated_at": "[ts]"
+    }
+  ],
+  "page": 1,
+  "page_size": 25,
+  "total_pages": 1,
+  "total_items": 2
+}

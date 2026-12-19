@@ -1,0 +1,8 @@
+error[E0599]: no method named `projects` found for struct `Developer` in the current scope
+  --> tests/ui/associations_strict_loading__test_raises_on_lazy_loading_a_strict_loading_habtm_relation.rs:37:17
+   |
+10 | pub struct Developer {
+   | -------------------- method `projects` not found for this struct
+...
+37 |     let _ = dev.projects();
+   |                 ^^^^^^^^ method not found in `Developer`

@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm::prelude::*`
+ --> tests/ui/attributes_attribute_methods__test_attribute_writers_respect_access_control.rs:4:5
+  |
+4 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0616]: field `title` of struct `models::Topic` is private
+  --> tests/ui/attributes_attribute_methods__test_attribute_writers_respect_access_control.rs:17:11
+   |
+17 |     topic.title = None;
+   |           ^^^^^ private field

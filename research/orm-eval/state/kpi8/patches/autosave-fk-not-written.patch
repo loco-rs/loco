@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
+--- a/loco-orm/src/write/graph.rs
++++ b/loco-orm/src/write/graph.rs
+@@ -1343,7 +1343,8 @@
+         let Some(key) = R::source_key(record) else {
+             return Ok(());
+         };
+-        let inject = link_values::<R>(&one_hop::<R>(), &key);
++        let _ = &key;
++        let inject = Vec::new();
+         let before = child.__stored().cloned();
+         let shape: Vec<(&'static str, Bind)> = child.__shape().map(<[_]>::to_vec).unwrap_or_default();
+         let mode_ = owned_mode::<R>(fresh);

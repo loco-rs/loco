@@ -1,0 +1,112 @@
+{
+  "file": "test/cases/custom_locking_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/custom_locking_test.rb::ActiveRecord::CustomLockingTest#test_custom_lock",
+      "class": "ActiveRecord::CustomLockingTest",
+      "name": "test_custom_lock",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SHARE MODE",
+          "value": "SELECT `people`.* FROM `people` LOCK IN SHARE MODE",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 40
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `people`;\nINSERT INTO `people` (`id`, `first_name`, `primary_contact_id`, `gender`, `number1_fan_id`, `lock_version`, `comments`, `followers_count`, `friends_too_count`, `best_friend_id`, `best_friend_of_id`, `insures`, `born_at`, `cars_count`, `created_at`, `updated_at`) VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:16:18.776956', '2026-12-02 17:16:18.776956'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:16:18.776956', '2026-12-02 17:16:18.776956'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:18.776956', '2026-12-02 17:16:18.776956')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "LOCK IN SHARE MODE"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 1 LIMIT 1 LOCK IN SHARE MODE",
+              "name": "Person Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

@@ -1,0 +1,90 @@
+//! `binary_test.rb`. `test_unicode_input_casting` (a number assigned to a string column,
+//! `*_before_type_cast`) is assignment casting (R04).
+use loco_orm_conformance::models::Binary;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn binary__test_mixed_encoding() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `str = "\x80".force_encoding("ASCII-8BIT")`: a byte that is not UTF-8, next to a UTF-8 name.
+    let binary = Binary::new()
+        .set(Binary::name, "いただきます！")
+        .set(Binary::data, vec![0x80_u8])
+        .create()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let binary = Binary::find(binary.id)
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L16", &binary.data);
+    check("L20", &binary.name);
+}
+
+/// The three files of `FIXTURES`, read as bytes (`File.read(..).force_encoding("ASCII-8BIT")`).
+const FILES: [&[u8]; 3] = [
+    include_bytes!("assets/flowers.jpg"),
+    include_bytes!("assets/example.log"),
+    include_bytes!("assets/test.txt"),
+];
+
+#[tokio::test]
+async fn binary__test_load_save() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Binary::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("delete_all: {e}"));
+    for (n, data) in FILES.iter().enumerate() {
+        // A record is a stored row (SPEC 12 #7): the data assigned and the data after `save!`
+        // are both what `create` answers.
+        let bin = Binary::new()
+            .set(Binary::data, data.to_vec())
+            .create()
+            .on(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("create: {e}"));
+        check(&format!("L32#{n}"), &bin.data);
+        check(&format!("L35#{n}"), &bin.data);
+        let reloaded = Binary::find(bin.id)
+            .on(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("find: {e}"));
+        check(&format!("L37#{n}"), &reloaded.data);
+    }
+}
+
+// A row that was `na(R04)` (unit XN, D3302): a number given to a string column is its text.
+// The `Encoding` assertions (L49, L50, L57, L58, L64) name Ruby string encodings, which a Rust
+// `String` (UTF-8) and `Vec<u8>` (bytes) state by their type.
+#[tokio::test]
+async fn binary__test_unicode_input_casting() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Binary.new(name: 123, data: "text")`: `name` casts to "123"; the input stays 123.
+    let input = 123_i64;
+    let name = input.to_string();
+    check("L47", &name);
+    check("L48", &input);
+    let saved = Binary::new()
+        .set(Binary::name, name)
+        .set(Binary::data, b"text".to_vec())
+        .create()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    // After `save!`, the attribute and its before-type-cast value are both the stored text.
+    check("L55", &saved.name);
+    check("L56", &saved.name);
+    let found = Binary::find(saved.id)
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L62", &found.name);
+    check("L63", &found.name);
+}

@@ -1,0 +1,6529 @@
+{
+  "file": "test/cases/tasks/database_tasks_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskCheckTargetVersionTest#test_check_target_version_does_not_raise_error_if_version_is_not_set",
+      "class": "ActiveRecord::DatabaseTaskCheckTargetVersionTest",
+      "name": "test_check_target_version_does_not_raise_error_if_version_is_not_set",
+      "line": 1588,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1590,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskCheckTargetVersionTest#test_check_target_version_does_not_raise_error_on_empty_version",
+      "class": "ActiveRecord::DatabaseTaskCheckTargetVersionTest",
+      "name": "test_check_target_version_does_not_raise_error_on_empty_version",
+      "line": 1580,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1583,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskCheckTargetVersionTest#test_check_target_version_does_not_raise_error_on_valid_version_format",
+      "class": "ActiveRecord::DatabaseTaskCheckTargetVersionTest",
+      "name": "test_check_target_version_does_not_raise_error_on_valid_version_format",
+      "line": 1629,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1633,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 1636,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1639,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1642,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1645,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskCheckTargetVersionTest#test_check_target_version_raises_error_on_invalid_version_format",
+      "class": "ActiveRecord::DatabaseTaskCheckTargetVersionTest",
+      "name": "test_check_target_version_raises_error_on_invalid_version_format",
+      "line": 1595,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1599,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=unknown`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 1600,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=unknown`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1603,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=0.1.11`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1604,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=0.1.11`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1607,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1.1.11`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1608,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1.1.11`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1611,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=0 `"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1612,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=0 `",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1615,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1.`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1616,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1.`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1619,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1_`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1620,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1_`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1623,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1_name`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1624,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1_name`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskTargetVersionTest#test_target_version_returns_converted_to_integer_env_version_if_version_exists",
+      "class": "ActiveRecord::DatabaseTaskTargetVersionTest",
+      "name": "test_target_version_returns_converted_to_integer_env_version_if_version_exists",
+      "line": 1560,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1564,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 1567,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1570,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1573,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 20000101000042,
+          "value": 20000101000042,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskTargetVersionTest#test_target_version_returns_nil_if_version_does_not_exist",
+      "class": "ActiveRecord::DatabaseTaskTargetVersionTest",
+      "name": "test_target_version_returns_nil_if_version_does_not_exist",
+      "line": 1544,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1546,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTaskTargetVersionTest#test_target_version_returns_nil_if_version_is_empty",
+      "class": "ActiveRecord::DatabaseTaskTargetVersionTest",
+      "name": "test_target_version_returns_nil_if_version_is_empty",
+      "line": 1551,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1555,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCharsetTest#test_charset_current",
+      "class": "ActiveRecord::DatabaseTasksCharsetTest",
+      "name": "test_charset_current",
+      "line": 1490,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1498,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCharsetTest#test_mysql2_charset",
+      "class": "ActiveRecord::DatabaseTasksCharsetTest",
+      "name": "test_mysql2_charset",
+      "line": 1481,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1483,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1482,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCharsetTest#test_postgresql_charset",
+      "class": "ActiveRecord::DatabaseTasksCharsetTest",
+      "name": "test_postgresql_charset",
+      "line": 1481,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1483,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1482,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCharsetTest#test_sqlite3_charset",
+      "class": "ActiveRecord::DatabaseTasksCharsetTest",
+      "name": "test_sqlite3_charset",
+      "line": 1481,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1483,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1482,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCharsetTest#test_trilogy_charset",
+      "class": "ActiveRecord::DatabaseTasksCharsetTest",
+      "name": "test_trilogy_charset",
+      "line": 1481,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1483,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1482,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsMultiDatabaseTest#test_with_multiple_databases",
+      "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsMultiDatabaseTest",
+      "name": "test_with_multiple_databases",
+      "line": 193,
+      "outcome": "error",
+      "message": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: schema_migrations:\nSELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC\n    /home/user/loco/loco-orm-conformance/oracle/vendor/bundle/ruby/3.3.0/gems/sqlite3-2.9.4-x86_64-linux-gnu/lib/sqlite3/statement.rb:36:in `prepare'\n",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 196,
+          "expected": "default_env",
+          "value": "default_env",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 196,
+          "value": [
+            "production"
+          ],
+          "expected": "default_env",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "production"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.300823', '2026-12-02 17:05:13.300826') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.306459', '2026-12-02 17:05:13.306462') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 196,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ProtectedEnvironmentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ProtectedEnvironmentError",
+            "message": "You are attempting to run a destructive action against your 'default_env' database.\nIf you are sure you want to continue, run the same command with the environment variable:\nDISABLE_DATABASE_ENVIRONMENT_CHECK=1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ],
+          "volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_if_no_migrations_have_been_made",
+      "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest",
+      "name": "test_raises_an_error_if_no_migrations_have_been_made",
+      "line": 148,
+      "outcome": "fail",
+      "message": "ActiveRecord::NoEnvironmentInSchemaError expected but nothing was raised.",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "table_exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"schema_migrations\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"ar_internal_metadata\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            }
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "table_exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"ar_internal_metadata\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "failure": "ActiveRecord::NoEnvironmentInSchemaError expected but nothing was raised.",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NoEnvironmentInSchemaError"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": false
+            }
+          ],
+          "passed": false,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            ""
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 8,
+      "flaky": true
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_when_called_with_protected_environment",
+      "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest",
+      "name": "test_raises_an_error_when_called_with_protected_environment",
+      "line": 97,
+      "outcome": "fail",
+      "message": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 103,
+          "value": [
+            "production"
+          ],
+          "expected": "default_env",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "production"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"schema_migrations\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"ar_internal_metadata\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.369048', '2026-12-02 17:05:13.369052') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 103,
+          "failure": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ProtectedEnvironmentError"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": false
+            }
+          ],
+          "passed": false,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            ""
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4,
+      "flaky": true
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest#test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol",
+      "class": "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest",
+      "name": "test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol",
+      "line": 123,
+      "outcome": "fail",
+      "message": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 129,
+          "value": [
+            "production"
+          ],
+          "expected": "default_env",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "production"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"schema_migrations\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"ar_internal_metadata\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:05:13.344442', '2026-12-02 17:05:13.344446') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 129,
+          "failure": "ActiveRecord::ProtectedEnvironmentError expected but nothing was raised.",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ProtectedEnvironmentError"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": false
+            }
+          ],
+          "passed": false,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            ""
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4,
+      "flaky": true
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_defaults",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_defaults",
+      "line": 1701,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1704,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1702,
+          "expected": "/tmp/schema.rb",
+          "value": "/tmp/schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_defaults_for_non_primary_databases",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_defaults_for_non_primary_databases",
+      "line": 1731,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1740,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1732,
+          "expected": "/tmp/secondary_schema.rb",
+          "value": "/tmp/secondary_schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_for_ruby_format",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_for_ruby_format",
+      "line": 1722,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1725,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1723,
+          "expected": "/tmp/schema.rb",
+          "value": "/tmp/schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_for_ruby_format_with_non_primary_databases",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_for_ruby_format_with_non_primary_databases",
+      "line": 1775,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1784,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1776,
+          "expected": "/tmp/secondary_schema.rb",
+          "value": "/tmp/secondary_schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_for_sql_format",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_for_sql_format",
+      "line": 1722,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1725,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1723,
+          "expected": "/tmp/structure.sql",
+          "value": "/tmp/structure.sql",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_for_sql_format_with_non_primary_databases",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_for_sql_format_with_non_primary_databases",
+      "line": 1775,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1784,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1776,
+          "expected": "/tmp/secondary_structure.sql",
+          "value": "/tmp/secondary_structure.sql",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_with_schema_env",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_with_schema_env",
+      "line": 1709,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1714,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1712,
+          "expected": "schema_path",
+          "value": "schema_path",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_check_dump_filename_with_schema_env_with_non_primary_databases",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_check_dump_filename_with_schema_env_with_non_primary_databases",
+      "line": 1756,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1767,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1759,
+          "expected": "schema_path",
+          "value": "schema_path",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileMethods#test_setting_schema_dump_to_nil",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileMethods",
+      "name": "test_setting_schema_dump_to_nil",
+      "line": 1745,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1751,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 1746,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCheckSchemaFileTest#test_check_schema_file",
+      "class": "ActiveRecord::DatabaseTasksCheckSchemaFileTest",
+      "name": "test_check_schema_file",
+      "line": 1687,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1688,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCollationTest#test_collation_current",
+      "class": "ActiveRecord::DatabaseTasksCollationTest",
+      "name": "test_collation_current",
+      "line": 1523,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1531,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCollationTest#test_mysql2_collation",
+      "class": "ActiveRecord::DatabaseTasksCollationTest",
+      "name": "test_mysql2_collation",
+      "line": 1514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1516,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1515,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCollationTest#test_postgresql_collation",
+      "class": "ActiveRecord::DatabaseTasksCollationTest",
+      "name": "test_postgresql_collation",
+      "line": 1514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1516,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1515,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCollationTest#test_sqlite3_collation",
+      "class": "ActiveRecord::DatabaseTasksCollationTest",
+      "name": "test_sqlite3_collation",
+      "line": 1514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1516,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1515,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCollationTest#test_trilogy_collation",
+      "class": "ActiveRecord::DatabaseTasksCollationTest",
+      "name": "test_trilogy_collation",
+      "line": 1514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1516,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1515,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_creates_configurations_with_blank_hosts",
+      "class": "ActiveRecord::DatabaseTasksCreateAllTest",
+      "name": "test_creates_configurations_with_blank_hosts",
+      "line": 558,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 562,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 561,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_creates_configurations_with_local_host",
+      "class": "ActiveRecord::DatabaseTasksCreateAllTest",
+      "name": "test_creates_configurations_with_local_host",
+      "line": 548,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 552,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 551,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_creates_configurations_with_local_ip",
+      "class": "ActiveRecord::DatabaseTasksCreateAllTest",
+      "name": "test_creates_configurations_with_local_ip",
+      "line": 538,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 542,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 541,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_ignores_configurations_without_databases",
+      "class": "ActiveRecord::DatabaseTasksCreateAllTest",
+      "name": "test_ignores_configurations_without_databases",
+      "line": 507,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 511,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 510,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_ignores_remote_databases",
+      "class": "ActiveRecord::DatabaseTasksCreateAllTest",
+      "name": "test_ignores_remote_databases",
+      "line": 517,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 521,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 520,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateAllTest#test_warning_for_remote_databases",
+      "class": "ActiveRecord::DatabaseTasksCreateAllTest",
+      "name": "test_warning_for_remote_databases",
+      "line": 527,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 533,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 530,
+          "expected": "This task only modifies local databases. my-db is on a remote host.",
+          "value": "This task only modifies local databases. my-db is on a remote host.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentTest#test_creates_current_environment_database",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentTest",
+      "name": "test_creates_current_environment_database",
+      "line": 580,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 582,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 581,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentTest#test_creates_current_environment_database_with_url",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentTest",
+      "name": "test_creates_current_environment_database_with_url",
+      "line": 594,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 596,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 595,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentTest#test_creates_development_database_without_test_database_when_skip_test_database",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentTest",
+      "name": "test_creates_development_database_without_test_database_when_skip_test_database",
+      "line": 645,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 650,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentTest#test_creates_test_and_development_databases_when_env_was_not_specified",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentTest",
+      "name": "test_creates_test_and_development_databases_when_env_was_not_specified",
+      "line": 608,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 609,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentTest#test_creates_test_and_development_databases_when_rails_env_is_development",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentTest",
+      "name": "test_creates_test_and_development_databases_when_rails_env_is_development",
+      "line": 624,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 628,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentTest#test_establishes_connection_for_the_given_environments",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentTest",
+      "name": "test_establishes_connection_for_the_given_environments",
+      "line": 667,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 669,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 668,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest#test_creates_current_environment_database",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest",
+      "name": "test_creates_current_environment_database",
+      "line": 697,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 698,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest#test_creates_current_environment_database_with_url",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest",
+      "name": "test_creates_current_environment_database_with_url",
+      "line": 713,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 714,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest#test_creates_test_and_development_databases_when_env_was_not_specified",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest",
+      "name": "test_creates_test_and_development_databases_when_env_was_not_specified",
+      "line": 729,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 730,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest#test_creates_test_and_development_databases_when_rails_env_is_development",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest",
+      "name": "test_creates_test_and_development_databases_when_rails_env_is_development",
+      "line": 747,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 751,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest#test_establishes_connection_for_the_given_environments_config",
+      "class": "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest",
+      "name": "test_establishes_connection_for_the_given_environments_config",
+      "line": 770,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 772,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 771,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateTest#test_mysql2_create",
+      "class": "ActiveRecord::DatabaseTasksCreateTest",
+      "name": "test_mysql2_create",
+      "line": 310,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 311,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateTest#test_postgresql_create",
+      "class": "ActiveRecord::DatabaseTasksCreateTest",
+      "name": "test_postgresql_create",
+      "line": 310,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 311,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateTest#test_sqlite3_create",
+      "class": "ActiveRecord::DatabaseTasksCreateTest",
+      "name": "test_sqlite3_create",
+      "line": 310,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 311,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksCreateTest#test_trilogy_create",
+      "class": "ActiveRecord::DatabaseTasksCreateTest",
+      "name": "test_trilogy_create",
+      "line": 310,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 311,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropAllTest#test_drops_configurations_with_blank_hosts",
+      "class": "ActiveRecord::DatabaseTasksDropAllTest",
+      "name": "test_drops_configurations_with_blank_hosts",
+      "line": 864,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 868,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 867,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropAllTest#test_drops_configurations_with_local_host",
+      "class": "ActiveRecord::DatabaseTasksDropAllTest",
+      "name": "test_drops_configurations_with_local_host",
+      "line": 854,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 858,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 857,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropAllTest#test_drops_configurations_with_local_ip",
+      "class": "ActiveRecord::DatabaseTasksDropAllTest",
+      "name": "test_drops_configurations_with_local_ip",
+      "line": 844,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 848,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 847,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropAllTest#test_ignores_configurations_without_databases",
+      "class": "ActiveRecord::DatabaseTasksDropAllTest",
+      "name": "test_ignores_configurations_without_databases",
+      "line": 813,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 817,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 816,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropAllTest#test_ignores_remote_databases",
+      "class": "ActiveRecord::DatabaseTasksDropAllTest",
+      "name": "test_ignores_remote_databases",
+      "line": 823,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 827,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 826,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropAllTest#test_warning_for_remote_databases",
+      "class": "ActiveRecord::DatabaseTasksDropAllTest",
+      "name": "test_warning_for_remote_databases",
+      "line": 833,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 839,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 836,
+          "expected": "This task only modifies local databases. my-db is on a remote host.",
+          "value": "This task only modifies local databases. my-db is on a remote host.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentTest#test_drops_current_environment_database",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentTest",
+      "name": "test_drops_current_environment_database",
+      "line": 886,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 888,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 887,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentTest#test_drops_current_environment_database_with_url",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentTest",
+      "name": "test_drops_current_environment_database_with_url",
+      "line": 900,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 902,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 901,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentTest#test_drops_test_and_development_databases_when_env_was_not_specified",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentTest",
+      "name": "test_drops_test_and_development_databases_when_env_was_not_specified",
+      "line": 914,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 915,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentTest#test_drops_testand_development_databases_when_rails_env_is_development",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentTest",
+      "name": "test_drops_testand_development_databases_when_rails_env_is_development",
+      "line": 930,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 934,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentThreeTierTest#test_drops_current_environment_database",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest",
+      "name": "test_drops_current_environment_database",
+      "line": 972,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 973,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentThreeTierTest#test_drops_current_environment_database_with_url",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest",
+      "name": "test_drops_current_environment_database_with_url",
+      "line": 988,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 989,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentThreeTierTest#test_drops_test_and_development_databases_when_env_was_not_specified",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest",
+      "name": "test_drops_test_and_development_databases_when_env_was_not_specified",
+      "line": 1004,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1005,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropCurrentThreeTierTest#test_drops_testand_development_databases_when_rails_env_is_development",
+      "class": "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest",
+      "name": "test_drops_testand_development_databases_when_rails_env_is_development",
+      "line": 1022,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1026,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropTest#test_mysql2_drop",
+      "class": "ActiveRecord::DatabaseTasksDropTest",
+      "name": "test_mysql2_drop",
+      "line": 789,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 791,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 790,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropTest#test_postgresql_drop",
+      "class": "ActiveRecord::DatabaseTasksDropTest",
+      "name": "test_postgresql_drop",
+      "line": 789,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 791,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 790,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropTest#test_sqlite3_drop",
+      "class": "ActiveRecord::DatabaseTasksDropTest",
+      "name": "test_sqlite3_drop",
+      "line": 789,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 791,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 790,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDropTest#test_trilogy_drop",
+      "class": "ActiveRecord::DatabaseTasksDropTest",
+      "name": "test_trilogy_drop",
+      "line": 789,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 791,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 790,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_cache_dump_alternate_filename",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_cache_dump_alternate_filename",
+      "line": 366,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 369,
+          "expected": "db/alternate_schema_cache.yml",
+          "value": "db/alternate_schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_cache_dump_default_filename",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_cache_dump_default_filename",
+      "line": 348,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 353,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 351,
+          "expected": "db/schema_cache.yml",
+          "value": "db/schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_cache_dump_default_filename_with_custom_db_dir",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_cache_dump_default_filename_with_custom_db_dir",
+      "line": 357,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 362,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 360,
+          "expected": "my_db/schema_cache.yml",
+          "value": "my_db/schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_cache_dump_filename_with_path_from_db_config",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_cache_dump_filename_with_path_from_db_config",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 378,
+          "expected": "tmp/something.yml",
+          "value": "tmp/something.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_cache_dump_filename_with_path_from_the_argument_has_precedence",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_cache_dump_filename_with_path_from_the_argument_has_precedence",
+      "line": 385,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 388,
+          "expected": "tmp/another.yml",
+          "value": "tmp/another.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_clear_schema_cache",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_clear_schema_cache",
+      "line": 334,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 341,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 335,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 343,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 335,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaCacheTest#test_dump_schema_cache",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaCacheTest",
+      "name": "test_dump_schema_cache",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 322,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 322,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_db_dir_ignored_if_included_in_schema_dump",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaTest",
+      "name": "test_db_dir_ignored_if_included_in_schema_dump",
+      "line": 421,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 422,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 437,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 422,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_dump_all_handles_path_normalization_for_deduplication",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaTest",
+      "name": "test_dump_all_handles_path_normalization_for_deduplication",
+      "line": 468,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 489,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_dump_all_only_dumps_same_schema_once",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaTest",
+      "name": "test_dump_all_only_dumps_same_schema_once",
+      "line": 444,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 465,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksDumpSchemaTest#test_ensure_db_dir",
+      "class": "ActiveRecord::DatabaseTasksDumpSchemaTest",
+      "name": "test_ensure_db_dir",
+      "line": 398,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 406,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 399,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 414,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 399,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateErrorTest#test_migrate_clears_schema_cache_afterward",
+      "class": "ActiveRecord::DatabaseTasksMigrateErrorTest",
+      "name": "test_migrate_clears_schema_cache_afterward",
+      "line": 1253,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1254,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:05:13.231393' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateErrorTest#test_migrate_raise_error_on_failed_check_target_version",
+      "class": "ActiveRecord::DatabaseTasksMigrateErrorTest",
+      "name": "test_migrate_raise_error_on_failed_check_target_version",
+      "line": 1246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1248,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 1247,
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1249,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1247,
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateErrorTest#test_migrate_raise_error_on_invalid_version_format",
+      "class": "ActiveRecord::DatabaseTasksMigrateErrorTest",
+      "name": "test_migrate_raise_error_on_invalid_version_format",
+      "line": 1208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1212,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=unknown`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1213,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=unknown`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1216,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=0.1.11`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1217,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=0.1.11`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1220,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1.1.11`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1221,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1.1.11`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1224,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=0 `"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1225,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=0 `",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1228,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1.`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1229,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1.`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1232,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1_`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1233,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1_`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1236,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1__1`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1237,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1__1`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1240,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Invalid format of target version: `VERSION=1_name`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1241,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Invalid format of target version"
+          },
+          "value": "Invalid format of target version: `VERSION=1_name`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateScopeTest#test_migrate_using_empty_scope_and_verbose_mode",
+      "class": "ActiveRecord::DatabaseTasksMigrateScopeTest",
+      "name": "test_migrate_using_empty_scope_and_verbose_mode",
+      "line": 1158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1167,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "== 1 Unscoped: migrating ======================================================\n== 1 Unscoped: migrated (0.0000s) =============================================\n\n== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n",
+          "expected": "migrating",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "== 1 Unscoped: migrating ======================================================\n== 1 Unscoped: migrated (0.0000s) =============================================\n\n== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 1168,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "== 1 Unscoped: migrating ======================================================\n== 1 Unscoped: migrated (0.0000s) =============================================\n\n== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n",
+          "expected": "No migrations ran. (using mysql scope)",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "== 1 Unscoped: migrating ======================================================\n== 1 Unscoped: migrated (0.0000s) =============================================\n\n== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 1172,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 1173,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "",
+          "expected": "No migrations ran. (using mysql scope)",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": ""
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateScopeTest#test_migrate_using_scope_and_non_verbose_mode",
+      "class": "ActiveRecord::DatabaseTasksMigrateScopeTest",
+      "name": "test_migrate_using_scope_and_non_verbose_mode",
+      "line": 1142,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1150,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 1153,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateScopeTest#test_migrate_using_scope_and_verbose_mode",
+      "class": "ActiveRecord::DatabaseTasksMigrateScopeTest",
+      "name": "test_migrate_using_scope_and_verbose_mode",
+      "line": 1122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1131,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n",
+          "expected": "migrating",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 1132,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n",
+          "expected": "No migrations ran. (using mysql scope)",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "== 2 MysqlOnly: migrating =====================================================\n== 2 MysqlOnly: migrated (0.0000s) ============================================\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1136,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "No migrations ran. (using mysql scope)\n",
+          "expected": "No migrations ran. (using mysql scope)",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "No migrations ran. (using mysql scope)\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 1137,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "No migrations ran. (using mysql scope)\n",
+          "expected": "migrating",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "No migrations ran. (using mysql scope)\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateStatusTest#test_migrate_status_table",
+      "class": "ActiveRecord::DatabaseTasksMigrateStatusTest",
+      "name": "test_migrate_status_table",
+      "line": 1186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1189,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "database: :memory:"
+          },
+          "value": "\ndatabase: :memory:\n\n Status   Migration ID    Migration Name\n--------------------------------------------------\n  down    001             Valid people have last names\n  down    002             We need reminders\n  down    003             Innocent jointable\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 1190,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "down    001             Valid people have last names"
+          },
+          "value": "\ndatabase: :memory:\n\n Status   Migration ID    Migration Name\n--------------------------------------------------\n  down    001             Valid people have last names\n  down    002             We need reminders\n  down    003             Innocent jointable\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 115
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1191,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "down    002             We need reminders"
+          },
+          "value": "\ndatabase: :memory:\n\n Status   Migration ID    Migration Name\n--------------------------------------------------\n  down    001             Valid people have last names\n  down    002             We need reminders\n  down    003             Innocent jointable\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 170
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 1192,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "down    003             Innocent jointable"
+          },
+          "value": "\ndatabase: :memory:\n\n Status   Migration ID    Migration Name\n--------------------------------------------------\n  down    001             Valid people have last names\n  down    002             We need reminders\n  down    003             Innocent jointable\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 214
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateTest#test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars",
+      "class": "ActiveRecord::DatabaseTasksMigrateTest",
+      "name": "test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars",
+      "line": 1080,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1087,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"people\" ADD \"last_name\" varchar",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"reminders\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"content\" text, \"remind_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1093,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "== 3 InnocentJointable: migrating =============================================\n-- create_table(\"people_reminders\", {:id=>false})\n   -> 0.0004s\n== 3 InnocentJointable: migrated (0.0005s) ====================================\n\n",
+          "expected": "migrating",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "== 3 InnocentJointable: migrating =============================================\n-- create_table(\"people_reminders\", {:id=>false})\n   -> 0.0004s\n== 3 InnocentJointable: migrated (0.0005s) ====================================\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"people_reminders\" (\"reminder_id\" integer, \"person_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('3') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksMigrateTest#test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars",
+      "class": "ActiveRecord::DatabaseTasksMigrateTest",
+      "name": "test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars",
+      "line": 1098,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1105,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"people\" ADD \"last_name\" varchar",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"reminders\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"content\" text, \"remind_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1111,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeAllTest#test_purge_all_local_configurations",
+      "class": "ActiveRecord::DatabaseTasksPurgeAllTest",
+      "name": "test_purge_all_local_configurations",
+      "line": 1300,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1305,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeCurrentTest#test_purges_current_environment_database",
+      "class": "ActiveRecord::DatabaseTasksPurgeCurrentTest",
+      "name": "test_purges_current_environment_database",
+      "line": 1275,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1290,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1285,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 1285,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeTest#test_mysql2_purge",
+      "class": "ActiveRecord::DatabaseTasksPurgeTest",
+      "name": "test_mysql2_purge",
+      "line": 1264,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1265,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeTest#test_postgresql_purge",
+      "class": "ActiveRecord::DatabaseTasksPurgeTest",
+      "name": "test_postgresql_purge",
+      "line": 1264,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1265,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeTest#test_sqlite3_purge",
+      "class": "ActiveRecord::DatabaseTasksPurgeTest",
+      "name": "test_sqlite3_purge",
+      "line": 1264,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1265,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksPurgeTest#test_trilogy_purge",
+      "class": "ActiveRecord::DatabaseTasksPurgeTest",
+      "name": "test_trilogy_purge",
+      "line": 1264,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1265,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksRegisterTask#test_register_task",
+      "class": "ActiveRecord::DatabaseTasksRegisterTask",
+      "name": "test_register_task",
+      "line": 268,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 275,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksRegisterTask#test_register_task_precedence",
+      "class": "ActiveRecord::DatabaseTasksRegisterTask",
+      "name": "test_register_task_precedence",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 291,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 290,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksRegisterTask#test_unregistered_task",
+      "class": "ActiveRecord::DatabaseTasksRegisterTask",
+      "name": "test_unregistered_task",
+      "line": 299,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Tasks::DatabaseNotSupported"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Tasks::DatabaseNotSupported",
+            "message": "Rake tasks not supported by 'abstract' adapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureDumpTest#test_mysql2_structure_dump",
+      "class": "ActiveRecord::DatabaseTasksStructureDumpTest",
+      "name": "test_mysql2_structure_dump",
+      "line": 1655,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1657,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1656,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureDumpTest#test_postgresql_structure_dump",
+      "class": "ActiveRecord::DatabaseTasksStructureDumpTest",
+      "name": "test_postgresql_structure_dump",
+      "line": 1655,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1657,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1656,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureDumpTest#test_sqlite3_structure_dump",
+      "class": "ActiveRecord::DatabaseTasksStructureDumpTest",
+      "name": "test_sqlite3_structure_dump",
+      "line": 1655,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1657,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1656,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureDumpTest#test_trilogy_structure_dump",
+      "class": "ActiveRecord::DatabaseTasksStructureDumpTest",
+      "name": "test_trilogy_structure_dump",
+      "line": 1655,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1657,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1656,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureLoadTest#test_mysql2_structure_load",
+      "class": "ActiveRecord::DatabaseTasksStructureLoadTest",
+      "name": "test_mysql2_structure_load",
+      "line": 1672,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1674,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1673,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureLoadTest#test_postgresql_structure_load",
+      "class": "ActiveRecord::DatabaseTasksStructureLoadTest",
+      "name": "test_postgresql_structure_load",
+      "line": 1672,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1674,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1673,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureLoadTest#test_sqlite3_structure_load",
+      "class": "ActiveRecord::DatabaseTasksStructureLoadTest",
+      "name": "test_sqlite3_structure_load",
+      "line": 1672,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1674,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1673,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksStructureLoadTest#test_trilogy_structure_load",
+      "class": "ActiveRecord::DatabaseTasksStructureLoadTest",
+      "name": "test_trilogy_structure_load",
+      "line": 1672,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1674,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1673,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllTest#test_truncate_tables",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllTest",
+      "name": "test_truncate_tables",
+      "line": 1343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1344,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"colleges\";\nDELETE FROM \"courses\";\nINSERT INTO \"colleges\" (\"id\", \"name\") VALUES (1, 'Florida International University');\nINSERT INTO \"courses\" (\"id\", \"name\", \"college_id\") VALUES (1, 'Ruby Development', 837581145), (2, 'Java Development', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('schema_migrations') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "ar_internal_metadata"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata', NULL, '2026-12-02 17:05:13.128018', '2026-12-02 17:05:13.128021') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"schema_migrations\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1345,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"ar_internal_metadata\"",
+              "name": "ActiveRecord::InternalMetadata Count"
+            }
+          ]
+        },
+        {
+          "line": 1346,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 2,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"courses\"",
+              "name": "Course Count"
+            }
+          ]
+        },
+        {
+          "line": 1347,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"colleges\"",
+              "name": "College Count"
+            }
+          ]
+        },
+        {
+          "line": 1359,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"p_schema_migrations\";\nDELETE FROM \"courses_professors\";\nDELETE FROM \"professors\";\nDELETE FROM \"courses\";\nDELETE FROM \"p_ar_internal_metadata\";\nDELETE FROM \"dogs\";\nDELETE FROM \"colleges\"",
+              "name": "Truncate Tables"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"schema_migrations\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ]
+        },
+        {
+          "line": 1360,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"ar_internal_metadata\"",
+              "name": "ActiveRecord::InternalMetadata Count"
+            }
+          ]
+        },
+        {
+          "line": 1361,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"courses\"",
+              "name": "Course Count"
+            }
+          ]
+        },
+        {
+          "line": 1362,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"colleges\"",
+              "name": "College Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllTest::DatabaseTasksTruncateAllWithPrefixTest#test_truncate_tables",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllTest::DatabaseTasksTruncateAllWithPrefixTest",
+      "name": "test_truncate_tables",
+      "line": 1343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1344,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"colleges\";\nDELETE FROM \"courses\";\nINSERT INTO \"colleges\" (\"id\", \"name\") VALUES (1, 'Florida International University');\nINSERT INTO \"courses\" (\"id\", \"name\", \"college_id\") VALUES (1, 'Ruby Development', 837581145), (2, 'Java Development', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"p_schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"p_schema_migrations\" (\"version\") VALUES ('p_schema_migrations') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "CREATE TABLE \"p_ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"p_ar_internal_metadata\" WHERE \"p_ar_internal_metadata\".\"key\" = ? ORDER BY \"p_ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "p_ar_internal_metadata"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"p_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('p_ar_internal_metadata', NULL, '2026-12-02 17:05:13.040515', '2026-12-02 17:05:13.040518') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"p_schema_migrations\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1345,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"p_ar_internal_metadata\"",
+              "name": "ActiveRecord::InternalMetadata Count"
+            }
+          ]
+        },
+        {
+          "line": 1346,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 2,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"courses\"",
+              "name": "Course Count"
+            }
+          ]
+        },
+        {
+          "line": 1347,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"colleges\"",
+              "name": "College Count"
+            }
+          ]
+        },
+        {
+          "line": 1359,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"courses_professors\";\nDELETE FROM \"professors\";\nDELETE FROM \"courses\";\nDELETE FROM \"dogs\";\nDELETE FROM \"colleges\"",
+              "name": "Truncate Tables"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"p_schema_migrations\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ]
+        },
+        {
+          "line": 1360,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"p_ar_internal_metadata\"",
+              "name": "ActiveRecord::InternalMetadata Count"
+            }
+          ]
+        },
+        {
+          "line": 1361,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"courses\"",
+              "name": "Course Count"
+            }
+          ]
+        },
+        {
+          "line": 1362,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"colleges\"",
+              "name": "College Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllTest::DatabaseTasksTruncateAllWithSuffixTest#test_truncate_tables",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllTest::DatabaseTasksTruncateAllWithSuffixTest",
+      "name": "test_truncate_tables",
+      "line": 1343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1344,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"colleges\";\nDELETE FROM \"courses\";\nINSERT INTO \"colleges\" (\"id\", \"name\") VALUES (1, 'Florida International University');\nINSERT INTO \"courses\" (\"id\", \"name\", \"college_id\") VALUES (1, 'Ruby Development', 837581145), (2, 'Java Development', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations_s\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations_s\" (\"version\") VALUES ('schema_migrations_s') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata_s\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata_s\" WHERE \"ar_internal_metadata_s\".\"key\" = ? ORDER BY \"ar_internal_metadata_s\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "ar_internal_metadata_s"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata_s\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('ar_internal_metadata_s', NULL, '2026-12-02 17:05:13.146689', '2026-12-02 17:05:13.146694') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"schema_migrations_s\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1345,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"ar_internal_metadata_s\"",
+              "name": "ActiveRecord::InternalMetadata Count"
+            }
+          ]
+        },
+        {
+          "line": 1346,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 2,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"courses\"",
+              "name": "Course Count"
+            }
+          ]
+        },
+        {
+          "line": 1347,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"colleges\"",
+              "name": "College Count"
+            }
+          ]
+        },
+        {
+          "line": 1359,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\";\nDELETE FROM \"p_schema_migrations\";\nDELETE FROM \"ar_internal_metadata\";\nDELETE FROM \"courses_professors\";\nDELETE FROM \"professors\";\nDELETE FROM \"courses\";\nDELETE FROM \"p_ar_internal_metadata\";\nDELETE FROM \"dogs\";\nDELETE FROM \"colleges\"",
+              "name": "Truncate Tables"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"schema_migrations_s\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ]
+        },
+        {
+          "line": 1360,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"ar_internal_metadata_s\"",
+              "name": "ActiveRecord::InternalMetadata Count"
+            }
+          ]
+        },
+        {
+          "line": 1361,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"courses\"",
+              "name": "Course Count"
+            }
+          ]
+        },
+        {
+          "line": 1362,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"colleges\"",
+              "name": "College Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest#test_truncate_all_databases_for_environment",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest",
+      "name": "test_truncate_all_databases_for_environment",
+      "line": 1407,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1408,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest#test_truncate_all_databases_with_url_for_environment",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest",
+      "name": "test_truncate_all_databases_with_url_for_environment",
+      "line": 1423,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1424,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest#test_truncate_all_development_databases_when_env_is_development",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest",
+      "name": "test_truncate_all_development_databases_when_env_is_development",
+      "line": 1455,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1459,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/tasks/database_tasks_test.rb::ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest#test_truncate_all_development_databases_when_env_is_not_specified",
+      "class": "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest",
+      "name": "test_truncate_all_development_databases_when_env_is_not_specified",
+      "line": 1439,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 1440,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

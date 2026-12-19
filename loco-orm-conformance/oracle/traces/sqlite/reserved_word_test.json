@@ -1,0 +1,1834 @@
+{
+  "file": "test/cases/reserved_word_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_activerecord_introspection",
+      "class": "ReservedWordTest",
+      "name": "test_activerecord_introspection",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "table_exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "order",
+            "select_id"
+          ],
+          "value": [
+            "id",
+            "order",
+            "select_id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_activerecord_model",
+      "class": "ReservedWordTest",
+      "name": "test_activerecord_model",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "ReservedWordTest::Group",
+            "attributes": {
+              "id": 1,
+              "order": "y",
+              "select_id": null
+            }
+          },
+          "value": {
+            "__record": "ReservedWordTest::Group",
+            "attributes": {
+              "id": 1,
+              "order": "y",
+              "select_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"group\" (\"order\") VALUES (?) RETURNING \"id\"",
+              "name": "ReservedWordTest::Group Create",
+              "binds": [
+                "x"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"group\" SET \"order\" = ? WHERE \"group\".\"id\" = ?",
+              "name": "ReservedWordTest::Group Update",
+              "binds": [
+                "y",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"group\".* FROM \"group\" WHERE \"group\".\"order\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Group Load",
+              "binds": [
+                "y",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "ReservedWordTest::Group",
+            "attributes": {
+              "id": 1,
+              "order": "y",
+              "select_id": null
+            }
+          },
+          "value": {
+            "__record": "ReservedWordTest::Group",
+            "attributes": {
+              "id": 1,
+              "order": "y",
+              "select_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"group\".* FROM \"group\" WHERE \"group\".\"id\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Group Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_associations_work_with_reserved_words",
+      "class": "ReservedWordTest",
+      "name": "test_associations_work_with_reserved_words",
+      "line": 128,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"select\";\nDELETE FROM \"group\";\nINSERT INTO \"select\" (\"id\") VALUES (1), (2), (3);\nINSERT INTO \"group\" (\"id\", \"order\", \"select_id\") VALUES (1, 'x', 1), (2, 'y', 2), (3, 'z', 2)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"select\".* FROM \"select\"",
+              "name": "ReservedWordTest::Select Load"
+            },
+            {
+              "sql": "SELECT \"group\".* FROM \"group\" WHERE \"group\".\"select_id\" IN (?, ?, ?)",
+              "name": "ReservedWordTest::Group Load",
+              "binds": [
+                1,
+                2,
+                3
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_belongs_to_associations",
+      "class": "ReservedWordTest",
+      "name": "test_belongs_to_associations",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"select\";\nDELETE FROM \"group\";\nINSERT INTO \"select\" (\"id\") VALUES (1), (2), (3);\nINSERT INTO \"group\" (\"id\", \"order\", \"select_id\") VALUES (1, 'x', 1), (2, 'y', 2), (3, 'z', 2)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"select\".* FROM \"select\" WHERE \"select\".\"id\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Select Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"group\".* FROM \"group\" WHERE \"group\".\"select_id\" = ?",
+              "name": "ReservedWordTest::Group Load",
+              "binds": [
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            2,
+            3
+          ],
+          "value": [
+            2,
+            3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_calculations_work_with_reserved_words",
+      "class": "ReservedWordTest",
+      "name": "test_calculations_work_with_reserved_words",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"group\";\nINSERT INTO \"group\" (\"id\", \"order\", \"select_id\") VALUES (1, 'x', 1), (2, 'y', 2), (3, 'z', 2)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"group\"",
+              "name": "ReservedWordTest::Group Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_change_columns",
+      "class": "ReservedWordTest",
+      "name": "test_change_columns",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+            "agroup"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"agroup\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"tindex_agroup_on_select_id\" ON \"agroup\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"agroup\" (\"id\",\"order\",\"select_id\")\n                     SELECT \"id\",\"order\",\"select_id\" FROM \"group\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar DEFAULT 'whatever', \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"group\" (\"id\",\"order\",\"select_id\")\n                     SELECT \"id\",\"order\",\"select_id\" FROM \"agroup\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"agroup\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+            "agroup"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"agroup\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar DEFAULT 'whatever', \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"tindex_agroup_on_select_id\" ON \"agroup\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"agroup\" (\"id\",\"order\",\"select_id\")\n                     SELECT \"id\",\"order\",\"select_id\" FROM \"group\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" text DEFAULT NULL, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"group\" (\"id\",\"order\",\"select_id\")\n                     SELECT \"id\",\"order\",\"select_id\" FROM \"agroup\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"agroup\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::IndexDefinition"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"agroup\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"values\" text, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"tindex_agroup_on_select_id\" ON \"agroup\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"agroup\" (\"id\",\"values\",\"select_id\")\n                     SELECT \"id\",\"order\",\"select_id\" FROM \"group\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"values\" text, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"group\" (\"id\",\"values\",\"select_id\")\n                     SELECT \"id\",\"values\",\"select_id\" FROM \"agroup\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"agroup\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 83
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_create_tables",
+      "class": "ReservedWordTest",
+      "name": "test_create_tables",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"order\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group\" varchar)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_delete_all_with_subselect",
+      "class": "ReservedWordTest",
+      "name": "test_delete_all_with_subselect",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"values\";\nINSERT INTO \"values\" (\"as\", \"group_id\") VALUES (1, 2), (2, 1)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"values\" WHERE (\"values\".\"as\") IN (SELECT \"values\".\"as\" FROM \"values\" ORDER BY \"values\".\"as\" ASC LIMIT ? OFFSET ?)",
+              "name": "ReservedWordTest::Values Delete All",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find ReservedWordTest::Values with 'as'=2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"values\".* FROM \"values\" WHERE \"values\".\"as\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Values Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "ReservedWordTest::Values",
+            "attributes": {
+              "as": 1,
+              "group_id": 2
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"values\".* FROM \"values\" WHERE \"values\".\"as\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Values Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_has_and_belongs_to_many",
+      "class": "ReservedWordTest",
+      "name": "test_has_and_belongs_to_many",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"select\";\nDELETE FROM \"distinct\";\nDELETE FROM \"distinct_select\";\nINSERT INTO \"select\" (\"id\") VALUES (1), (2), (3);\nINSERT INTO \"distinct\" (\"id\") VALUES (1), (2);\nINSERT INTO \"distinct_select\" (\"distinct_id\", \"select_id\") VALUES (1, 1), (1, 2), (2, 3)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"distinct\".* FROM \"distinct\" WHERE \"distinct\".\"id\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Distinct Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"select\".* FROM \"select\" INNER JOIN \"distinct_select\" ON \"select\".\"id\" = \"distinct_select\".\"select_id\" WHERE \"distinct_select\".\"distinct_id\" = ?",
+              "name": "ReservedWordTest::Select Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_has_one_associations",
+      "class": "ReservedWordTest",
+      "name": "test_has_one_associations",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"group\";\nDELETE FROM \"values\";\nINSERT INTO \"group\" (\"id\", \"order\", \"select_id\") VALUES (1, 'x', 1), (2, 'y', 2), (3, 'z', 2);\nINSERT INTO \"values\" (\"as\", \"group_id\") VALUES (1, 2), (2, 1)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"group\".* FROM \"group\" WHERE \"group\".\"id\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Group Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"values\".* FROM \"values\" WHERE \"values\".\"group_id\" = ? LIMIT ?",
+              "name": "ReservedWordTest::Values Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_introspect",
+      "class": "ReservedWordTest",
+      "name": "test_introspect",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "order",
+            "select_id"
+          ],
+          "value": [
+            "id",
+            "order",
+            "select_id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "index_group_on_select_id"
+          ],
+          "value": [
+            "index_group_on_select_id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/reserved_word_test.rb::ReservedWordTest#test_rename_tables",
+      "class": "ReservedWordTest",
+      "name": "test_rename_tables",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::IndexDefinition"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"select\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"distinct_select\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"distinct_select\" (\"distinct_id\" integer, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_distinct_id\" ON \"distinct_select\" (\"distinct_id\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_distinct_select_on_select_id\" ON \"distinct_select\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"group\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"group\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"order\" varchar, \"select_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_group_on_select_id\" ON \"group\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"values\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"values\" (\"as\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"group_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_values_on_group_id\" ON \"values\" (\"group_id\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"group\" RENAME TO \"order\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE INDEX \"index_order_on_select_id\" ON \"order\" (\"select_id\")",
+              "name": null
+            },
+            {
+              "sql": "DROP INDEX \"index_group_on_select_id\"",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 6
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

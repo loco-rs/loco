@@ -1,0 +1,29 @@
+---
+source: loco-gen/tests/templates/model.rs
+expression: "fs::read_to_string(tree_fs.root.join(\"src/models/posts.rs\")).unwrap()"
+---
+use super::users::User;
+use super::users::User;
+use loco_rs::prelude::*;
+
+#[db_enum(text, crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+pub enum PostStatus {
+    Draft,
+    Published,
+}
+
+#[model(crate = loco_rs::orm, timestamps)]
+#[derive(serde::Deserialize)]
+#[belongs_to(user: User)]
+#[belongs_to(editor: User, foreign_key = editor_id)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    pub editor_id: Id<User>,
+    #[validate(presence, uniqueness)]
+    pub title: String,
+    #[validate(presence)]
+    pub body: String,
+    pub status: Option<PostStatus>,
+}

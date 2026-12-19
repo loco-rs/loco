@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -301,7 +301,7 @@
+         None => Ok(None),
+         Some(value) => {
+             if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&value) {
+-                return Ok(Some(parsed.with_timezone(&chrono::Utc)));
++                return Ok(Some(parsed.naive_local().and_utc()));
+             }
+             Ok(Some(parse_naive(index, &value)?.and_utc()))
+         }

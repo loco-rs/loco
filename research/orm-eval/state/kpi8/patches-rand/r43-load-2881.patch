@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+index 99971bcfa..7f0537a2b 100644
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -2878,7 +2878,7 @@ where
+         if self.joined
+             || R::DISABLE_JOINS
+             || R::OWNER_SCOPED
+-            || R::LINK_OWNER_SCOPED
++            && R::LINK_OWNER_SCOPED
+             || self.hop_mode()
+         {
+             return;

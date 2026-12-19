@@ -17,7 +17,7 @@ That creates `src/mailers/auth.rs` plus a template directory per message.
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::models::users;
+use crate::models::users::User;
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 
@@ -27,7 +27,7 @@ impl Mailer for AuthMailer {}
 impl AuthMailer {
     /// # Errors
     /// When email sending fails.
-    pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> {
         Self::mail_template(
             ctx,
             &welcome,
@@ -35,8 +35,13 @@ impl AuthMailer {
                 to: user.email.clone(),
                 locals: json!({
                     "name": user.name,
-                    "verifyToken": user.email_verification_token,
-                    "host": ctx.config.server.full_url(),
+                    // Built from the route, not typed out: see "Building URLs"
+                    // in `endpoint.md`. A mailer renders outside a request, so
+                    // the URL is made here and passed in.
+                    "verifyUrl": ctx.url_for(
+                        crate::controllers::auth::verify,
+                        user.email_verification_token.as_deref().unwrap_or_default(),
+                    )?,
                 }),
                 ..Default::default()
             },
@@ -59,6 +64,9 @@ Points that are easy to get wrong:
 - `mailer::Args` is `..Default::default()`-friendly; `to` and `locals` are the
   fields you normally set.
 - `locals` is a `serde_json::Value` — those keys are what the template renders.
+- `ctx.url_for` works wherever the mail is sent from — a handler, a worker, a
+  task, a seed: boot fills the route table in every process. Only a context
+  you build by hand (not booted) has an empty one, and `url_for` then says so.
 
 ## Templates
 
@@ -74,7 +82,7 @@ Each is a Tera template rendered with `locals`:
 ```
 Welcome {{ name }}!
 
-Verify your address: {{ host }}/api/auth/verify/{{ verifyToken }}
+Verify your address: {{ verifyUrl }}
 ```
 
 ## Calling it
@@ -82,7 +90,7 @@ Verify your address: {{ host }}/api/auth/verify/{{ verifyToken }}
 From a controller — one line, after the model work:
 
 ```rust
-let user = users::Model::create_with_password(&ctx.db, &params).await?;
+let user = User::create_with_password(&params, &ctx.db).await?;
 AuthMailer::send_welcome(&ctx, &user).await?;
 ```
 

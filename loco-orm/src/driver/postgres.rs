@@ -1,0 +1,1089 @@
+//! PostgreSQL through sqlx.
+
+use std::str::FromStr;
+
+use sqlx::postgres::{PgConnectOptions, PgRow};
+use sqlx::Row as _;
+
+use super::{translate, translate_for, PoolConfig, Row, RowInner};
+use crate::ast::Statement;
+use crate::error::Dialect;
+use crate::error::{Error, Result};
+use crate::types::{
+    Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
+};
+
+/// `pg_cancel_backend(pid)` over a connection of its own (not the pool's); errors are ignored.
+pub(super) async fn cancel(url: &str, pid: i64) {
+    let Ok(mut conn) = <sqlx::PgConnection as sqlx::Connection>::connect(url).await else {
+        return;
+    };
+    let _ = sqlx::query("SELECT pg_cancel_backend($1::integer)")
+        .bind(pid)
+        .execute(&mut conn)
+        .await;
+}
+
+pub(super) async fn connect(
+    config: &PoolConfig,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<super::PgPool> {
+    // `lock_timeout` and `statement_timeout` are startup options, so every connection has
+    // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
+    let started = std::time::Instant::now();
+    let mut startup = vec![
+        ("standard_conforming_strings".to_owned(), "on".to_owned()),
+        // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
+        ("intervalstyle".to_owned(), "iso_8601".to_owned()),
+        // Rails' `configure_connection` runs `SET client_min_messages TO 'warning'` (`client_min_messages`
+        // defaults to `warning`), so notices are not sent.
+        ("client_min_messages".to_owned(), "warning".to_owned()),
+    ];
+    // The session zone is UTC, or under `default_timezone :local` the process zone, so the wall time of a
+    // literal means the same instant in the database and in the process (D1849).
+    // sqlx's own startup packet carries `TimeZone=UTC`, which wins over an option, so the process zone is
+    // `SET` after the connection opens.
+    let local_zone = if config.local_timezone {
+        local_zone_name()
+    } else {
+        None
+    };
+    startup.insert(0, ("TimeZone".to_owned(), "UTC".to_owned()));
+    if let Some(d) = config.lock_timeout {
+        startup.push(("lock_timeout".to_owned(), d.as_millis().to_string()));
+    }
+    if let Some(d) = config.statement_timeout {
+        startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
+    }
+    for (name, _) in &config.session_variables {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
+            return Err(Error::Configuration(format!(
+                "session variable name `{name}` must be letters, digits, `_` or `.`"
+            )));
+        }
+    }
+    let variables = config.session_variables.clone();
+    let configure = config.configure_connection.clone();
+    let options = PgConnectOptions::from_str(&config.url)
+        .map_err(|e| Error::Configuration(e.to_string()))?
+        .statement_cache_capacity(config.statement_cache_capacity)
+        .options(startup);
+    let connect: super::slots::Connector<sqlx::PgConnection> = {
+        let options = options.clone();
+        std::sync::Arc::new(move || {
+            let options = options.clone();
+            let variables = variables.clone();
+            let configure = configure.clone();
+            let local_zone = local_zone.clone();
+            Box::pin(async move {
+                use sqlx::Connection as _;
+                let mut conn = sqlx::PgConnection::connect_with(&options)
+                    .await
+                    .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                if let Some(zone) = &local_zone {
+                    let sql = format!("SET TIME ZONE '{zone}'");
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut conn)
+                        .await
+                        .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                }
+                for (name, rhs) in &variables {
+                    let sql = format!("SET {name} TO {rhs}");
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut conn)
+                        .await
+                        .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                }
+                if let Some(hook) = &configure {
+                    (hook.0)().await?;
+                }
+                Ok(conn)
+            })
+        })
+    };
+    let settings = super::slots::Settings::for_config(config);
+    let pool = super::slots::SlotPool::open(settings, connect, config, false, started).await?;
+    // The release check starts after the probe above, which went back untested.
+    // With a client deadline a connection returned mid-statement may be on a dead path; one that
+    // cannot answer a ping in time is closed, not pooled.
+    if let Some(d) = config.client_timeout {
+        pool.set_after_release(std::sync::Arc::new(move |conn: &mut sqlx::PgConnection| {
+            let lost = lost.clone();
+            Box::pin(async move {
+                use sqlx::Connection as _;
+                match tokio::time::timeout(d, conn.ping()).await {
+                    Ok(Ok(())) => true,
+                    _ => {
+                        lost.store(true, std::sync::atomic::Ordering::Release);
+                        false
+                    }
+                }
+            })
+        }));
+    }
+    Ok(pool)
+}
+
+/// A text parameter the server types from context (parameter type OID 0).
+struct Untyped(String);
+
+impl sqlx::Type<sqlx::Postgres> for Untyped {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::with_oid(sqlx::postgres::types::Oid(0))
+    }
+    fn compatible(_: &sqlx::postgres::PgTypeInfo) -> bool {
+        true
+    }
+}
+
+impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
+    fn encode_by_ref(
+        &self,
+        buf: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+        <&str as sqlx::Encode<sqlx::Postgres>>::encode_by_ref(&self.0.as_str(), buf)
+    }
+}
+
+type Query =
+    sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
+
+fn prepare(statement: Statement) -> Result<Query> {
+    let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
+    let sql = statement.sql.shared();
+    // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
+    // of the first call. The same `char(n)` finder runs padded (untyped) for a short key and
+    // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
+    // for the other and a padded key then matches nothing. A comment naming the untyped
+    // parameters gives each shape its own cache entry (D1361). Nothing is allocated when none is.
+    let untyped: Vec<String> = (statement.binds.iter().enumerate())
+        .filter(|(_, b)| is_untyped(b))
+        .map(|(i, _)| (i + 1).to_string())
+        .collect();
+    let sql: std::sync::Arc<str> = if untyped.is_empty() {
+        sql
+    } else {
+        format!("{sql} /* untyped:{} */", untyped.join(",")).into()
+    };
+    let cached = super::keeps_prepared(&sql, !statement.binds.is_empty());
+    // Room for every bind up front: the argument buffer then never regrows while binding.
+    let mut args = sqlx::postgres::PgArguments::default();
+    let size = |b: &Bind| 4 + if let Bind::Text(v) = b { v.len() } else { 16 };
+    sqlx::Arguments::reserve(
+        &mut args,
+        statement.binds.len(),
+        statement.binds.iter().map(size).sum(),
+    );
+    let mut query: Query = sqlx::query_with(sqlx::AssertSqlSafe(sql), args).persistent(cached);
+    for bind in statement.binds {
+        query = match bind {
+            Bind::Null(kind) => match kind {
+                LogicalType::Bool => query.bind(None::<bool>),
+                LogicalType::SmallInt => query.bind(None::<i16>),
+                LogicalType::Integer => query.bind(None::<i32>),
+                LogicalType::BigInt => query.bind(None::<i64>),
+                LogicalType::Real => query.bind(None::<f32>),
+                LogicalType::Double => query.bind(None::<f64>),
+                LogicalType::Decimal => query.bind(None::<Decimal>),
+                LogicalType::Text => query.bind(None::<String>),
+                LogicalType::Bytes => query.bind(None::<Vec<u8>>),
+                LogicalType::Timestamp => query.bind(None::<Timestamp>),
+                LogicalType::NaiveDateTime => query.bind(None::<NaiveDateTime>),
+                LogicalType::Date => query.bind(None::<Date>),
+                LogicalType::Time => query.bind(None::<Time>),
+                LogicalType::Uuid => query.bind(None::<Uuid>),
+                LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Pg(_) | LogicalType::Enum(_) => query.bind(None::<String>),
+                LogicalType::Array(element) => match element {
+                    Element::Bool => query.bind(None::<Vec<bool>>),
+                    Element::SmallInt => query.bind(None::<Vec<i16>>),
+                    Element::Integer => query.bind(None::<Vec<i32>>),
+                    Element::BigInt => query.bind(None::<Vec<i64>>),
+                    Element::Double => query.bind(None::<Vec<f64>>),
+                    Element::Text => query.bind(None::<Vec<String>>),
+                    Element::Uuid => query.bind(None::<Vec<Uuid>>),
+                    Element::NaiveDateTime => query.bind(None::<Vec<NaiveDateTime>>),
+                    Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
+                    Element::Decimal => query.bind(None::<Vec<Decimal>>),
+                    Element::Json => query.bind(None::<Vec<serde_json::Value>>),
+                    Element::Enum(..) => query.bind(None::<Vec<String>>),
+                },
+            },
+            Bind::Bool(v) => query.bind(v),
+            Bind::I16(v) => query.bind(v),
+            Bind::I32(v) => query.bind(v),
+            Bind::I64(v) => query.bind(v),
+            Bind::F32(v) => query.bind(v),
+            Bind::F64(v) => query.bind(v),
+            // A value with trailing blanks is a `char(n)` lookup the model padded (D1965). Bound as
+            // `text` it is compared with the column's blanks stripped and never matches; sent
+            // untyped, the server takes the column's own type (`bpchar` ignores the padding).
+            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
+            Bind::Text(v) => query.bind(v),
+            Bind::Bytes(v) => query.bind(v),
+            Bind::Timestamp(v) => query.bind(v),
+            Bind::NaiveDateTime(v) => query.bind(v),
+            Bind::Date(v) => query.bind(v),
+            Bind::Time(v) => query.bind(v),
+            Bind::Uuid(v) => query.bind(v),
+            Bind::Decimal(v) => query.bind(v),
+            Bind::Numeric(v) => query.bind(
+                v.parse::<bigdecimal::BigDecimal>()
+                    .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
+            ),
+            Bind::Json(v) => query.bind(v),
+            Bind::Pg(..) | Bind::Enum(..) => {
+                return Err(Error::Configuration(
+                    "a PostgreSQL value reached the driver without its cast".to_owned(),
+                ))
+            }
+            Bind::Array(element, items) => {
+                // The elements as one typed vector, which the driver sends as an array.
+                macro_rules! typed {
+                    ($variant:ident, $t:ty) => {{
+                        let mut out: Vec<Option<$t>> = Vec::with_capacity(items.len());
+                        for item in items {
+                            match item {
+                                Bind::$variant(v) => out.push(Some(v)),
+                                Bind::Null(_) => out.push(None),
+                                other => {
+                                    return Err(Error::Configuration(format!(
+                                        "array element {other:?} is not of the array's element type"
+                                    )))
+                                }
+                            }
+                        }
+                        query.bind(out)
+                    }};
+                }
+                match element {
+                    Element::Bool => typed!(Bool, bool),
+                    Element::SmallInt => typed!(I16, i16),
+                    Element::Integer => typed!(I32, i32),
+                    Element::BigInt => typed!(I64, i64),
+                    Element::Double => typed!(F64, f64),
+                    Element::Text => typed!(Text, String),
+                    Element::Uuid => typed!(Uuid, Uuid),
+                    Element::NaiveDateTime => typed!(NaiveDateTime, NaiveDateTime),
+                    Element::Timestamp => typed!(Timestamp, Timestamp),
+                    Element::Decimal => typed!(Decimal, Decimal),
+                    Element::Json => typed!(Json, serde_json::Value),
+                    Element::Enum(..) => {
+                        return Err(Error::Configuration(
+                            "an enum array reached the driver without its cast".to_owned(),
+                        ))
+                    }
+                }
+            }
+            Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+            Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
+            Bind::Row(_) => {
+                return Err(Error::Configuration(
+                    "a row value reached the driver unflattened".to_owned(),
+                ))
+            }
+        };
+    }
+    Ok(query)
+}
+
+pub(super) async fn fetch<'c, X>(
+    executor: X,
+    statement: Statement,
+    warnings: &super::warnings::Slot,
+) -> Result<Vec<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let local = statement.local;
+    let query = prepare(statement)?;
+    let rows = super::warnings::watch(warnings, &sql, async {
+        query
+            .fetch_all(executor)
+            .await
+            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+    })
+    .await?;
+    if let Some(first) = rows.first() {
+        warn_unknown_oids(first);
+    }
+    Ok(rows
+        .into_iter()
+        .map(|row| Row::new(RowInner::Postgres(row)).with_local(local))
+        .collect())
+}
+
+/// Rails' "unknown OID" warning: a result column of a type this crate does not read natively is
+/// treated as text, and said so once per OID, as a `tracing` warning on target `loco_orm::unknown_oid` (`PostgreSQLAdapter#warn_unknown_oid`).
+fn warn_unknown_oids(row: &PgRow) {
+    use sqlx::{Column, Row as _, TypeInfo};
+    for column in row.columns() {
+        let info = column.type_info();
+        let name = info.name().to_ascii_lowercase();
+        let unknown = matches!(
+            name.as_str(),
+            "regclass"
+                | "regproc"
+                | "regprocedure"
+                | "regoper"
+                | "regoperator"
+                | "regtype"
+                | "regconfig"
+                | "regdictionary"
+                | "regnamespace"
+                | "regrole"
+                | "regcollation"
+        );
+        let Some(oid) = info.oid() else { continue };
+        if !unknown {
+            continue;
+        }
+        if super::warnings::first_sight_of_oid(oid.0) {
+            tracing::warn!(
+                target: "loco_orm::unknown_oid",
+                "unknown OID {}: failed to recognize type of '{name}'. It will be treated as String.",
+                oid.0
+            );
+        }
+    }
+}
+
+/// Column names and types per table, read for `COPY` (D767).
+#[derive(Default, Debug)]
+pub struct TypeCache(std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>);
+
+impl TypeCache {
+    fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(table)
+            .cloned()
+    }
+
+    fn put(
+        &self,
+        table: &str,
+        types: Vec<(String, String)>,
+    ) -> std::sync::Arc<Vec<(String, String)>> {
+        let types = std::sync::Arc::new(types);
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(table.to_owned(), types.clone());
+        types
+    }
+
+    fn forget(&self, table: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(table);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
+}
+
+/// The copy `statement` should be sent as, when it is a plain multi-row `INSERT` of at
+/// least `copy_at` rows (see `copy.rs`).
+pub(super) fn copy_plan(
+    statement: &Statement,
+    copy_at: Option<usize>,
+) -> Option<super::copy::Plan> {
+    super::copy::plan(&statement.sql, &statement.binds, copy_at?)
+}
+
+/// Run `statement` as the copy `plan` describes when every bind matches its column's type,
+/// else run the `INSERT` itself. The row count is what the server reports, as for the
+/// `INSERT` (a trigger can skip rows). Callers run this on a task of its own (see
+/// `detached` in `mod.rs`): dropping a `COPY` half way leaves the connection out of step.
+pub(super) async fn copy_or_run(
+    conn: &mut sqlx::PgConnection,
+    plan: super::copy::Plan,
+    statement: Statement,
+    cfg: &super::PgOpts,
+) -> Result<u64> {
+    let sql = statement.sql.shared();
+    super::warnings::watch(
+        &cfg.warnings,
+        &sql,
+        copy_or_run_inner(conn, plan, statement, cfg),
+    )
+    .await
+}
+
+async fn copy_or_run_inner(
+    conn: &mut sqlx::PgConnection,
+    plan: super::copy::Plan,
+    statement: Statement,
+    cfg: &super::PgOpts,
+) -> Result<u64> {
+    let fail = |e| translate(e, Dialect::Postgres);
+    let cached = cfg.types.get(&plan.table);
+    let types: std::sync::Arc<Vec<(String, String)>> = match cached {
+        Some(types) => types,
+        None => {
+            let read: Vec<(String, String)> = sqlx::query_as(
+                "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
+                 WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
+            )
+            .bind(&plan.table)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(fail)?;
+            cfg.types.put(&plan.table, read)
+        }
+    };
+    let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
+        let column = &plan.columns[i % plan.width];
+        types
+            .iter()
+            .find(|(name, _)| name == column)
+            .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
+    });
+    if matches && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+        let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
+        let sent = match copy.send(data).await {
+            Ok(_) => copy.finish().await,
+            Err(e) => Err(e),
+        };
+        if sent.is_err() {
+            // A table changed outside a migration: read its types afresh next time.
+            cfg.types.forget(&plan.table);
+        }
+        return sent.map_err(fail);
+    }
+    let done = prepare(statement)?
+        .execute(&mut *conn)
+        .await
+        .map_err(fail)?;
+    Ok(done.rows_affected())
+}
+
+/// Run a read and hand its rows over one at a time (D927): the receiver sets the pace, the
+/// connection stays with this task until the cursor is drained or dropped.
+pub(super) async fn stream_into<'c, X>(
+    executor: X,
+    statement: Statement,
+    out: tokio::sync::mpsc::Sender<Result<Row>>,
+    warnings: &super::warnings::Slot,
+) where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let local = statement.local;
+    let query = match prepare(statement) {
+        Ok(query) => query,
+        Err(error) => {
+            out.send(Err(error)).await.ok();
+            return;
+        }
+    };
+    // A warning is judged once the stream ends cleanly; it then arrives as the last item.
+    let tail = out.clone();
+    let result = super::warnings::watch(warnings, &sql, async {
+        let mut rows = query.fetch(executor);
+        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+            let item = match next {
+                Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
+                Err(e) => Err(super::attach(
+                    super::translate_for(e, Dialect::Postgres, read),
+                    &sql,
+                )),
+            };
+            let failed = item.is_err();
+            if out.send(item).await.is_err() || failed {
+                // Already reported (or nobody is listening): no warning verdict on top.
+                return Err(crate::error::Error::PoolClosed);
+            }
+        }
+        Ok(())
+    })
+    .await;
+    if let Err(e @ crate::error::Error::Warning(_)) = result {
+        tail.send(Err(e)).await.ok();
+    }
+}
+
+/// The first row only (`fetch_optional`): a statement that returns at most one row does not
+/// wait for the driver's end-of-results message.
+pub(super) async fn fetch_first<'c, X>(
+    executor: X,
+    statement: Statement,
+    warnings: &super::warnings::Slot,
+) -> Result<Option<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let local = statement.local;
+    let query = prepare(statement)?;
+    let row = super::warnings::watch(warnings, &sql, async {
+        query
+            .fetch_optional(executor)
+            .await
+            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
+    })
+    .await?;
+    Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
+}
+
+pub(super) async fn execute<'c, X>(
+    executor: X,
+    statement: Statement,
+    warnings: &super::warnings::Slot,
+) -> Result<u64>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let sql = statement.sql.shared();
+    // A fixture set's batch (`Fixtures Load`, several `;\n`-joined statements with the values
+    // written in) goes out as a simple query: a prepared statement holds one command.
+    if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
+        let done = super::warnings::watch(warnings, &sql, async {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
+                .execute(executor)
+                .await
+                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+        })
+        .await?;
+        return Ok(done.rows_affected());
+    }
+    let query = prepare(statement)?;
+    let done = super::warnings::watch(warnings, &sql, async {
+        query
+            .execute(executor)
+            .await
+            .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+    })
+    .await?;
+    Ok(done.rows_affected())
+}
+
+fn fail(index: usize, error: impl std::fmt::Display) -> Error {
+    Error::decode(index, error.to_string())
+}
+
+/// A whole array whose elements may be NULL, each as a [`Bind`] of the element type.
+pub(super) fn get_array_nullable(
+    row: &PgRow,
+    index: usize,
+    element: Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    macro_rules! read {
+        ($t:ty, $wrap:expr) => {
+            row.try_get::<Option<Vec<Option<$t>>>, _>(index)
+                .map_err(|e| fail(index, e))?
+                .map(|items| items.into_iter().map(|v| v.map($wrap)).collect())
+        };
+    }
+    Ok(match element {
+        Element::Bool => read!(bool, Bind::Bool),
+        Element::SmallInt => read!(i16, Bind::I16),
+        Element::Integer => read!(i32, Bind::I32),
+        Element::BigInt => read!(i64, Bind::I64),
+        Element::Double => read!(f64, Bind::F64),
+        Element::Text => read!(String, Bind::Text),
+        Element::Uuid => read!(Uuid, Bind::Uuid),
+        Element::NaiveDateTime => read!(NaiveDateTime, Bind::NaiveDateTime),
+        Element::Timestamp => read!(Timestamp, Bind::Timestamp),
+        Element::Decimal => read!(Decimal, Bind::Decimal),
+        Element::Json => read!(serde_json::Value, Bind::Json),
+        Element::Enum(ty, _) => {
+            let Some(bytes) = get_raw(row, index)? else {
+                return Ok(None);
+            };
+            let bad = || fail(index, "malformed enum array");
+            let (_, items) = crate::types::parse_pg_binary_array(&bytes).ok_or_else(bad)?;
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(match item {
+                    None => None,
+                    Some(label) => Some(Bind::Enum(
+                        ty,
+                        String::from_utf8(label.to_vec()).map_err(|_| bad())?,
+                    )),
+                });
+            }
+            Some(out)
+        }
+    })
+}
+
+/// Binary-format fast path (P-APPS-1): the column's type OID and, when the value is not NULL,
+/// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
+/// keeps sqlx's type-compatibility checks and error messages for everything unusual.
+fn binary_cell(row: &PgRow, index: usize) -> Option<(u32, Option<&[u8]>)> {
+    binary_value(&row.try_get_raw(index).ok()?)
+}
+
+fn binary_value<'r>(raw: &sqlx::postgres::PgValueRef<'r>) -> Option<(u32, Option<&'r [u8]>)> {
+    use sqlx::ValueRef as _;
+    if raw.format() != sqlx::postgres::PgValueFormat::Binary {
+        return None;
+    }
+    let oid = raw.type_info().oid()?.0;
+    if raw.is_null() {
+        return Some((oid, None));
+    }
+    raw.as_bytes().ok().map(|bytes| (oid, Some(bytes)))
+}
+
+const OID_INT8: u32 = 20;
+const OID_INT2: u32 = 21;
+const OID_INT4: u32 = 23;
+const OID_TEXT: u32 = 25;
+const OID_VARCHAR: u32 = 1043;
+const OID_TIMESTAMP: u32 = 1114;
+const OID_TIMESTAMPTZ: u32 = 1184;
+/// Microseconds from the Unix epoch to PostgreSQL's 2000-01-01.
+const PG_EPOCH_MICROS: i64 = 946_684_800_000_000;
+
+/// A binary `timestamp` / `timestamptz` as an instant; `None` for `infinity` or anything out of range.
+fn timestamp_micros(bytes: &[u8]) -> Option<chrono::DateTime<chrono::Utc>> {
+    let micros = i64::from_be_bytes(bytes.try_into().ok()?);
+    chrono::DateTime::from_timestamp_micros(micros.checked_add(PG_EPOCH_MICROS)?)
+}
+
+/// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; as process-zone wall time under
+/// `:local`; `t.timestamps`
+/// is a `timestamp` unless `datetime_type` says otherwise, D1861).
+pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
+    use sqlx::{TypeInfo, ValueRef};
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_TIMESTAMPTZ, Some(bytes))) => {
+            if let Some(t) = timestamp_micros(bytes) {
+                return Ok(Some(t));
+            }
+        }
+        Some((OID_TIMESTAMP, Some(bytes))) => {
+            if let Some(t) = timestamp_micros(bytes) {
+                return Ok(Some(if local {
+                    super::local_instant(t.naive_utc())
+                } else {
+                    t
+                }));
+            }
+        }
+        _ => {}
+    }
+    let plain = row
+        .try_get_raw(index)
+        .map(|v| v.type_info().name() == "TIMESTAMP")
+        .unwrap_or(false);
+    if plain {
+        return row
+            .try_get::<Option<NaiveDateTime>, _>(index)
+            .map(|v| {
+                v.map(|n| {
+                    if local {
+                        super::local_instant(n)
+                    } else {
+                        n.and_utc()
+                    }
+                })
+            })
+            .map_err(|e| fail(index, e));
+    }
+    row.try_get::<Option<Timestamp>, _>(index)
+        .map_err(|e| fail(index, e))
+}
+
+/// A `real` column, or a `float` / `double precision` one (Rails' `t.float` is `float8`) narrowed to the field's `f32`.
+pub(super) fn get_f32(row: &PgRow, index: usize) -> Result<Option<f32>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let wide = row
+        .try_get_raw(index)
+        .map(|v| v.type_info().name() == "FLOAT8")
+        .unwrap_or(false);
+    if wide {
+        return row
+            .try_get::<Option<f64>, _>(index)
+            .map(|v| v.map(|f| f as f32))
+            .map_err(|e| fail(index, e));
+    }
+    row.try_get::<Option<f32>, _>(index)
+        .map_err(|e| fail(index, e))
+}
+
+macro_rules! exact {
+    ($($name:ident -> $t:ty;)+) => {
+        $(
+            pub(super) fn $name(row: &PgRow, index: usize) -> Result<Option<$t>> {
+                row.try_get::<Option<$t>, _>(index).map_err(|e| fail(index, e))
+            }
+        )+
+    };
+}
+
+exact! {
+    get_bool -> bool;
+    get_f64 -> f64;
+    get_bytes -> Vec<u8>;
+    get_naive_datetime -> NaiveDateTime;
+    get_date -> Date;
+    get_time -> Time;
+    get_uuid -> Uuid;
+    get_decimal -> Decimal;
+}
+
+arrays!(exact);
+
+/// `text` / `varchar`, read straight from the binary cell; any other type goes through sqlx's
+/// compatibility rules.
+pub(super) fn get_string(row: &PgRow, index: usize) -> Result<Option<String>> {
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_TEXT | OID_VARCHAR, Some(bytes))) => {
+            if let Ok(text) = std::str::from_utf8(bytes) {
+                return Ok(Some(text.to_owned()));
+            }
+        }
+        _ => {}
+    }
+    row.try_get::<Option<String>, _>(index)
+        .map_err(|e| fail(index, e))
+}
+
+/// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
+/// coder: JSON`), which is parsed (D240).
+/// The column's bytes in PostgreSQL's binary format, for a type parsed in `pg` (D960).
+pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
+    use sqlx::ValueRef;
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
+    Ok(Some(bytes.to_vec()))
+}
+
+/// An array of any dimension in PostgreSQL's binary format: the length of each dimension and the
+/// elements, flattened row-major, each its raw bytes (`None` for NULL). sqlx decodes one
+/// dimension only.
+pub(super) fn get_array_dims(
+    row: &PgRow,
+    index: usize,
+) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
+    let Some(bytes) = get_raw(row, index)? else {
+        return Ok(None);
+    };
+    let bad = || fail(index, "malformed array value");
+    let int = |at: usize| -> Result<i32> {
+        bytes
+            .get(at..at + 4)
+            .and_then(|b| b.try_into().ok())
+            .map(i32::from_be_bytes)
+            .ok_or_else(bad)
+    };
+    let ndim = usize::try_from(int(0)?).map_err(|_| bad())?;
+    let mut at = 12;
+    let mut dims = Vec::with_capacity(ndim);
+    for _ in 0..ndim {
+        dims.push(usize::try_from(int(at)?).map_err(|_| bad())?);
+        at += 8;
+    }
+    let total: usize = dims.iter().product();
+    let mut elements = Vec::with_capacity(total);
+    for _ in 0..if ndim == 0 { 0 } else { total } {
+        let len = int(at)?;
+        at += 4;
+        if len < 0 {
+            elements.push(None);
+        } else {
+            let len = usize::try_from(len).map_err(|_| bad())?;
+            elements.push(Some(bytes.get(at..at + len).ok_or_else(bad)?.to_vec()));
+            at += len;
+        }
+    }
+    Ok(Some((dims, elements)))
+}
+
+pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {
+    match row.try_get::<Option<serde_json::Value>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match row.try_get::<Option<String>, _>(index) {
+            Ok(None) => Ok(None),
+            Ok(Some(text)) => serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|_| fail(index, first)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
+}
+
+pub(super) fn get_i16(row: &PgRow, index: usize) -> Result<Option<i16>> {
+    binary_int(row, index).map_or_else(|| row.try_get(index).map_err(|e| fail(index, e)), Ok)
+}
+
+/// `integer`, or `smallint` widened.
+pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
+    if let Some(value) = binary_int(row, index) {
+        return Ok(value);
+    }
+    match row.try_get::<Option<i32>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match row.try_get::<Option<i16>, _>(index) {
+            Ok(value) => Ok(value.map(i32::from)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
+}
+
+/// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`, D231).
+pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if let Some(cell) = binary_value(&raw)
+        && let Some(v) = int_of::<i64>(cell)
+    {
+        return Ok(v.map(|v| match cell.0 {
+            OID_INT2 => Bind::I16(v as i16),
+            OID_INT4 => Bind::I32(v as i32),
+            _ => Bind::I64(v),
+        }));
+    }
+    Ok(match raw.type_info().name() {
+        "INT2" => get_i16(row, index)?.map(Bind::I16),
+        "INT4" => get_i32(row, index)?.map(Bind::I32),
+        "INT8" => get_i64(row, index)?.map(Bind::I64),
+        "UUID" => get_uuid(row, index)?.map(Bind::Uuid),
+        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => get_string(row, index)?.map(Bind::Text),
+        _ if raw.is_null() => None,
+        other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
+    })
+}
+
+/// `bigint`, or a narrower integer widened.
+pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
+    if let Some(value) = binary_int(row, index) {
+        return Ok(value);
+    }
+    match row.try_get::<Option<i64>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match get_i32(row, index) {
+            Ok(value) => Ok(value.map(i64::from)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
+}
+
+/// A binary `smallint` / `integer` / `bigint` cell no wider than `T`, widened; `None` takes the
+/// general path (sqlx's type checks and errors).
+fn binary_int<T: TryFrom<i64>>(row: &PgRow, index: usize) -> Option<Option<T>> {
+    int_of(binary_cell(row, index)?)
+}
+
+fn int_of<T: TryFrom<i64>>(cell: (u32, Option<&[u8]>)) -> Option<Option<T>> {
+    let (oid, b) = match cell {
+        (_, None) => return Some(None),
+        (oid, Some(b)) if b.len() <= std::mem::size_of::<T>() => (oid, b),
+        _ => return None,
+    };
+    let wide = match oid {
+        OID_INT2 => i16::from_be_bytes(b.try_into().ok()?).into(),
+        OID_INT4 => i32::from_be_bytes(b.try_into().ok()?).into(),
+        OID_INT8 => i64::from_be_bytes(b.try_into().ok()?),
+        _ => return None,
+    };
+    T::try_from(wide).ok().map(Some)
+}
+
+/// A table's `(column, type)` pairs.
+type ColumnTypes = std::sync::Arc<Vec<(String, String)>>;
+
+/// The process time zone as an IANA name: `TZ` when it names one, else the `/etc/localtime` link.
+fn local_zone_name() -> Option<String> {
+    use std::str::FromStr;
+    if let Ok(tz) = std::env::var("TZ") {
+        let name = tz.trim_start_matches(':');
+        if chrono_tz::Tz::from_str(name).is_ok() {
+            return Some(name.to_owned());
+        }
+    }
+    let link = std::fs::read_link("/etc/localtime").ok()?;
+    let text = link.to_string_lossy().into_owned();
+    let name = text.split("zoneinfo/").nth(1)?;
+    chrono_tz::Tz::from_str(name).ok().map(|_| name.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    //! The binary fast paths must agree with sqlx's own decode on every edge case. Needs `ORM_PG_URL`; skipped
+    //! without it.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    use super::*;
+    use sqlx::Connection as _;
+
+    async fn conn() -> Option<sqlx::PgConnection> {
+        let url = std::env::var("ORM_PG_URL").ok()?;
+        Some(sqlx::PgConnection::connect(&url).await.unwrap())
+    }
+
+    async fn one(c: &mut sqlx::PgConnection, sql: &str) -> PgRow {
+        sqlx::query(sqlx::AssertSqlSafe(sql.to_owned()))
+            .fetch_one(c)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn integers_widen_into_i64_like_sqlx() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select 7::int2 a, -70000::int4 b, 9223372036854775807::int8 c, null::int4 d, \
+             (-32768)::int2 e, (-9223372036854775807 - 1)::int8 f",
+        )
+        .await;
+        assert_eq!(get_i64(&row, 0).unwrap(), Some(7));
+        assert_eq!(get_i64(&row, 1).unwrap(), Some(-70000));
+        assert_eq!(get_i64(&row, 2).unwrap(), Some(i64::MAX));
+        assert_eq!(get_i64(&row, 3).unwrap(), None);
+        assert_eq!(get_i64(&row, 4).unwrap(), Some(-32768));
+        assert_eq!(get_i64(&row, 5).unwrap(), Some(i64::MIN));
+        // Narrower reads widen like sqlx's i32-then-i16 retry and refuse a wider type.
+        assert_eq!(get_i32(&row, 0).unwrap(), Some(7));
+        assert_eq!(get_i32(&row, 1).unwrap(), Some(-70000));
+        assert_eq!(get_i32(&row, 3).unwrap(), None);
+        assert_eq!(get_i16(&row, 4).unwrap(), Some(-32768));
+        assert!(get_i32(&row, 2).is_err() && get_i16(&row, 1).is_err());
+        // A type that is not an integer is still an error, not a silent zero.
+        let row = one(&mut c, "select 'x'::text t, 1.5::float8 f").await;
+        assert!(get_i64(&row, 0).is_err() && get_i32(&row, 0).is_err());
+        assert!(get_i64(&row, 1).is_err() && get_i16(&row, 1).is_err());
+    }
+
+    #[tokio::test]
+    async fn timestamps_match_sqlx_for_both_types() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select '2024-02-29 13:14:15.123456'::timestamp a, '2024-02-29 13:14:15.123456+05'::timestamptz b, \
+             null::timestamp c, null::timestamptz d, '1969-12-31 23:59:59.999999'::timestamp e, \
+             '4713-01-01 00:00:00 BC'::timestamp f",
+        )
+        .await;
+        for (i, plain) in [(0, true), (1, false), (4, true)] {
+            let want = if plain {
+                row.try_get::<chrono::NaiveDateTime, _>(i)
+                    .unwrap()
+                    .and_utc()
+            } else {
+                row.try_get::<chrono::DateTime<chrono::Utc>, _>(i).unwrap()
+            };
+            assert_eq!(
+                get_timestamp(&row, i, false).unwrap(),
+                Some(want),
+                "col {i}"
+            );
+        }
+        assert_eq!(get_timestamp(&row, 2, false).unwrap(), None);
+        assert_eq!(get_timestamp(&row, 3, false).unwrap(), None);
+        // Before chrono's range, the fast path declines and the sqlx result (value or error) is what comes back.
+        let general = row
+            .try_get::<Option<chrono::NaiveDateTime>, _>(5)
+            .map(|v| v.map(|n| n.and_utc()));
+        assert_eq!(get_timestamp(&row, 5, false).ok(), general.ok());
+    }
+
+    #[tokio::test]
+    async fn infinite_timestamps_take_the_general_path() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select 'infinity'::timestamp a, '-infinity'::timestamptz b, 'infinity'::timestamptz c",
+        )
+        .await;
+        for i in 0..3 {
+            let plain = row
+                .try_get_raw(i)
+                .map(|v| {
+                    use sqlx::{TypeInfo as _, ValueRef as _};
+                    v.type_info().name() == "TIMESTAMP"
+                })
+                .unwrap();
+            let sqlx_result = if plain {
+                row.try_get::<Option<chrono::NaiveDateTime>, _>(i)
+                    .map(|v| v.map(|n| n.and_utc()))
+            } else {
+                row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(i)
+            };
+            let ours = get_timestamp(&row, i, false);
+            assert_eq!(ours.is_ok(), sqlx_result.is_ok(), "col {i}");
+            if let (Ok(a), Ok(b)) = (ours, sqlx_result) {
+                assert_eq!(a, b);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn text_matches_sqlx_including_non_utf8_client_encoding() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select 'héllo ✓'::text a, 'v'::varchar b, null::text c, ''::text d, 'x'::char(3) e, 5::int4 f",
+        )
+        .await;
+        assert_eq!(get_string(&row, 0).unwrap().as_deref(), Some("héllo ✓"));
+        assert_eq!(get_string(&row, 1).unwrap().as_deref(), Some("v"));
+        assert_eq!(get_string(&row, 2).unwrap(), None);
+        assert_eq!(get_string(&row, 3).unwrap().as_deref(), Some(""));
+        assert_eq!(
+            get_string(&row, 4).ok(),
+            row.try_get::<Option<String>, _>(4).ok()
+        );
+        assert!(get_string(&row, 5).is_err());
+        // The connection above is UTF8 (sqlx's startup packet). If a session changes its client encoding, bytes that
+        // are not UTF-8 must come back as sqlx decodes them (an error), never as lossy text.
+        sqlx::query("set client_encoding = 'LATIN1'")
+            .execute(&mut c)
+            .await
+            .unwrap();
+        let row = one(
+            &mut c,
+            "select convert_from('\\xe9'::bytea, 'LATIN1')::text a, 'abc'::text b",
+        )
+        .await;
+        assert_eq!(
+            get_string(&row, 0).ok(),
+            row.try_get::<Option<String>, _>(0).ok()
+        );
+        assert_eq!(get_string(&row, 1).unwrap().as_deref(), Some("abc"));
+    }
+
+    #[tokio::test]
+    async fn text_format_rows_still_decode() {
+        let Some(mut c) = conn().await else { return };
+        // `raw_sql` uses the simple protocol: every cell arrives as text, so `binary_cell` must decline.
+        let rows =
+            sqlx::raw_sql("select 12::int4 a, 'hi'::text b, '2024-01-02 03:04:05'::timestamptz c")
+                .fetch_all(&mut c)
+                .await
+                .unwrap();
+        let row = &rows[0];
+        assert!(binary_cell(row, 0).is_none());
+        // sqlx alone refuses an int4 as i64; the general path retries as i32 and widens.
+        assert_eq!(get_i64(row, 0).unwrap(), Some(12));
+        assert_eq!(
+            get_string(row, 1).ok(),
+            row.try_get::<Option<String>, _>(1).ok()
+        );
+        assert_eq!(
+            get_timestamp(row, 2, false).ok(),
+            row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(2)
+                .ok()
+        );
+    }
+}

@@ -1,0 +1,5 @@
+{"list100_conn":715.908407,"list100_conn_text_timestamps":1090.5635730000001,"list100_pool_current_thread":776.885882,"pk_conn":34.8555622,"pk_pool_current_thread":48.3893335,"select_1_conn":15.544369399999999}
+
+{"list100_conn":1191.582827,"list100_conn_text_timestamps":867.424331,"list100_pool_current_thread":796.0361089999999,"pk_conn":36.6378772,"pk_pool_current_thread":64.4426237,"select_1_conn":9.5430908}
+
+{"list100_conn":1006.783575,"list100_conn_text_timestamps":956.6172680000001,"list100_pool_current_thread":858.487956,"pk_conn":25.771460299999998,"pk_pool_current_thread":49.84531320000001,"select_1_conn":7.743991499999999}

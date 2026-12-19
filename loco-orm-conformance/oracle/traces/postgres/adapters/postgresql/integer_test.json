@@ -1,0 +1,61 @@
+{
+  "file": "test/cases/adapters/postgresql/integer_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/integer_test.rb::PostgresqlIntegerTest#test_schema_properly_respects_bigint_ranges",
+      "class": "PostgresqlIntegerTest",
+      "name": "test_schema_properly_respects_bigint_ranges",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2147483648,
+          "value": 2147483648,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_integers\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_integers\" (\"id\" bigserial primary key, \"quota\" bigint DEFAULT 2147483648)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

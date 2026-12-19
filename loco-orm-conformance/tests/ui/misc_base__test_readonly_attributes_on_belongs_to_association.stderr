@@ -1,0 +1,16 @@
+error[E0277]: `.set` takes a settable column of `ReadonlyAuthorPost` and a value for it
+  --> tests/ui/misc_base__test_readonly_attributes_on_belongs_to_association.rs:18:31
+   |
+18 |     let _ = post.change().set(ReadonlyAuthorPost::author_id, author2.id.get()).update().on(tx).await;
+   |                           --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a settable column of `ReadonlyAuthorPost`, or not a value of its type
+   |                           |
+   |                           required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::write::ChangeKey<ReadonlyAuthorPost, _, _>` is not implemented for `loco_orm::col::Col<ReadonlyAuthorPost, __names::author_id, 0, 1>`
+   = note: the key and the lock version have no setter, nor has a `#[column(readonly)]` column
+note: required by a bound in `ReadonlyAuthorPostChangeset::<T>::set`
+  --> tests/ui/misc_base__test_readonly_attributes_on_belongs_to_association.rs:8:1
+   |
+ 8 | #[model(table_name = "posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ReadonlyAuthorPostChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

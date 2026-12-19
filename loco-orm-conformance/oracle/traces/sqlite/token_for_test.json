@@ -1,0 +1,1861 @@
+{
+  "file": "test/cases/token_for_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_does_not_find_record_when_embedded_data_is_different",
+      "class": "TokenForTest",
+      "name": "test_does_not_find_record_when_embedded_data_is_different",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "eob5rWV6AejsYBmW5Q22ivQk",
+                "WuJ77AFGWU8mzvAPqSVqvN2JQ7n5mYKun8j3",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.902421",
+                "2026-12-02 17:05:16.902421"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"users\" SET \"password_digest\" = ?, \"updated_at\" = ? WHERE \"users\".\"id\" = ?",
+              "name": "TokenForTest::User Update",
+              "binds": [
+                "$2a$12$W3V58j7oFPb2FN7B6jpt6.g66m6y7313eWebWpRuabWoh4S.m/0ye",
+                "2026-12-02 17:05:17.122269",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "ActiveSupport::MessageVerifier::InvalidSignature"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_does_not_find_record_when_expires_in_is_different",
+      "class": "TokenForTest",
+      "name": "test_does_not_find_record_when_expires_in_is_different",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "mH477fGUJKTQqrZE9Sb58Pie",
+                "9Kyb4yghmMSZFxECNdwT4amyRqwSW6rNv4tQ",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.895555",
+                "2026-12-02 17:05:16.895555"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "mH477fGUJKTQqrZE9Sb58Pie",
+              "auth_token": "9Kyb4yghmMSZFxECNdwT4amyRqwSW6rNv4tQ",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.895555Z",
+              "updated_at": "2026-12-02T17:05:16.895555Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "mH477fGUJKTQqrZE9Sb58Pie",
+              "auth_token": "9Kyb4yghmMSZFxECNdwT4amyRqwSW6rNv4tQ",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.895555Z",
+              "updated_at": "2026-12-02T17:05:16.895555Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_does_not_find_record_when_token_has_expired",
+      "class": "TokenForTest",
+      "name": "test_does_not_find_record_when_token_has_expired",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "ZxWaTkNrg8XLTBzmaGZYj5SU",
+                "ygXLZ5uSFKtQtucZxJ5vSeSkVLa59EZyrbbp",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.869119",
+                "2026-12-02 17:05:16.869119"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "ActiveSupport::MessageVerifier::InvalidSignature"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_does_not_find_record_when_token_is_for_a_different_purpose",
+      "class": "TokenForTest",
+      "name": "test_does_not_find_record_when_token_is_for_a_different_purpose",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "GUQZzZWGrNUUHDLLC2qGmisJ",
+                "NJhkoYYiMd3oiBkvCtjoEsxAMqsEDaqTvDdS",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.865869",
+                "2026-12-02 17:05:16.865869"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "ActiveSupport::MessageVerifier::InvalidSignature"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_does_not_find_record_when_token_is_invalid",
+      "class": "TokenForTest",
+      "name": "test_does_not_find_record_when_token_is_invalid",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "vCeRkcjncGWfjzGrWjWkLeyN",
+                "RsDfwYaCWSMjGCY7GJeyGoxQ57fyFCTrk1xr",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.894092",
+                "2026-12-02 17:05:16.894092"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "ActiveSupport::MessageVerifier::InvalidSignature"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_by_token",
+      "class": "TokenForTest",
+      "name": "test_finds_record_by_token",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
+              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.153199Z",
+              "updated_at": "2026-12-02T17:05:17.153199Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
+              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.153199Z",
+              "updated_at": "2026-12-02T17:05:17.153199Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "xokwDCEjnTfLF1y3CVfb3PPq",
+                "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.153199",
+                "2026-12-02 17:05:17.153199"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
+              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.153199Z",
+              "updated_at": "2026-12-02T17:05:17.153199Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "xokwDCEjnTfLF1y3CVfb3PPq",
+              "auth_token": "Fdw4Z1FPbTKwtfUsJnJ7WnfrV9mSmW97455U",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.153199Z",
+              "updated_at": "2026-12-02T17:05:17.153199Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_through_relation",
+      "class": "TokenForTest",
+      "name": "test_finds_record_through_relation",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "os36CBQfzeoQ4ZAt77xaVbw8",
+              "auth_token": "Tn9rSyxTm9Yf8myqMBfG7uJftkgMFiKfjMTx",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.823312Z",
+              "updated_at": "2026-12-02T17:05:16.823312Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "os36CBQfzeoQ4ZAt77xaVbw8",
+              "auth_token": "Tn9rSyxTm9Yf8myqMBfG7uJftkgMFiKfjMTx",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.823312Z",
+              "updated_at": "2026-12-02T17:05:16.823312Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "os36CBQfzeoQ4ZAt77xaVbw8",
+                "Tn9rSyxTm9Yf8myqMBfG7uJftkgMFiKfjMTx",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.823312",
+                "2026-12-02 17:05:16.823312"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE (1=1) AND \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE (1=0) AND \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_through_subclass",
+      "class": "TokenForTest",
+      "name": "test_finds_record_through_subclass",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": null
+          },
+          "value": {
+            "__class": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "eydfqm4bh69PoA6unwdryDzn",
+                "oQwCtEbEWcDEtFXMiya8Xa4oWZ8eveCZLb2V",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.885127",
+                "2026-12-02 17:05:16.885127"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_when_token_has_not_expired_and_embedded_data_has_not_changed",
+      "class": "TokenForTest",
+      "name": "test_finds_record_when_token_has_not_expired_and_embedded_data_has_not_changed",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "DnVECg89iHWj5yb8fa1PQ2Cv",
+              "auth_token": "QgjZQpAaFoippiZMdAui6NRXb6jTrxi83613",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.139016Z",
+              "updated_at": "2026-12-02T17:05:17.139016Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "DnVECg89iHWj5yb8fa1PQ2Cv",
+              "auth_token": "QgjZQpAaFoippiZMdAui6NRXb6jTrxi83613",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.139016Z",
+              "updated_at": "2026-12-02T17:05:17.139016Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "DnVECg89iHWj5yb8fa1PQ2Cv",
+                "QgjZQpAaFoippiZMdAui6NRXb6jTrxi83613",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.139016",
+                "2026-12-02 17:05:17.139016"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_with_a_composite_primary_key",
+      "class": "TokenForTest",
+      "name": "test_finds_record_with_a_composite_primary_key",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Cpk::Book",
+            "attributes": {
+              "author_id": 1,
+              "id": 3,
+              "title": null,
+              "revision": null,
+              "order_id": null,
+              "shop_id": 2
+            }
+          },
+          "value": {
+            "__record": "Cpk::Book",
+            "attributes": {
+              "author_id": 1,
+              "id": 3,
+              "title": null,
+              "revision": null,
+              "order_id": null,
+              "shop_id": 2
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "Xgy8gS1Y3WuaE381Qr7L9ve6",
+                "b9ajKT2ozLadtvubyeji71uEFiFDjwSx9tVm",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.131593",
+                "2026-12-02 17:05:17.131593"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"shop_id\") VALUES (?, ?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                1,
+                3,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cpk_books\".* FROM \"cpk_books\" WHERE \"cpk_books\".\"author_id\" = ? AND \"cpk_books\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Book Load",
+              "binds": [
+                1,
+                3,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_finds_record_with_a_custom_primary_key",
+      "class": "TokenForTest",
+      "name": "test_finds_record_with_a_custom_primary_key",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "token": "syyhByrRV6zcx7QtRFdA4zuz",
+              "auth_token": "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.897848Z",
+              "updated_at": "2026-12-02T17:05:16.897848Z"
+            }
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "token": "syyhByrRV6zcx7QtRFdA4zuz",
+              "auth_token": "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.897848Z",
+              "updated_at": "2026-12-02T17:05:16.897848Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "syyhByrRV6zcx7QtRFdA4zuz",
+                "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.897848",
+                "2026-12-02 17:05:16.897848"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"auth_token\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"auth_token\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                "x7X1m9FcwgqyZoaGyRdMFKpK4hJka9j4DZF7",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"auth_token\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                "1",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_raises_on_bang_when_record_is_not_found",
+      "class": "TokenForTest",
+      "name": "test_raises_on_bang_when_record_is_not_found",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find TokenForTest::User with 'id'=1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "Xpk4uMkayvF9JB4PaAAexr5c",
+                "M7nkFzFAzeq1XeKUurmnvaqg8nY4CSHciKTa",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.149985",
+                "2026-12-02 17:05:17.149985"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"rooms\".* FROM \"rooms\" WHERE \"rooms\".\"landlord_id\" = ? LIMIT ?",
+              "name": "Room Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"rooms\".* FROM \"rooms\" WHERE \"rooms\".\"tenant_id\" = ? LIMIT ?",
+              "name": "Room Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"jobs_pool\" WHERE \"jobs_pool\".\"user_id\" = ?",
+              "name": "User::HABTM_JobsPool Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = ?",
+              "name": "TokenForTest::User Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_raises_when_no_primary_key_has_been_declared",
+      "class": "TokenForTest",
+      "name": "test_raises_when_no_primary_key_has_been_declared",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownPrimaryKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownPrimaryKey",
+            "message": "Unknown primary key for table mateys in model #<#<Class:0x00007f67ac436b90>::ActiveRecord_Relation:0x00007f67ac41d410>."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "hpBWQAMGF6868cPYe6QBWgi3",
+                "2BnzvuqJffhqxNv6qkwY1oNNsafYyiewthb7",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.141185",
+                "2026-12-02 17:05:17.141185"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_raises_when_token_definition_does_not_exist",
+      "class": "TokenForTest",
+      "name": "test_raises_when_token_definition_does_not_exist",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__exception": "KeyError",
+            "message": "key not found: :bad"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "nYGp6ziMuKCs1DC2N2Y7DEp1",
+                "HamhZGWGd1YNbzby3mZSnLWeXT6HNAETyvtE",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.867729",
+                "2026-12-02 17:05:16.867729"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_returns_nil_when_record_is_not_found",
+      "class": "TokenForTest",
+      "name": "test_returns_nil_when_record_is_not_found",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "dvxhrjJp9xkwYoCAyiRBki9A",
+                "CqkZpCbfQRRKdAd63oZqdKQHnGGCvAtSARaT",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.871467",
+                "2026-12-02 17:05:16.871467"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"rooms\".* FROM \"rooms\" WHERE \"rooms\".\"landlord_id\" = ? LIMIT ?",
+              "name": "Room Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"rooms\".* FROM \"rooms\" WHERE \"rooms\".\"tenant_id\" = ? LIMIT ?",
+              "name": "Room Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"jobs_pool\" WHERE \"jobs_pool\".\"user_id\" = ?",
+              "name": "User::HABTM_JobsPool Delete All",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = ?",
+              "name": "TokenForTest::User Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_subclasses_can_redefine_tokens",
+      "class": "TokenForTest",
+      "name": "test_subclasses_can_redefine_tokens",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "token": "PVcgFUbQqYvQwEsNRRf8raiM",
+              "auth_token": "RuTMAsd4PTcsnfbnnCGvAu1zwfNj1JWxLyu5",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.889272Z",
+              "updated_at": "2026-12-02T17:05:16.889272Z"
+            }
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "token": "PVcgFUbQqYvQwEsNRRf8raiM",
+              "auth_token": "RuTMAsd4PTcsnfbnnCGvAu1zwfNj1JWxLyu5",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:16.889272Z",
+              "updated_at": "2026-12-02T17:05:16.889272Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "PVcgFUbQqYvQwEsNRRf8raiM",
+                "RuTMAsd4PTcsnfbnnCGvAu1zwfNj1JWxLyu5",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:16.889272",
+                "2026-12-02 17:05:16.889272"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_supports_JSON-serializable_embedded_data",
+      "class": "TokenForTest",
+      "name": "test_supports_JSON-serializable_embedded_data",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "3pA4c9VFAv22EjQa7Fcxe5Gn",
+              "auth_token": "wmzR9y8NKjTJdcLqJ4RkV3cmvBuCsXUcpZY5",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.128454Z",
+              "updated_at": "2026-12-02T17:05:17.128454Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "3pA4c9VFAv22EjQa7Fcxe5Gn",
+              "auth_token": "wmzR9y8NKjTJdcLqJ4RkV3cmvBuCsXUcpZY5",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.128454Z",
+              "updated_at": "2026-12-02T17:05:17.128454Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "3pA4c9VFAv22EjQa7Fcxe5Gn",
+                "wmzR9y8NKjTJdcLqJ4RkV3cmvBuCsXUcpZY5",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.128454",
+                "2026-12-02 17:05:17.128454"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"users\" SET \"updated_at\" = ? WHERE \"users\".\"id\" = ?",
+              "name": "TokenForTest::User Update",
+              "binds": [
+                "2026-12-02 17:05:18.128454",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/token_for_test.rb::TokenForTest#test_tokens_do_not_expire_by_default",
+      "class": "TokenForTest",
+      "name": "test_tokens_do_not_expire_by_default",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "ezA7XvC5mZFEG1rba4CRjcUP",
+              "auth_token": "QTuAAXL1VenR6N1j4FqwzyvrP9oL3QEDHNev",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.125994Z",
+              "updated_at": "2026-12-02T17:05:17.125994Z"
+            }
+          },
+          "value": {
+            "__record": "TokenForTest::User",
+            "attributes": {
+              "id": 1,
+              "token": "ezA7XvC5mZFEG1rba4CRjcUP",
+              "auth_token": "QTuAAXL1VenR6N1j4FqwzyvrP9oL3QEDHNev",
+              "password_digest": "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "recovery_password_digest": null,
+              "created_at": "2026-12-02T17:05:17.125994Z",
+              "updated_at": "2026-12-02T17:05:17.125994Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"password_digest\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TokenForTest::User Create",
+              "binds": [
+                "ezA7XvC5mZFEG1rba4CRjcUP",
+                "QTuAAXL1VenR6N1j4FqwzyvrP9oL3QEDHNev",
+                "$2a$4$xxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "2026-12-02 17:05:17.125994",
+                "2026-12-02 17:05:17.125994"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+              "name": "TokenForTest::User Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.token",
+            "expected.attributes.auth_token",
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.token",
+            "value.attributes.auth_token",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

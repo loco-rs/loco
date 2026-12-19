@@ -1,0 +1,7 @@
+encryption__message_pack_message_serializer__test_raises_forbiddenclass_when_trying_to_serialize_other_data_types | ForbiddenClass is a Ruby runtime class check; the typed API takes only `&str`/`Vec<u8>`/typed scheme values, so an unsupported class cannot be passed
+encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack | a MessagePack serializer exists only for `EncryptedBinary` columns (`msgpack::MessagePackSerializer`); a text `Encrypted<S>` column has no way to be given one, so the misconfiguration cannot be written
+encryption__encryptor__test_trying_to_decrypt_something_else_than_a_string_will_raise_a_decryption_error | `decrypt` takes `&str`; a symbol cannot be passed
+encryption__encryptor__test_trying_to_encrypt_custom_classes_raises_a_forbiddenclass_exception | ForbiddenClass is a Ruby runtime class check; the typed API takes only `&str`/`Vec<u8>`/typed scheme values, so an unsupported class cannot be passed
+encryption__properties__test_validate_allowed_types_on_creation | `Properties` values are the closed `Header` enum; a custom class cannot be built
+encryption__properties__test_validate_allowed_types_setting_headers | `Properties` values are the closed `Header` enum; a custom class cannot be built
+encryption__message_serializer__test_raises_forbiddenclass_when_trying_to_serialize_other_data_types | ForbiddenClass is a Ruby runtime class check; the typed API takes only `&str`/`Vec<u8>`/typed scheme values, so an unsupported class cannot be passed

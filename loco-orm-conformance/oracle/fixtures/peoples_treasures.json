@@ -1,0 +1,38 @@
+{
+  "set": "peoples_treasures",
+  "model_class": null,
+  "table": {
+    "__sym": "peoples_treasures"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "peoples_treasures"
+      },
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "rich_person_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "treasure_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "rich_person_id": 762146111,
+          "treasure_id": 307951437
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

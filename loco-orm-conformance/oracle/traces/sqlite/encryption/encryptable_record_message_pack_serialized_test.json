@@ -1,0 +1,729 @@
+{
+  "file": "test/cases/encryption/encryptable_record_message_pack_serialized_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/encryptable_record_message_pack_serialized_test.rb::ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest#test_binary_data_can_be_encrypted_uncompressed_and_serialized_with_message_pack",
+      "class": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest",
+      "name": "test_binary_data_can_be_encrypted_uncompressed_and_serialized_with_message_pack",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary::Data"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-10 19:47:59.975252', '2026-12-10 19:47:59.975252')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Create",
+              "binds": [
+                {
+                  "__binary": "zICCoXDEgCBU7jMTPhisipk5QICK3Uoo0YDU0s4AYcHhDgVVOx3JlsBUaPdyqOpOw2GbPeKsUS8ioo4yCub+zol25JMgyGF5J7SVOctP0HZsCd/wD5Hni+oGujD9cL+dtJw/2wcRCdWKVC80olj6zxzrA9+xPmPkmxUSh3eBFg6npygdq3HpoWiD1QBpdsQMdT1h8a45Z2i3tVQH1QBhdMQQLVJ0UyDtQx/NSLw/opdXidQAZapBU0NJSS04QklU"
+                },
+                "2026-12-10 19:48:00.008602",
+                "2026-12-10 19:48:00.008602"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 22,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary::Data"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 22,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 22,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 22,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": {
+            "__binary": "zICCoXDEgCBU7jMTPhisipk5QICK3Uoo0YDU0s4AYcHhDgVVOx3JlsBUaPdyqOpOw2GbPeKsUS8ioo4yCub+zol25JMgyGF5J7SVOctP0HZsCd/wD5Hni+oGujD9cL+dtJw/2wcRCdWKVC80olj6zxzrA9+xPmPkmxUSh3eBFg6npygdq3HpoWiD1QBpdsQMdT1h8a45Z2i3tVQH1QBhdMQQLVJ0UyDtQx/NSLw/opdXidQAZapBU0NJSS04QklU"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Load",
+              "binds": [
+                217747230,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": {
+            "__binary": "zICCoXDEgCBU7jMTPhisipk5QICK3Uoo0YDU0s4AYcHhDgVVOx3JlsBUaPdyqOpOw2GbPeKsUS8ioo4yCub+zol25JMgyGF5J7SVOctP0HZsCd/wD5Hni+oGujD9cL+dtJw/2wcRCdWKVC80olj6zxzrA9+xPmPkmxUSh3eBFg6npygdq3HpoWiD1QBpdsQMdT1h8a45Z2i3tVQH1QBhdMQQLVJ0UyDtQx/NSLw/opdXidQAZapBU0NJSS04QklU"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 22,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "expected": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "value": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary::Data"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Create",
+              "binds": [
+                {
+                  "__binary": "zICCoXDEgFPcuOWaUGZfd0SiKp6n7scWm8ADmzgM6OLzJkdQ3bgzdH1gUST2Jbo/VCtn9DcFDTbqMyuCb4ymS7ByOdQ3KD/s8xE4ZzefTs296D7VRvysycQBTiI5JzC3mhgsC9sC8g9jZlxVBrzPJ+dvkYUh79rgXsj6vA7VKaB4KqU+ZrsRoWiD1QBpdsQMZnZWYaySUhmCxcBm1QBhdMQQXRKrgbGYMhc66GFDFyVYENQAZapBU0NJSS04QklU"
+                },
+                "2026-12-10 19:48:00.014177",
+                "2026-12-10 19:48:00.014177"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 23,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary::Data"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__binary": "zICCoXDEgFPcuOWaUGZfd0SiKp6n7scWm8ADmzgM6OLzJkdQ3bgzdH1gUST2Jbo/VCtn9DcFDTbqMyuCb4ymS7ByOdQ3KD/s8xE4ZzefTs296D7VRvysycQBTiI5JzC3mhgsC9sC8g9jZlxVBrzPJ+dvkYUh79rgXsj6vA7VKaB4KqU+ZrsRoWiD1QBpdsQMZnZWYaySUhmCxcBm1QBhdMQQXRKrgbGYMhc66GFDFyVYENQAZapBU0NJSS04QklU"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Load",
+              "binds": [
+                217747231,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__binary": "zICCoXDEgFPcuOWaUGZfd0SiKp6n7scWm8ADmzgM6OLzJkdQ3bgzdH1gUST2Jbo/VCtn9DcFDTbqMyuCb4ymS7ByOdQ3KD/s8xE4ZzefTs296D7VRvysycQBTiI5JzC3mhgsC9sC8g9jZlxVBrzPJ+dvkYUh79rgXsj6vA7VKaB4KqU+ZrsRoWiD1QBpdsQMZnZWYaySUhmCxcBm1QBhdMQQXRKrgbGYMhc66GFDFyVYENQAZapBU0NJSS04QklU"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "value": {
+            "__binary": "gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/encryption/encryptable_record_message_pack_serialized_test.rb::ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest#test_binary_data_can_be_serialized_with_message_pack",
+      "class": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest",
+      "name": "test_binary_data_can_be_serialized_with_message_pack",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary::Data"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"logo\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Create",
+              "binds": [
+                {
+                  "__binary": "zICCoXDFAQsw0LSgx2AFkppR5EnMCFuJ8yW7S6V8R8/UU++SYc7AddCzUrdNLg0GXOeURtTS1mzvWcmiRaWO3cASuqewHX5KkXfIed17be3CMUrzuCpbiQUoztnyg1b6LbrjS/m8Ld0QWjSrnCW1KXKGpIoz7d9afrNt8Mcg1kocYEO0Miwl+5bNegb1HZvF02hAiMLI4O54+A3tb7HWFc2hvL8mtoUMRX/1mFzN9110SiLvo6MV5X8WdPrwUcVhuhbuECdblGJ1nGnb1Uz+z4+H3bCkrCn1WYsjTH7tFrKqA5locTKtlOhpp/E5PgodOSK1scRZflSvuVcFgnb2uFGnGqCN+NscO21mvxntW8eg0GyhaITVAGl2xAxHp8s2N6b5qn3Qc3XVAGF0xBDmDbXIFjyuKD6a01rTgBZX1ABlqkFTQ0lJLThCSVTUAGPD"
+                },
+                "2026-12-10 19:48:00.019624",
+                "2026-12-10 19:48:00.019624"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 14,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__opaque": "ActiveModel::Type::Binary::Data"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 14,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 14,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 14,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__binary": "zICCoXDFAQsw0LSgx2AFkppR5EnMCFuJ8yW7S6V8R8/UU++SYc7AddCzUrdNLg0GXOeURtTS1mzvWcmiRaWO3cASuqewHX5KkXfIed17be3CMUrzuCpbiQUoztnyg1b6LbrjS/m8Ld0QWjSrnCW1KXKGpIoz7d9afrNt8Mcg1kocYEO0Miwl+5bNegb1HZvF02hAiMLI4O54+A3tb7HWFc2hvL8mtoUMRX/1mFzN9110SiLvo6MV5X8WdPrwUcVhuhbuECdblGJ1nGnb1Uz+z4+H3bCkrCn1WYsjTH7tFrKqA5locTKtlOhpp/E5PgodOSK1scRZflSvuVcFgnb2uFGnGqCN+NscO21mvxntW8eg0GyhaITVAGl2xAxHp8s2N6b5qn3Qc3XVAGF0xBDmDbXIFjyuKD6a01rTgBZX1ABlqkFTQ0lJLThCSVTUAGPD"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest::EncryptedBookWithBinaryMessagePackSerialized Load",
+              "binds": [
+                217747230,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__binary": "zICCoXDFAQsw0LSgx2AFkppR5EnMCFuJ8yW7S6V8R8/UU++SYc7AddCzUrdNLg0GXOeURtTS1mzvWcmiRaWO3cASuqewHX5KkXfIed17be3CMUrzuCpbiQUoztnyg1b6LbrjS/m8Ld0QWjSrnCW1KXKGpIoz7d9afrNt8Mcg1kocYEO0Miwl+5bNegb1HZvF02hAiMLI4O54+A3tb7HWFc2hvL8mtoUMRX/1mFzN9110SiLvo6MV5X8WdPrwUcVhuhbuECdblGJ1nGnb1Uz+z4+H3bCkrCn1WYsjTH7tFrKqA5locTKtlOhpp/E5PgodOSK1scRZflSvuVcFgnb2uFGnGqCN+NscO21mvxntW8eg0GyhaITVAGl2xAxHp8s2N6b5qn3Qc3XVAGF0xBDmDbXIFjyuKD6a01rTgBZX1ABlqkFTQ0lJLThCSVTUAGPD"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 14,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "value": {
+            "__binary": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encryptable_record_message_pack_serialized_test.rb::ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest#test_text_columns_cannot_be_serialized_with_message_pack",
+      "class": "ActiveRecord::Encryption::EncryptableRecordMessagePackSerializedTest",
+      "name": "test_text_columns_cannot_be_serialized_with_message_pack",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Encoding"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Encoding",
+            "message": "Binary encoded data can only be stored in binary columns"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

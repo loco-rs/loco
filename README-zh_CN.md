@@ -52,7 +52,6 @@
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->
 ```sh
 cargo install loco
-cargo install sea-orm-cli # Only when DB is needed
 ```
 <!-- </snip> -->
 

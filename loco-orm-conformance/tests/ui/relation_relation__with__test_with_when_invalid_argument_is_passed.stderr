@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/relation_relation__with__test_with_when_invalid_argument_is_passed.rs:21:28
+   |
+21 |     Post::query().with_cte(&post)
+   |                   -------- ^^^^^ expected `&Query<_, _, _>`, found `&Post`
+   |                   |
+   |                   arguments to this method are incorrect
+   |
+   = note: expected reference `&loco_orm::Query<_, _, _>`
+              found reference `&Post`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   |     pub fn with_cte<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+   |            ^^^^^^^^

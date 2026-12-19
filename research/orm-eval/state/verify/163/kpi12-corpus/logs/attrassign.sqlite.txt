@@ -1,0 +1,15 @@
+ok   AA01
+ok   AA02
+ok   AA03
+ok   AA04
+ok   AA05
+ok   AA06
+ok   AA07
+ok   AA08
+ok   AA09
+ok   AA10
+ok   AA11
+ok   AA12
+ok   AA13
+ok   AA14
+attrassign: 14 steps, 0 differences

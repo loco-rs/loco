@@ -8,7 +8,7 @@ use crate::{
         common::{ApiError, Page},
         posts::{CreatePost, PostDto, UpdatePost},
     },
-    models::_entities::posts::{ActiveModel, Column, Entity},
+    models::posts::Post,
 };
 
 /// A resource with its own filters composes them with the framework's
@@ -18,7 +18,7 @@ use crate::{
 pub struct ListParams {
     pub status: Option<String>,
     #[serde(flatten)]
-    pub pagination: query::PaginationQuery,
+    pub pagination: PaginationQuery,
 }
 
 /// Build a 404 response shaped as the [`ApiError`] envelope.
@@ -37,20 +37,14 @@ async fn list(
     State(ctx): State<AppContext>,
     Query(params): Query<ListParams>,
 ) -> Result<Json<Page<PostDto>>> {
-    let mut select = Entity::find();
-    if let Some(status) = &params.status {
-        select = select.filter(Column::Status.eq(status.clone()));
-    }
-
-    let res = query::paginate(
+    let page = Post::list(
+        params.status.as_deref(),
+        params.pagination.page,
+        params.pagination.page_size,
         &ctx.db,
-        select.order_by_asc(Column::Id),
-        None,
-        &params.pagination,
     )
     .await?;
-
-    Ok(Json(Page::from_query(res)))
+    Ok(Json(Page::from_orm(page)))
 }
 
 #[debug_handler]
@@ -59,10 +53,10 @@ async fn get_one(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
+    let Some(post) = Post::find_by_id(id, &ctx.db).await? else {
         return Ok(not_found("post not found"));
     };
-    Ok(Json(PostDto::from(model)).into_response())
+    Ok(Json(PostDto::from(post)).into_response())
 }
 
 #[debug_handler]
@@ -71,17 +65,8 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePost>,
 ) -> Result<Response> {
-    let item = ActiveModel {
-        title: Set(params.title),
-        content: Set(params.content),
-        status: Set(params.status.as_str().to_string()),
-        price: Set(params.price),
-        published_at: Set(None),
-        ..Default::default()
-    };
-    let item = item.insert(&ctx.db).await?;
-
-    Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
+    let post = Post::create_from(params, &ctx.db).await?;
+    Ok((StatusCode::CREATED, Json(PostDto::from(post))).into_response())
 }
 
 #[debug_handler]
@@ -91,18 +76,11 @@ async fn update(
     Path(id): Path<i64>,
     Json(params): Json<UpdatePost>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
+    let Some(post) = Post::find_by_id(id, &ctx.db).await? else {
         return Ok(not_found("post not found"));
     };
-
-    let mut item = model.into_active_model();
-    item.title = Set(params.title);
-    item.content = Set(params.content);
-    item.status = Set(params.status.as_str().to_string());
-    item.price = Set(params.price);
-    let item = item.update(&ctx.db).await?;
-
-    Ok(Json(PostDto::from(item)).into_response())
+    let post = post.update_from(params, &ctx.db).await?;
+    Ok(Json(PostDto::from(post)).into_response())
 }
 
 #[debug_handler]
@@ -111,12 +89,10 @@ async fn remove(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
+    let Some(post) = Post::find_by_id(id, &ctx.db).await? else {
         return Ok(not_found("post not found"));
     };
-
-    model.into_active_model().delete(&ctx.db).await?;
-
+    post.destroy(&ctx.db).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

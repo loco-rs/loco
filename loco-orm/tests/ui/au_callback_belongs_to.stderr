@@ -1,0 +1,5 @@
+error: relation option `before_add` is not supported here (SPEC §5.1)
+  --> tests/ui/au_callback_belongs_to.rs:15:49
+   |
+15 | #[belongs_to(post: Post, foreign_key = post_id, before_add = note)]
+   |                                                 ^^^^^^^^^^

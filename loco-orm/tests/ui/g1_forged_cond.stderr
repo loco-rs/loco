@@ -1,0 +1,10 @@
+error[E0624]: associated function `from_node` is private
+ --> tests/ui/g1_forged_cond.rs:7:40
+  |
+7 |     Post::query().filter(Cond::<Post>::from_node(User::name.into_node()))
+  |                                        ^^^^^^^^^ private associated function
+  |
+ ::: src/expr.rs
+  |
+  |     pub(crate) fn from_node(node: Node) -> Self {
+  |     ------------------------------------------- private associated function defined here

@@ -52,9 +52,9 @@ use crate::{
     Error, Result,
 };
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 mod db;
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 mod redis;
 #[cfg(test)]
 mod tests;
@@ -543,7 +543,7 @@ fn session_config(config: &Config) -> Option<&crate::config::SessionConfig> {
 }
 
 #[cfg_attr(
-    not(any(feature = "with-db", feature = "cache_redis")),
+    not(any(loco_db, feature = "redis")),
     allow(unused_variables, unreachable_code)
 )]
 async fn build(ctx: &AppContext) -> Result<SessionStore> {
@@ -559,16 +559,16 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
                     .to_string(),
             ))
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         SessionStoreKind::Database => Arc::new(db::Database::init(ctx.db.clone()).await?),
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_db))]
         SessionStoreKind::Database => {
             return Err(Error::Message(
-                "auth.session.store is `database`, but loco-rs was built without `with-db`"
+                "auth.session.store is `database`, but loco-rs was built without a database driver (`sqlite` or `postgres`)"
                     .to_string(),
             ))
         }
-        #[cfg(feature = "cache_redis")]
+        #[cfg(feature = "redis")]
         SessionStoreKind::Redis => {
             let uri = session
                 .redis_uri
@@ -586,10 +586,10 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
                 })?;
             Arc::new(redis::Redis::connect(&uri).await?)
         }
-        #[cfg(not(feature = "cache_redis"))]
+        #[cfg(not(feature = "redis"))]
         SessionStoreKind::Redis => {
             return Err(Error::Message(
-                "auth.session.store is `redis`, but loco-rs was built without `cache_redis`"
+                "auth.session.store is `redis`, but loco-rs was built without the `redis` feature"
                     .to_string(),
             ))
         }
@@ -629,8 +629,11 @@ pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Unix seconds on the current clock (see [`crate::clock::now`]): session
+/// expiry, purging and rotation follow a travelled test clock. The TTL Redis
+/// sets on its keys is kept by the Redis server and does not travel.
 pub(crate) fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    crate::clock::now().timestamp()
 }
 
 pub(crate) fn to_i64(seconds: u64) -> i64 {

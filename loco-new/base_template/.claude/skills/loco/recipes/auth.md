@@ -23,7 +23,7 @@ use loco_rs::prelude::*;
 
 #[debug_handler]
 async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let user = User::find_by_pid(&auth.claims.pid, &ctx.db).await?;
     format::json(UserResponse::from(&user))
 }
 ```
@@ -54,7 +54,7 @@ So bind it and ignore it:
 ```rust
 #[debug_handler]
 async fn whoami(
-    auth: auth::ApiToken<users::Model>,
+    auth: auth::ApiToken<User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
     format::json(MachineIdentity::from(&auth.user))
@@ -64,10 +64,7 @@ async fn whoami(
 `JWTWithUser` saves you the lookup:
 
 ```rust
-async fn current(
-    auth: auth::JWTWithUser<users::Model>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+async fn current(auth: auth::JWTWithUser<User>) -> Result<Response> {
     format::json(UserResponse::from(&auth.user))
 }
 ```
@@ -79,12 +76,12 @@ find a user:
 
 ```rust
 #[async_trait]
-impl Authenticable for Model {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        // ...
+impl Authenticable for User {
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::api_key.eq(api_key)).on(db).await.required()?)
     }
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
-        Self::find_by_pid(db, claims_key).await
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
+        Self::find_by_pid(claims_key, db).await
     }
 }
 ```
@@ -109,7 +106,7 @@ let valid  = hash::verify_password(&params.password, &user.password);
 
 `hash::random_string(len)` covers token generation.
 
-Hashing belongs on the model (`Model::create_with_password`), not in a handler.
+Hashing belongs on the model (`User::create_with_password`), not in a handler.
 
 ## Configuration
 
@@ -129,7 +126,7 @@ yourself.
 
 ## Sessions, OAuth sign-in and remember me
 
-Feature `auth_session` gives `Session`, `CurrentUser<U>` and `MaybeCurrentUser<U>`; `auth_oauth` adds `/auth/{provider}` routes (`cargo loco generate oauth github`). `auth.session.store` is `cookie` (default), `database` or `redis`, and handler code is identical on all three. Pick a server-side store when sessions must be revocable.
+The `auth` feature gives `Session`, `CurrentUser<U>` and `MaybeCurrentUser<U>`; `oauth` adds `/auth/{provider}` routes (`cargo loco generate oauth github`). `auth.session.store` is `cookie` (default), `database` or `redis`, and handler code is identical on all three. Pick a server-side store when sessions must be revocable. The `database` store runs on the app's database like the `Database` cache (see `cache.md`): inside a `db.transaction(..)` block on the same database it joins the block, so a sign-in or sign-out there rolls back with it, as in Rails.
 
 ```rust no-syntax-check="handler body fragments using `?`, shown side by side"
 // sign in: renew() rotates the id (fixation); remember()? sets the long-lived cookie
@@ -141,11 +138,12 @@ loco_rs::auth::session_store::sign_out_everywhere(&ctx, &pid).await?;
 ```
 
 - `remember_for` (seconds) with `store: cookie` is a boot error: remember-me needs the server to hold the series. So is a `remember_for` that is not longer than `ttl` (server-side idle timeout, default 1 day; the session cookie has no `Max-Age`, `max_age` is cookie-store only). `.remember()?` errors on the cookie store. Also boot errors: `ttl: 0`, `remember_for` over 400 days, `remember_cookie_name` equal to `cookie_name`. A rotated token lost to a panic or failed write looks like theft and signs the user out everywhere, by design. The series has a fixed lifetime (rotation never extends it) and a replayed old token signs the user out everywhere. The `redis` store needs a single node (no Cluster).
-- `store: database` needs `with-db`; `redis` needs `cache_redis`. Tables are created on first use.
+- `store: database` needs a database driver feature (`sqlite` or `postgres`); `redis` needs the `redis` feature. Tables are created on first use.
 - Server-side stores need the `auth_session` middleware: keep it if you override `Hooks::middlewares`.
 - Signed out, `CurrentUser` redirects navigational requests to `auth.session.sign_in_path?return_to=<path>` and answers `401` otherwise. Tune it with config, not a custom extractor: `navigational_formats` (default `[html]`; add `turbo_stream` for Hotwire) and `return_to_param`. For anything else override `SessionUser::on_signed_out(ctx, parts)` (Devise's failure app); `session::signed_out(parts, ctx)` is the default to fall back to.
 - `/auth/{provider}?return_to=/path` picks where the user lands (same-site paths only; `auth.oauth.origin_param` renames it). Without it, `SignIn::redirect_to`, then `auth.oauth.after_sign_in_path`, then a same-site `Referer` decide. Never redirect to a `return_to` yourself without `oauth::state::safe_return_to`.
-- `OAuthHandler::on_failure(ctx, parts, failure)` gets the callback request's `Parts` (headers, view engine). The state cookie is encrypted (`auth_oauth` enables `auth_session_encrypted`).
+- `OAuthHandler::on_failure(ctx, parts, failure)` gets the callback request's `Parts` (headers, view engine). The state cookie is encrypted (`oauth` builds on `auth`, which includes encrypted cookies).
+- `session.flash("notice", "Saved")?`, `.flash_errors(&errors)?` and `.flash_input(&params)?` carry a message, validation errors and the submitted form (minus passwords) across one redirect; templates read them with `flash()`, `old(name=)` and `field_errors(name=)`. It is its own signed cookie, shown by the first non-redirect HTML page, on every store. See `recipes/endpoint.md` (Forms).
 - In tests, `sign_in(&mut request, &ctx, pid)` from `loco_rs::testing::prelude` signs in on any store; see `recipes/testing.md`.
 
 ## Incoming webhooks (GitHub, Stripe, another Loco app)

@@ -1,0 +1,32 @@
+[package]
+name = "loco-orm-conformance"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Rails-oracle conformance suite for loco-orm (PLAN §5)"
+
+[features]
+default = []
+
+[dependencies]
+loco-orm-conformance-ar4 = { path = "crates/ar4" }
+loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.3"
+# Raw schema/fixture loader only; tests never touch sqlx.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
+chrono = "0.4.45"
+rust_decimal = "1.43"
+base64 = "0.22"
+serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
+regex = "1"
+
+[dev-dependencies]
+# Compile-fail rows (tests/ui.rs).
+trybuild = "1.0.126"
+# Parses the dumped range literals as Rust (range_test.rb L734).
+syn = { version = "2", features = ["full"] }
+# Counts the warnings a batch walk logs (batches_test.rb L95).
+tracing = { workspace = true }

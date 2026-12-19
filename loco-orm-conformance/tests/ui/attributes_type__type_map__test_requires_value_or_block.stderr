@@ -1,0 +1,15 @@
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+ --> tests/ui/attributes_type__type_map__test_requires_value_or_block.rs:7:9
+  |
+7 |     map.register(Matcher::Contains("only key".to_owned()));
+  |         ^^^^^^^^------------------------------------------ argument #2 of type `std::string::String` is missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/types/type_map.rs
+  |
+  |     pub fn register(&mut self, key: Matcher, value: T)
+  |            ^^^^^^^^
+help: provide the argument
+  |
+7 |     map.register(Matcher::Contains("only key".to_owned()), /* std::string::String */);
+  |                                                          +++++++++++++++++++++++++++

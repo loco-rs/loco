@@ -1,0 +1,36 @@
+error[E0277]: column `loco_orm::col::Col<Topic, __names::content, 0, 1>` is `loco_orm::Json<BTreeMap<std::string::String, std::string::String>>` and NOT NULL; it cannot take `&str`
+  --> tests/ui/attributes_serialized_attribute__test_serialized_attribute_should_raise_exception_on_assignment_with_wrong_type.rs:16:35
+   |
+16 |     let _topic = Topic::new().set(Topic::content, "string");
+   |                               --- ^^^^^^^^^^^^^^ expected a `loco_orm::Json<BTreeMap<std::string::String, std::string::String>>` value
+   |                               |
+   |                               required by a bound introduced by this call
+   |
+help: the trait `Value<loco_orm::col::Col<Topic, __names::content, 0, 1>, loco_orm::Json<BTreeMap<std::string::String, std::string::String>>>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<Topic, __names::content, 0, 1>, std::string::String>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X> Value<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = help: for that trait implementation, expected `std::string::String`, found `loco_orm::Json<BTreeMap<std::string::String, std::string::String>>`
+   = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Topic, __names::content, 0, 1>, loco_orm::expr::Plain>`
+   = note: required for `&str` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Topic, __names::content, 0, 1>, Nullable, loco_orm::expr::Plain>`
+   = note: required for `loco_orm::col::Col<Topic, __names::content, 0, 1>` to implement `loco_orm::write::SetKey<Topic, &str, (loco_orm::expr::Plain,)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

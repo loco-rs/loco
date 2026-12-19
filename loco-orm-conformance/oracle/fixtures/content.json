@@ -1,0 +1,49 @@
+{
+  "set": "content",
+  "model_class": "Content",
+  "table": "content",
+  "labels": {
+    "content": 1
+  },
+  "tables": [
+    {
+      "table": "content",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "book_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "book_destroy_async_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "title": "How to use Rails",
+          "book_id": null,
+          "book_destroy_async_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

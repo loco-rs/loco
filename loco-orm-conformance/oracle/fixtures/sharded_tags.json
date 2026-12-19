@@ -1,0 +1,85 @@
+{
+  "set": "sharded_tags",
+  "model_class": "Sharded::Tag",
+  "table": "sharded_tags",
+  "labels": {
+    "beginner_blog_two": 750063603,
+    "breaking_news_blog_2": 684946826,
+    "intermediate_blog_two": 132626520,
+    "long_read_blog_one": 216150626,
+    "short_read_blog_one": 903601338,
+    "short_read_blog_two": 511561774,
+    "technical_blog_one": 50579271,
+    "time_management_blog_one": 361392991
+  },
+  "tables": [
+    {
+      "table": "sharded_tags",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "blog_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 50579271,
+          "name": "tech",
+          "blog_id": 969142904
+        },
+        {
+          "id": 132626520,
+          "name": "for intermediate",
+          "blog_id": 308674288
+        },
+        {
+          "id": 216150626,
+          "name": "long read",
+          "blog_id": 969142904
+        },
+        {
+          "id": 361392991,
+          "name": "time management",
+          "blog_id": 969142904
+        },
+        {
+          "id": 511561774,
+          "name": "short read",
+          "blog_id": 308674288
+        },
+        {
+          "id": 684946826,
+          "name": "breaking news",
+          "blog_id": 308674288
+        },
+        {
+          "id": 750063603,
+          "name": "for beginners",
+          "blog_id": 308674288
+        },
+        {
+          "id": 903601338,
+          "name": "short read",
+          "blog_id": 969142904
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

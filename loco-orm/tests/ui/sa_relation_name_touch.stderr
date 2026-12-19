@@ -1,0 +1,5 @@
+error: relation `touch` collides with a field or a model verb
+  --> tests/ui/sa_relation_name_touch.rs:11:14
+   |
+11 | #[belongs_to(touch: Author, foreign_key = author_id)]
+   |              ^^^^^

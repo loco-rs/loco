@@ -1,0 +1,42 @@
+{
+  "set": "movies",
+  "model_class": "Movie",
+  "table": "movies",
+  "labels": {
+    "first": 1,
+    "second": 2
+  },
+  "tables": [
+    {
+      "table": "movies",
+      "primary_key": [
+        "movieid"
+      ],
+      "columns": [
+        {
+          "name": "movieid",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "movieid": 1,
+          "name": "Terminator"
+        },
+        {
+          "movieid": 2,
+          "name": "Gladiator"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

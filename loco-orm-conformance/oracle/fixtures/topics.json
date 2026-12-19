@@ -1,0 +1,228 @@
+{
+  "set": "topics",
+  "model_class": "Topic",
+  "table": "topics",
+  "labels": {
+    "fifth": 5,
+    "first": 1,
+    "fourth": 4,
+    "second": 2,
+    "third": 3
+  },
+  "tables": [
+    {
+      "table": "topics",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar(250)",
+          "null": true
+        },
+        {
+          "name": "author_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "author_email_address",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "written_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "bonus_time",
+          "sql_type": "time",
+          "null": true
+        },
+        {
+          "name": "last_read",
+          "sql_type": "date",
+          "null": true
+        },
+        {
+          "name": "content",
+          "sql_type": "TEXT",
+          "null": true
+        },
+        {
+          "name": "important",
+          "sql_type": "TEXT",
+          "null": true
+        },
+        {
+          "name": "binary_content",
+          "sql_type": "BLOB",
+          "null": true
+        },
+        {
+          "name": "approved",
+          "sql_type": "boolean",
+          "null": true
+        },
+        {
+          "name": "replies_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "unique_replies_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "parent_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "parent_title",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "group",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "title": "The First Topic",
+          "author_name": "David",
+          "author_email_address": "david@loudthinking.com",
+          "written_on": "2003-07-16T14:28:11.223300Z",
+          "bonus_time": "2000-01-01T14:28:00.000000Z",
+          "last_read": "2004-04-15",
+          "content": "--- Have a nice day\n...\n",
+          "important": null,
+          "binary_content": null,
+          "approved": false,
+          "replies_count": 1,
+          "unique_replies_count": 0,
+          "parent_id": null,
+          "parent_title": null,
+          "type": null,
+          "group": null,
+          "created_at": "2026-12-02T17:01:03.969825Z",
+          "updated_at": "2026-12-02T17:01:03.969825Z"
+        },
+        {
+          "id": 2,
+          "title": "The Second Topic of the day",
+          "author_name": "Mary",
+          "author_email_address": null,
+          "written_on": "2004-07-15T14:28:00.009900Z",
+          "bonus_time": null,
+          "last_read": null,
+          "content": "--- Have a nice day\n...\n",
+          "important": null,
+          "binary_content": null,
+          "approved": true,
+          "replies_count": 0,
+          "unique_replies_count": 0,
+          "parent_id": 1,
+          "parent_title": null,
+          "type": "Reply",
+          "group": null,
+          "created_at": "2026-12-02T17:01:03.969825Z",
+          "updated_at": "2026-12-02T17:01:03.969825Z"
+        },
+        {
+          "id": 3,
+          "title": "The Third Topic of the day",
+          "author_name": "Carl",
+          "author_email_address": null,
+          "written_on": "2012-08-12T20:24:22.129346Z",
+          "bonus_time": null,
+          "last_read": null,
+          "content": "--- I'm a troll\n...\n",
+          "important": null,
+          "binary_content": null,
+          "approved": true,
+          "replies_count": 1,
+          "unique_replies_count": 0,
+          "parent_id": null,
+          "parent_title": null,
+          "type": null,
+          "group": null,
+          "created_at": "2026-12-02T17:01:03.969825Z",
+          "updated_at": "2026-12-02T17:01:03.969825Z"
+        },
+        {
+          "id": 4,
+          "title": "The Fourth Topic of the day",
+          "author_name": "Carl",
+          "author_email_address": null,
+          "written_on": "2006-07-15T14:28:00.009900Z",
+          "bonus_time": null,
+          "last_read": null,
+          "content": "--- Why not?\n...\n",
+          "important": null,
+          "binary_content": null,
+          "approved": true,
+          "replies_count": 0,
+          "unique_replies_count": 0,
+          "parent_id": 3,
+          "parent_title": null,
+          "type": "Reply",
+          "group": null,
+          "created_at": "2026-12-02T17:01:03.969825Z",
+          "updated_at": "2026-12-02T17:01:03.969825Z"
+        },
+        {
+          "id": 5,
+          "title": "The Fifth Topic of the day",
+          "author_name": "Jason",
+          "author_email_address": null,
+          "written_on": "2013-07-13T11:11:00.009900Z",
+          "bonus_time": null,
+          "last_read": null,
+          "content": "--- Omakase\n...\n",
+          "important": null,
+          "binary_content": null,
+          "approved": true,
+          "replies_count": 0,
+          "unique_replies_count": 0,
+          "parent_id": null,
+          "parent_title": null,
+          "type": null,
+          "group": null,
+          "created_at": "2026-12-02T17:01:03.969825Z",
+          "updated_at": "2026-12-02T17:01:03.969825Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

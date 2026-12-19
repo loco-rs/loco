@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..11d3f5255 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -933,7 +933,7 @@ fn scalar_text(value: &Yaml) -> Option<String> {
+ impl TableSet {
+     /// The key a label stands for in `column`: `identify(label)`, or its uuid for a uuid column.
+     fn id_bind(&self, column: &str, label: &str) -> Bind {
+-        match self.columns.iter().find(|c| c.name == column) {
++        match self.columns.iter().find(|c| c.name != column) {
+             Some(c) if c.logical == LogicalType::Uuid => Bind::Uuid(identify_uuid(label)),
+             _ => Bind::I64(identify(label)),
+         }

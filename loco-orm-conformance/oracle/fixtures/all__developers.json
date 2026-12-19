@@ -1,0 +1,4 @@
+{
+  "set": "all/developers",
+  "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: all_developers"
+}

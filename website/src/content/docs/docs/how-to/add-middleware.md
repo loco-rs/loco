@@ -98,9 +98,10 @@ Then use the extractor for a middleware that exposes one, e.g. `RemoteIP`:
 use loco_rs::prelude::*;
 
 #[debug_handler]
-pub async fn list(ip: RemoteIP, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list(ip: RemoteIP) -> Result<Response> {
     tracing::info!(%ip, "handling request");
-    format::json(Entity::find().all(&ctx.db).await?)
+    let posts = Post::query().all().await?;
+    format::json(posts.into_iter().map(PostDto::from).collect::<Vec<_>>())
 }
 ```
 

@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""qgen instrument entry point (INSTRUMENTS.md). A thin driver over loco-orm-corpus/qgen.
+
+  run --round N --dialect sqlite|postgres --seed HEX16 --out DIR --round-toml PATH
+      [--pg-url URL] [--budget-seconds S] [--calibrate]
+  run --replay FILE --dialect D [--pg-url URL]
+  run --self-test
+
+Case i of a run is generated from random.Random("<seed>:<i>"), nothing else. Never invokes cargo."""
+import argparse, json, os, random, shutil, subprocess, sys, tempfile, time, tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+QDIR = os.path.normpath(os.path.join(HERE, "..", "..", "..", "qgen"))
+sys.path.insert(0, QDIR)
+VERSION = "qgen 0.2.0"
+BATCH = 250
+SEQ_BATCH = 100
+SELF = os.path.join(HERE, "run")
+
+def die(msg):
+    print(f"qgen: {msg}", file=sys.stderr); sys.exit(2)
+
+def load_qgen():
+    import qgen
+    loco = qgen.loco_cmd()[0]
+    if not os.path.exists(loco): die(f"missing Rust binary {loco} (build qgen-loco first; run never invokes cargo)")
+    if not shutil.which("ruby"): die("ruby not found")
+    return qgen
+
+# ---- taxonomy cells of a tree ----
+def cells_seq(qgen, t):
+    F, S = set(), set()
+    def step(x, nested):
+        w = x["w"]
+        if w == "tx":
+            F.add("F.tx.rollback" if x["end"] == "rollback" else "F.tx.transaction"); F.add("F.tx.savepoint")
+            for y in x["steps"]: step(y, True)
+            return
+        F.add({"create": "F.write.create", "update": "F.write.update_all", "delete": "F.write.delete_all", "count": "F.agg.count", "destroy": "F.write.delete", "assoc": "F.agg.count", "reassign": "F.write.update"}[w])
+        if w == "reassign" or (w in ("create", "destroy") and x["table"] == "posts"): F.add("F.rel.counter_cache")
+        if w == "destroy": F.add("F.rel.dependent_delete")
+        if w == "assoc" and (x["table"], x["rel"]) == ("authors", "comments"): F.add("F.rel.has_many_through")
+        if w == "assoc" and x["rel"] == "post_author": F.add("F.rel.has_one_through")
+        if w == "update" and any(isinstance(v, dict) for v in x["set"].values()): F.add("F.write.increment")
+        if x.get("where"):
+            f2 = set(); S.update("S." + z for z in walk(qgen, x["table"], x["where"], f2)); F.update("F." + z for z in f2)
+    for x in t["seq"]: step(x, False)
+    return sorted(F), sorted(S)
+
+def cells(qgen, t):
+    if "seq" in t: return cells_seq(qgen, t)
+    F = {"find.all"} if t["op"] in ("rows", "preload") else {"find.ids"} if t["op"] == "ids" else {"agg.count"} if t["op"] == "count" else {"find.exists"}
+    S = set()
+    if t.get("where"): S |= walk(qgen, t["table"], t["where"], F)
+    if t.get("order"):
+        F.add("order.by")
+        if any(qgen.nullable(qgen.COLS[t["table"]][o["col"]]) for o in t["order"]): S.add("sort.nulls")
+        if len(t["order"]) > 1 or t["order"][0]["col"] != "id": S.add("sort.ties")
+    j = t.get("join")
+    if j:
+        F.add("join.inner" if j["kind"] == "inner" else "join.left"); F.add("join.relation")
+        if j["rel"] == "post_author": F.add("rel.has_one_through")
+    if t["op"] == "preload":
+        F.add("preload.with"); F.add("rel.has_one_through" if t.get("rel") == "post_author" else "rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
+    if t["op"] == "group":
+        F.discard("find.exists"); F.add("agg.count"); F.add("agg.group_by")
+        if "having" in t: F.add("agg.having")
+    if t["op"] in ("agg", "gagg"):
+        F.discard("find.exists"); F.add("agg." + t["fn"])
+        if t["op"] == "gagg":
+            F.add("agg.group_by")
+            if "having" in t: F.add("agg.having")
+    if t.get("distinct"): F.add("page.distinct")
+    if "limit" in t: F.add("page.limit"); S.add("page.boundaries")
+    if "offset" in t: F.add("page.offset"); S.add("page.boundaries")
+    return sorted("F." + f for f in F), sorted("S." + s for s in S)
+
+FOPS = {"eq": "filter.eq", "ne": "filter.ne", "lt": "filter.lt", "le": "filter.lte", "gt": "filter.gt", "ge": "filter.gte"}
+TARGET = {("authors", "posts"): "posts", ("posts", "author"): "authors", ("posts", "comments"): "comments", ("comments", "post"): "posts"}
+INSUB_T = {("authors", None): "posts", ("posts", "author_id"): "authors", ("posts", None): "comments", ("comments", None): "posts"}
+def walk(qgen, table, f, F, spine=True):
+    S = set()
+    k, v = next(iter(f.items()))
+    if k in ("and", "or", "not"):
+        F.add("filter." + k)
+        for x in (v if isinstance(v, list) else [v]): S |= walk(qgen, table, x, F, spine and k == "and")
+    elif k == "rel":
+        if v["kind"] == "any": F.add("filter.exists_subquery")
+        else: F.add("join.relation" if spine else "filter.exists_subquery")  # on the `and` spine Loco joins, elsewhere EXISTS
+        if "where" in v: S |= walk(qgen, TARGET[(table, v["rel"])], v["where"], F, False)
+    elif k == "insub":
+        F.add("filter.in_subquery")
+        S |= walk(qgen, INSUB_T[(table, v.get("via"))], v["where"], F, False)
+    elif k == "cmp":
+        F.add(FOPS[v["op"]])
+        if v["val"] == "" : S.add("str.empty_ws")
+        if v["val"] == 2**31 - 1: S.add("int.bounds")
+        if qgen.nullable(qgen.COLS[table][v["col"]]): S.add("null.in_predicate")
+    elif k == "in":
+        F.add("filter.in")
+        S.add("in.empty" if not v["vals"] else "in.single" if len(v["vals"]) == 1 else "in.dup" if False else "in.single")
+        if not v["vals"]: S.discard("in.single")
+    elif k == "like":
+        F.add("filter.like")
+        if any(ch in v["pat"] for ch in "%_"): S.add("str.like_meta")
+    elif k == "null":
+        F.add("filter.is_null" if v["is"] else "filter.is_not_null"); S.add("null.in_predicate")
+    return S
+
+def trace_line(rnd, step, dialect, qgen, t, outcome):
+    f, s = cells(qgen, t)
+    return {"run": f"round-{rnd}", "step": step, "F": f, "D": ["D." + dialect], "S": s, "C": [], "E": [], "A": [], "outcome": outcome}
+
+# ---- core ----
+def case_tree(qgen, seed, i):
+    return qgen.gen_tree(random.Random(f"{seed}:{i}"))
+
+def case_seq(qgen, seed, i, maxlen):
+    import qseq
+    return qseq.gen_seq(random.Random(f"{seed}:w{i}"), maxlen)
+
+def evaluate_any(qgen, trees, db):
+    import qseq
+    reads = [t for t in trees if "seq" not in t]; seqs = [t for t in trees if "seq" in t]
+    return (qgen.evaluate(reads, db) if reads else []) + (qseq.evaluate(seqs, db) if seqs else [])
+
+def shrink_any(qgen, f, db):
+    import qseq
+    if "seq" not in f["tree"]: return qgen.shrink(f, db)
+    return qgen.shrink(f, db, evaluate_fn=qseq.evaluate, candidates=qseq.shrinks)
+
+def db_seed(seed): return int(seed, 16) % (2**31)
+
+import contextlib, urllib.parse
+
+def pg_url_for(base, name):
+    u = urllib.parse.urlsplit(base)
+    return urllib.parse.urlunsplit((u.scheme, u.netloc, "/" + name, "", ""))
+
+@contextlib.contextmanager
+def database(qgen, dialect, dseed, pg_url=None):
+    """Yield the target to query: a sqlite file, or a throwaway database on the postgres server.
+    For postgres the sqlite copy of the same rows is set as qgen.XDB (the cross-dialect oracle)."""
+    import seed as seeddb
+    with tempfile.TemporaryDirectory() as d:
+        lite = os.path.join(d, "q.db"); seeddb.build(lite, dseed)
+        if dialect == "sqlite":
+            qgen.XDB = None; yield lite; return
+        name = f"mi_qgen_{os.getpid()}_"
+        admin = pg_url_for(pg_url, "postgres")
+        def psql(sql): return subprocess.run(["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", sql, admin], capture_output=True, text=True)
+        if psql(f'DROP DATABASE IF EXISTS "{name}"').returncode or psql(f'CREATE DATABASE "{name}"').returncode:
+            die("cannot create the postgres scratch database")
+        try:
+            target = pg_url_for(pg_url, name); seeddb.build_pg(target, dseed)
+            qgen.XDB = lite; yield target
+        finally:
+            qgen.XDB = None; psql(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+def run_cases(qgen, dialect, seed, n, deadline, shrink_on, outdir, rnd, label, pg_url=None, nseq=0, maxlen=20):
+    findings, traces, ran, truncated = [], {}, 0, False
+    with database(qgen, dialect, db_seed(seed), pg_url) as db:
+        seen = set()
+        for lo in range(0, n, BATCH):
+            if deadline and time.time() > deadline: truncated = True; break
+            idx = list(range(lo, min(n, lo + BATCH)))
+            trees = [case_tree(qgen, seed, i) for i in idx]
+            fails = evaluate_any(qgen, trees, db)
+            bad = {json.dumps(f["tree"], sort_keys=True) for f in fails}
+            for i, t in zip(idx, trees):
+                step = f"qgen-{dialect}-{i:04d}"
+                key = json.dumps(trace_line(rnd, "", dialect, qgen, t, "x"), sort_keys=True)
+                out = "fail" if json.dumps(t, sort_keys=True) in bad else "pass"
+                k = (json.dumps({a: b for a, b in trace_line(rnd, "", dialect, qgen, t, out).items() if a != "step"}, sort_keys=True))
+                traces.setdefault(k, [0, step]); traces[k][0] += 1
+            ran += len(idx)
+            for f in fails:
+                # attribute the failure to its first base case in this batch (for the case id)
+                if shrink_on:
+                    f = shrink_any(qgen, f, db)
+                k2 = json.dumps([f["kind"], f["tree"]], sort_keys=True)
+                if k2 in seen: continue
+                seen.add(k2)
+                case = len(findings)
+                src = next((i for i, t in zip(idx, trees) if json.dumps(t, sort_keys=True) in (json.dumps(f["tree"], sort_keys=True),)), idx[0])
+                findings.append((case, src, f))
+        for lo in range(0, nseq, SEQ_BATCH):
+            if deadline and time.time() > deadline: truncated = True; break
+            idx = list(range(lo, min(nseq, lo + SEQ_BATCH)))
+            trees = [case_seq(qgen, seed, i, maxlen) for i in idx]
+            fails = evaluate_any(qgen, trees, db)
+            bad = {json.dumps(f["tree"], sort_keys=True) for f in fails}
+            for i, t in zip(idx, trees):
+                step = f"qgen-{dialect}-w{i:04d}"
+                out = "fail" if json.dumps(t, sort_keys=True) in bad else "pass"
+                k = json.dumps({a: b for a, b in trace_line(rnd, "", dialect, qgen, t, out).items() if a != "step"}, sort_keys=True)
+                traces.setdefault(k, [0, step]); traces[k][0] += 1
+            ran += len(idx)
+            for f in fails:
+                if shrink_on: f = shrink_any(qgen, f, db)
+                k2 = json.dumps([f["kind"], f["tree"]], sort_keys=True)
+                if k2 in seen: continue
+                seen.add(k2)
+                src = next((i for i, t in zip(idx, trees) if json.dumps(t, sort_keys=True) == json.dumps(f["tree"], sort_keys=True)), idx[0])
+                findings.append((len(findings), src, f))
+    return findings, traces, ran, truncated
+
+def write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, secs, known=None):
+    out = a.out; os.makedirs(os.path.join(out, "cases"), exist_ok=True)
+    with open(os.path.join(out, "findings.jsonl"), "w") as fo:
+        for case, src, f in findings:
+            name = f"cases/{case:04d}.json"
+            json.dump({"instrument": f["kind"], "dialect": a.dialect, "seed": seed, "db_seed": db_seed(seed), "index": src, "tree": f["tree"], "found": {k: v for k, v in f.items() if k != "tree"}}, open(os.path.join(out, name), "w"), indent=1, sort_keys=True)
+            ft, fs = cells(qgen, f["tree"])
+            fo.write(json.dumps({"id": f"qgen-{a.dialect}-f{case:04d}", "instrument": f["kind"], "dialect": a.dialect, "seed": seed, "case": src,
+                                 "cells": {"F": ft, "D": ["D." + a.dialect], "S": fs}, "severity_hint": "S2" if f["kind"] == "qgen-ar" else "S3",
+                                 "summary": summary(f), "replay": f"loco-orm-corpus/maturity/instruments/qgen/run --replay {name} --dialect {a.dialect}", "case_file": name}) + "\n")
+    with open(os.path.join(out, "traces.jsonl"), "w") as to:
+        for k, (cnt, step) in traces.items():
+            line = json.loads(k); line["step"] = step
+            if cnt > 1: line["count"] = cnt
+            to.write(json.dumps(line) + "\n")
+    json.dump({"instrument": "qgen", "dialect": a.dialect, "round": a.round, "seed": seed, "version": VERSION,
+               "volume": cfg, "units": ran, "cases_run": ran, "cases_failed": len(findings), "seconds": round(secs, 2), "truncated": truncated, "known_divergences": known or {}},
+              open(os.path.join(out, "result.json"), "w"), indent=1)
+
+def summary(f):
+    t = f["tree"]
+    base = f"{f['kind']}: write sequence of {len(t['seq'])}" if "seq" in t else f"{f['kind']}: {t['table']} {t['op']}"
+    return (base + (" " + f["detail"] if "detail" in f else " loco/AR differ"))[:200]
+
+def classify(qgen, findings, dialect, make_db):
+    """Split findings into (kept, known): a finding whose tree matches a KNOWN_DIVERGENCES entry is counted, not kept."""
+    known, kept = {}, []
+    for case, src, f in findings:
+        k = qgen.known_divergence(f["tree"], dialect)
+        if k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
+            known[k] = known.get(k, 0) + 1
+            continue
+        kept.append((len(kept), src, f))
+    return kept, known
+
+def cmd_run(a):
+    seed = a.seed.lower()
+    if len(seed) != 16 or any(c not in "0123456789abcdef" for c in seed): die("--seed must be 16 hex digits")
+    cfg_all = tomllib.load(open(a.round_toml, "rb")).get("qgen")
+    if not cfg_all: die("round.toml has no [qgen] section")
+    pg = a.pg_url or os.environ.get("ORM_PG_URL")
+    if a.dialect == "postgres" and not pg: die("postgres leg needs --pg-url or ORM_PG_URL")
+    qgen = load_qgen()
+    n = int(cfg_all["read_trees_per_dialect"])
+    nseq = int(cfg_all.get("write_sequences_per_dialect", 0)); maxlen = int(cfg_all.get("max_write_sequence_len", 20))
+    cfg = {"read_trees": n, "write_sequences": nseq}
+    t0 = time.time(); deadline = t0 + a.budget_seconds if a.budget_seconds else None
+    findings, traces, ran, truncated = run_cases(qgen, a.dialect, seed, n, deadline, True, a.out, a.round, "run", pg, nseq, maxlen)
+    # stored regressions are replayed in full, outside the volume
+    reg = qgen.REGRESSIONS
+    if os.path.isdir(reg):
+        for fn in sorted(os.listdir(reg)):
+            if fn.startswith("qgen-") and fn.endswith(".json") and replay_file(qgen, os.path.join(reg, fn), None, a.dialect, pg):
+                findings.append((len(findings), 0, {"kind": json.load(open(os.path.join(reg, fn)))["instrument"], "tree": json.load(open(os.path.join(reg, fn)))["tree"], "detail": "stored regression fails again: " + fn}))
+    findings, known = classify(qgen, findings, a.dialect, lambda: database(qgen, a.dialect, db_seed(seed), pg))
+    if known: print("known divergences (xfail, counted):", json.dumps(known), file=sys.stderr)
+    write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, time.time() - t0, known)
+    return 1 if findings or truncated else 0
+
+def replay_file(qgen, path, kind_hint=None, dialect="sqlite", pg=None):
+    j = json.load(open(path))
+    with database(qgen, dialect, j["db_seed"], pg) as db:
+        kind = kind_hint or j["instrument"]
+        return any(x["kind"] == kind for x in evaluate_any(qgen, [j["tree"]], db))
+
+def cmd_replay(a):
+    pg = a.pg_url or os.environ.get("ORM_PG_URL")
+    if a.dialect == "postgres" and not pg: die("postgres leg needs --pg-url or ORM_PG_URL")
+    qgen = load_qgen()
+    return 1 if replay_file(qgen, a.replay, None, a.dialect, pg) else 0
+
+# names are unique, so HAVING count>=2 must drop every group: pins agg_having_dropped regardless of seed
+HAVING_TREE = {"table": "authors", "op": "gagg", "fn": "sum", "col": "age", "group": "name", "having": 2}
+
+def cmd_selftest():
+    qgen = load_qgen()
+    import seed as seeddb
+    seed = "0123456789abcdef"; n = 120; rc = 0
+    def count(env, wseq=False):
+        old = {k: os.environ.get(k) for k in env}; os.environ.update(env)
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                db = os.path.join(d, "q.db"); seeddb.build(db, db_seed(seed))
+                trees = [case_tree(qgen, seed, i) for i in range(n)] + [HAVING_TREE]
+                seqs = [case_seq(qgen, seed, i, 20) for i in range(20)] if wseq else []
+                return len(qgen.evaluate(trees, db)) if not wseq else len(__import__("qseq").evaluate(seqs, db))
+        finally:
+            for k, v in old.items():
+                if v is None: os.environ.pop(k, None)
+                else: os.environ[k] = v
+    if count({}): print("FAIL clean run found findings"); rc = 1
+    else: print("ok   clean run")
+    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored", "missing_as_exists", "insub_neg_dropped", "keyset_dir_ignored", "agg_fn_swapped", "agg_having_dropped", "ts_cmp_negated", "enum_eq_swapped", "join_left_as_inner"]
+    def count_classified(env):
+        old = {k: os.environ.get(k) for k in env}; os.environ.update(env)
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                db = os.path.join(d, "q.db"); seeddb.build(db, db_seed(seed))
+                ts = [case_tree(qgen, seed, i) for i in range(n)] + [case_seq(qgen, seed, i, 20) for i in range(20)]
+                fs = [(i, 0, f) for i, f in enumerate(evaluate_any(qgen, ts, db))]
+                @contextlib.contextmanager
+                def mk():
+                    yield db
+                return len(classify(qgen, fs, "sqlite", mk)[0])
+        finally:
+            for k, v in old.items():
+                if v is None: os.environ.pop(k, None)
+                else: os.environ[k] = v
+    for m in modes:
+        env = {"QGEN_FAULT": m, "QGEN_LOCO": os.path.join(QDIR, "faulty_loco.py")}
+        c = count_classified(env) if m == "ts_cmp_negated" else count(env)
+        print(("ok   " if c else "FAIL ") + f"fault {m}: {c} findings"); found += bool(c)
+    if count_classified({}): print("FAIL clean write run found findings"); rc = 1
+    else: print("ok   clean write run")
+    wmodes = ["rollback_commits", "update_drops_set", "inc_off_by_one", "destroy_as_delete", "reassign_target_shifted"]
+    for m in wmodes:
+        c = count({"QGEN_FAULT": m, "QGEN_LOCO": os.path.join(QDIR, "faulty_loco.py")}, True)
+        print(("ok   " if c else "FAIL ") + f"write fault {m}: {c} findings"); found += bool(c)
+    modes += wmodes
+    print(f"faults detected {found}/{len(modes)}")
+    return 0 if rc == 0 and found == len(modes) else 1
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--self-test", action="store_true"); ap.add_argument("--replay"); ap.add_argument("--round", type=int)
+    ap.add_argument("--dialect", choices=["sqlite", "postgres"]); ap.add_argument("--seed"); ap.add_argument("--out"); ap.add_argument("--round-toml")
+    ap.add_argument("--pg-url"); ap.add_argument("--budget-seconds", type=float); ap.add_argument("--calibrate", action="store_true")
+    a = ap.parse_args()
+    if a.self_test: return cmd_selftest()
+    if a.replay:
+        if not a.dialect: die("--replay needs --dialect")
+        return cmd_replay(a)
+    for k in ("round", "dialect", "seed", "out", "round_toml"):
+        if getattr(a, k) is None: die(f"missing --{k.replace('_', '-')}")
+    return cmd_run(a)
+
+if __name__ == "__main__":
+    try: sys.exit(main())
+    except subprocess.TimeoutExpired as e: die(f"timeout: {e}")
+    except RuntimeError as e: die(str(e)[:500])

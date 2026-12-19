@@ -1,0 +1,260 @@
+   Compiling ct-y v0.1.0 (/home/user/orm-bench-work/ct/y)
+time:   0.000; rss:   36MB ->   37MB (   +1MB)	parse_crate
+time:   0.000; rss:   39MB ->   39MB (   +0MB)	incr_comp_prepare_session_directory
+time:   0.007; rss:  171MB ->  171MB (   +0MB)	incr_comp_garbage_collect_session_directories
+time:   0.000; rss:  204MB ->  205MB (   +0MB)	crate_injection
+time:   0.209; rss:  205MB ->  386MB ( +181MB)	expand_crate
+time:   0.209; rss:  205MB ->  386MB ( +181MB)	macro_expand_crate
+time:   0.008; rss:  386MB ->  386MB (   +0MB)	AST_validation
+time:   0.003; rss:  386MB ->  387MB (   +2MB)	finalize_imports
+time:   0.005; rss:  387MB ->  388MB (   +1MB)	compute_effective_visibilities
+time:   0.142; rss:  388MB ->  432MB (  +44MB)	late_resolve_crate
+time:   0.000; rss:  432MB ->  432MB (   +0MB)	resolve_check_unused
+time:   0.012; rss:  432MB ->  432MB (   +0MB)	resolve_postprocess
+time:   0.165; rss:  386MB ->  432MB (  +46MB)	resolve_crate
+time:   0.004; rss:  432MB ->  433MB (   +0MB)	write_dep_info
+time:   0.004; rss:  435MB ->  435MB (   +0MB)	complete_gated_feature_checking
+warning: the feature `rustc_attrs` is internal to the compiler or standard library
+ --> src/lib.rs:4:89
+  |
+4 | #![feature(trivial_clone, structural_match, fmt_helpers_for_derive, coverage_attribute, rustc_attrs, liballoc_internals)]
+  |                                                                                         ^^^^^^^^^^^
+  |
+  = note: using it is strongly discouraged
+  = note: `#[warn(internal_features)]` on by default
+
+warning: the feature `liballoc_internals` is internal to the compiler or standard library
+ --> src/lib.rs:4:102
+  |
+4 | #![feature(trivial_clone, structural_match, fmt_helpers_for_derive, coverage_attribute, rustc_attrs, liballoc_internals)]
+  |                                                                                                      ^^^^^^^^^^^^^^^^^^
+  |
+  = note: using it is strongly discouraged
+
+warning: unnecessary trailing semicolon
+    --> src/m00.rs:2763:17
+     |
+2763 |                 ;
+     |                 ^ help: remove this semicolon
+     |
+     = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary trailing semicolon
+    --> src/m01.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m02.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m03.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m04.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m05.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m06.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m07.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m08.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m09.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m10.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m11.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m12.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m13.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m14.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m15.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m16.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m17.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m18.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m19.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m20.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m21.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m22.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m23.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m24.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m25.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m26.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m27.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m28.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m29.rs:2969:17
+     |
+2969 |                 ;
+     |                 ^ help: remove this semicolon
+
+time:   0.000; rss:  438MB ->  438MB (   +0MB)	drop_ast
+time:   0.000; rss:  480MB ->  480MB (   +0MB)	drop_ast
+time:   0.000; rss:  491MB ->  491MB (   +0MB)	looking_for_entry_point
+time:   0.001; rss:  492MB ->  492MB (   +1MB)	unused_lib_feature_checking
+time:   0.082; rss:  490MB ->  499MB (   +8MB)	misc_checking_1
+time:   0.202; rss:  499MB ->  590MB (  +90MB)	coherence_checking
+time:   0.004; rss:  604MB ->  604MB (   +0MB)	dumping_rustc_attr_data
+time:   0.254; rss:  499MB ->  605MB ( +106MB)	type_check_crate
+time:   0.161; rss:  605MB ->  641MB (  +36MB)	MIR_borrow_checking
+time:   0.002; rss:  641MB ->  641MB (   +0MB)	layout_testing
+time:   0.007; rss:  678MB ->  677MB (   -2MB)	module_lints
+time:   0.007; rss:  678MB ->  677MB (   -2MB)	lint_checking
+time:   0.003; rss:  677MB ->  677MB (   +0MB)	privacy_checking_modules
+time:   0.001; rss:  677MB ->  677MB (   +0MB)	check_lint_expectations
+time:   0.210; rss:  641MB ->  677MB (  +36MB)	misc_checking_3
+time:   0.002; rss:  732MB ->  732MB (   +0MB)	monomorphization_collector_root_collections
+time:   0.044; rss:  732MB ->  754MB (  +23MB)	monomorphization_collector_graph_walk
+time:   0.000; rss:  754MB ->  755MB (   +0MB)	partition_and_assert_distinct_symbols
+time:   0.514; rss:  677MB ->  748MB (  +71MB)	generate_crate_metadata
+time:   0.000; rss:  748MB ->  748MB (   +0MB)	find_cgu_reuse
+time:   0.000; rss:  748MB ->  749MB (   +1MB)	codegen_to_LLVM_IR
+time:   0.007; rss:  748MB ->  749MB (   +1MB)	codegen_crate
+time:   0.006; rss:  748MB ->  749MB (   +1MB)	LLVM_passes
+warning: feature `coverage_attribute` is declared but not used
+ --> src/lib.rs:4:69
+  |
+4 | #![feature(trivial_clone, structural_match, fmt_helpers_for_derive, coverage_attribute, rustc_attrs, liballoc_internals)]
+  |                                                                     ^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_features)]` (part of `#[warn(unused)]`) on by default
+
+time:   0.046; rss:  748MB ->  748MB (   +0MB)	incr_comp_persist_dep_graph
+time:   0.060; rss:  722MB ->  730MB (   +7MB)	encode_query_values
+time:   0.066; rss:  722MB ->  724MB (   +1MB)	incr_comp_serialize_result_cache
+time:   0.120; rss:  748MB ->  724MB (  -25MB)	incr_comp_persist_result_cache
+time:   0.166; rss:  748MB ->  724MB (  -25MB)	serialize_dep_graph
+time:   0.000; rss:  508MB ->  509MB (   +0MB)	finish_ongoing_codegen
+time:   0.000; rss:  509MB ->  508MB (   +0MB)	serialize_work_products
+time:   0.029; rss:  321MB ->  337MB (  +16MB)	link_rlib
+time:   0.030; rss:  321MB ->  337MB (  +16MB)	link_binary
+time:   0.031; rss:  321MB ->  321MB (   +1MB)	link_crate
+time:   0.039; rss:  509MB ->  321MB ( -187MB)	link
+time:   2.356; rss:   27MB ->   83MB (  +56MB)	total
+warning: `ct-y` (lib) generated 33 warnings
+    Finished `dev` profile [unoptimized] target(s) in 2.51s

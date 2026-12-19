@@ -1,0 +1,57 @@
+{
+  "set": "vertices",
+  "model_class": "Vertex",
+  "table": "vertices",
+  "labels": {
+    "vertex_1": 1,
+    "vertex_2": 2,
+    "vertex_3": 3,
+    "vertex_4": 4,
+    "vertex_5": 5
+  },
+  "tables": [
+    {
+      "table": "vertices",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "label",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "label": null
+        },
+        {
+          "id": 2,
+          "label": null
+        },
+        {
+          "id": 3,
+          "label": null
+        },
+        {
+          "id": 4,
+          "label": null
+        },
+        {
+          "id": 5,
+          "label": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

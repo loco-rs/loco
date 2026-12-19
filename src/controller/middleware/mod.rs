@@ -6,13 +6,16 @@
 //! handling. The middleware can be easily configured and applied to the
 //! application's router.
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub mod auth_session;
 pub mod catch_panic;
 pub mod compression;
 pub mod cors;
+pub mod error_pages;
 pub mod etag;
 pub mod fallback;
+#[cfg(feature = "auth")]
+pub mod flash;
 pub mod forgery_protection;
 pub mod format;
 pub mod limit_payload;
@@ -23,12 +26,12 @@ pub mod request_id;
 pub mod respond_to;
 pub mod secure_headers;
 pub mod spa;
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 pub mod static_assets_embedded;
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 pub use static_assets_embedded as static_assets;
 
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 pub mod static_assets;
 pub mod timeout;
 
@@ -179,6 +182,10 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
                     .clone()
                     .unwrap_or_else(|| request_id::RequestId { enable: true }),
             ),
+            // HTML error pages for browsers (`views/errors/<status>.html`),
+            // unless `errors.pages: false`. Just inside `fallback`, so an
+            // unmatched route still gets the fallback page.
+            Box::new(error_pages::ErrorPages::new(ctx)),
             // Fallback middleware with a default if none
             Box::new(
                 middlewares
@@ -200,8 +207,12 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
         ];
     // Writes server-side session changes before the response is sent; only
     // active with `auth.session.store: database | redis`.
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     stack.insert(1, Box::new(auth_session::AuthSession::new(ctx)));
+    // Hands the flash cookie to extractors and Tera functions, and removes it
+    // once a page could have shown it; active when `auth.session` is set.
+    #[cfg(feature = "auth")]
+    stack.insert(2, Box::new(flash::FlashMessages::new(ctx)));
     stack
 }
 

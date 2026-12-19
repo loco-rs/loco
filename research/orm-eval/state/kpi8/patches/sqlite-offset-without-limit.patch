@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
+--- a/loco-orm/src/render/select.rs
++++ b/loco-orm/src/render/select.rs
+@@ -216,7 +216,7 @@
+         out.bind_u64_deferred(limit)?;
+     }
+     if let Some(offset) = ast.offset {
+-        if ast.limit.is_none() && D::DIALECT == Dialect::Sqlite {
++        if false && ast.limit.is_none() && D::DIALECT == Dialect::Sqlite {
+             // Q3: SQLite has no OFFSET without LIMIT; the largest value it accepts.
+             out.push(" LIMIT ");
+             out.bind_u64_deferred(i64::MAX as u64)?;

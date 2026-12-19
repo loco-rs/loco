@@ -13,21 +13,18 @@ use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use serde_variant::to_variant_name;
-#[cfg(all(feature = "worker", feature = "db-postgres"))]
+#[cfg(feature = "postgres")]
 pub mod pg;
-#[cfg(feature = "worker_redis")]
+#[cfg(feature = "redis")]
 pub mod redis;
-#[cfg(all(
-    feature = "worker",
-    any(feature = "db-postgres", feature = "db-sqlite")
-))]
+#[cfg(any(feature = "postgres", feature = "sqlite"))]
 pub(crate) mod sql;
-#[cfg(all(feature = "worker", feature = "db-sqlite"))]
+#[cfg(feature = "sqlite")]
 pub mod sqlt;
 
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 use crate::config::PostgresQueueConfig;
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 use crate::config::SqliteQueueConfig;
 use crate::{
     app::AppContext,
@@ -134,7 +131,7 @@ impl RetryPolicy {
 /// This closure body used to be duplicated byte-for-byte between the
 /// Postgres/`SQLite` registry (`sql.rs`) and the Redis registry (`redis.rs`);
 /// it now lives here once.
-pub(crate) fn erase_worker<Args, W>(worker: W) -> JobHandler
+pub(crate) fn erase_worker<Args, W>(worker: W, scope: JobScope) -> JobHandler
 where
     Args: Send + Serialize + Sync + 'static + for<'de> Deserialize<'de>,
     W: BackgroundWorker<Args> + 'static,
@@ -142,12 +139,13 @@ where
     let worker = Arc::new(worker);
     Box::new(move |_job_id: JobId, job_data: JobData| {
         let w = worker.clone();
+        let scope = scope.clone();
         Box::pin(async move {
             let args = serde_json::from_value::<Args>(job_data);
             match args {
                 Ok(args) => {
                     // Wrap the perform call in catch_unwind to handle panics
-                    match std::panic::AssertUnwindSafe(w.perform(args))
+                    match std::panic::AssertUnwindSafe(scope.run(|| w.perform(args)))
                         .catch_unwind()
                         .await
                     {
@@ -168,6 +166,35 @@ where
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
+}
+
+/// What a queued job runs inside of: the app's clock as the one
+/// [`crate::clock::now`] reads, and the app's database as the one loco-orm
+/// statements use when none is named (`loco_orm::Current`), once boot has
+/// given the queue them ([`Queue::scope_jobs_to`]).
+#[derive(Clone, Default)]
+pub(crate) struct JobScope {
+    clock: Option<crate::clock::Clock>,
+    #[cfg(loco_db)]
+    db: Option<loco_orm::Db>,
+}
+
+impl JobScope {
+    async fn run<F: std::future::Future>(&self, make: impl FnOnce() -> F) -> F::Output {
+        #[cfg(loco_db)]
+        let run = async {
+            match &self.db {
+                Some(db) => db.scope_with(make).await,
+                None => make().await,
+            }
+        };
+        #[cfg(not(loco_db))]
+        let run = make();
+        match &self.clock {
+            Some(clock) => clock.scope(run).await,
+            None => run.await,
+        }
+    }
 }
 
 /// Object-safe interface implemented by every queue backend (Postgres,
@@ -220,6 +247,35 @@ pub trait QueueProvider: Send + Sync {
             }
         }
         Ok(ids)
+    }
+
+    /// Add a job that becomes eligible to run at `run_at`. See
+    /// [`Queue::enqueue_at`] for the full contract.
+    ///
+    /// The default implementation enqueues immediately when `run_at` is not
+    /// in the future, and otherwise errors so a provider that cannot delay
+    /// jobs never silently runs one early. The built-in Postgres, `SQLite`
+    /// and Redis providers override it.
+    ///
+    /// # Errors
+    /// Returns an error if the enqueue operation fails, or if `run_at` is in
+    /// the future and the provider does not support delayed jobs.
+    async fn enqueue_at(
+        &self,
+        class: String,
+        queue: Option<String>,
+        args: JsonValue,
+        tags: Option<Vec<String>>,
+        priority: Option<i32>,
+        run_at: DateTime<Utc>,
+    ) -> Result<Option<String>> {
+        if run_at <= Utc::now() {
+            return self.enqueue(class, queue, args, tags, priority).await;
+        }
+        Err(Error::string(&format!(
+            "{} does not support delayed jobs (worker `{class}`)",
+            self.describe()
+        )))
     }
 
     /// Adds a job unless a queued job with the same `class` and `key` already
@@ -355,13 +411,7 @@ pub trait QueueProvider: Send + Sync {
 ///
 /// # Errors
 /// This function will return an error if a worker task fails to join
-#[cfg(any(
-    all(
-        feature = "worker",
-        any(feature = "db-postgres", feature = "db-sqlite")
-    ),
-    feature = "worker_redis"
-))]
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
 pub(crate) async fn process_worker_handles(
     handles: Vec<tokio::task::JoinHandle<()>>,
 ) -> Result<()> {
@@ -405,6 +455,18 @@ impl QueueProvider for NoopQueue {
         _args: JsonValue,
         _tags: Option<Vec<String>>,
         _priority: Option<i32>,
+    ) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    async fn enqueue_at(
+        &self,
+        _class: String,
+        _queue: Option<String>,
+        _args: JsonValue,
+        _tags: Option<Vec<String>>,
+        _priority: Option<i32>,
+        _run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
         Ok(None)
     }
@@ -512,20 +574,41 @@ impl QueueProvider for NoopQueue {
 /// Newtype facade over `Arc<dyn QueueProvider>`: every operation is a thin
 /// delegate to the configured provider (Postgres, `SQLite`, Redis, or
 /// [`Queue::empty`]'s no-op).
-pub struct Queue(Arc<dyn QueueProvider>);
+pub struct Queue(
+    Arc<dyn QueueProvider>,
+    /// The clock and database jobs registered from now on run scoped to.
+    std::sync::OnceLock<JobScope>,
+);
 
 impl Queue {
     /// Wraps a third-party (or built-in) [`QueueProvider`] as a [`Queue`].
     #[must_use]
     pub fn from_provider(provider: Arc<dyn QueueProvider>) -> Self {
-        Self(provider)
+        Self(provider, std::sync::OnceLock::new())
     }
 
     /// A [`Queue`] with no configured provider. Replaces the old
     /// `Queue::None` enum variant.
     #[must_use]
     pub fn empty() -> Self {
-        Self(Arc::new(NoopQueue))
+        Self(Arc::new(NoopQueue), std::sync::OnceLock::new())
+    }
+
+    /// Runs every job of a worker registered from now on with `ctx`'s clock
+    /// as the one [`crate::clock::now`] reads and `ctx`'s database as the one
+    /// loco-orm statements use when none is named. Boot calls it before any
+    /// worker registers; only the first call counts.
+    pub(crate) fn scope_jobs_to(&self, ctx: &AppContext) {
+        let _ = self.1.set(JobScope {
+            clock: Some(ctx.clock.clone()),
+            #[cfg(loco_db)]
+            db: Some(ctx.db.clone()),
+        });
+    }
+
+    /// What a job registered now runs inside of.
+    pub(crate) fn job_scope(&self) -> JobScope {
+        self.1.get().cloned().unwrap_or_default()
     }
 
     /// Add a job to the queue.
@@ -613,8 +696,9 @@ impl Queue {
         worker: W,
     ) -> Result<()> {
         tracing::info!(worker = W::class_name(), "Registering background worker");
+        crate::doctor::record_worker(std::any::type_name::<W>());
         let name = W::class_name();
-        let handler = erase_worker(worker);
+        let handler = erase_worker(worker, self.job_scope());
         self.0.register_handler(name.clone(), handler).await?;
         if W::max_retries() > 0 {
             let policy = RetryPolicy {
@@ -646,9 +730,10 @@ impl Queue {
         policy: RetryPolicy,
     ) -> Result<()> {
         tracing::info!(worker = W::class_name(), "Registering background worker");
+        crate::doctor::record_worker(std::any::type_name::<W>());
         let name = W::class_name();
         self.0
-            .register_handler(name.clone(), erase_worker(worker))
+            .register_handler(name.clone(), erase_worker(worker, self.job_scope()))
             .await?;
         if policy.max_retries > 0
             && let Err(err) = self.0.set_retry_policy(name.clone(), policy).await
@@ -660,6 +745,39 @@ impl Queue {
             );
         }
         Ok(())
+    }
+
+    /// Add a job that becomes eligible to run at `run_at`.
+    ///
+    /// Same contract as [`Queue::enqueue`], except the job is invisible to
+    /// workers until `run_at`. A `run_at` in the past means "now". Returns
+    /// `None` when no queue provider is configured.
+    ///
+    /// # Errors
+    ///
+    /// This function will return an error if the enqueue operation fails, or
+    /// if `run_at` is in the future and the provider does not support
+    /// delayed jobs.
+    pub async fn enqueue_at<A: Serialize + Send + Sync>(
+        &self,
+        class: String,
+        queue: Option<String>,
+        args: A,
+        tags: Option<Vec<String>>,
+        priority: Option<i32>,
+        run_at: DateTime<Utc>,
+    ) -> Result<Option<String>> {
+        tracing::debug!(worker = class, queue = ?queue, tags = ?tags, %run_at, "Enqueuing delayed background job");
+        self.0
+            .enqueue_at(
+                class,
+                queue,
+                serde_json::to_value(args)?,
+                tags,
+                priority,
+                run_at,
+            )
+            .await
     }
 
     /// Add a job unless one with the same `class` and `key` is already
@@ -895,6 +1013,11 @@ impl Queue {
 }
 
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `BackgroundWorker<{A}>`",
+    label = "this type must implement `BackgroundWorker` for this args type",
+    note = "generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`"
+)]
 pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + Sync {
     /// If you have a specific queue
     /// in mind and the provider supports custom / priority queues, make your
@@ -985,6 +1108,94 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
     }
 
+    /// Enqueue the job to run after `delay` and return its ID.
+    ///
+    /// See [`BackgroundWorker::perform_at`] for how each worker mode behaves.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`BackgroundWorker::perform_at`], plus an error when
+    /// `now + delay` overflows the representable time range.
+    async fn perform_in(
+        ctx: &AppContext,
+        args: A,
+        delay: std::time::Duration,
+    ) -> crate::Result<String>
+    where
+        Self: Sized,
+    {
+        let run_at = chrono::Duration::from_std(delay)
+            .ok()
+            .and_then(|d| Utc::now().checked_add_signed(d))
+            .ok_or_else(|| Error::string("perform_in: delay is out of range"))?;
+        Self::perform_at(ctx, args, run_at).await
+    }
+
+    /// Enqueue the job to run at `run_at` and return its ID. A `run_at` in
+    /// the past means "now".
+    ///
+    /// - `BackgroundQueue`: the job is stored with `run_at` and picked up by
+    ///   a worker once due (durable).
+    /// - `ForegroundBlocking`: the job runs immediately and the delay is
+    ///   ignored, so tests observe the side effect synchronously.
+    /// - `BackgroundAsync`: the job runs in-process after sleeping until
+    ///   `run_at`. Like `perform_later` in this mode it is not durable and is
+    ///   lost on restart.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::QueueProviderMissing`] when `BackgroundQueue` mode is
+    /// selected but no queue provider is populated, the provider's enqueue
+    /// error (including "does not support delayed jobs"), or, in
+    /// `ForegroundBlocking` mode, the job's own error.
+    async fn perform_at(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> crate::Result<String>
+    where
+        Self: Sized,
+    {
+        let job_id = match &ctx.config.workers.mode {
+            WorkerMode::BackgroundQueue => {
+                let Some(p) = &ctx.queue_provider else {
+                    return Err(Error::QueueProviderMissing);
+                };
+                let tags = Self::tags();
+                let tags_option = if tags.is_empty() { None } else { Some(tags) };
+                p.enqueue_at(
+                    Self::class_name(),
+                    Self::queue(),
+                    args,
+                    tags_option,
+                    None,
+                    run_at,
+                )
+                .await?
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string())
+            }
+            WorkerMode::ForegroundBlocking => {
+                tracing::debug!(
+                    worker = Self::class_name(),
+                    %run_at,
+                    "delay_ignored: running delayed job immediately in foreground mode"
+                );
+                Self::build(ctx).perform(args).await?;
+                uuid::Uuid::new_v4().to_string()
+            }
+            WorkerMode::BackgroundAsync => {
+                let dx = ctx.clone();
+                tokio::spawn(async move {
+                    if let Ok(wait) = (run_at - Utc::now()).to_std() {
+                        tokio::time::sleep(wait).await;
+                    }
+                    let run = || async { Self::build(&dx).perform(args).await };
+                    if let Err(err) = dx.db_scope(run).await {
+                        tracing::error!(err = err.to_string(), "worker failed to perform job");
+                    }
+                });
+                uuid::Uuid::new_v4().to_string()
+            }
+        };
+        Ok(job_id)
+    }
+
     /// Enqueue (or run) the job with an explicit priority and return its ID.
     ///
     /// In `BackgroundQueue` mode the ID is the one assigned by the queue
@@ -1032,7 +1243,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
             WorkerMode::BackgroundAsync => {
                 let dx = ctx.clone();
                 tokio::spawn(async move {
-                    if let Err(err) = Self::build(&dx).perform(args).await {
+                    let run = || async { Self::build(&dx).perform(args).await };
+                    if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1118,7 +1330,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .map(|(args, _priority)| {
                         let dx = ctx.clone();
                         tokio::spawn(async move {
-                            if let Err(err) = Self::build(&dx).perform(args).await {
+                            let run = || async { Self::build(&dx).perform(args).await };
+                            if let Err(err) = dx.db_scope(run).await {
                                 tracing::error!(
                                     err = err.to_string(),
                                     "worker failed to perform job"
@@ -1144,7 +1357,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
 pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
     queue.setup().await?;
     match config {
-        #[cfg(feature = "db-postgres")]
+        #[cfg(feature = "postgres")]
         QueueConfig::Postgres(PostgresQueueConfig {
             dangerously_flush,
             uri: _,
@@ -1175,7 +1388,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
                 queue.clear().await?;
             }
         }
-        #[cfg(feature = "db-sqlite")]
+        #[cfg(feature = "sqlite")]
         QueueConfig::Sqlite(SqliteQueueConfig {
             dangerously_flush,
             uri: _,
@@ -1216,17 +1429,17 @@ pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>
     if config.workers.mode == config::WorkerMode::BackgroundQueue {
         if let Some(queue) = &config.queue {
             match queue {
-                #[cfg(feature = "worker_redis")]
+                #[cfg(feature = "redis")]
                 config::QueueConfig::Redis(qcfg) => {
                     tracing::debug!("Creating Redis queue provider");
                     Ok(Some(Arc::new(redis::create_provider(qcfg).await?)))
                 }
-                #[cfg(all(feature = "worker", feature = "db-postgres"))]
+                #[cfg(feature = "postgres")]
                 config::QueueConfig::Postgres(qcfg) => {
                     tracing::debug!("Creating Postgres queue provider");
                     Ok(Some(Arc::new(pg::create_provider(qcfg).await?)))
                 }
-                #[cfg(all(feature = "worker", feature = "db-sqlite"))]
+                #[cfg(feature = "sqlite")]
                 config::QueueConfig::Sqlite(qcfg) => {
                     tracing::debug!("Creating SQLite queue provider");
                     Ok(Some(Arc::new(sqlt::create_provider(qcfg).await?)))
@@ -1251,7 +1464,7 @@ pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>
 }
 
 #[cfg(test)]
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 mod tests {
 
     use std::path::Path;
@@ -1620,5 +1833,220 @@ mod tests {
                 .expect("non-queue modes need no provider")
                 .is_none());
         }
+    }
+
+    static FOREGROUND_PERFORMED: std::sync::atomic::AtomicUsize =
+        std::sync::atomic::AtomicUsize::new(0);
+
+    struct ForegroundDelayedWorker;
+    #[async_trait]
+    impl BackgroundWorker<()> for ForegroundDelayedWorker {
+        fn build(_ctx: &AppContext) -> Self {
+            Self
+        }
+        async fn perform(&self, (): ()) -> Result<()> {
+            FOREGROUND_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    static ASYNC_PERFORMED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    struct AsyncDelayedWorker;
+    #[async_trait]
+    impl BackgroundWorker<()> for AsyncDelayedWorker {
+        fn build(_ctx: &AppContext) -> Self {
+            Self
+        }
+        async fn perform(&self, (): ()) -> Result<()> {
+            ASYNC_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    struct DelayedWorker;
+    #[async_trait]
+    impl BackgroundWorker<()> for DelayedWorker {
+        fn build(_ctx: &AppContext) -> Self {
+            Self
+        }
+        async fn perform(&self, (): ()) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn perform_in_runs_immediately_in_foreground_blocking_mode() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::ForegroundBlocking;
+
+        ForegroundDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_secs(600))
+            .await
+            .expect("perform_in");
+        assert_eq!(
+            FOREGROUND_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "foreground mode ignores the delay and runs the job synchronously"
+        );
+    }
+
+    #[tokio::test]
+    async fn perform_in_waits_in_background_async_mode() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundAsync;
+        // Paused only now: with the clock paused from the start, tokio
+        // auto-advances past the SQLite pool's acquire timeout while the
+        // context connects (`PoolTimedOut`).
+        tokio::time::pause();
+
+        AsyncDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_millis(300))
+            .await
+            .expect("perform_in");
+        // Let the spawned task reach its sleep.
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(std::time::Duration::from_millis(50)).await;
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            ASYNC_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "the job must not run before it is due"
+        );
+        tokio::time::advance(std::time::Duration::from_millis(400)).await;
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            ASYNC_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "the job runs once it is due"
+        );
+    }
+
+    #[tokio::test]
+    async fn perform_at_without_provider_in_background_queue_mode_is_an_error() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = None;
+
+        let err = DelayedWorker::perform_at(&ctx, (), Utc::now())
+            .await
+            .expect_err("perform_at without a provider must fail");
+        assert!(matches!(err, Error::QueueProviderMissing), "{err:?}");
+    }
+
+    /// A provider that relies on every provided method's default.
+    struct PlainProvider {
+        enqueued: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait]
+    impl QueueProvider for PlainProvider {
+        async fn enqueue(
+            &self,
+            _class: String,
+            _queue: Option<String>,
+            _args: JsonValue,
+            _tags: Option<Vec<String>>,
+            _priority: Option<i32>,
+        ) -> Result<Option<String>> {
+            self.enqueued
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Some("id".to_string()))
+        }
+        async fn register_handler(&self, _name: String, _handler: JobHandler) -> Result<()> {
+            Ok(())
+        }
+        async fn run(&self, _tags: Vec<String>) -> Result<()> {
+            Ok(())
+        }
+        async fn setup(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn clear(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn ping(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn get_jobs(
+            &self,
+            _status: Option<&Vec<JobStatus>>,
+            _age_days: Option<i64>,
+        ) -> Result<Vec<Job>> {
+            Ok(Vec::new())
+        }
+        async fn cancel_jobs_by_name(&self, _name: &str) -> Result<()> {
+            Ok(())
+        }
+        async fn clear_by_status(&self, _status: Vec<JobStatus>) -> Result<()> {
+            Ok(())
+        }
+        async fn clear_jobs_older_than(
+            &self,
+            _age_days: i64,
+            _status: Option<&Vec<JobStatus>>,
+        ) -> Result<()> {
+            Ok(())
+        }
+        async fn requeue(&self, _age_minutes: &i64) -> Result<()> {
+            Ok(())
+        }
+        async fn retry_failed(&self, _id: Option<&str>) -> Result<u64> {
+            Ok(0)
+        }
+        fn describe(&self) -> String {
+            "plain provider".to_string()
+        }
+        fn shutdown(&self) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn default_enqueue_at_rejects_future_jobs() {
+        let provider = PlainProvider {
+            enqueued: std::sync::atomic::AtomicUsize::new(0),
+        };
+
+        let err = provider
+            .enqueue_at(
+                "Job".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                Utc::now() + chrono::Duration::minutes(5),
+            )
+            .await
+            .expect_err("a future job must be rejected by the default impl");
+        assert!(
+            err.to_string().contains("does not support delayed jobs"),
+            "{err}"
+        );
+        assert_eq!(
+            provider.enqueued.load(std::sync::atomic::Ordering::SeqCst),
+            0
+        );
+
+        // A job that is already due is just an immediate enqueue.
+        provider
+            .enqueue_at(
+                "Job".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                Utc::now() - chrono::Duration::seconds(1),
+            )
+            .await
+            .expect("a due job is enqueued immediately");
+        assert_eq!(
+            provider.enqueued.load(std::sync::atomic::Ordering::SeqCst),
+            1
+        );
     }
 }

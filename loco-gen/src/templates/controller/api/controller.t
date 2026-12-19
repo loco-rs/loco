@@ -23,7 +23,7 @@ pub async fn index({% if auth %}_auth: auth::JWT, {% endif %}State(_ctx): State<
 
 {% for action in actions -%}
 #[debug_handler]
-pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
+pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}{% if action.member %}Path(_id): Path<i64>, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
 
@@ -31,9 +31,9 @@ pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}State(_ct
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/{{file_name | plural}}/")
-        .add("/", get(index))
+        .prefix("/api/{{file_name | plural}}")
+        .get("/", index)
         {%- for action in actions %}
-        .add("{{action.name}}", {{action.verb}}({{action.name}}))
+        .{{action.verb}}("{{action.path}}", {{action.name}})
         {%- endfor %}
 }

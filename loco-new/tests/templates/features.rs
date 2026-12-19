@@ -55,20 +55,25 @@ fn test_cargo_toml_with_features() {
 fn test_cargo_toml_without_features() {
     let generator = run_generator(false, &[]);
     let content = assertion::toml::load(generator.path("Cargo.toml"));
-    assertion::toml::assert_path_is_empty(&content, &["dependencies", "loco-rs", "features"]);
+    assert!(
+        content["dependencies"]["loco-rs"]
+            .as_table()
+            .is_some_and(|t| !t.contains_key("features")),
+        "{content:?}"
+    );
 }
 
-/// Generated apps test with `testing-core`. The full `testing` feature pulls in
+/// Generated apps test with `testing`. `testing-html` pulls in
 /// `scraper`, and the first `cargo test` then recompiles sea-orm, sqlx and url
 /// with different features than `cargo build` used.
 #[test]
-fn test_dev_dependency_uses_testing_core() {
+fn test_dev_dependency_uses_testing() {
     let generator = run_generator(true, &[]);
     let content = assertion::toml::load(generator.path("Cargo.toml"));
     assertion::toml::assert_path_value_eq_array(
         &content,
         &["dev-dependencies", "loco-rs", "features"],
-        &[toml::Value::String("testing-core".to_string())],
+        &[toml::Value::String("testing".to_string())],
     );
 }
 
@@ -81,4 +86,13 @@ fn test_dependencies_build_without_debug_info() {
         &["profile", "dev", "package", "*", "debug"],
         false,
     );
+}
+
+#[test]
+fn test_cache_block_is_present() {
+    let generator = run_generator(false, &[]);
+    for config_file in ["config/development.yaml", "config/test.yaml"] {
+        let content = assertion::yaml::load(generator.path(config_file));
+        assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], "InMem");
+    }
 }

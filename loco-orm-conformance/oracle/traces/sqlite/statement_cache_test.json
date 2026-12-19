@@ -1,0 +1,1523 @@
+{
+  "file": "test/cases/statement_cache_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_find_association_does_not_use_statement_cache_if_table_name_is_changed",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_find_association_does_not_use_statement_cache_if_table_name_is_changed",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Liquid",
+            "attributes": {
+              "id": 1,
+              "name": "salty"
+            }
+          },
+          "value": {
+            "__record": "Liquid",
+            "attributes": {
+              "id": 1,
+              "name": "salty"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"liquid\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Liquid Create",
+              "binds": [
+                "salty"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"molecules\" (\"liquid_id\", \"name\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Molecule Create",
+              "binds": [
+                1,
+                "dioxane"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"liquid\".* FROM \"liquid\" WHERE \"liquid\".\"id\" = ? LIMIT ?",
+              "name": "Liquid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"id\" = ? LIMIT ?",
+              "name": "Liquid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_find_by_does_not_use_statement_cache_if_table_name_is_changed",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_find_by_does_not_use_statement_cache_if_table_name_is_changed",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"liquid\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Liquid Create",
+              "binds": [
+                "salty"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"liquid\".* FROM \"liquid\" WHERE \"liquid\".\"name\" = ? LIMIT ?",
+              "name": "Liquid Load",
+              "binds": [
+                "salty",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"name\" = ? LIMIT ?",
+              "name": "Liquid Load",
+              "binds": [
+                "salty",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_find_does_not_use_statement_cache_if_table_name_is_changed",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_find_does_not_use_statement_cache_if_table_name_is_changed",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find Liquid with 'id'=1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"liquid\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Liquid Create",
+              "binds": [
+                "salty"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"liquid\".* FROM \"liquid\" WHERE \"liquid\".\"id\" = ? LIMIT ?",
+              "name": "Liquid Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"id\" = ? LIMIT ?",
+              "name": "Liquid Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_find_or_create_by",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_find_or_create_by",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my book",
+          "value": "my book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.136249",
+                "2026-12-02 17:05:07.136249",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ? LIMIT ?",
+              "name": "Book Load",
+              "binds": [
+                "my book",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ? LIMIT ?",
+              "name": "Book Load",
+              "binds": [
+                "my other book",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my other book",
+                "2026-12-02 17:05:07.138394",
+                "2026-12-02 17:05:07.138394",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my other book",
+          "value": "my other book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_out_of_range_bind_value_returns_an_empty_result",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_out_of_range_bind_value_returns_an_empty_result",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_out_of_range_bind_value_returns_an_empty_result_when_async",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_out_of_range_bind_value_returns_an_empty_result_when_async",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_statement_cache",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my book",
+          "value": "my book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.151484",
+                "2026-12-02 17:05:07.151484",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my other book",
+                "2026-12-02 17:05:07.152244",
+                "2026-12-02 17:05:07.152244",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ?",
+              "name": "Book Load",
+              "binds": [
+                "my book"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my other book",
+          "value": "my other book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ?",
+              "name": "Book Load",
+              "binds": [
+                "my other book"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache_id",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_statement_cache_id",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my book",
+          "value": "my book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.171977",
+                "2026-12-02 17:05:07.171977",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my other book",
+                "2026-12-02 17:05:07.172746",
+                "2026-12-02 17:05:07.172746",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = ?",
+              "name": "Book Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my other book",
+          "value": "my other book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = ?",
+              "name": "Book Load",
+              "binds": [
+                2
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache_values_differ",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_statement_cache_values_differ",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": [
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 1,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.193799Z",
+                "updated_at": "2026-12-02T17:05:07.193799Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 2,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.194544Z",
+                "updated_at": "2026-12-02T17:05:07.194544Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 3,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.195187Z",
+                "updated_at": "2026-12-02T17:05:07.195187Z",
+                "updated_on": "2026-12-02"
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 1,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.193799Z",
+                "updated_at": "2026-12-02T17:05:07.193799Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 2,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.194544Z",
+                "updated_at": "2026-12-02T17:05:07.194544Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 3,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.195187Z",
+                "updated_at": "2026-12-02T17:05:07.195187Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 4,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.196019Z",
+                "updated_at": "2026-12-02T17:05:07.196019Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 5,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.196601Z",
+                "updated_at": "2026-12-02T17:05:07.196601Z",
+                "updated_on": "2026-12-02"
+              }
+            },
+            {
+              "__record": "Book",
+              "attributes": {
+                "id": 6,
+                "author_id": null,
+                "format": null,
+                "format_record_id": null,
+                "format_record_type": null,
+                "name": "my book",
+                "status": "proposed",
+                "last_read": "unread",
+                "nullable_status": null,
+                "language": "english",
+                "author_visibility": "visible",
+                "illustrator_visibility": "visible",
+                "font_size": "small",
+                "difficulty": "easy",
+                "rating": null,
+                "cover": "hard",
+                "symbol_status": "proposed",
+                "isbn": null,
+                "external_id": null,
+                "original_name": null,
+                "published_on": null,
+                "boolean_status": null,
+                "tags_count": 0,
+                "created_at": "2026-12-02T17:05:07.197413Z",
+                "updated_at": "2026-12-02T17:05:07.197413Z",
+                "updated_on": "2026-12-02"
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.193799",
+                "2026-12-02 17:05:07.193799",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.194544",
+                "2026-12-02 17:05:07.194544",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.195187",
+                "2026-12-02 17:05:07.195187",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ?",
+              "name": "Book Load",
+              "binds": [
+                "my book"
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.196019",
+                "2026-12-02 17:05:07.196019",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.196601",
+                "2026-12-02 17:05:07.196601",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.197413",
+                "2026-12-02 17:05:07.197413",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ?",
+              "name": "Book Load",
+              "binds": [
+                "my book"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected[0].attributes.created_at",
+            "expected[0].attributes.updated_at",
+            "expected[1].attributes.created_at",
+            "expected[1].attributes.updated_at",
+            "expected[2].attributes.created_at",
+            "expected[2].attributes.updated_at",
+            "value[0].attributes.created_at",
+            "value[0].attributes.updated_at",
+            "value[1].attributes.created_at",
+            "value[1].attributes.updated_at",
+            "value[2].attributes.created_at",
+            "value[2].attributes.updated_at",
+            "value[3].attributes.created_at",
+            "value[3].attributes.updated_at",
+            "value[4].attributes.created_at",
+            "value[4].attributes.updated_at",
+            "value[5].attributes.created_at",
+            "value[5].attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache_with_complex_statement",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_statement_cache_with_complex_statement",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "salty",
+          "value": "salty",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"liquid\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Liquid Create",
+              "binds": [
+                "salty"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"molecules\" (\"liquid_id\", \"name\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Molecule Create",
+              "binds": [
+                1,
+                "dioxane"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"electrons\" (\"molecule_id\", \"name\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Electron Create",
+              "binds": [
+                1,
+                "lepton"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"liquid\".* FROM \"liquid\" INNER JOIN \"molecules\" ON \"molecules\".\"liquid_id\" = \"liquid\".\"id\" INNER JOIN \"electrons\" ON \"electrons\".\"molecule_id\" = \"molecules\".\"id\" WHERE \"molecules\".\"name\" = ? AND \"electrons\".\"name\" = ?",
+              "name": "Liquid Load",
+              "binds": [
+                "dioxane",
+                "lepton"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache_with_simple_statement",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_statement_cache_with_simple_statement",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my book",
+          "value": "my book",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"author_id\", \"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                4,
+                "my book",
+                "2026-12-02 17:05:07.140722",
+                "2026-12-02 17:05:07.140722",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ? AND (author_id > 3)",
+              "name": "Book Load",
+              "binds": [
+                "my book"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_statement_cache_with_strictly_cast_attribute",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_statement_cache_with_strictly_cast_attribute",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "NumericData",
+            "attributes": {
+              "id": 1,
+              "bank_balance": null,
+              "big_bank_balance": null,
+              "unscaled_bank_balance": null,
+              "world_population": null,
+              "my_house_population": null,
+              "decimal_number": null,
+              "decimal_number_with_default": {
+                "__decimal": "2.78"
+              },
+              "numeric_number": null,
+              "temperature": 1.5,
+              "temperature_with_limit": null,
+              "decimal_number_big_precision": null,
+              "atoms_in_universe": null
+            }
+          },
+          "value": {
+            "__record": "NumericData",
+            "attributes": {
+              "id": 1,
+              "bank_balance": null,
+              "big_bank_balance": null,
+              "unscaled_bank_balance": null,
+              "world_population": null,
+              "my_house_population": null,
+              "decimal_number": null,
+              "decimal_number_with_default": {
+                "__decimal": "2.78"
+              },
+              "numeric_number": null,
+              "temperature": 1.5,
+              "temperature_with_limit": null,
+              "decimal_number_big_precision": null,
+              "atoms_in_universe": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"numeric_data\" (\"temperature\") VALUES (?) RETURNING \"id\"",
+              "name": "NumericData Create",
+              "binds": [
+                1.5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"numeric_data\".* FROM \"numeric_data\" WHERE \"numeric_data\".\"temperature\" = ? LIMIT ?",
+              "name": "NumericData Load",
+              "binds": [
+                1.5,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/statement_cache_test.rb::ActiveRecord::StatementCacheTest#test_unprepared_statements_dont_share_a_cache_with_prepared_statements",
+      "class": "ActiveRecord::StatementCacheTest",
+      "name": "test_unprepared_statements_dont_share_a_cache_with_prepared_statements",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__record": "Book",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "format_record_id": null,
+              "format_record_type": null,
+              "name": "my book",
+              "status": "proposed",
+              "last_read": "unread",
+              "nullable_status": null,
+              "language": "english",
+              "author_visibility": "visible",
+              "illustrator_visibility": "visible",
+              "font_size": "small",
+              "difficulty": "easy",
+              "rating": null,
+              "cover": "hard",
+              "symbol_status": "proposed",
+              "isbn": null,
+              "external_id": null,
+              "original_name": null,
+              "published_on": null,
+              "boolean_status": null,
+              "tags_count": 0,
+              "created_at": "2026-12-02T17:05:07.174599Z",
+              "updated_at": "2026-12-02T17:05:07.174599Z",
+              "updated_on": "2026-12-02"
+            }
+          },
+          "value": {
+            "__record": "Book",
+            "attributes": {
+              "id": 2,
+              "author_id": null,
+              "format": null,
+              "format_record_id": null,
+              "format_record_type": null,
+              "name": "my other book",
+              "status": "proposed",
+              "last_read": "unread",
+              "nullable_status": null,
+              "language": "english",
+              "author_visibility": "visible",
+              "illustrator_visibility": "visible",
+              "font_size": "small",
+              "difficulty": "easy",
+              "rating": null,
+              "cover": "hard",
+              "symbol_status": "proposed",
+              "isbn": null,
+              "external_id": null,
+              "original_name": null,
+              "published_on": null,
+              "boolean_status": null,
+              "tags_count": 0,
+              "created_at": "2026-12-02T17:05:07.175363Z",
+              "updated_at": "2026-12-02T17:05:07.175363Z",
+              "updated_on": "2026-12-02"
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my book",
+                "2026-12-02 17:05:07.174599",
+                "2026-12-02 17:05:07.174599",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "my other book",
+                "2026-12-02 17:05:07.175363",
+                "2026-12-02 17:05:07.175363",
+                "2026-12-02"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = ? LIMIT ?",
+              "name": "Book Load",
+              "binds": [
+                "my book",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = 'my other book' LIMIT 1",
+              "name": "Book Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,598 @@
+{
+  "file": "test/cases/reaper_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_connection_pool_starts_reaper",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_connection_pool_starts_reaper",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "__opaque": "Thread"
+              }
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_connection_pool_starts_reaper_in_fork",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_connection_pool_starts_reaper_in_fork",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "success?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_discard_pool_does_not_kill_thread_when_other_pools_remain",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_discard_pool_does_not_kill_thread_when_other_pools_remain",
+      "line": 232,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_discard_pool_kills_reaper_thread_when_no_pools_remain",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_discard_pool_kills_reaper_thread_when_no_pools_remain",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_discard_pool_removes_pool_from_registry",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_discard_pool_removes_pool_from_registry",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_nil_time",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_nil_time",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_pool_has_reaper",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_pool_has_reaper",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool::Reaper"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_reap_flush_on_discarded_pool",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_reap_flush_on_discarded_pool",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_reaper_does_not_reap_discarded_connection_pools",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_reaper_does_not_reap_discarded_connection_pools",
+      "line": 187,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_reaper_works_after_pool_discard",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_reaper_works_after_pool_discard",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 118,
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "__opaque": "Thread"
+              }
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 118,
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 123,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 118,
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": {
+                "__opaque": "Thread"
+              }
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 1,
+          "kind": "refute_predicate",
+          "at": 118,
+          "expected": "in_use?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_reaping_frequency_configuration",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_reaping_frequency_configuration",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10.01,
+          "value": 10.01,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/reaper_test.rb::ActiveRecord::ConnectionAdapters::ReaperTest#test_some_time",
+      "class": "ActiveRecord::ConnectionAdapters::ReaperTest",
+      "name": "test_some_time",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

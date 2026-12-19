@@ -1,0 +1,5497 @@
+{
+  "file": "test/cases/timestamp_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_all_timestamp_attributes_in_model",
+      "class": "TimestampTest",
+      "name": "test_all_timestamp_attributes_in_model",
+      "line": 569,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 571,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "created_at",
+            "updated_at"
+          ],
+          "value": [
+            "created_at",
+            "updated_at"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.809313",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change",
+      "class": "TimestampTest",
+      "name": "test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change",
+      "line": 619,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 632,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.799500",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Cpk::Order Create",
+              "binds": [
+                2,
+                1,
+                "2026-12-02 17:05:15.800043",
+                "2026-12-02 17:05:15.800043"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Cpk::Order Create",
+              "binds": [
+                4,
+                3,
+                "2026-12-02 17:05:15.800727",
+                "2026-12-02 17:05:15.800727"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"order_id\", \"shop_id\") VALUES (?, ?, ?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                3,
+                4,
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"books_count\" = COALESCE(\"cpk_orders\".\"books_count\", 0) + ?, \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update All",
+              "binds": [
+                1,
+                "2026-12-02 17:05:15.802138",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                3,
+                4
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_books\" SET \"order_id\" = ?, \"shop_id\" = ? WHERE \"cpk_books\".\"author_id\" = ? AND \"cpk_books\".\"id\" = ?",
+              "name": "Cpk::Book Update",
+              "binds": [
+                4,
+                3,
+                3,
+                4
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                3,
+                4
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 633,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                3,
+                4,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes",
+      "class": "TimestampTest",
+      "name": "test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes",
+      "line": 602,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 615,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.598974",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Cpk::Order Create",
+              "binds": [
+                2,
+                1,
+                "2026-12-02 17:05:15.601990",
+                "2026-12-02 17:05:15.601990"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Cpk::Order Create",
+              "binds": [
+                3,
+                1,
+                "2026-12-02 17:05:15.603037",
+                "2026-12-02 17:05:15.603037"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"order_id\", \"shop_id\") VALUES (?, ?, ?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                3,
+                4,
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"books_count\" = COALESCE(\"cpk_orders\".\"books_count\", 0) + ?, \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update All",
+              "binds": [
+                1,
+                "2026-12-02 17:05:15.608743",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                3
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_books\" SET \"order_id\" = ? WHERE \"cpk_books\".\"author_id\" = ? AND \"cpk_books\".\"id\" = ?",
+              "name": "Cpk::Book Update",
+              "binds": [
+                3,
+                3,
+                4
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1,
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 616,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                3,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_changing_parent_of_a_record_touches_both_new_and_old_parent_record",
+      "class": "TimestampTest",
+      "name": "test_changing_parent_of_a_record_touches_both_new_and_old_parent_record",
+      "line": 415,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 437,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.594854Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"cars\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"tasks\";\nDELETE FROM \"toys\";\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:05:15.556895', '2026-12-02 17:05:15.556895'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:05:15.556895', '2026-12-02 17:05:15.556895');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:05:15.558363', '2026-12-02 17:05:15.558363');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:15.560807', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:15.560807', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366'), (2, 'chew', 2, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:15.561366', '2026-12-02 17:05:15.561366');\nINSERT INTO \"tasks\" (\"id\", \"starting\", \"ending\") VALUES (1, '2005-03-30 05:30:00', '2005-03-30 07:30:00'), (2, NULL, NULL);\nINSERT INTO \"toys\" (\"toy_id\", \"name\", \"pet_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'Bone', 1, NULL, '2026-12-02 17:05:15.562567', '2026-12-02 17:05:15.562567'), (2, 'Doll', 2, NULL, '2026-12-02 17:05:15.562567', '2026-12-02 17:05:15.562567'), (3, 'Bulbuli', 4, NULL, '2026-12-02 17:05:15.562567', '2026-12-02 17:05:15.562567')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.580684",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                2
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"pet_id\" = ?, \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186c73350> Update",
+              "binds": [
+                2,
+                "2026-12-02 17:05:15.592728",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-12-02 17:05:15.593882",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:15.595694",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-12-02 17:05:15.594854",
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:15.596200",
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 438,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.593882Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class",
+      "class": "TimestampTest",
+      "name": "test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class",
+      "line": 468,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 495,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.724698Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.715219",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"wheels\" (\"wheelable_type\", \"wheelable_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3186b9e7e0> Create",
+              "binds": [
+                "Car",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f3186b63488> Update",
+              "binds": [
+                "2026-12-02 17:05:15.722322",
+                1,
+                1,
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f3186b63488> Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186b60f08> Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                3
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"wheels\" SET \"wheelable_type\" = ?, \"wheelable_id\" = ? WHERE \"wheels\".\"id\" = ?",
+              "name": "#<Class:0x00007f3186b9e7e0> Update",
+              "binds": [
+                "Toy",
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "Car Update",
+              "binds": [
+                "2026-12-02 17:05:15.724698",
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186b60f08> Update",
+              "binds": [
+                "2026-12-02 17:05:15.724815",
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 496,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.724815Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class",
+      "class": "TimestampTest",
+      "name": "test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class",
+      "line": 441,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 464,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.827024Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.814806",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"wheels\" (\"wheelable_type\", \"wheelable_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3187123210> Create",
+              "binds": [
+                "Car",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f318712a330> Update",
+              "binds": [
+                "2026-12-02 17:05:15.824695",
+                1,
+                1,
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f318712a330> Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f318712a330> Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                2,
+                0
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"wheels\" SET \"wheelable_id\" = ? WHERE \"wheels\".\"id\" = ?",
+              "name": "#<Class:0x00007f3187123210> Update",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "Car Update",
+              "binds": [
+                "2026-12-02 17:05:15.827024",
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f318712a330> Update",
+              "binds": [
+                "2026-12-02 17:05:15.827121",
+                1,
+                2,
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 465,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.827121Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = ? LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_clearing_association_touches_the_old_record",
+      "class": "TimestampTest",
+      "name": "test_clearing_association_touches_the_old_record",
+      "line": 499,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 516,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.784118Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.778369",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"pet_id\" = ?, \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186c1f7a0> Update",
+              "binds": [
+                null,
+                "2026-12-02 17:05:15.783220",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-12-02 17:05:15.784118",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:15.785191",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at",
+      "class": "TimestampTest",
+      "name": "test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at",
+      "line": 316,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.560807Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.793615",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" ORDER BY \"pets\".\"pet_id\" ASC LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"pets\" WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_destroying_cpk_record_with_touching_should_touch_parent",
+      "class": "TimestampTest",
+      "name": "test_destroying_cpk_record_with_touching_should_touch_parent",
+      "line": 588,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 599,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.836335",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Cpk::Order Create",
+              "binds": [
+                2,
+                1,
+                "2026-12-02 17:05:15.836856",
+                "2026-12-02 17:05:15.836856"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"order_id\", \"shop_id\") VALUES (?, ?, ?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                3,
+                4,
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"books_count\" = COALESCE(\"cpk_orders\".\"books_count\", 0) + ?, \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update All",
+              "binds": [
+                1,
+                "2026-12-02 17:05:15.838278",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"cpk_books\" WHERE \"cpk_books\".\"author_id\" = ? AND \"cpk_books\".\"id\" = ?",
+              "name": "Cpk::Book Destroy",
+              "binds": [
+                3,
+                4
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"books_count\" = COALESCE(\"cpk_orders\".\"books_count\", 0) - ?, \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update All",
+              "binds": [
+                1,
+                "2026-12-02 17:05:16",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_global_no_touching",
+      "class": "TimestampTest",
+      "name": "test_global_no_touching",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 179,
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.834323",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 179,
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-02T17:05:15.834323Z",
+          "value": "2026-11-02T17:05:15.834323Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_no_touching_threadsafe",
+      "class": "TimestampTest",
+      "name": "test_no_touching_threadsafe",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.741354",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 192,
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_no_touching_with_callbacks",
+      "class": "TimestampTest",
+      "name": "test_no_touching_with_callbacks",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 215,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.830352",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".* FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_a_changed_record_updates_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_a_changed_record_updates_its_timestamp",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.841842Z",
+          "value": "2026-12-02T17:05:15.842377Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.841842",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"name\" = ?, \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "Jack Bauer",
+                "2026-12-02 17:05:15.842377",
+                "2026-12-02 17:05:15.842377",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception",
+      "class": "TimestampTest",
+      "name": "test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception",
+      "line": 328,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 337,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.789417",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pets\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"pet_id\"",
+              "name": "Pet Create",
+              "binds": [
+                "2026-12-02 17:05:15.791482",
+                "2026-12-02 17:05:15.791482"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute",
+      "class": "TimestampTest",
+      "name": "test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute",
+      "line": 340,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 353,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2150-10-10T16:00:00.000000Z",
+          "value": "2026-12-02T17:05:15.739534Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.734716",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" ORDER BY \"pets\".\"pet_id\" ASC LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "#<Class:0x00007f3186c17aa0> Update",
+              "binds": [
+                "Fluffy the Third",
+                "2026-12-02 17:05:15.738933",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ?, \"happy_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:15.739534",
+                "2026-12-02 17:05:15.739534",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at",
+      "class": "TimestampTest",
+      "name": "test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at",
+      "line": 303,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 313,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.560807Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.811149",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" ORDER BY \"pets\".\"pet_id\" ASC LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "Fluffy the Third",
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_a_unchanged_record_doesnt_update_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_a_unchanged_record_doesnt_update_its_timestamp",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-02T17:05:15.807136Z",
+          "value": "2026-11-02T17:05:15.807136Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.807136",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": null,
+          "value": "Jack Bauer",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.624229",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3186ade080> Create",
+              "binds": [
+                "2026-12-02 17:05:15.636493",
+                "2026-12-02 17:05:15.636493",
+                "2026-12-02 17:05:15.636493",
+                "2026-12-02 17:05:15.636493"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"name\" = ?, \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "#<Class:0x00007f3186ade080> Update",
+              "binds": [
+                "Jack Bauer",
+                "2026-12-02 17:05:16",
+                "2026-12-02 17:05:16",
+                12
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.636493Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp",
+      "line": 249,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": null,
+          "value": "Jack Bauer",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.761720",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3186b45d20> Create",
+              "binds": [
+                "2026-12-02 17:05:15.764896",
+                "2026-12-02 17:05:15.764896",
+                "2026-12-02 17:05:15.764896",
+                "2026-12-02 17:05:15.764896"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"name\" = ?, \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "#<Class:0x00007f3186b45d20> Update",
+              "binds": [
+                "Jack Bauer",
+                "2026-12-02 17:05:16",
+                "2026-12-02 17:05:16",
+                12
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".* FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                12,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.764896Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp",
+      "line": 279,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-02T17:05:15.650754Z",
+          "value": "2026-12-02T17:05:15.650754Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.647689",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3186afb5e0> Create",
+              "binds": [
+                "2026-12-02 17:05:15.650754",
+                "2026-12-02 17:05:15.650754",
+                "2026-12-02 17:05:15.650754",
+                "2026-12-02 17:05:15.650754"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".* FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                12,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_cpk_record_with_touching_should_touch_parent",
+      "class": "TimestampTest",
+      "name": "test_saving_cpk_record_with_touching_should_touch_parent",
+      "line": 574,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 585,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:00:00.000000Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.756098",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Cpk::Order Create",
+              "binds": [
+                2,
+                1,
+                "2026-12-02 17:05:15.756594",
+                "2026-12-02 17:05:15.756594"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"order_id\", \"shop_id\") VALUES (?, ?, ?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                3,
+                4,
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"books_count\" = COALESCE(\"cpk_orders\".\"books_count\", 0) + ?, \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update All",
+              "binds": [
+                1,
+                "2026-12-02 17:05:15.758135",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-11-29 17:00:00",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cpk_books\" SET \"title\" = ? WHERE \"cpk_books\".\"author_id\" = ? AND \"cpk_books\".\"id\" = ?",
+              "name": "Cpk::Book Update",
+              "binds": [
+                "Updated Title",
+                3,
+                4
+              ]
+            },
+            {
+              "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
+              "name": "Cpk::Order Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1,
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.663686",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-02T17:05:15.663686Z",
+          "value": "2026-11-02T17:05:15.663686Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"name\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "John Smith",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-02T17:05:15.661117Z",
+          "value": "2026-11-02T17:05:15.661117Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.661117",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"name\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "John Smith",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_timestamp_attributes_for_create_in_model",
+      "class": "TimestampTest",
+      "name": "test_timestamp_attributes_for_create_in_model",
+      "line": 559,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 561,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "created_at"
+          ],
+          "value": [
+            "created_at"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.614785",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_timestamp_attributes_for_update_in_model",
+      "class": "TimestampTest",
+      "name": "test_timestamp_attributes_for_update_in_model",
+      "line": 564,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 566,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "updated_at"
+          ],
+          "value": [
+            "updated_at"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.746061",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_timestamp_column_values_are_present_in_create_callbacks",
+      "class": "TimestampTest",
+      "name": "test_timestamp_column_values_are_present_in_create_callbacks",
+      "line": 519,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 529,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "2026-12-02T17:05:15.776043Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.768201",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"people\" (\"first_name\", \"born_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f318717c770> Create",
+              "binds": [
+                "David",
+                "2026-12-02 17:05:15.776043",
+                "2026-12-02 17:05:15.776043",
+                "2026-12-02 17:05:15.776043",
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_timestamp_column_values_are_present_in_save_callbacks",
+      "class": "TimestampTest",
+      "name": "test_timestamp_column_values_are_present_in_save_callbacks",
+      "line": 546,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 556,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "2026-12-02T17:05:15.751266Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.748004",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"people\" (\"first_name\", \"born_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3186b2f8e0> Create",
+              "binds": [
+                "David",
+                "2026-12-02 17:05:15.751266",
+                "2026-12-02 17:05:15.751266",
+                "2026-12-02 17:05:15.751266",
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_timestamp_column_values_are_present_in_update_callbacks",
+      "class": "TimestampTest",
+      "name": "test_timestamp_column_values_are_present_in_update_callbacks",
+      "line": 532,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 543,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "2026-12-02T17:05:15.686124Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.671961",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"people\" (\"first_name\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3187179d90> Create",
+              "binds": [
+                "David",
+                "2026-12-02 17:05:15.686124",
+                "2026-12-02 17:05:15.686124",
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"people\" SET \"first_name\" = ?, \"born_at\" = ?, \"updated_at\" = ?, \"lock_version\" = ? WHERE \"people\".\"id\" = ? AND \"people\".\"lock_version\" = ?",
+              "name": "#<Class:0x00007f3187179d90> Update",
+              "binds": [
+                "John",
+                "2026-12-02 17:05:15.686124",
+                "2026-12-02 17:05:15.688010",
+                1,
+                1,
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_no_touching_object",
+      "class": "TimestampTest",
+      "name": "test_touching_a_no_touching_object",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 156,
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.787348",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 156,
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "no_touching?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-02T17:05:15.787348Z",
+          "value": "2026-11-02T17:05:15.787348Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_record_touches_parent_record_and_grandparent_record",
+      "class": "TimestampTest",
+      "name": "test_touching_a_record_touches_parent_record_and_grandparent_record",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:05:15.644061Z",
+          "value": "2026-12-02T17:05:15.645231Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.639587",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-11-29 17:05:15.644061",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186c55008> Update",
+              "binds": [
+                "2026-12-02 17:05:15.644459",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-12-02 17:05:15.644882",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:15.645231",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_record_touches_polymorphic_record",
+      "class": "TimestampTest",
+      "name": "test_touching_a_record_touches_polymorphic_record",
+      "line": 393,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 412,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-29T17:05:15.699245Z",
+          "value": "2026-12-02T17:05:15.703974Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.696435",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186af62c0> Update",
+              "binds": [
+                "2026-11-29 17:05:15.699245",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"wheels\" (\"wheelable_type\", \"wheelable_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3186af3ca0> Create",
+              "binds": [
+                "Toy",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186af62c0> Update",
+              "binds": [
+                "2026-12-02 17:05:15.703295",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
+              "name": "#<Class:0x00007f3186af62c0> Update",
+              "binds": [
+                "2026-12-02 17:05:15.703974",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_record_updates_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_touching_a_record_updates_its_timestamp",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.658115Z",
+          "value": "2026-12-02T17:05:15.658516Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.658115",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-02 17:05:15.658516",
+                "2026-12-02 17:05:15.658516",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 90000,
+          "value": 90000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "salary_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "salary"
+          ],
+          "value": [
+            "salary"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "saved_changes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "legacy_updated_at",
+            "legacy_updated_on"
+          ],
+          "value": [
+            "legacy_updated_at",
+            "legacy_updated_on"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 80000,
+          "value": 80000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent",
+      "class": "TimestampTest",
+      "name": "test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent",
+      "line": 356,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.560807Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.705816",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" ORDER BY \"pets\".\"pet_id\" ASC LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"happy_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-11-29 17:05:15.709394",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "#<Class:0x00007f3186c7a830> Update",
+              "binds": [
+                "I'm a parrot",
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp",
+      "class": "TimestampTest",
+      "name": "test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.666102Z",
+          "value": "2026-12-02T17:05:15.669204Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.666102",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "DeveloperCalledJamis Update",
+              "binds": [
+                "2026-12-02 17:05:15.669204",
+                "2026-12-02 17:05:15.669204",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "saved_changes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "legacy_updated_at",
+            "legacy_updated_on"
+          ],
+          "value": [
+            "legacy_updated_at",
+            "legacy_updated_on"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.666102Z",
+          "value": "2026-12-02T17:05:15.669204Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"developers\".* FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "DeveloperCalledJamis Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_a_record_without_timestamps_is_unexceptional",
+      "class": "TimestampTest",
+      "name": "test_touching_a_record_without_timestamps_is_unexceptional",
+      "line": 151,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.690421",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cars\".* FROM \"cars\" ORDER BY \"cars\".\"id\" ASC LIMIT ?",
+              "name": "Car Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"cars\" SET \"updated_at\" = ?, \"lock_version\" = ? WHERE \"cars\".\"id\" = ? AND \"cars\".\"lock_version\" = ?",
+              "name": "Car Update",
+              "binds": [
+                "2026-12-02 17:05:15.694490",
+                1,
+                1,
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_an_attribute_updates_it",
+      "class": "TimestampTest",
+      "name": "test_touching_an_attribute_updates_it",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2005-03-30T07:30:00.000000Z",
+          "value": "2026-12-02T17:05:15.656156Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.654186",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tasks\".* FROM \"tasks\" ORDER BY \"tasks\".\"id\" ASC LIMIT ?",
+              "name": "Task Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"tasks\" SET \"ending\" = ? WHERE \"tasks\".\"id\" = ?",
+              "name": "Task Update",
+              "binds": [
+                "2026-12-02 17:05:15.656156",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_in_delta",
+          "expected": "2026-12-02T17:05:15.656818Z",
+          "value": "2026-12-02T17:05:15.656156Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_an_attribute_updates_timestamp",
+      "class": "TimestampTest",
+      "name": "test_touching_an_attribute_updates_timestamp",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.753593",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ?, \"legacy_created_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                "2026-12-02 17:05:16",
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.558363Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.753593Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_an_attribute_updates_timestamp_with_given_time",
+      "class": "TimestampTest",
+      "name": "test_touching_an_attribute_updates_timestamp_with_given_time",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:15.558363Z",
+          "value": "2015-02-16T04:54:00.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.844254",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ?, \"legacy_created_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2015-02-16 04:54:00",
+                "2015-02-16 04:54:00",
+                "2015-02-16 04:54:00",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.844254Z",
+          "value": "2015-02-16T04:54:00.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ]
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2015-02-16T04:54:00.000000Z",
+          "value": "2015-02-16T04:54:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2015-02-16T04:54:00.000000Z",
+          "value": "2015-02-16T04:54:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_many_attributes_updates_them",
+      "class": "TimestampTest",
+      "name": "test_touching_many_attributes_updates_them",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2005-03-30T05:30:00.000000Z",
+          "value": "2026-12-02T17:05:15.713095Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.712274",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"tasks\".* FROM \"tasks\" ORDER BY \"tasks\".\"id\" ASC LIMIT ?",
+              "name": "Task Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"tasks\" SET \"starting\" = ?, \"ending\" = ? WHERE \"tasks\".\"id\" = ?",
+              "name": "Task Update",
+              "binds": [
+                "2026-12-02 17:05:15.713095",
+                "2026-12-02 17:05:15.713095",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2005-03-30T07:30:00.000000Z",
+          "value": "2026-12-02T17:05:15.713095Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_in_delta",
+          "expected": "2026-12-02T17:05:15.713789Z",
+          "value": "2026-12-02T17:05:15.713095Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_in_delta",
+          "expected": "2026-12-02T17:05:15.713840Z",
+          "value": "2026-12-02T17:05:15.713095Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_related_objects",
+      "class": "TimestampTest",
+      "name": "test_touching_related_objects",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-02T17:05:15.560807Z",
+          "value": "2026-12-02T17:05:15.560807Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.617944",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"owner_id\" = ? ORDER BY pets.name desc LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-12-02 17:05:15.621829",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_update_at_attribute_as_symbol_updates_timestamp",
+      "class": "TimestampTest",
+      "name": "test_touching_update_at_attribute_as_symbol_updates_timestamp",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.797265",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-02 17:05:16",
+                "2026-12-02 17:05:16",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.797265Z",
+          "value": "2026-12-02T17:05:16.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampTest#test_touching_updates_timestamp_with_given_time",
+      "class": "TimestampTest",
+      "name": "test_touching_updates_timestamp_with_given_time",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-11-02T17:05:15.743283Z",
+          "value": "2015-02-16T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" ORDER BY \"owners\".\"owner_id\" ASC LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-11-02 17:05:15.743283",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2015-02-16 00:00:00",
+                "2015-02-16 00:00:00",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2015-02-16T00:00:00.000000Z",
+          "value": "2015-02-16T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampsWithoutTransactionTest#test_do_not_write_timestamps_on_save_if_they_are_not_attributes",
+      "class": "TimestampsWithoutTransactionTest",
+      "name": "test_do_not_write_timestamps_on_save_if_they_are_not_attributes",
+      "line": 645,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 649,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 646,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE timestamp_attribute_posts(id integer primary key)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"timestamp_attribute_posts\" (\"id\") VALUES (?) RETURNING \"id\"",
+              "name": "TimestampsWithoutTransactionTest::TimestampAttributePost Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 650,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 646,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/timestamp_test.rb::TimestampsWithoutTransactionTest#test_index_is_created_for_both_timestamps",
+      "class": "TimestampsWithoutTransactionTest",
+      "name": "test_index_is_created_for_both_timestamps",
+      "line": 654,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 660,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "created_at",
+            "updated_at"
+          ],
+          "value": [
+            "created_at",
+            "updated_at"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"foos\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"foos\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_foos_on_created_at\" ON \"foos\" (\"created_at\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_foos_on_updated_at\" ON \"foos\" (\"updated_at\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

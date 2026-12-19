@@ -1,0 +1,56 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+error: consider adding a `;` to the last statement for consistent formatting
+   --> loco-orm/src/render/ddl.rs:218:13
+    |
+218 |             parts.push("NOT NULL PRIMARY KEY AUTOINCREMENT".to_owned())
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: add a `;` here: `parts.push("NOT NULL PRIMARY KEY AUTOINCREMENT".to_owned());`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+    = note: `-D clippy::semicolon-if-nothing-returned` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::semicolon_if_nothing_returned)]`
+
+error: consider adding a `;` to the last statement for consistent formatting
+   --> loco-orm/src/migrate/runner.rs:774:17
+    |
+774 | /                 s.set_progress(entry.version, count(planned.len()), false)
+775 | |                     .await?
+    | |___________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+help: add a `;` here
+    |
+774 |                 s.set_progress(entry.version, count(planned.len()), false)
+775 ~                     .await?;
+    |
+
+error: could not compile `loco-orm` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `loco-orm` (lib test) due to 2 previous errors
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+error: consider adding a `;` to the last statement for consistent formatting
+   --> loco-orm/src/render/ddl.rs:218:13
+    |
+218 |             parts.push("NOT NULL PRIMARY KEY AUTOINCREMENT".to_owned())
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: add a `;` here: `parts.push("NOT NULL PRIMARY KEY AUTOINCREMENT".to_owned());`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+    = note: `-D clippy::semicolon-if-nothing-returned` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::semicolon_if_nothing_returned)]`
+
+error: consider adding a `;` to the last statement for consistent formatting
+   --> loco-orm/src/migrate/runner.rs:774:17
+    |
+774 | /                 s.set_progress(entry.version, count(planned.len()), false)
+775 | |                     .await?
+    | |___________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#semicolon_if_nothing_returned
+help: add a `;` here
+    |
+774 |                 s.set_progress(entry.version, count(planned.len()), false)
+775 ~                     .await?;
+    |
+
+error: could not compile `loco-orm` (lib) due to 2 previous errors

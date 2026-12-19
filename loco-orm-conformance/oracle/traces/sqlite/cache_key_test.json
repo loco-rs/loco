@@ -1,0 +1,948 @@
+{
+  "file": "test/cases/cache_key_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_key_format_is_not_too_precise",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_key_format_is_not_too_precise",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "active_record/cache_key_test/cache_mes/1-20261208043729164723",
+          "value": "active_record/cache_key_test/cache_mes/1-20261208043729164723",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_mes\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMe Create",
+              "binds": [
+                "2026-12-08 04:37:29.164723",
+                "2026-12-08 04:37:29.164723"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_mes\".* FROM \"cache_mes\" WHERE \"cache_mes\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMe Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_key_has_no_version_when_versioning_is_on",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_key_has_no_version_when_versioning_is_on",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "active_record/cache_key_test/cache_me_with_versions/1",
+          "value": "active_record/cache_key_test/cache_me_with_versions/1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.158674",
+                "2026-12-08 04:37:29.158674"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_key_with_version_always_has_both_key_and_version",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_key_with_version_always_has_both_key_and_version",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "active_record/cache_key_test/cache_me_with_versions/1-20261208043729132712",
+          "value": "active_record/cache_key_test/cache_me_with_versions/1-20261208043729132712",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.132712",
+                "2026-12-08 04:37:29.132712"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "active_record/cache_key_test/cache_mes/1-20261208043729136644",
+          "value": "active_record/cache_key_test/cache_mes/1-20261208043729136644",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_mes\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMe Create",
+              "binds": [
+                "2026-12-08 04:37:29.136644",
+                "2026-12-08 04:37:29.136644"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_calls_updated_at_when_the_value_is_generated_at_create_time",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_calls_updated_at_when_the_value_is_generated_at_create_time",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.139785",
+                "2026-12-08 04:37:29.139785"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_does_NOT_call_updated_at_when_value_is_from_the_database",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_does_NOT_call_updated_at_when_value_is_from_the_database",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.142861",
+                "2026-12-08 04:37:29.142861"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".* FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_Time_object",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_Time_object",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.180927",
+                "2026-12-08 04:37:29.180927"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".* FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_hash",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_hash",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.160975",
+                "2026-12-08 04:37:29.160975"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".* FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_string",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_does_call_updated_at_when_it_is_assigned_via_a_string",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.168077",
+                "2026-12-08 04:37:29.168077"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".* FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_does_not_truncate_zeros_when_timestamp_ends_in_zeros",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_does_not_truncate_zeros_when_timestamp_ends_in_zeros",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 68,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 00:00:00",
+                "2026-12-08 00:00:00"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".* FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 68,
+          "expected": "20261208000000000000",
+          "value": "20261208000000000000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_is_only_there_when_versioning_is_on",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_is_only_there_when_versioning_is_on",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.174661",
+                "2026-12-08 04:37:29.174661"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_mes\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMe Create",
+              "binds": [
+                "2026-12-08 04:37:29.175462",
+                "2026-12-08 04:37:29.175462"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_cache_version_is_the_same_when_it_comes_from_the_DB_or_from_the_user",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_cache_version_is_the_same_when_it_comes_from_the_DB_or_from_the_user",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.151307",
+                "2026-12-08 04:37:29.151307"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".* FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20261208043729151307",
+          "value": "20261208043729151307",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/cache_key_test.rb::ActiveRecord::CacheKeyTest#test_updated_at_on_class_but_not_on_instance_raises_an_error",
+      "class": "ActiveRecord::CacheKeyTest",
+      "name": "test_updated_at_on_class_but_not_on_instance_raises_an_error",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::MissingAttributeError"
+              }
+            ],
+            "match": {
+              "__regexp": "'updated_at' for .*CacheMeWithVersion",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "ActiveModel::MissingAttributeError",
+            "message": "missing attribute 'updated_at' for ActiveRecord::CacheKeyTest::CacheMeWithVersion"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 18
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_mes\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_mes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"cache_me_with_versions\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"cache_me_with_versions\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cache_me_with_versions\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Create",
+              "binds": [
+                "2026-12-08 04:37:29.171379",
+                "2026-12-08 04:37:29.171379"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"cache_me_with_versions\".\"id\" FROM \"cache_me_with_versions\" WHERE \"cache_me_with_versions\".\"id\" = ? ORDER BY \"cache_me_with_versions\".\"id\" ASC LIMIT ?",
+              "name": "ActiveRecord::CacheKeyTest::CacheMeWithVersion Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

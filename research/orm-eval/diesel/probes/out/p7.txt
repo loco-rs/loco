@@ -1,0 +1,188 @@
+error[E0277]: the trait bound `i64: AsExpression<Nullable<Timestamp>>` is not satisfied
+  --> probes/p7.rs:11:37
+   |
+11 |         .filter(posts::published_at.gt(1_700_000_000_i64))
+   |                                     ^^ the trait `AsExpression<Nullable<Timestamp>>` is not implemented for `i64`
+   |
+help: the following other types implement trait `AsExpression<T>`
+  --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/type_impls/primitives.rs:45:14
+   |
+45 |     #[derive(AsExpression, FromSqlRow)]
+   |              ^^^^^^^^^^^^
+   |              |
+   |              `&i64` implements `AsExpression<BigInt>`
+   |              `i64` implements `AsExpression<BigInt>`
+   |              `i64` implements `AsExpression<Nullable<BigInt>>`
+   = note: this error originates in the derive macro `AsExpression` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `i64: ValidGrouping<()>` is not satisfied
+  --> probes/p7.rs:11:10
+   |
+11 |         .filter(posts::published_at.gt(1_700_000_000_i64))
+   |          ^^^^^^ the trait `ValidGrouping<()>` is not implemented for `i64`
+   |
+   = help: the following other types implement trait `ValidGrouping<GroupByClause>`:
+             AliasedField<S, C>
+             body
+             diesel_migrations::migration_harness::__diesel_schema_migrations::columns::run_on
+             diesel_migrations::migration_harness::__diesel_schema_migrations::columns::version
+             diesel_scenario::schema::posts::created_at
+             diesel_scenario::schema::posts::id
+             diesel_scenario::schema::users::created_at
+             diesel_scenario::schema::users::id
+           and 8 others
+   = note: required for `diesel::expression::operators::Gt<published_at, i64>` to implement `ValidGrouping<()>`
+   = note: required for `diesel::expression::grouped::Grouped<diesel::expression::operators::Gt<published_at, i64>>` to implement `NonAggregate`
+   = note: required for `SelectStatement<FromClause<table>>` to implement `FilterDsl<Grouped<Gt<published_at, i64>>>`
+   = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p7-08a851efc1ae3335.long-type-10835912684568813831.txt'
+   = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: the trait bound `i64: Expression` is not satisfied
+  --> probes/p7.rs:11:10
+   |
+11 |         .filter(posts::published_at.gt(1_700_000_000_i64))
+   |          ^^^^^^ the trait `Expression` is not implemented for `i64`
+   |
+   = help: the following other types implement trait `Expression`:
+             &T
+             AliasedField<S, C>
+             Arc<T>
+             Box<T>
+             CaseWhen<CaseWhenConditionsIntermediateNode<W, T, Whens>, E>
+             CaseWhen<CaseWhenConditionsLeaf<W, T>, ElseExpression<E>>
+             CaseWhen<CaseWhenConditionsLeaf<W, T>, NoElseExpression>
+             Collate<T, C>
+           and 149 others
+   = note: required for `diesel::expression::operators::Gt<published_at, i64>` to implement `Expression`
+   = note: required for `SelectStatement<FromClause<table>>` to implement `FilterDsl<Grouped<Gt<published_at, i64>>>`
+   = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p7-08a851efc1ae3335.long-type-11555039010944209429.txt'
+   = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: the trait bound `i64: AppearsOnTable<diesel_scenario::schema::posts::table>` is not satisfied
+    --> probes/p7.rs:13:15
+     |
+  13 |         .load(&mut conn)?;
+     |          ---- ^^^^^^^^^ the trait `AppearsOnTable<diesel_scenario::schema::posts::table>` is not implemented for `i64`
+     |          |
+     |          required by a bound introduced by this call
+     |
+help: the trait `AppearsOnTable<diesel_scenario::schema::posts::table>` is implemented for `diesel_scenario::schema::posts::star`
+    --> src/schema.rs:15:1
+     |
+  15 | / diesel::table! {
+  16 | |     posts (id) {
+  17 | |         id -> BigInt,
+  18 | |         user_id -> BigInt,
+...    |
+  26 | | }
+     | |_^
+     = note: required for `diesel::expression::operators::Gt<published_at, i64>` to implement `AppearsOnTable<diesel_scenario::schema::posts::table>`
+     = note: 1 redundant requirement hidden
+     = note: required for `diesel::expression::grouped::Grouped<diesel::expression::operators::Gt<published_at, i64>>` to implement `AppearsOnTable<diesel_scenario::schema::posts::table>`
+     = note: required for `WhereClause<Grouped<Gt<published_at, i64>>>` to implement `ValidWhereClause<FromClause<table>>`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `Query`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `LoadQuery<'_, _, diesel_scenario::models::Post>`
+note: required by a bound in `load`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/query_dsl/mod.rs:1814:15
+     |
+1812 |     fn load<'query, U>(self, conn: &mut Conn) -> QueryResult<Vec<U>>
+     |        ---- required by a bound in this associated function
+1813 |     where
+1814 |         Self: LoadQuery<'query, Conn, U>,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RunQueryDsl::load`
+     = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p7-08a851efc1ae3335.long-type-18343122147566303442.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+     = note: this error originates in the macro `diesel::table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `i64: QueryId` is not satisfied
+    --> probes/p7.rs:13:15
+     |
+  13 |         .load(&mut conn)?;
+     |          ---- ^^^^^^^^^ the trait `QueryId` is not implemented for `i64`
+     |          |
+     |          required by a bound introduced by this call
+     |
+     = help: the following other types implement trait `QueryId`:
+               &T
+               ()
+               (T, T1)
+               (T, T1, T2)
+               (T, T1, T2, T3)
+               (T, T1, T2, T3, T4)
+               (T, T1, T2, T3, T4, T5)
+               (T, T1, T2, T3, T4, T5, T6)
+             and 313 others
+     = note: required for `diesel::expression::operators::Gt<published_at, i64>` to implement `QueryId`
+     = note: 3 redundant requirements hidden
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `QueryId`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `LoadQuery<'_, _, diesel_scenario::models::Post>`
+note: required by a bound in `load`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/query_dsl/mod.rs:1814:15
+     |
+1812 |     fn load<'query, U>(self, conn: &mut Conn) -> QueryResult<Vec<U>>
+     |        ---- required by a bound in this associated function
+1813 |     where
+1814 |         Self: LoadQuery<'query, Conn, U>,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RunQueryDsl::load`
+     = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p7-08a851efc1ae3335.long-type-12719672539993162789.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `i64` is no valid SQL fragment for the `Sqlite` backend
+    --> probes/p7.rs:13:15
+     |
+  13 |         .load(&mut conn)?;
+     |          ---- ^^^^^^^^^ the trait `QueryFragment<Sqlite>` is not implemented for `i64`
+     |          |
+     |          required by a bound introduced by this call
+     |
+     = note: this usually means that the `Sqlite` database system does not support 
+             this SQL syntax
+     = help: the following other types implement trait `QueryFragment<DB, SP>`:
+               NoCase
+               RTrim
+               diesel::collation::Binary
+               diesel::query_builder::combination_clause::ParenthesisWrapper<T>
+               SqliteBatchInsertWrapper<Vec<...>, ..., ..., STATIC_QUERY_ID>
+               diesel::query_builder::insert_statement::private::InsertOrIgnore
+               diesel::query_builder::insert_statement::private::Replace
+               diesel::query_builder::limit_offset_clause::BoxedCloneLimitOffsetClause<'_, Sqlite>
+             and 74 others
+     = note: required for `diesel::expression::operators::Gt<published_at, i64>` to implement `QueryFragment<Sqlite>`
+     = note: 7 redundant requirements hidden
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `QueryFragment<Sqlite>`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `LoadQuery<'_, _, diesel_scenario::models::Post>`
+note: required by a bound in `load`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/query_dsl/mod.rs:1814:15
+     |
+1812 |     fn load<'query, U>(self, conn: &mut Conn) -> QueryResult<Vec<U>>
+     |        ---- required by a bound in this associated function
+1813 |     where
+1814 |         Self: LoadQuery<'query, Conn, U>,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RunQueryDsl::load`
+     = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p7-08a851efc1ae3335.long-type-4645505659876247415.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0271]: type mismatch resolving `<Sqlite as SqlDialect>::SelectStatementSyntax == NotSpecialized`
+    --> probes/p7.rs:13:15
+     |
+  13 |         .load(&mut conn)?;
+     |          ---- ^^^^^^^^^ expected `NotSpecialized`, found `AnsiSqlSelectStatement`
+     |          |
+     |          required by a bound introduced by this call
+     |
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `QueryFragment<Sqlite>`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `LoadQuery<'_, _, diesel_scenario::models::Post>`
+note: required by a bound in `load`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/query_dsl/mod.rs:1814:15
+     |
+1812 |     fn load<'query, U>(self, conn: &mut Conn) -> QueryResult<Vec<U>>
+     |        ---- required by a bound in this associated function
+1813 |     where
+1814 |         Self: LoadQuery<'query, Conn, U>,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RunQueryDsl::load`
+     = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p7-08a851efc1ae3335.long-type-10525882599349063942.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+Some errors have detailed explanations: E0271, E0277.
+For more information about an error, try `rustc --explain E0271`.
+error: could not compile `diesel-scenario` (example "p7") due to 7 previous errors

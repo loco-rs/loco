@@ -1,0 +1,5 @@
+error: `#[db_enum(int)]` needs an explicit discriminant on every variant: `Reading = 2`
+ --> tests/ui/d191_missing_discriminant.rs:6:5
+  |
+6 |     Reading,
+  |     ^^^^^^^

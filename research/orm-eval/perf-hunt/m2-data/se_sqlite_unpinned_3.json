@@ -1,0 +1,16 @@
+{
+  "backend": "sqlite",
+  "c10_pluck_100": 204.12265399999998,
+  "c11_find_by_indexed": 121.59718240000001,
+  "c1_nested_includes_3level": 4090.564365,
+  "c2_has_many_through_includes": 1614.287445,
+  "c3_polymorphic_includes": 1162.745615,
+  "c4_scope_join": 411.251098,
+  "c5_insert_all_1k": 3461.2189,
+  "c6_update_all": 92.374986,
+  "c7_delete_all_100": 354.19261,
+  "c8_count": 139.73355500000002,
+  "c9_exists": 102.81815259999999,
+  "orm": "sea-orm 2.0.4",
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)"
+}

@@ -1,0 +1,4 @@
+{
+  "set": "naked/yml/courses",
+  "error": "ActiveRecord::Fixture::FormatError: fixture is not a hash: /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/fixtures/naked/yml/courses.yml"
+}

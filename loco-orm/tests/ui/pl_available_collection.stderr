@@ -1,0 +1,14 @@
+error[E0277]: the trait bound `loco_orm::load::Many: loco_orm::load::SingleCard` is not satisfied
+  --> tests/ui/pl_available_collection.rs:21:27
+   |
+21 |     let _ = Author::posts.available(pool);
+   |                           ^^^^^^^^^ the trait `loco_orm::load::SingleCard` is not implemented for `loco_orm::load::Many`
+   |
+note: required by a bound in `available`
+  --> src/load.rs
+   |
+   |     fn available<P>(self, pool: P) -> Include<Self, ()>
+   |        --------- required by a bound in this associated function
+   |     where
+   |         Self::Card: SingleCard,
+   |                     ^^^^^^^^^^ required by this bound in `RelationOps::available`

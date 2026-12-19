@@ -159,7 +159,7 @@ fn years_in_words(from: DateTime<Utc>, to: DateTime<Utc>, minutes: i64) -> Strin
 /// for the wording.
 #[must_use]
 pub fn time_ago_in_words(from: impl Into<DateTime<Utc>>, include_seconds: bool) -> String {
-    distance_of_time_in_words(from, Utc::now(), include_seconds)
+    distance_of_time_in_words(from, crate::clock::now(), include_seconds)
 }
 
 /// Irregular plurals Rails knows that the inflector used for table names does

@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/database_configurations__resolver__test_pool_config_with_invalid_type.rs:7:25
+  |
+7 |     let _ = Db::connect(42_u8).await;
+  |             ----------- ^^^^^ expected `&str`, found `u8`
+  |             |
+  |             arguments to this function are incorrect
+  |
+note: associated function defined here
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub async fn connect(url: &str) -> Result<Self> {
+  |                  ^^^^^^^

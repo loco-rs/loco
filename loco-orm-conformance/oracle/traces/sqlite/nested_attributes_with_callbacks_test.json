@@ -1,0 +1,1297 @@
+{
+  "file": "test/cases/nested_attributes_with_callbacks_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_called_for_new_bird_when_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_:before_add_called_for_new_bird_when_loaded",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.877106",
+                "2026-12-02 17:04:03.877106"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": [
+            {
+              "__record": "Bird",
+              "attributes": {
+                "id": null,
+                "name": "New Bird",
+                "color": null,
+                "pirate_id": 1
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Bird",
+              "attributes": {
+                "id": null,
+                "name": "New Bird",
+                "color": null,
+                "pirate_id": 1
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_called_for_new_bird_when_not_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_:before_add_called_for_new_bird_when_not_loaded",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.885500",
+                "2026-12-02 17:04:03.885500"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 68,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 68,
+          "expected": [
+            {
+              "__record": "Bird",
+              "attributes": {
+                "id": null,
+                "name": "New Bird",
+                "color": null,
+                "pirate_id": 1
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Bird",
+              "attributes": {
+                "id": null,
+                "name": "New Bird",
+                "color": null,
+                "pirate_id": 1
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_not_called_for_deletion_assignment_when_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_:before_add_not_called_for_deletion_assignment_when_loaded",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 103,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.849699",
+                "2026-12-02 17:04:03.849699"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 103,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_not_called_for_destroy_assignment_when_not_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_:before_add_not_called_for_destroy_assignment_when_not_loaded",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.881448",
+                "2026-12-02 17:04:03.881448"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 97,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? AND \"birds\".\"id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 97,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_not_called_for_identical_assignment_when_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_:before_add_not_called_for_identical_assignment_when_loaded",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 91,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.871784",
+                "2026-12-02 17:04:03.871784"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 91,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_:before_add_not_called_for_identical_assignment_when_not_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_:before_add_not_called_for_identical_assignment_when_not_loaded",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.902421",
+                "2026-12-02 17:04:03.902421"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 85,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? AND \"birds\".\"id\" IN (?, ?)",
+              "name": "Bird Load",
+              "binds": [
+                1,
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 85,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_Assignment_updates_records_in_target_when_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_Assignment_updates_records_in_target_when_loaded",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 122,
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.862831",
+                "2026-12-02 17:04:03.862831"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 122,
+          "expected": "marked_for_destruction?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_Assignment_updates_records_in_target_when_loaded_and_callback_loads_target",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_Assignment_updates_records_in_target_when_loaded_and_callback_loads_target",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 136,
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.889338",
+                "2026-12-02 17:04:03.889338"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 136,
+          "expected": "marked_for_destruction?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_Assignment_updates_records_in_target_when_not_loaded",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_Assignment_updates_records_in_target_when_not_loaded",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.892963",
+                "2026-12-02 17:04:03.892963"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 116,
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? AND \"birds\".\"id\" IN (?, ?)",
+              "name": "Bird Load",
+              "binds": [
+                1,
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 116,
+          "expected": "marked_for_destruction?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/nested_attributes_with_callbacks_test.rb::NestedAttributesWithCallbacksTest#test_Assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target",
+      "class": "NestedAttributesWithCallbacksTest",
+      "name": "test_Assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pirates\" (\"catchphrase\", \"created_on\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Pirate Create",
+              "binds": [
+                "Don't call me!",
+                "2026-12-02 17:04:03.857237",
+                "2026-12-02 17:04:03.857237"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird1",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\", \"pirate_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bird2",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? ORDER BY birds.id ASC",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 129,
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ? AND \"birds\".\"id\" IN (?, ?)",
+              "name": "Bird Load",
+              "binds": [
+                1,
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 129,
+          "expected": "marked_for_destruction?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

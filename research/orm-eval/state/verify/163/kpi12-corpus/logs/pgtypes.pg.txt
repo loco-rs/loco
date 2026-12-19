@@ -1,0 +1,17 @@
+ok   T01
+ok   T02
+ok   T03
+ok   T04
+ok   T05
+ok   T06
+ok   T07
+ok   T08
+ok   T09
+XDIFF T10 (expected until D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them)
+  loco: ["192.168.1.10/24"]
+  ar:   ["192.168.1.0/24"]
+XDIFF table inet_masks (expected until D1881: the table T10 writes)
+  row 0
+  loco: [1, '192.168.1.10/24']
+  ar:   [1, '192.168.1.0/24']
+pgtypes: 10 steps, 0 differences

@@ -1,0 +1,43 @@
+{
+  "set": "trees",
+  "model_class": "Tree",
+  "table": "trees",
+  "labels": {
+    "root": 1
+  },
+  "tables": [
+    {
+      "table": "trees",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "The Root",
+          "updated_at": "2026-12-02T17:01:03.983498Z"
+        }
+      ],
+      "volatile_columns": [
+        "updated_at"
+      ]
+    }
+  ]
+}

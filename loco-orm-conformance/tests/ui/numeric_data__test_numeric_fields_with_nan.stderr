@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `NAN` found for struct `loco_orm::Decimal` in the current scope
+ --> tests/ui/numeric_data__test_numeric_fields_with_nan.rs:7:25
+  |
+7 |     let _nan = Decimal::NAN;
+  |                         ^^^ associated function or constant not found in `loco_orm::Decimal`

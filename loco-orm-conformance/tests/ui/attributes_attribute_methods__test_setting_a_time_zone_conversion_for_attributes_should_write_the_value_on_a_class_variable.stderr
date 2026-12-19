@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `set_skip_time_zone_conversion_for_attributes` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_setting_a_time_zone_conversion_for_attributes_should_write_the_value_on_a_class_variable.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `set_skip_time_zone_conversion_for_attributes` not found for this struct
+...
+13 |     Topic::set_skip_time_zone_conversion_for_attributes(&["field_a"]);
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

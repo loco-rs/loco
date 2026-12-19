@@ -20,6 +20,8 @@ export function Edit() {
 
   const { data, isLoading, isError, error } = use{{ pascal_singular }}(isValidId ? id : NaN);
   const update{{ pascal_singular }} = useUpdate{{ pascal_singular }}();
+  // Messages the server attached to a field when it rejected the form.
+  const fieldErrors = update{{ pascal_singular }}.error?.errors ?? {};
 
   const [form, setForm] = useState<Update{{ pascal_singular }} | null>(null);
 
@@ -27,7 +29,9 @@ export function Edit() {
     if (data) {
       setForm({
 {%- for f in fields %}
+{%- if not f.owner %}
         {{ f.field_name }}: data.{{ f.field_name }},
+{%- endif %}
 {%- endfor %}
       });
     }
@@ -65,6 +69,7 @@ export function Edit() {
       <h1>Edit {{ pascal_singular }}</h1>
       <form onSubmit={handleSubmit}>
 {%- for f in fields %}
+{%- if not f.owner %}
         <div>
           <label htmlFor="{{ f.field_name }}">{{ f.label }}</label>
 {%- if f.input_kind == "select" %}
@@ -162,7 +167,13 @@ export function Edit() {
 {%- endif %}
           />
 {%- endif %}
+          {fieldErrors.{{ f.field_name }}?.map((message) => (
+            <p key={message} role="alert">
+              {message}
+            </p>
+          ))}
         </div>
+{%- endif %}
 {%- endfor %}
         <button type="submit" disabled={update{{ pascal_singular }}.isPending}>
           {update{{ pascal_singular }}.isPending ? "Saving…" : "Save"}

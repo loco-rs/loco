@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `connected_to` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `connected_to` not found for this struct
+...
+13 |     Topic::connected_to();
+   |            ^^^^^^^^^^^^ associated function or constant not found in `Topic`

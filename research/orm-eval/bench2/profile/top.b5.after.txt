@@ -1,0 +1,40 @@
+--------------------------------------------------------------------------------
+Profile data file 'callgrind.b5.after.out' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 1244052119
+Trigger: Program termination
+Profiled target:  /home/user/orm-bench-target/loco-orm/release/bench (PID 19164, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                     
+--------------------------------------------------------------------------------
+5,553,888,653 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                    file:function
+--------------------------------------------------------------------------------
+658,917,530 (11.86%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+428,815,626 ( 7.72%)  ???:sqlite3VdbeExec [/home/user/orm-bench-target/loco-orm/release/bench]
+404,146,702 ( 7.28%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+284,253,854 ( 5.12%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+276,822,060 ( 4.98%)  ./nptl/./nptl/pthread_mutex_lock.c:pthread_mutex_lock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+242,193,443 ( 4.36%)  ./malloc/./malloc/malloc.c:malloc_consolidate [/usr/lib/x86_64-linux-gnu/libc.so.6]
+199,927,159 ( 3.60%)  ./nptl/./nptl/pthread_mutex_unlock.c:pthread_mutex_unlock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+170,667,000 ( 3.07%)  ???:loco_orm::driver::sqlite::parse_naive_fast::{closure#0} [/home/user/orm-bench-target/loco-orm/release/bench]
+149,586,093 ( 2.69%)  ???:sqlite3Malloc.part.0 [/home/user/orm-bench-target/loco-orm/release/bench]
+137,990,920 ( 2.48%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+106,910,022 ( 1.92%)  ./malloc/./malloc/malloc.c:unlink_chunk.isra.0 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+102,550,819 ( 1.85%)  ???:sqlite3_value_dup [/home/user/orm-bench-target/loco-orm/release/bench]
+102,440,137 ( 1.84%)  ???:core::str::converts::from_utf8 [/home/user/orm-bench-target/loco-orm/release/bench]
+101,136,124 ( 1.82%)  ???:sqlite3_column_value [/home/user/orm-bench-target/loco-orm/release/bench]
+ 94,845,382 ( 1.71%)  ???:<sqlx_sqlite::row::SqliteRow>::current [/home/user/orm-bench-target/loco-orm/release/bench]

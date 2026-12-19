@@ -159,32 +159,49 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
     let controller = fs::read_to_string(tree_fs.root.join("src/controllers/movie.rs"))
         .expect("controller file missing");
 
-    for (action, verb) in [
-        ("index", "get"),
-        ("show", "get"),
-        ("create", "post"),
-        ("update", "put"),
-        ("delete", "delete"),
-        ("destroy", "delete"),
+    for (action, verb, path) in [
+        ("show", "get", "/{id}"),
+        ("create", "post", "/"),
+        ("update", "put", "/{id}"),
+        ("delete", "delete", "/{id}"),
+        ("destroy", "delete", "/{id}"),
         // An action we do not recognise stays a read rather than guessing.
-        ("publish", "get"),
+        ("publish", "get", "/publish"),
     ] {
         assert!(
-            controller.contains(&format!(".add(\"{action}\", {verb}({action}))")),
-            "`{action}` should be wired as `{verb}`:\n{controller}"
+            controller.contains(&format!(".{verb}(\"{path}\", {action})")),
+            "`{action}` should be wired as `{verb} {path}`:\n{controller}"
         );
     }
+    // `index` was requested and is always generated: exactly one handler.
+    assert_eq!(
+        controller.matches("pub async fn index(").count(),
+        1,
+        "{controller}"
+    );
+    assert!(
+        controller.contains(".prefix(\"/api/movies\")"),
+        "{controller}"
+    );
+    assert!(
+        controller.contains("Path(_id): Path<i64>, State(_ctx)"),
+        "member actions take the id:\n{controller}"
+    );
 
     // The generated test has to exercise the route as it is actually wired,
     // otherwise it re-encodes whatever the template got wrong.
     let test = fs::read_to_string(tree_fs.root.join("tests/requests/movie.rs"))
         .expect("test file missing");
-    assert!(
-        test.contains("request.post(\"/api/movies/create\")"),
-        "the generated test should POST to a POST route:\n{test}"
-    );
-    assert!(
-        test.contains("request.delete(\"/api/movies/delete\")"),
-        "the generated test should DELETE a DELETE route:\n{test}"
-    );
+    for (verb, path) in [
+        ("post", "/api/movies"),
+        ("get", "/api/movies/1"),
+        ("put", "/api/movies/1"),
+        ("delete", "/api/movies/1"),
+        ("get", "/api/movies/publish"),
+    ] {
+        assert!(
+            test.contains(&format!("request.{verb}(\"{path}\")")),
+            "the generated test should `{verb} {path}`:\n{test}"
+        );
+    }
 }

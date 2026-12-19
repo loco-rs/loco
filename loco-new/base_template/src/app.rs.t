@@ -12,17 +12,13 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
-    {%- if settings.auth %}
-    db::{self, truncate_table},
+    {%- if settings.db %}
+    db,
     {%- endif %}
     environment::Environment,
     task::Tasks,
     Result,
 };
-{%- if settings.db %}
-use migration::Migrator;
-{%- endif %}
-
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
@@ -30,12 +26,13 @@ use crate::{
     , initializers
     {%- endif %} 
     {%- if settings.auth %}
-    , models::_entities::users
+    , models::users::User
     {%- endif %}
     {%- if settings.background %}
     , workers::downloader::DownloadWorker
     {%- endif %}
 };
+use crate::settings::AppSettings;
 
 pub struct App;
 #[async_trait]
@@ -55,11 +52,7 @@ impl Hooks for App {
     }
 
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-        {%- if settings.db %}
-        create_app::<Self, Migrator>(mode, environment, config).await
-        {% else %}
         create_app::<Self>(mode, environment, config).await
-        {%- endif %}
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
@@ -68,6 +61,13 @@ impl Hooks for App {
         Box::new(initializers::view_engine::ViewEngineInitializer)
         {%- endif -%}
         ])
+    }
+
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        ctx.settings::<AppSettings>()?;
+        Ok(ctx)
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
@@ -104,25 +104,16 @@ impl Hooks for App {
 
     {%- if settings.db %}
 
-    {%- if settings.auth %}
-    async fn truncate(ctx: &AppContext) -> Result<()> {
-    {%- else %}
-    async fn truncate(_ctx: &AppContext) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.auth %}
-        truncate_table(&ctx.db, users::Entity).await?;
-        {%- endif %}
-        Ok(())
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
     }
 
     {%- if settings.auth %}
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-    {%- else %} 
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
+    {%- else %}
     async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.auth %}
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string()).await?;
-        {%- endif %}
+    {%- endif %}
         Ok(())
     }
     {%- endif %}

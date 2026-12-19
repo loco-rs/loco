@@ -1,0 +1,1023 @@
+{
+  "file": "test/cases/coders/yaml_column_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_initialize_takes_class",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_initialize_takes_class",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Object"
+          },
+          "value": {
+            "__class": "Object"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_load_doesnt_handle_undefined_class_or_module",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_load_doesnt_handle_undefined_class_or_module",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "undefined class/module DoesNotExistAndShouldntEver"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_load_doesnt_swallow_yaml_exceptions",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_load_doesnt_swallow_yaml_exceptions",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Psych::SyntaxError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Psych::SyntaxError",
+            "message": "(<unknown>): did not find expected node content while parsing a flow node at line 2 column 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_load_raises_on_other_classes",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_load_raises_on_other_classes",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "TypeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "TypeError",
+            "message": "no implicit conversion of Array into String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_nil_is_ok",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_nil_is_ok",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_returns_new_with_different_class",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_returns_new_with_different_class",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::SerializationTypeMismatch"
+          },
+          "value": {
+            "__class": "ActiveRecord::SerializationTypeMismatch"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_returns_string_unless_starts_with_dash",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_returns_string_unless_starts_with_dash",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_type_mismatch_on_different_classes",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_type_mismatch_on_different_classes",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationTypeMismatch"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationTypeMismatch",
+            "message": "can't load `tags`: was supposed to be a Array, but was a String. -- \"foo\""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't load `tags`: was supposed to be a Array, but was a String. -- \"foo\"",
+          "value": "can't load `tags`: was supposed to be a Array, but was a String. -- \"foo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTest#test_type_mismatch_on_different_classes_on_dump",
+      "class": "ActiveRecord::Coders::YAMLColumnTest",
+      "name": "test_type_mismatch_on_different_classes_on_dump",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationTypeMismatch"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationTypeMismatch",
+            "message": "can't dump `tags`: was supposed to be a Array, but was a String. -- \"a\""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't dump `tags`: was supposed to be a Array, but was a String. -- \"a\"",
+          "value": "can't dump `tags`: was supposed to be a Array, but was a String. -- \"a\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_initialize_takes_class",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_initialize_takes_class",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Object"
+          },
+          "value": {
+            "__class": "Object"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_load_doesnt_handle_undefined_class_or_module",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_load_doesnt_handle_undefined_class_or_module",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Psych::DisallowedClass"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Psych::DisallowedClass",
+            "message": "Tried to load unspecified class: DoesNotExistAndShouldntEver"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_load_doesnt_swallow_yaml_exceptions",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_load_doesnt_swallow_yaml_exceptions",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Psych::SyntaxError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Psych::SyntaxError",
+            "message": "(<unknown>): did not find expected node content while parsing a flow node at line 2 column 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_load_raises_on_other_classes",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_load_raises_on_other_classes",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "TypeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "TypeError",
+            "message": "no implicit conversion of Array into String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_nil_is_ok",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_nil_is_ok",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_returns_new_with_different_class",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_returns_new_with_different_class",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::SerializationTypeMismatch"
+          },
+          "value": {
+            "__class": "ActiveRecord::SerializationTypeMismatch"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_returns_string_unless_starts_with_dash",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_returns_string_unless_starts_with_dash",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_type_mismatch_on_different_classes",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_type_mismatch_on_different_classes",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationTypeMismatch"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationTypeMismatch",
+            "message": "can't load `tags`: was supposed to be a Array, but was a String. -- \"foo\""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't load `tags`: was supposed to be a Array, but was a String. -- \"foo\"",
+          "value": "can't load `tags`: was supposed to be a Array, but was a String. -- \"foo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_type_mismatch_on_different_classes_on_dump",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_type_mismatch_on_different_classes_on_dump",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationTypeMismatch"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationTypeMismatch",
+            "message": "can't dump `tags`: was supposed to be a Array, but was a String. -- \"a\""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't dump `tags`: was supposed to be a Array, but was a String. -- \"a\"",
+          "value": "can't dump `tags`: was supposed to be a Array, but was a String. -- \"a\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_yaml_column_override_unsafe_load_option",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_yaml_column_override_unsafe_load_option",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Psych::DisallowedClass"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Psych::DisallowedClass",
+            "message": "Tried to load unspecified class: Time"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_yaml_column_permitted_classes_are_consumed_by_safe_dump",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_yaml_column_permitted_classes_are_consumed_by_safe_dump",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Psych::DisallowedClass"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Psych::DisallowedClass",
+            "message": "Tried to dump unspecified class: Time"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_yaml_column_permitted_classes_are_consumed_by_safe_load",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_yaml_column_permitted_classes_are_consumed_by_safe_load",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__sym": "somesymbol"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_yaml_column_permitted_classes_option",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_yaml_column_permitted_classes_option",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__sym": "somesymbol"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/yaml_column_test.rb::ActiveRecord::Coders::YAMLColumnTestWithSafeLoad#test_yaml_column_unsafe_load_option",
+      "class": "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad",
+      "name": "test_yaml_column_unsafe_load_option",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__sym": "somesymbol"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

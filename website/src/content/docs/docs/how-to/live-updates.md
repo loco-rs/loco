@@ -37,7 +37,8 @@ async fn create(
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    let post = posts::Model::create_from(&ctx.db, &params).await?;
+    // `create_from` is your own method on `impl Post`; render through the DTO, not the model.
+    let post = PostDto::from(Post::create_from(&params, &ctx.db).await?);
 
     if turbo.0 {
         let stream = TurboStream::prepend("posts", "")
@@ -115,7 +116,7 @@ async fn posts_stream(State(ctx): State<AppContext>) -> Result<Response> {
 }
 
 pub fn routes() -> Routes {
-    Routes::new().prefix("streams").add("/posts", get(posts_stream))
+    Routes::new().prefix("streams").get("/posts", posts_stream)
 }
 ```
 

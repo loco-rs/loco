@@ -1,0 +1,5 @@
+error: migration version 1 is used twice: `m00000000_000001_valid_people_have_last_names` and `m00000000_000001_we_need_reminders`
+ --> tests/ui/mig_migrator__test_migrator_with_duplicate_versions.rs:7:74
+  |
+7 |     loco_orm::migrations![m00000000_000001_valid_people_have_last_names, m00000000_000001_we_need_reminders];
+  |                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

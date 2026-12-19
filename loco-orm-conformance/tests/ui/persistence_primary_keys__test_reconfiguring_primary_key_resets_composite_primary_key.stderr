@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `set_primary_key` found for struct `Book` in the current scope
+  --> tests/ui/persistence_primary_keys__test_reconfiguring_primary_key_resets_composite_primary_key.rs:14:11
+   |
+ 8 | pub struct Book {
+   | --------------- associated function or constant `set_primary_key` not found for this struct
+...
+14 |     Book::set_primary_key("id");
+   |           ^^^^^^^^^^^^^^^ associated function or constant not found in `Book`

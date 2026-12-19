@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/mod.rs b/loco-orm/src/driver/mod.rs
+index 9e8960ac6..9c3e6c192 100644
+--- a/loco-orm/src/driver/mod.rs
++++ b/loco-orm/src/driver/mod.rs
+@@ -446,7 +446,7 @@ impl Pool {
+                 }
+                 let mut closed = 0;
+                 for (n, conn) in held.iter_mut().enumerate() {
+-                    if n >= keep {
++                    if n > keep {
+                         conn.close_on_drop();
+                         closed += 1;
+                     }

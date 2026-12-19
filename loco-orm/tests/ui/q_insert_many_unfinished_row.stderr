@@ -1,0 +1,5 @@
+error[E0063]: missing field `name` in initializer of `NewUser`
+ --> tests/ui/q_insert_many_unfinished_row.rs:5:31
+  |
+5 |     let _ = User::insert_all([NewUser { email: "a@x.test".into() }]);
+  |                               ^^^^^^^ missing `name`

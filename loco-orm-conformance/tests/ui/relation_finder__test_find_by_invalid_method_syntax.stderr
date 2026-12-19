@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `fail_to_find_by_title` found for struct `Topic` in the current scope
+  --> tests/ui/relation_finder__test_find_by_invalid_method_syntax.rs:14:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `fail_to_find_by_title` not found for this struct
+...
+14 |     Topic::fail_to_find_by_title("The First Topic", db).await
+   |            ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

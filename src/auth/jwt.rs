@@ -125,10 +125,10 @@ pub struct JWT {
     algorithm: JWTAlgorithm,
 }
 
+/// Unix seconds on the current clock (see [`crate::clock::now`]), so a test
+/// that travels the app's clock expires tokens.
 fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    u64::try_from(crate::clock::now().timestamp()).unwrap_or(0)
 }
 
 fn decode_segment<T: DeserializeOwned>(segment: &str) -> JWTResult<T> {
@@ -287,6 +287,29 @@ mod tests {
         ]}, {
             assert_debug_snapshot!(test_name, jwt.validate(&token));
         });
+    }
+
+    #[tokio::test]
+    async fn tokens_expire_when_the_clock_travels() {
+        let jwt = JWT::new("PqRwLF2rhHe8J22oBeHy");
+        let clock = crate::clock::Clock::system();
+        clock.freeze();
+        let token = clock
+            .scope(async {
+                let token = jwt
+                    .generate_token(60, "pid".to_string(), Map::new())
+                    .unwrap();
+                assert!(jwt.validate(&token).is_ok());
+                clock.travel(chrono::Duration::seconds(61));
+                assert!(matches!(
+                    jwt.validate(&token),
+                    Err(JWTError::ExpiredSignature)
+                ));
+                token
+            })
+            .await;
+        // Outside the scope, the wall clock has not moved.
+        assert!(jwt.validate(&token).is_ok());
     }
 
     #[rstest]

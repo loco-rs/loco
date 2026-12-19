@@ -1,0 +1,130 @@
+{
+  "set": "memberships",
+  "model_class": "Membership",
+  "table": "memberships",
+  "labels": {
+    "blarpy_winkup_outrageous_club": 612195514,
+    "membership_of_boring_club": 692363461,
+    "membership_of_favorite_club": 13776802,
+    "other_guys_membership": 793078945,
+    "selected_membership_of_boring_club": 743374230,
+    "super_membership_of_boring_club": 472451046
+  },
+  "tables": [
+    {
+      "table": "memberships",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "joined_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "club_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "member_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "favorite",
+          "sql_type": "boolean",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 13776802,
+          "joined_on": "2026-11-11T17:01:03.000000Z",
+          "club_id": 828473226,
+          "member_id": 1,
+          "favorite": true,
+          "type": 0,
+          "created_at": "2026-12-02T17:01:03.816914Z",
+          "updated_at": "2026-12-02T17:01:03.816914Z"
+        },
+        {
+          "id": 472451046,
+          "joined_on": "2026-11-11T17:01:03.000000Z",
+          "club_id": 1068705287,
+          "member_id": 1,
+          "favorite": false,
+          "type": 2,
+          "created_at": "2026-12-02T17:01:03.816914Z",
+          "updated_at": "2026-12-02T17:01:03.816914Z"
+        },
+        {
+          "id": 612195514,
+          "joined_on": "2026-11-04T17:01:03.000000Z",
+          "club_id": 818171476,
+          "member_id": 3,
+          "favorite": false,
+          "type": 1,
+          "created_at": "2026-12-02T17:01:03.816914Z",
+          "updated_at": "2026-12-02T17:01:03.816914Z"
+        },
+        {
+          "id": 692363461,
+          "joined_on": "2026-11-11T17:01:03.000000Z",
+          "club_id": 1068705287,
+          "member_id": 1,
+          "favorite": false,
+          "type": 1,
+          "created_at": "2026-12-02T17:01:03.816914Z",
+          "updated_at": "2026-12-02T17:01:03.816914Z"
+        },
+        {
+          "id": 743374230,
+          "joined_on": "2026-11-11T17:01:03.000000Z",
+          "club_id": 1068705287,
+          "member_id": 1,
+          "favorite": false,
+          "type": 3,
+          "created_at": "2026-12-02T17:01:03.816914Z",
+          "updated_at": "2026-12-02T17:01:03.816914Z"
+        },
+        {
+          "id": 793078945,
+          "joined_on": "2026-11-04T17:01:03.000000Z",
+          "club_id": 1068705287,
+          "member_id": 2,
+          "favorite": false,
+          "type": 1,
+          "created_at": "2026-12-02T17:01:03.816914Z",
+          "updated_at": "2026-12-02T17:01:03.816914Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "joined_on",
+        "updated_at"
+      ]
+    }
+  ]
+}

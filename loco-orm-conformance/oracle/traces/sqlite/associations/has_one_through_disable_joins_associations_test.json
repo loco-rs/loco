@@ -1,0 +1,1191 @@
+{
+  "file": "test/cases/associations/has_one_through_disable_joins_associations_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/has_one_through_disable_joins_associations_test.rb::HasOneThroughDisableJoinsAssociationsTest#test_counting_on_disable_joins_through",
+      "class": "HasOneThroughDisableJoinsAssociationsTest",
+      "name": "test_counting_on_disable_joins_through",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 467475935,
+              "name": "Discordians"
+            }
+          },
+          "value": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 467475935,
+              "name": "Discordians"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"member_details\".* FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "MemberDetail Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"member_details\" (\"member_id\", \"organization_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "MemberDetail Create",
+              "binds": [
+                1,
+                467475935
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"member_details\".\"organization_id\" FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ?",
+              "name": "MemberDetail Pluck",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? ORDER BY \"organizations\".\"id\" ASC LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" INNER JOIN \"member_details\" ON \"organizations\".\"id\" = \"member_details\".\"organization_id\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"organizations\".* FROM \"organizations\" INNER JOIN \"member_details\" ON \"organizations\".\"id\" = \"member_details\".\"organization_id\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 46
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "at": 34,
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"member_details\".\"organization_id\" FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ?",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "INNER JOIN",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 1,
+          "kind": "refute_match",
+          "at": 34,
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? ORDER BY \"organizations\".\"id\" ASC LIMIT ?",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "INNER JOIN",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_disable_joins_associations_test.rb::HasOneThroughDisableJoinsAssociationsTest#test_disable_joins_through_with_enum_type",
+      "class": "HasOneThroughDisableJoinsAssociationsTest",
+      "name": "test_disable_joins_through_with_enum_type",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"member_details\".* FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "MemberDetail Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"member_details\" (\"member_id\", \"organization_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "MemberDetail Create",
+              "binds": [
+                1,
+                467475935
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"clubs\".* FROM \"clubs\" INNER JOIN \"memberships\" ON \"clubs\".\"id\" = \"memberships\".\"club_id\" WHERE \"memberships\".\"type\" = ? AND \"memberships\".\"member_id\" = ? LIMIT ?",
+              "name": "Club Load",
+              "binds": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"memberships\".\"club_id\" FROM \"memberships\" WHERE \"memberships\".\"member_id\" = ? AND \"memberships\".\"type\" = ?",
+              "name": "CurrentMembership Pluck",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"clubs\".* FROM \"clubs\" WHERE \"clubs\".\"id\" = ? ORDER BY \"clubs\".\"id\" ASC LIMIT ?",
+              "name": "Club Load",
+              "binds": [
+                1068705287,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"clubs\".* FROM \"clubs\" INNER JOIN \"memberships\" ON \"clubs\".\"id\" = \"memberships\".\"club_id\" WHERE \"memberships\".\"type\" = ? AND \"memberships\".\"member_id\" = ? LIMIT ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 30
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "at": 76,
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"memberships\".\"club_id\" FROM \"memberships\" WHERE \"memberships\".\"member_id\" = ? AND \"memberships\".\"type\" = ?",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "INNER JOIN",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 1,
+          "kind": "refute_match",
+          "at": 76,
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"clubs\".* FROM \"clubs\" WHERE \"clubs\".\"id\" = ? ORDER BY \"clubs\".\"id\" ASC LIMIT ?",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "INNER JOIN",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"memberships\"\\.\"type\""
+          },
+          "value": "SELECT \"memberships\".\"club_id\" FROM \"memberships\" WHERE \"memberships\".\"member_id\" = ? AND \"memberships\".\"type\" = ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 90
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_disable_joins_associations_test.rb::HasOneThroughDisableJoinsAssociationsTest#test_has_one_through_with_belongs_to_on_disable_joins",
+      "class": "HasOneThroughDisableJoinsAssociationsTest",
+      "name": "test_has_one_through_with_belongs_to_on_disable_joins",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Developer",
+            "attributes": {
+              "id": 12,
+              "name": "Gorbypuff",
+              "salary": 70000,
+              "firm_id": 16,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_created_on": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_on": "2026-12-02T17:02:29.401252Z",
+              "last_name": null
+            }
+          },
+          "value": {
+            "__record": "Developer",
+            "attributes": {
+              "id": 12,
+              "name": "Gorbypuff",
+              "salary": 70000,
+              "firm_id": 16,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_created_on": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_on": "2026-12-02T17:02:29.401252Z",
+              "last_name": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"clubs\";\nDELETE FROM \"companies\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"members\";\nDELETE FROM \"memberships\";\nDELETE FROM \"organizations\";\nDELETE FROM \"projects\";\nINSERT INTO \"clubs\" (\"id\", \"name\", \"category_id\") VALUES (1068705287, 'Banana appreciation society', 1), (828473226, 'Moustache and Eyebrow Fancier Club', NULL), (818171476, 'Skull and bones', 2);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287');\nINSERT INTO \"members\" (\"id\", \"name\", \"member_type_id\", \"admittable_type\", \"admittable_id\") VALUES (1, 'Groucho Marx', 1, NULL, NULL), (2, 'Englebert Humperdink', 2, NULL, NULL), (3, 'Blarpy Winkup', NULL, NULL, NULL);\nINSERT INTO \"memberships\" (\"id\", \"joined_on\", \"club_id\", \"member_id\", \"favorite\", \"type\", \"created_at\", \"updated_at\") VALUES (692363461, '2026-11-11 17:02:29', 1068705287, 1, FALSE, 1, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (13776802, '2026-11-11 17:02:29', 828473226, 1, TRUE, 0, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (793078945, '2026-11-04 17:02:29', 1068705287, 2, FALSE, 1, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (612195514, '2026-11-04 17:02:29', 818171476, 3, FALSE, 1, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (472451046, '2026-11-11 17:02:29', 1068705287, 1, FALSE, 2, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (743374230, '2026-11-11 17:02:29', 1068705287, 1, FALSE, 3, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116');\nINSERT INTO \"organizations\" (\"id\", \"name\") VALUES (61818053, 'No Such Agency'), (467475935, 'Discordians');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"member_details\".* FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "MemberDetail Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"member_details\" (\"member_id\", \"organization_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "MemberDetail Create",
+              "binds": [
+                1,
+                467475935
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"companies\" (\"type\", \"name\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Firm Create",
+              "binds": [
+                "Firm",
+                "Adequate Holdings"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"projects\" (\"name\", \"firm_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Project Create",
+              "binds": [
+                "Project 1",
+                16
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"name\", \"firm_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Developer Create",
+              "binds": [
+                "Gorbypuff",
+                16,
+                "2026-12-02 17:02:29.401252",
+                "2026-12-02 17:02:29.401252",
+                "2026-12-02 17:02:29.401252",
+                "2026-12-02 17:02:29.401252"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"audit_logs\" (\"message\", \"developer_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "AuditLog Create",
+              "binds": [
+                "Computer created",
+                12
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" INNER JOIN \"companies\" ON \"developers\".\"firm_id\" = \"companies\".\"id\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                16,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".\"id\" FROM \"companies\" WHERE \"companies\".\"id\" = ? AND \"companies\".\"type\" IN (?, ?)",
+              "name": "Firm Pluck",
+              "binds": [
+                16,
+                "Firm",
+                "Agency"
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"firm_id\" = ? ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                16,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.legacy_created_at",
+            "expected.attributes.legacy_updated_at",
+            "expected.attributes.legacy_created_on",
+            "expected.attributes.legacy_updated_on",
+            "value.attributes.legacy_created_at",
+            "value.attributes.legacy_updated_at",
+            "value.attributes.legacy_created_on",
+            "value.attributes.legacy_updated_on"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" INNER JOIN \"companies\" ON \"developers\".\"firm_id\" = \"companies\".\"id\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 273
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "at": 63,
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"companies\".\"id\" FROM \"companies\" WHERE \"companies\".\"id\" = ? AND \"companies\".\"type\" IN (?, ?)",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "INNER JOIN",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 1,
+          "kind": "refute_match",
+          "at": 63,
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"firm_id\" = ? ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "INNER JOIN",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 41
+    },
+    {
+      "id": "test/cases/associations/has_one_through_disable_joins_associations_test.rb::HasOneThroughDisableJoinsAssociationsTest#test_nil_on_disable_joins_through",
+      "class": "HasOneThroughDisableJoinsAssociationsTest",
+      "name": "test_nil_on_disable_joins_through",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"member_details\".* FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "MemberDetail Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"member_details\" (\"member_id\", \"organization_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "MemberDetail Create",
+              "binds": [
+                1,
+                467475935
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" INNER JOIN \"member_details\" ON \"organizations\".\"id\" = \"member_details\".\"organization_id\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"member_details\".\"organization_id\" FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ?",
+              "name": "MemberDetail Pluck",
+              "binds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_disable_joins_associations_test.rb::HasOneThroughDisableJoinsAssociationsTest#test_preload_on_disable_joins_through",
+      "class": "HasOneThroughDisableJoinsAssociationsTest",
+      "name": "test_preload_on_disable_joins_through",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ? LIMIT ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"member_details\".* FROM \"member_details\" WHERE \"member_details\".\"member_id\" = ? LIMIT ?",
+              "name": "MemberDetail Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"member_details\" (\"member_id\", \"organization_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "MemberDetail Create",
+              "binds": [
+                1,
+                467475935
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\" WHERE \"members\".\"id\" = ? LIMIT ?",
+              "name": "Member Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"members\".* FROM \"members\"",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT \"member_details\".* FROM \"member_details\" WHERE \"member_details\".\"member_id\" IN (?, ?, ?)",
+              "name": "MemberDetail Load",
+              "binds": [
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "sql": "SELECT \"organizations\".* FROM \"organizations\" WHERE \"organizations\".\"id\" = ?",
+              "name": "Organization Load",
+              "binds": [
+                467475935
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

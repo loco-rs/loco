@@ -1,0 +1,263 @@
+{
+  "set": "posts",
+  "model_class": "Post",
+  "table": "posts",
+  "labels": {
+    "authorless": 3,
+    "eager_other": 7,
+    "misc_by_bob": 8,
+    "misc_by_mary": 9,
+    "other_by_bob": 10,
+    "other_by_mary": 11,
+    "sti_comments": 4,
+    "sti_habtm": 6,
+    "sti_post_and_comments": 5,
+    "thinking": 2,
+    "welcome": 1
+  },
+  "tables": [
+    {
+      "table": "posts",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "body",
+          "sql_type": "TEXT",
+          "null": false
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "legacy_comments_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "taggings_with_delete_all_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "taggings_with_destroy_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "indestructible_tags_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_with_destroy_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_with_nullify_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "deleted_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "author_id": 1,
+          "title": "Welcome to the weblog",
+          "body": "Such a lovely day",
+          "type": "Post",
+          "legacy_comments_count": 2,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 1,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 2,
+          "author_id": 1,
+          "title": "So I was thinking",
+          "body": "Like I hopefully always am",
+          "type": "SpecialPost",
+          "legacy_comments_count": 1,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 1,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 3,
+          "author_id": 0,
+          "title": "I don't have any comments",
+          "body": "I just don't want to",
+          "type": "Post",
+          "legacy_comments_count": 0,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 0,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 4,
+          "author_id": 1,
+          "title": "sti comments",
+          "body": "hello",
+          "type": "Post",
+          "legacy_comments_count": 5,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 0,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 5,
+          "author_id": 1,
+          "title": "sti me",
+          "body": "hello",
+          "type": "StiPost",
+          "legacy_comments_count": 2,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 0,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 6,
+          "author_id": 1,
+          "title": "habtm sti test",
+          "body": "hello",
+          "type": "Post",
+          "legacy_comments_count": 0,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 0,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 7,
+          "author_id": 2,
+          "title": "eager loading with OR'd conditions",
+          "body": "hello",
+          "type": "Post",
+          "legacy_comments_count": 1,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 3,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 8,
+          "author_id": 3,
+          "title": "misc post by bob",
+          "body": "hello",
+          "type": "Post",
+          "legacy_comments_count": 0,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 1,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 9,
+          "author_id": 2,
+          "title": "misc post by mary",
+          "body": "hullo",
+          "type": "Post",
+          "legacy_comments_count": 0,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 1,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 10,
+          "author_id": 3,
+          "title": "other post by bob",
+          "body": "hello",
+          "type": "Post",
+          "legacy_comments_count": 0,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 1,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        },
+        {
+          "id": 11,
+          "author_id": 2,
+          "title": "other post by mary",
+          "body": "hello",
+          "type": "Post",
+          "legacy_comments_count": 0,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 1,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

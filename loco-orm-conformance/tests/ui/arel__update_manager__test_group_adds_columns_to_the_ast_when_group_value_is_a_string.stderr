@@ -1,0 +1,18 @@
+error[E0277]: the trait bound `&str: loco_orm::Column` is not satisfied
+ --> tests/ui/arel__update_manager__test_group_adds_columns_to_the_ast_when_group_value_is_a_string.rs:8:27
+  |
+8 |     let _ = User::query().group("posts.id");
+  |                           ^^^^^ the trait `loco_orm::Column` is not implemented for `&str`
+  |
+  = help: the following other types implement trait `loco_orm::Column`:
+            abbreviation
+            atoms_in_universe
+            big_bank_balance
+            cancel_save_from_callback
+            current_user
+            decimal_number
+            decimal_number_with_default
+            loco_orm_conformance::ar::assoc::bm_d::user::auth_token
+          and $N others
+  = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+  = note: required for `&str` to implement `loco_orm::query::Projection<loco_orm_conformance::arel::User, loco_orm::expr::ByExpr<_>>`

@@ -1,0 +1,1936 @@
+{
+  "file": "test/cases/invertible_migration_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_down",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_down",
+      "line": 498,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 501,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_exception_on_removing_index_without_column_option",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_exception_on_removing_index_without_column_option",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"name\" character varying, \"color\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_horses_on_name_and_color\" ON \"horses\" (\"name\", \"color\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_horses_on_color\" ON \"horses\" (\"color\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX  \"index_horses_on_name_and_color\"",
+              "name": null
+            },
+            {
+              "sql": "DROP INDEX  \"index_horses_on_color\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE INDEX \"index_horses_on_name_and_color\" ON \"horses\" (\"name\", \"color\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_legacy_down",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_legacy_down",
+      "line": 487,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 490,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_legacy_up",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_legacy_up",
+      "line": 482,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 484,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_down",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_down",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_down_with_table_name_prefix",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_down_with_table_name_prefix",
+      "line": 504,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 509,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"p_horses_s\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"p_horses_s\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 510,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_enable_and_disable_extension",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_enable_and_disable_extension",
+      "line": 419,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 432,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\" CASCADE",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 435,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 438,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\"",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 32
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_nested_revert_whole_migration",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_nested_revert_whole_migration",
+      "line": 354,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert",
+      "line": 300,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 305,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 307,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_add_check_constraint_with_invalid_option",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_add_check_constraint_with_invalid_option",
+      "line": 596,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 601,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD CONSTRAINT chk_rails_c7dfceddb6 CHECK (place_id > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 604,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" DROP CONSTRAINT \"chk_rails_c7dfceddb6\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_add_foreign_key_with_invalid_option",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_add_foreign_key_with_invalid_option",
+      "line": 584,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 589,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD CONSTRAINT \"fk_rails_3e0a727247\"\nFOREIGN KEY (\"parent_id\")\n  REFERENCES \"horses\" (\"id\")\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 592,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" DROP CONSTRAINT \"fk_rails_3e0a727247\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_add_index_with_name",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_add_index_with_name",
+      "line": 526,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 532,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" character varying, \"remind_at\" timestamp(6))",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_horses_on_content\" ON \"horses\" (\"content\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"horses_index_named\" ON \"horses\" (\"content\")",
+              "name": null
+            },
+            {
+              "sql": "DROP INDEX  \"horses_index_named\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 534,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_add_index_without_name_on_expression",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_add_index_without_name_on_expression",
+      "line": 539,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 544,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_horses_on_remind_at_place_id\" ON \"horses\" (remind_at, place_id)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 549,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX  \"index_horses_on_remind_at_place_id\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_add_unique_constraint_with_invalid_option",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_add_unique_constraint_with_invalid_option",
+      "line": 572,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 577,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD CONSTRAINT \"uniq_rails_aef0679880\" UNIQUE (\"place_id\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 580,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" DROP CONSTRAINT \"uniq_rails_aef0679880\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_by_part",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_by_part",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 326,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 330,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"new_horses\" (\"id\" bigserial primary key, \"breed\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 330,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 326,
+          "occurrence": 1,
+          "kind": "assert",
+          "at": 330,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 327,
+          "occurrence": 1,
+          "kind": "assert",
+          "at": 330,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 331,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "both"
+            },
+            {
+              "__sym": "up"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "both"
+            },
+            {
+              "__sym": "up"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 333,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 326,
+          "occurrence": 2,
+          "kind": "assert",
+          "at": 334,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 327,
+          "occurrence": 2,
+          "kind": "assert",
+          "at": 334,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 326,
+          "occurrence": 3,
+          "kind": "assert",
+          "at": 334,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 327,
+          "occurrence": 3,
+          "kind": "assert",
+          "at": 334,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "both"
+            },
+            {
+              "__sym": "up"
+            },
+            {
+              "__sym": "both"
+            },
+            {
+              "__sym": "down"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "both"
+            },
+            {
+              "__sym": "up"
+            },
+            {
+              "__sym": "both"
+            },
+            {
+              "__sym": "down"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"new_horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 337,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 14
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_change_column_comment",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_change_column_comment",
+      "line": 387,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 391,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Sekitoba",
+          "value": "Sekitoba",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"name\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"horses\".\"name\" IS 'Sekitoba'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 396,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Diomed",
+          "value": "Diomed",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMENT ON COLUMN \"horses\".\"name\" IS 'Diomed'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 400,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Sekitoba",
+          "value": "Sekitoba",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMENT ON COLUMN \"horses\".\"name\" IS 'Sekitoba'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_change_column_default",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_change_column_default",
+      "line": 370,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 374,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Sekitoba",
+          "value": "Sekitoba",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"name\" character varying DEFAULT 'Sekitoba')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 379,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Diomed",
+          "value": "Diomed",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" ALTER COLUMN \"name\" SET DEFAULT 'Diomed'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 383,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Sekitoba",
+          "value": "Sekitoba",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" ALTER COLUMN \"name\" SET DEFAULT 'Sekitoba'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_change_table",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_change_table",
+      "line": 312,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD \"name\" character varying",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" DROP COLUMN \"remind_at\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" ADD \"remind_at\" timestamp(6)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" DROP COLUMN \"name\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_change_table_comment",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_change_table_comment",
+      "line": 403,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 407,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Sekitoba",
+          "value": "Sekitoba",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"horses\" IS 'Sekitoba'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 411,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Diomed",
+          "value": "Diomed",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMENT ON TABLE \"horses\" IS 'Diomed'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 414,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Sekitoba",
+          "value": "Sekitoba",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMENT ON TABLE \"horses\" IS 'Sekitoba'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_drop_table",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_drop_table",
+      "line": 444,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 448,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 452,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 455,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"name\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_transaction",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_transaction",
+      "line": 362,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 365,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 367,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_revert_whole_migration",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_revert_whole_migration",
+      "line": 340,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 342,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 342,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 350,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 342,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 346,
+          "occurrence": 1,
+          "kind": "refute",
+          "at": 342,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 348,
+          "occurrence": 1,
+          "kind": "assert",
+          "at": 342,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 350,
+          "occurrence": 1,
+          "kind": "refute",
+          "at": 342,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"horses\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrate_up",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrate_up",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_migrations_can_handle_foreign_keys_to_specific_tables",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_migrations_can_handle_foreign_keys_to_specific_tables",
+      "line": 515,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 519,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD \"owner_id\" bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_horses_on_owner_id\" ON \"horses\" (\"owner_id\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD CONSTRAINT \"fk_rails_99146e7c92\"\nFOREIGN KEY (\"owner_id\")\n  REFERENCES \"developers\" (\"id\")\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 521,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" DROP CONSTRAINT \"fk_rails_99146e7c92\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" DROP COLUMN \"owner_id\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_no_reverse",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_no_reverse",
+      "line": 265,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 268,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_column is only reversible if given a type.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" DROP COLUMN \"content\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_revert_order",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_revert_order",
+      "line": 458,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 476,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "apples"
+              ],
+              {
+                "__proc": 459,
+                "lambda": false
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "elderberries"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "clementines"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "dates"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "bananas"
+              ],
+              {
+                "__proc": 459,
+                "lambda": false
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "grapes"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "figs"
+              ],
+              null
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "apples"
+              ],
+              {
+                "__proc": 459,
+                "lambda": false
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "elderberries"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "clementines"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "dates"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "bananas"
+              ],
+              {
+                "__proc": 459,
+                "lambda": false
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "grapes"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "figs"
+              ],
+              null
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_up",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_up",
+      "line": 493,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 495,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/invertible_migration_test.rb::ActiveRecord::InvertibleMigrationTest#test_up_only",
+      "class": "ActiveRecord::InvertibleMigrationTest",
+      "name": "test_up_only",
+      "line": 553,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 562,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"horses\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6), \"place_id\" integer, \"parent_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"horses\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Horse Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"horses\" ADD \"oldie\" integer DEFAULT 0",
+              "name": null
+            },
+            {
+              "sql": "update horses set oldie = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"horses\".* FROM \"horses\" WHERE \"horses\".\"id\" = $1 LIMIT $2",
+              "name": "Horse Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"horses\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Horse Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 563,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 567,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"horses\" DROP COLUMN \"oldie\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 7
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

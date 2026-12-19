@@ -1,0 +1,1507 @@
+{
+  "file": "test/cases/assertions/query_assertions_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_no_queries",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_no_queries",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE (1=0)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 36,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": "1 instead of 0"
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed. Queries: SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_no_queries_include_schema",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_no_queries_include_schema",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE (1=0)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 102,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": {
+              "__regexp": "\\d instead of 0",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed. Queries: SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": {
+              "__regexp": "\\d instead of 0",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed. Queries: SELECT a.attname, format_type(a.atttypid, a.atttypmod),\n       pg_get_expr(d.adbin, d.adrelid), a.attnotnull, a.atttypid, a.atttypmod,\n       c.collname, col_description(a.attrelid, a.attnum) AS comment,\n       attidentity AS identity,\n       attgenerated as attgenerated\n  FROM pg_attribute a\n  LEFT JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum\n  LEFT JOIN pg_type t ON a.atttypid = t.oid\n  LEFT JOIN pg_collation c ON a.attcollat"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_no_queries_match",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_no_queries_match",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE (1=0)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 74,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "1 instead of 0"
+          },
+          "value": "1 instead of 0 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_no_queries_match_include_schema",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_no_queries_match_include_schema",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 126,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": {
+              "__regexp": "\\d instead of 0",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed.\nQueries:\nSELECT a.attname, format_type(a.atttypid, a.atttypmod),\n       pg_get_expr(d.adbin, d.adrelid), a.attnotnull, a.atttypid, a.atttypmod,\n       c.collname, col_description(a.attrelid, a.attnum) AS comment,\n       attidentity AS identity,\n       attgenerated as attgenerated\n  FROM pg_attribute a\n  LEFT JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum\n  LEFT JOIN pg_type t ON a.atttypid = t.oid\n  LEFT JOIN pg_collation c ON a.attcollat"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_no_queries_match_matcher",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_no_queries_match_matcher",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": "1 instead of 0"
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_count",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_count",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 2 queries were executed. Queries: SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 2\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "1 instead of 2 queries"
+          },
+          "value": "1 instead of 2 queries were executed. Queries: SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 2\n  Actual: 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed. Queries: SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "1 instead of 0 queries"
+          },
+          "value": "1 instead of 0 queries were executed. Queries: SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_count_any",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_count_any",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">="
+            },
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": "1 or more queries expected"
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 or more queries expected, but none were executed..\nExpected 0 to be >= 1."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_count_include_schema",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_count_include_schema",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": "1 or more queries expected"
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 or more queries expected, but none were executed..\nExpected 0 to be >= 1."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 98,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">="
+            },
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_match",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_match",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">="
+            },
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 2 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 2\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "1 instead of 2 queries"
+          },
+          "value": "1 instead of 2 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 2\n  Actual: 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 instead of 0 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "1 instead of 0 queries"
+          },
+          "value": "1 instead of 0 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT $1.\nExpected: 0\n  Actual: 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_match_include_schema",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_match_include_schema",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": "1 or more queries expected"
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 or more queries expected, but none were executed..\nExpected 0 to be >= 1."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            },
+            {
+              "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQL::Column"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 121,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">="
+            },
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_match_when_there_are_no_queries",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_match_when_there_are_no_queries",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ],
+            "match": "1 or more queries expected, but none were executed"
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "1 or more queries expected, but none were executed..\nExpected 0 to be >= 1."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/assertions/query_assertions_test.rb::ActiveRecord::Assertions::QueryAssertionsTest#test_assert_queries_match_with_matcher",
+      "class": "ActiveRecord::Assertions::QueryAssertionsTest",
+      "name": "test_assert_queries_match_with_matcher",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "Minitest::Assertion"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Minitest::Assertion",
+            "message": "0 instead of 1 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 ORDER BY \"posts\".\"id\" ASC LIMIT $2.\nExpected: 1\n  Actual: 0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 ORDER BY \"posts\".\"id\" ASC LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "0 instead of 1 queries"
+          },
+          "value": "0 instead of 1 queries were executed.\nQueries:\nSELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 ORDER BY \"posts\".\"id\" ASC LIMIT $2.\nExpected: 1\n  Actual: 0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

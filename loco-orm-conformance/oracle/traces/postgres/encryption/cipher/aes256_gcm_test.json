@@ -1,0 +1,400 @@
+{
+  "file": "test/cases/encryption/cipher/aes256_gcm_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/cipher/aes256_gcm_test.rb::ActiveRecord::Encryption::Aes256GcmTest#test_encrypts_strings",
+      "class": "ActiveRecord::Encryption::Aes256GcmTest",
+      "name": "test_encrypts_strings",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 12,
+          "expected": "Some clear text",
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 12,
+          "expected": "Some clear text",
+          "value": "Some clear text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/cipher/aes256_gcm_test.rb::ActiveRecord::Encryption::Aes256GcmTest#test_in_deterministic_mode,_it_generates_the_same_ciphertext_for_the_same_inputs",
+      "class": "ActiveRecord::Encryption::Aes256GcmTest",
+      "name": "test_in_deterministic_mode,_it_generates_the_same_ciphertext_for_the_same_inputs",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 26,
+          "expected": "Some clear text",
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 26,
+          "expected": "Some clear text",
+          "value": "Some clear text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "a+Zbp10G0qiC"
+          },
+          "value": {
+            "__binary": "a+Zbp10G0qiC"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "a+Zbp10G0qiC"
+          },
+          "value": {
+            "__binary": "xNuLpzw01+qU+Mc5kTye"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/cipher/aes256_gcm_test.rb::ActiveRecord::Encryption::Aes256GcmTest#test_inspect_does_not_show_secrets",
+      "class": "ActiveRecord::Encryption::Aes256GcmTest",
+      "name": "test_inspect_does_not_show_secrets",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\A#<ActiveRecord::Encryption::Cipher::Aes256Gcm:0x[0-9a-f]+>\\z"
+          },
+          "value": "#<ActiveRecord::Encryption::Cipher::Aes256Gcm:0x00000000001f68>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/cipher/aes256_gcm_test.rb::ActiveRecord::Encryption::Aes256GcmTest#test_it_generates_different_ivs_for_different_ciphertexts",
+      "class": "ActiveRecord::Encryption::Aes256GcmTest",
+      "name": "test_it_generates_different_ivs_for_different_ciphertexts",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "bpg/cKwrhqPuGYLs"
+          },
+          "value": {
+            "__binary": "bpg/cKwrhqPuGYLs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "bpg/cKwrhqPuGYLs"
+          },
+          "value": {
+            "__binary": "NxXNdOqzVIKZSft3"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/cipher/aes256_gcm_test.rb::ActiveRecord::Encryption::Aes256GcmTest#test_uses_non-deterministic_encryption_by_default",
+      "class": "ActiveRecord::Encryption::Aes256GcmTest",
+      "name": "test_uses_non-deterministic_encryption_by_default",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "/B2dOQgIkaI+"
+          },
+          "value": {
+            "__binary": "dgvdsCVDV6GV"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/cipher/aes256_gcm_test.rb::ActiveRecord::Encryption::Aes256GcmTest#test_works_with_empty_strings",
+      "class": "ActiveRecord::Encryption::Aes256GcmTest",
+      "name": "test_works_with_empty_strings",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 16,
+          "expected": "",
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::Message"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 16,
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

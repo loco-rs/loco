@@ -1,0 +1,5077 @@
+{
+  "file": "test/cases/adapters/postgresql/array_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_array_with_serialized_attributes",
+      "class": "PostgresqlArrayTest",
+      "name": "test_array_with_serialized_attributes",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "PostgresqlArrayTest::MyTags"
+          },
+          "value": {
+            "__class": "PostgresqlArrayTest::MyTags"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007ff762633b78> Create",
+              "binds": [
+                "{one,two}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" ORDER BY \"pg_arrays\".\"id\" ASC LIMIT $1",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "one",
+            "two"
+          ],
+          "value": [
+            "one",
+            "two"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "three",
+            "four"
+          ],
+          "value": [
+            "three",
+            "four"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "#<Class:0x00007ff762633b78> Update",
+              "binds": [
+                "{three,four}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_assigning_empty_string",
+      "class": "PostgresqlArrayTest",
+      "name": "test_assigning_empty_string",
+      "line": 328,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 331,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 333,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_assigning_non_array_value",
+      "class": "PostgresqlArrayTest",
+      "name": "test_assigning_non_array_value",
+      "line": 320,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 322,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "not-an-array",
+          "value": "not-an-array",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 324,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_assigning_valid_pg_array_literal",
+      "class": "PostgresqlArrayTest",
+      "name": "test_assigning_valid_pg_array_literal",
+      "line": 336,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 338,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "1",
+            "2",
+            "3"
+          ],
+          "value": [
+            "1",
+            "2",
+            "3"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 339,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{1,2,3}",
+          "value": "{1,2,3}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 340,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{1,2,3}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 341,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "1",
+            "2",
+            "3"
+          ],
+          "value": [
+            "1",
+            "2",
+            "3"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_attribute_for_inspect_for_array_field",
+      "class": "PostgresqlArrayTest",
+      "name": "test_attribute_for_inspect_for_array_field",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
+          "value": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_attribute_for_inspect_for_array_field_for_large_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_attribute_for_inspect_for_array_field_for_large_array",
+      "line": 246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 248,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+          "value": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_change_column_cant_make_non_array_column_to_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_change_column_cant_make_non_array_column_to_array",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::DatatypeMismatch: ERROR:  column \"a_string\" cannot be cast automatically to type character varying[]\nHINT:  You might need to specify \"USING a_string::character varying[]\".\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ADD \"a_string\" character varying",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ALTER COLUMN \"a_string\" TYPE character varying[]",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_change_column_default_with_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_change_column_default_with_array",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ALTER COLUMN \"tags\" SET DEFAULT '{}'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_change_column_from_non_array_to_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_change_column_from_non_array_to_array",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "text"
+          },
+          "value": {
+            "__sym": "text"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ADD \"snippets\" character varying",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ALTER COLUMN \"snippets\" TYPE text[] USING string_to_array(\"snippets\", ','), ALTER COLUMN \"snippets\" SET DEFAULT '{}'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_change_column_with_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_change_column_with_array",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "text"
+          },
+          "value": {
+            "__sym": "text"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ADD \"snippets\" character varying[] DEFAULT '{}'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ALTER COLUMN \"snippets\" TYPE text[], ALTER COLUMN \"snippets\" SET DEFAULT '{}'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 41
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_column",
+      "class": "PostgresqlArrayTest",
+      "name": "test_column",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "character varying(255)",
+          "value": "character varying(255)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_contains_nils",
+      "class": "PostgresqlArrayTest",
+      "name": "test_contains_nils",
+      "line": 231,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 232,
+          "expected": [
+            "1",
+            null,
+            null
+          ],
+          "value": [
+            "1",
+            null,
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{1,NULL,NULL}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 232,
+          "expected": [
+            "1",
+            null,
+            null
+          ],
+          "value": [
+            "1",
+            null,
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{1,NULL,NULL}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_datetime_with_timezone_awareness",
+      "class": "PostgresqlArrayTest",
+      "name": "test_datetime_with_timezone_awareness",
+      "line": 300,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": [
+            "2026-12-10T19:42:48.000000Z"
+          ],
+          "value": [
+            "2026-12-10T19:42:48.000000Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected[0]",
+            "value[0]"
+          ]
+        },
+        {
+          "line": 310,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": [
+            "2026-12-10T19:42:48.000000Z"
+          ],
+          "value": [
+            "2026-12-10T19:42:48.000000Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"datetimes\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"2026-12-10 19:42:48\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected[0]",
+            "value[0]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::TimeZone"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_default",
+      "class": "PostgresqlArrayTest",
+      "name": "test_default",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            4,
+            4,
+            2
+          ],
+          "value": [
+            4,
+            4,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ADD \"score\" integer[] DEFAULT '{4,4,2}'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            4,
+            4,
+            2
+          ],
+          "value": [
+            4,
+            4,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 41
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_default_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_default_strings",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar"
+          ],
+          "value": [
+            "foo",
+            "bar"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"pg_arrays\" ADD \"names\" character varying[] DEFAULT '{foo,bar}'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar"
+          ],
+          "value": [
+            "foo",
+            "bar"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 41
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_encoding_arrays_of_utf8_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_encoding_arrays_of_utf8_strings",
+      "line": 365,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 367,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "nový",
+            "ファイル"
+          ],
+          "value": [
+            "nový",
+            "ファイル"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 368,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "nový",
+              "ファイル"
+            ]
+          ],
+          "value": [
+            [
+              "nový",
+              "ファイル"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_escaping",
+      "class": "PostgresqlArrayTest",
+      "name": "test_escaping",
+      "line": 251,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hello_foo\\\",bar,baz,\\"
+          ],
+          "value": [
+            "hello_foo\\\",bar,baz,\\"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"hello_foo\\\\\\\",bar,baz,\\\\\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_insert_fixture",
+      "class": "PostgresqlArrayTest",
+      "name": "test_insert_fixture",
+      "line": 235,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "val1",
+            "val2",
+            "val3_with_'_multiple_quote_'_chars"
+          ],
+          "value": [
+            "val1",
+            "val2",
+            "val3_with_'_multiple_quote_'_chars"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ('{val1,val2,val3_with_''_multiple_quote_''_chars}')",
+              "name": "Fixture Insert"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" ORDER BY \"pg_arrays\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_multi_dimensional_with_integers",
+      "class": "PostgresqlArrayTest",
+      "name": "test_multi_dimensional_with_integers",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 212,
+          "expected": [
+            [
+              [
+                1
+              ],
+              [
+                7
+              ]
+            ],
+            [
+              [
+                8
+              ],
+              [
+                10
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                1
+              ],
+              [
+                7
+              ]
+            ],
+            [
+              [
+                8
+              ],
+              [
+                10
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"ratings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{{{1},{7}},{{8},{10}}}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 212,
+          "expected": [
+            [
+              [
+                1
+              ],
+              [
+                7
+              ]
+            ],
+            [
+              [
+                8
+              ],
+              [
+                10
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                1
+              ],
+              [
+                7
+              ]
+            ],
+            [
+              [
+                8
+              ],
+              [
+                10
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"ratings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"ratings\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{{{1},{7}},{{8},{10}}}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_multi_dimensional_with_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_multi_dimensional_with_strings",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 196,
+          "expected": [
+            [
+              [
+                "1"
+              ],
+              [
+                "2"
+              ]
+            ],
+            [
+              [
+                "2"
+              ],
+              [
+                "3"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                "1"
+              ],
+              [
+                "2"
+              ]
+            ],
+            [
+              [
+                "2"
+              ],
+              [
+                "3"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{{{1},{2}},{{2},{3}}}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 196,
+          "expected": [
+            [
+              [
+                "1"
+              ],
+              [
+                "2"
+              ]
+            ],
+            [
+              [
+                "2"
+              ],
+              [
+                "3"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                "1"
+              ],
+              [
+                "2"
+              ]
+            ],
+            [
+              [
+                "2"
+              ],
+              [
+                "3"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{{{1},{2}},{{2},{3}}}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_mutate_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_mutate_array",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "one",
+            "two",
+            "three"
+          ],
+          "value": [
+            "one",
+            "two",
+            "three"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{one,two}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{one,two,three}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 286,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_mutate_value_in_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_mutate_value_in_array",
+      "line": 289,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "a": "c"
+            },
+            {
+              "b": "b"
+            }
+          ],
+          "value": [
+            {
+              "a": "c"
+            },
+            {
+              "b": "b"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"hstores\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"\\\"a\\\"=>\\\"a\\\"\",\"\\\"b\\\"=>\\\"b\\\"\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"hstores\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{\"\\\"a\\\"=>\\\"c\\\"\",\"\\\"b\\\"=>\\\"b\\\"\"}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_not_compatible_with_serialize_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_not_compatible_with_serialize_array",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError",
+            "message": "Column `tags` of type ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Array does not support `serialize` feature.\nUsually it means that you are trying to use `serialize`\non a column that already implements serialization natively.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_precision_is_respected_on_timestamp_columns",
+      "class": "PostgresqlArrayTest",
+      "name": "test_precision_is_respected_on_timestamp_columns",
+      "line": 371,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 375,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"timestamps\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"2026-12-10 19:42:43.000123\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_quoting_non_standard_delimiters",
+      "class": "PostgresqlArrayTest",
+      "name": "test_quoting_non_standard_delimiters",
+      "line": 267,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{\"hello,\",world;}",
+          "value": "{\"hello,\",world;}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{hello,;\"world;\"}",
+          "value": "{hello,;\"world;\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_rewrite_with_integers",
+      "class": "PostgresqlArrayTest",
+      "name": "test_rewrite_with_integers",
+      "line": 187,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            2,
+            3,
+            4
+          ],
+          "value": [
+            2,
+            3,
+            4
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into pg_arrays (ratings) VALUES ('{1,2,3}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" ORDER BY \"pg_arrays\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"ratings\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{2,3,4}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_rewrite_with_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_rewrite_with_strings",
+      "line": 173,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "value": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into pg_arrays (tags) VALUES ('{1,2,3}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" ORDER BY \"pg_arrays\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{1,2,3,4}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlArrayTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 160,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"tags\",\\s+limit: 255,\\s+array: true"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"hstore\"\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_arrays\", force: :cascade do |t|\n    t.string \"tags\", limit: 255, array: true\n    t.integer \"ratings\", array: true\n    t.datetime \"datetimes\", array: true\n    t.hstore \"hstores\", array: true\n    t.decimal \"decimals\", precision: 10, scale: 2, default: [], array: true\n    t.datetime \"timestamps\", default: [], array: true\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1023
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.integer\\s+\"ratings\",\\s+array: true"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"hstore\"\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_arrays\", force: :cascade do |t|\n    t.string \"tags\", limit: 255, array: true\n    t.integer \"ratings\", array: true\n    t.datetime \"datetimes\", array: true\n    t.hstore \"hstores\", array: true\n    t.decimal \"decimals\", precision: 10, scale: 2, default: [], array: true\n    t.datetime \"timestamps\", default: [], array: true\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1068
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.decimal\\s+\"decimals\",\\s+precision: 10,\\s+scale: 2,\\s+default: \\[\\],\\s+array: true"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"hstore\"\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pg_arrays\", force: :cascade do |t|\n    t.string \"tags\", limit: 255, array: true\n    t.integer \"ratings\", array: true\n    t.datetime \"datetimes\", array: true\n    t.hstore \"hstores\", array: true\n    t.decimal \"decimals\", precision: 10, scale: 2, default: [], array: true\n    t.datetime \"timestamps\", default: [], array: true\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1181
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 59
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_select_with_integers",
+      "class": "PostgresqlArrayTest",
+      "name": "test_select_with_integers",
+      "line": 181,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            3
+          ],
+          "value": [
+            1,
+            2,
+            3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into pg_arrays (ratings) VALUES ('{1,2,3}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" ORDER BY \"pg_arrays\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_select_with_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_select_with_strings",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "1",
+            "2",
+            "3"
+          ],
+          "value": [
+            "1",
+            "2",
+            "3"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into pg_arrays (tags) VALUES ('{1,2,3}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" ORDER BY \"pg_arrays\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_string_quoting_rules_match_pg_behavior",
+      "class": "PostgresqlArrayTest",
+      "name": "test_string_quoting_rules_match_pg_behavior",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"\",\"one{\",\"two}\",\"three\\\"\",\"four\\\\\",\"five \",\"six\t\",\"seven\n\",\"eight,\",nine,\"ten\r\",\"NULL\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_strings_with_array_delimiters",
+      "class": "PostgresqlArrayTest",
+      "name": "test_strings_with_array_delimiters",
+      "line": 223,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 224,
+          "expected": [
+            "{",
+            "}"
+          ],
+          "value": [
+            "{",
+            "}"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"{\",\"}\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 224,
+          "expected": [
+            "{",
+            "}"
+          ],
+          "value": [
+            "{",
+            "}"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{\"{\",\"}\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_strings_with_commas",
+      "class": "PostgresqlArrayTest",
+      "name": "test_strings_with_commas",
+      "line": 219,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": [
+            "this,has",
+            "many,values"
+          ],
+          "value": [
+            "this,has",
+            "many,values"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"this,has\",\"many,values\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": [
+            "this,has",
+            "many,values"
+          ],
+          "value": [
+            "this,has",
+            "many,values"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{\"this,has\",\"many,values\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_strings_with_null_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_strings_with_null_strings",
+      "line": 227,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 228,
+          "expected": [
+            "NULL",
+            "NULL"
+          ],
+          "value": [
+            "NULL",
+            "NULL"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"NULL\",\"NULL\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 228,
+          "expected": [
+            "NULL",
+            "NULL"
+          ],
+          "value": [
+            "NULL",
+            "NULL"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{\"NULL\",\"NULL\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_strings_with_quotes",
+      "class": "PostgresqlArrayTest",
+      "name": "test_strings_with_quotes",
+      "line": 215,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 216,
+          "expected": [
+            "this has",
+            "some \"s that need to be escaped\""
+          ],
+          "value": [
+            "this has",
+            "some \"s that need to be escaped\""
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{\"this has\",\"some \\\"s that need to be escaped\\\"\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 216,
+          "expected": [
+            "this has",
+            "some \"s that need to be escaped\""
+          ],
+          "value": [
+            "this has",
+            "some \"s that need to be escaped\""
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{\"this has\",\"some \\\"s that need to be escaped\\\"\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_type_cast_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_type_cast_array",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "1",
+            "2",
+            "3"
+          ],
+          "value": [
+            "1",
+            "2",
+            "3"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null
+          ],
+          "value": [
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_type_cast_integers",
+      "class": "PostgresqlArrayTest",
+      "name": "test_type_cast_integers",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"ratings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{1,2}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_uniqueness_validation",
+      "class": "PostgresqlArrayTest",
+      "name": "test_uniqueness_validation",
+      "line": 350,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"pg_arrays\" WHERE \"pg_arrays\".\"tags\" = $1 LIMIT $2",
+              "name": " Exists?",
+              "binds": [
+                "{black,blue}",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007ff762753850> Create",
+              "binds": [
+                "{black,blue}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 360,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"pg_arrays\" WHERE \"pg_arrays\".\"tags\" = $1 LIMIT $2",
+              "name": " Exists?",
+              "binds": [
+                "{black,blue}",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 362,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "has already been taken"
+          ],
+          "value": [
+            "has already been taken"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_where_by_attribute_with_array",
+      "class": "PostgresqlArrayTest",
+      "name": "test_where_by_attribute_with_array",
+      "line": 344,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "PostgresqlArrayTest::PgArray",
+            "attributes": {
+              "id": 1,
+              "tags": [
+                "black",
+                "blue"
+              ],
+              "ratings": null,
+              "datetimes": null,
+              "hstores": null,
+              "decimals": [],
+              "timestamps": []
+            }
+          },
+          "value": {
+            "__record": "PostgresqlArrayTest::PgArray",
+            "attributes": {
+              "id": 1,
+              "tags": [
+                "black",
+                "blue"
+              ],
+              "ratings": null,
+              "datetimes": null,
+              "hstores": null,
+              "decimals": [],
+              "timestamps": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{black,blue}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"tags\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                "{black,blue}",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_with_arbitrary_whitespace",
+      "class": "PostgresqlArrayTest",
+      "name": "test_with_arbitrary_whitespace",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 208,
+          "expected": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "    ",
+                "4"
+              ],
+              [
+                "    ",
+                "5"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "    ",
+                "4"
+              ],
+              [
+                "    ",
+                "5"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{{{1,2},{\"    \",4},{\"    \",5}}}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 208,
+          "expected": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "    ",
+                "4"
+              ],
+              [
+                "    ",
+                "5"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "    ",
+                "4"
+              ],
+              [
+                "    ",
+                "5"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{{{1,2},{\"    \",4},{\"    \",5}}}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_with_empty_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_with_empty_strings",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 200,
+          "expected": [
+            "1",
+            "2",
+            "",
+            "4",
+            "",
+            "5"
+          ],
+          "value": [
+            "1",
+            "2",
+            "",
+            "4",
+            "",
+            "5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{1,2,\"\",4,\"\",5}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 200,
+          "expected": [
+            "1",
+            "2",
+            "",
+            "4",
+            "",
+            "5"
+          ],
+          "value": [
+            "1",
+            "2",
+            "",
+            "4",
+            "",
+            "5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{1,2,\"\",4,\"\",5}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/array_test.rb::PostgresqlArrayTest#test_with_multi_dimensional_empty_strings",
+      "class": "PostgresqlArrayTest",
+      "name": "test_with_multi_dimensional_empty_strings",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 204,
+          "expected": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "",
+                "4"
+              ],
+              [
+                "",
+                "5"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "",
+                "4"
+              ],
+              [
+                "",
+                "5"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pg_arrays\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pg_arrays\" (\"id\" bigserial primary key, \"tags\" character varying(255)[], \"ratings\" integer[], \"datetimes\" timestamp(6)[], \"hstores\" hstore[], \"decimals\" decimal(10,2)[] DEFAULT '{}', \"timestamps\" timestamp(6)[] DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{{{1,2},{\"\",4},{\"\",5}}}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 204,
+          "expected": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "",
+                "4"
+              ],
+              [
+                "",
+                "5"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "",
+                "4"
+              ],
+              [
+                "",
+                "5"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"pg_arrays\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlArrayTest::PgArray Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pg_arrays\" SET \"tags\" = $1 WHERE \"pg_arrays\".\"id\" = $2",
+              "name": "PostgresqlArrayTest::PgArray Update",
+              "binds": [
+                "{{{1,2},{\"\",4},{\"\",5}}}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pg_arrays\".* FROM \"pg_arrays\" WHERE \"pg_arrays\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlArrayTest::PgArray Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

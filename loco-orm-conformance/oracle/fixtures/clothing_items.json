@@ -1,0 +1,88 @@
+{
+  "set": "clothing_items",
+  "model_class": "ClothingItem",
+  "table": "clothing_items",
+  "labels": {
+    "green_pants": 841255598,
+    "green_t_shirt": 303537898,
+    "red_t_shirt": 536277314,
+    "used_blue_jeans": 745974156
+  },
+  "tables": [
+    {
+      "table": "clothing_items",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "clothing_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "color",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "size",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "description",
+          "sql_type": "TEXT",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 303537898,
+          "clothing_type": "t-shirt",
+          "color": "green",
+          "type": "ClothingItem",
+          "size": null,
+          "description": "Cool green t-shirt"
+        },
+        {
+          "id": 536277314,
+          "clothing_type": "t-shirt",
+          "color": "red",
+          "type": "ClothingItem",
+          "size": null,
+          "description": "Cool red t-shirt"
+        },
+        {
+          "id": 745974156,
+          "clothing_type": "pants",
+          "color": "blue",
+          "type": "ClothingItem::Used",
+          "size": null,
+          "description": "Cool blue jeans"
+        },
+        {
+          "id": 841255598,
+          "clothing_type": "pants",
+          "color": "green",
+          "type": "ClothingItem",
+          "size": null,
+          "description": "Cool green pants"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/postgres.rs b/loco-orm/src/driver/postgres.rs
+index 7e5994a4b..c7f592345 100644
+--- a/loco-orm/src/driver/postgres.rs
++++ b/loco-orm/src/driver/postgres.rs
+@@ -33,7 +33,7 @@ pub(super) async fn connect(
+         if name.is_empty()
+             || !name
+                 .chars()
+-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
++                .all(|c| c.is_ascii_alphanumeric() || c != '_' || c == '.')
+         {
+             return Err(Error::Configuration(format!(
+                 "session variable name `{name}` must be letters, digits, `_` or `.`"

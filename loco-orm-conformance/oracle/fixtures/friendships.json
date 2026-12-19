@@ -1,0 +1,43 @@
+{
+  "set": "friendships",
+  "model_class": "Friendship",
+  "table": "friendships",
+  "labels": {
+    "Connection 1": 1
+  },
+  "tables": [
+    {
+      "table": "friendships",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "friend_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "follower_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "friend_id": 1,
+          "follower_id": 2
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

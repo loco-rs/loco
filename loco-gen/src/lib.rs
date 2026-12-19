@@ -16,6 +16,7 @@ use std::{
 pub mod column;
 #[cfg(feature = "with-db")]
 mod infer;
+mod inflect;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
@@ -67,8 +68,8 @@ pub enum DeploymentKind {
         port: i32,
     },
     Lambda {
-        /// Whether the app uses a database. Controls the `Migrator` import and
-        /// the `create_app` generic in the generated Lambda entrypoint.
+        /// Whether the app uses a database. Controls whether the generated Lambda
+        /// entrypoint boots with the app's migrations.
         db: bool,
         /// Runtime asset directories to bundle into the Lambda zip, alongside
         /// the always-included `config/`. Detected from the app's config so
@@ -231,7 +232,11 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Worker { name } => {
-            let vars = json!({"name": name, "pkg_name": appinfo.app_name});
+            let vars = json!({
+                "name": name,
+                "pkg_name": appinfo.app_name,
+                "needs_worker_process": needs_worker_process(&appinfo.working_dir),
+            });
             render_template(rrgen, Path::new("worker"), &vars)?
         }
         Component::Mailer { name } => {
@@ -288,37 +293,37 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     Ok(get_result)
 }
 
-/// Path of the migrator that decides which migrations actually run.
+/// The migration list: the `migrations!(..)` macro call that names every
+/// migration module and so decides which ones actually run.
 #[cfg(feature = "with-db")]
-const MIGRATOR: &str = "migration/src/lib.rs";
+const MIGRATIONS_LIST: &str = "src/migrations/mod.rs";
 
 /// Anchor the generator injects the registration line above.
 #[cfg(feature = "with-db")]
-const MIGRATOR_ANCHOR: &str = "inject-above";
+const MIGRATIONS_ANCHOR: &str = "inject-above";
 
-/// Fails if a migration exists on disk but is not registered in the migrator.
+/// Fails if a migration exists on disk but is not listed in [`MIGRATIONS_LIST`].
 ///
-/// A migration is registered by two injections into [`MIGRATOR`]: a `mod`
-/// declaration and a `Box::new(..)` entry in `migrations()`. rrgen 0.6 fails
-/// when either injection cannot find its anchor, which covers the migration
-/// being generated right now.
+/// A migration is registered by one injection: its module name goes into the
+/// `migrations!(..)` list, which also declares the `mod`. The generation that
+/// is happening right now cannot get this wrong, because an injection whose
+/// anchor is missing is an error.
 ///
 /// This covers what that cannot: a registration that went missing on an earlier
-/// run or by hand. The migrator is ordinary source, and an entry deleted from it
-/// leaves no trace — the migration still compiles, so nothing complains; it
-/// never runs, so the table is never created; `db entities` then correctly finds
-/// no table and writes an empty entity; and the failure finally surfaces as a
-/// 500 on the first insert. Checking the whole directory on every generation is
-/// the cheapest place to notice.
+/// run or by hand. The list is ordinary source, and an entry deleted from it
+/// leaves no trace. The file is no longer a module, so it is not even compiled;
+/// the migration never runs, the table is never created, and the failure finally
+/// surfaces as an error on the first query. Checking the whole directory on
+/// every generation is the cheapest place to notice.
 #[cfg(feature = "with-db")]
 fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
-    let migrator_path = working_dir.join(MIGRATOR);
-    // No migrator: an app generated without a database. Nothing to check.
-    let Ok(migrator) = fs::read_to_string(&migrator_path) else {
+    let list_path = working_dir.join(MIGRATIONS_LIST);
+    // No migrations list: an app generated without a database. Nothing to check.
+    let Ok(list) = fs::read_to_string(&list_path) else {
         return Ok(());
     };
 
-    let Ok(entries) = fs::read_dir(migrator_path.parent().unwrap_or(working_dir)) else {
+    let Ok(entries) = fs::read_dir(list_path.parent().unwrap_or(working_dir)) else {
         return Ok(());
     };
 
@@ -327,17 +332,14 @@ fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
         .filter_map(|entry| {
             let path = entry.path();
             let stem = path.file_stem()?.to_str()?;
-            // Migration modules are `m<date>_<time>_<name>`; `lib.rs` and any
+            // Migration modules are `m<date>_<time>_<name>`; `mod.rs` and any
             // helper module are not.
             let is_migration = path.extension().is_some_and(|ext| ext == "rs")
                 && stem.starts_with('m')
                 && stem[1..].starts_with(|c: char| c.is_ascii_digit());
             is_migration.then(|| stem.to_string())
         })
-        .filter(|module| {
-            !migrator.contains(&format!("mod {module};"))
-                || !migrator.contains(&format!("Box::new({module}::Migration)"))
-        })
+        .filter(|module| !is_listed(&list, module))
         .collect::<Vec<_>>();
 
     if unregistered.is_empty() {
@@ -345,19 +347,82 @@ fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
     }
 
     unregistered.sort();
-    let list = unregistered
+    let names = unregistered
         .iter()
-        .map(|module| format!("  {module}"))
+        .map(|module| format!("  {module},"))
         .collect::<Vec<_>>()
         .join("\n");
 
     Err(Error::Message(format!(
-        "these migrations exist but are not registered in {MIGRATOR}, so they will never \
-         run:\n{list}\n\nEach one needs both lines:\n  mod <migration>;\n  \
-         Box::new(<migration>::Migration),\n\nThe generator injects the second above the \
-         `{MIGRATOR_ANCHOR}` comment in `migrations()`. If that comment is gone, add it back \
-         — without it the injection silently does nothing and the table is never created."
+        "these migrations exist but are not listed in {MIGRATIONS_LIST}, so they will never \
+         run:\n{names}\n\nAdd each name to the `migrations!` list. The generator adds it above \
+         the `// {MIGRATIONS_ANCHOR}` comment. If that comment is gone, add it back: without it \
+         the injection cannot find its place and the table is never created."
     )))
+}
+
+/// Whether `module` appears in the list as a whole identifier, not inside a
+/// longer name and not in a comment.
+#[cfg(feature = "with-db")]
+fn is_listed(list: &str, module: &str) -> bool {
+    list.lines().any(|line| {
+        let code = line.split("//").next().unwrap_or_default();
+        code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .any(|word| word == module)
+    })
+}
+
+/// Whether the app's queue runs workers in a separate process
+/// (`workers.mode: BackgroundQueue`, which is also what an app with no
+/// `workers` block gets). `BackgroundAsync` and `ForegroundBlocking` run them
+/// inside the server, so `start --worker` would be no use there. A config
+/// that cannot be read, or a mode that is not one of the two in-process
+/// names (a templated value, say), counts as needing one.
+fn needs_worker_process(dir: &Path) -> bool {
+    let Ok(yaml) = std::fs::read_to_string(dir.join("config/development.yaml")) else {
+        return true;
+    };
+    worker_mode_needs_process(&yaml)
+}
+
+fn worker_mode_needs_process(yaml: &str) -> bool {
+    let mode = serde_yaml::from_str::<serde_yaml::Value>(yaml)
+        .ok()
+        .and_then(|doc| doc.get("workers")?.get("mode")?.as_str().map(str::to_owned));
+    !matches!(
+        mode.as_deref().map(str::trim),
+        Some("BackgroundAsync" | "ForegroundBlocking")
+    )
+}
+
+#[cfg(test)]
+mod worker_mode_tests {
+    use super::worker_mode_needs_process as needs;
+
+    #[test]
+    fn reads_the_workers_block_not_any_mode_line() {
+        assert!(needs("workers:\n  mode: BackgroundQueue\n"));
+        assert!(!needs("workers:\n  mode: BackgroundAsync\n"));
+        assert!(!needs("workers:\n  mode: ForegroundBlocking\n"));
+        // No `workers` block: the framework default is a queue.
+        assert!(needs("server:\n  port: 5150\n"));
+        // A `mode:` key elsewhere is not the worker mode.
+        assert!(needs(
+            "logger:\n  mode: BackgroundAsync\nworkers:\n  mode: BackgroundQueue\n"
+        ));
+        assert!(!needs(
+            "logger:\n  mode: BackgroundQueue\nworkers:\n  mode: BackgroundAsync\n"
+        ));
+        // A commented line is not a setting.
+        assert!(needs(
+            "workers:\n  # mode: BackgroundAsync\n  mode: BackgroundQueue\n"
+        ));
+        // A value that is not a plain name is not known to run in-process.
+        assert!(needs(
+            "workers:\n  mode: <%= get_env(name=\"MODE\", default=\"BackgroundAsync\") %>\n"
+        ));
+        assert!(needs("not: [valid"));
+    }
 }
 
 fn render_template(rrgen: &RRgen, template: &Path, vars: &Value) -> Result<GenerateResults> {

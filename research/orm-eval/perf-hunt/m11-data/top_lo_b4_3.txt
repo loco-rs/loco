@@ -1,0 +1,40 @@
+--------------------------------------------------------------------------------
+Profile data file 'cg_lo_b4_3.out' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 1796293958
+Trigger: Program termination
+Profiled target:  /home/user/orm-bench-target/zen/release/bench (PID 2272, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                     
+--------------------------------------------------------------------------------
+7,881,386,082 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                    file:function
+--------------------------------------------------------------------------------
+782,638,205 ( 9.93%)  ???:sqlite3VdbeExec [/home/user/orm-bench-target/zen/release/bench]
+464,156,147 ( 5.89%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+426,740,823 ( 5.41%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+281,251,873 ( 3.57%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+268,439,999 ( 3.41%)  ???:loco_orm::driver::sqlite::parse_naive_fast [/home/user/orm-bench-target/zen/release/bench]
+223,465,797 ( 2.84%)  ???:walChecksumBytes [/home/user/orm-bench-target/zen/release/bench]
+201,266,552 ( 2.55%)  ???:<loco_orm_sqlite_ffi::direct::ReadConn>::query [/home/user/orm-bench-target/zen/release/bench]
+192,715,422 ( 2.45%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+177,700,577 ( 2.25%)  ???:core::str::converts::from_utf8 [/home/user/orm-bench-target/zen/release/bench]
+164,996,159 ( 2.09%)  ???:walIndexAppend [/home/user/orm-bench-target/zen/release/bench]
+158,414,076 ( 2.01%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+156,000,186 ( 1.98%)  ???:sqlite3_column_type [/home/user/orm-bench-target/zen/release/bench]
+127,627,623 ( 1.62%)  ???:<loco_orm::driver::sqlite::SRow>::str_at [/home/user/orm-bench-target/zen/release/bench]
+125,984,598 ( 1.60%)  ???:walFindFrame.constprop.0 [/home/user/orm-bench-target/zen/release/bench]
+124,374,096 ( 1.58%)  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]

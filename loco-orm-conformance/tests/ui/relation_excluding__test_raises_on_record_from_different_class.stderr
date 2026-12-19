@@ -1,0 +1,8 @@
+error[E0308]: mismatched types
+  --> tests/ui/relation_excluding__test_raises_on_record_from_different_class.rs:26:37
+   |
+26 |     Post::query().excluding([&post, &comment])
+   |                                     ^^^^^^^^ expected `&Post`, found `&Comment`
+   |
+   = note: expected reference `&Post`
+              found reference `&Comment`

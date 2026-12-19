@@ -1,0 +1,15 @@
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+ --> tests/ui/mig_migration__check_constraint__test_check_constraint_exists_ensures_required_options.rs:9:25
+  |
+9 |     let _ = db.schema().check_constraint_name_exists("trades").await;
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^---------- argument #2 of type `&str` is missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/migrate/reflect.rs
+  |
+  |     pub async fn check_constraint_name_exists(&self, table: &str, name: &str) -> Result<bool> {
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: provide the argument
+  |
+9 |     let _ = db.schema().check_constraint_name_exists("trades", /* &str */).await;
+  |                                                              ++++++++++++

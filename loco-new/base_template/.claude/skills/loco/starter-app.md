@@ -68,21 +68,22 @@ src/
   controllers/auth.rs       register, login, verify, forgot, reset, magic-link — all working
   views/auth.rs             the DTOs those handlers render
   models/
-    _entities/users.rs      GENERATED from the schema — never edit
-    users.rs                the users model: finders, password handling, validation
+    users.rs                the `#[model]` User: fields, finders, password handling, validation
   mailers/auth.rs           welcome / forgot / magic_link, with html+text+subject templates
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
   workers/downloader.rs     a working BackgroundWorker
   dtos/common.rs            Page<T> and ApiError; `scaffold` adds dtos/<plural>.rs (ts-rs DTOs) beside it
   fixtures/users.yaml       seed data
-migration/src/
-  m20220101_000001_users.rs the users table
+  migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
+  migrations/m20220101_000001_users.rs  the users table
 tests/
   requests/auth.rs          request tests against the auth endpoints
   models/users.rs           model tests, with insta snapshots
 config/{development,test,production}.yaml
 ```
+
+Each config file includes a `cache:` block (`InMem` in development and test; `Database` in production when the app has a database, else `InMem`), so `ctx.cache` stores values out of the box.
 
 Conditional pieces:
 
@@ -108,7 +109,7 @@ compiles, it is idiomatic by construction, and it is shorter than prose.
 | Writing this | Read this first |
 |---|---|
 | a model with finders and validation | `src/models/users.rs` |
-| a migration | `migration/src/m20220101_000001_users.rs` |
+| a migration | `src/migrations/m20220101_000001_users.rs` |
 | a controller with routes and params | `src/controllers/auth.rs` |
 | a response DTO | `src/views/auth.rs` |
 | a `Task` | `src/tasks/user_create.rs` |
@@ -130,12 +131,12 @@ shape your own registration must take.
 Do not rebuild any of this:
 
 - password hashing and verification
-- a `pid` (UUID) for every user, generated on save
+- a `pid` (UUID) for every user, generated on create (`#[column(generate = ..)]`)
 - an `api_key`
 - email verification tokens and timestamps
 - password reset tokens with expiry
 - magic-link tokens
-- `Validatable` rules, enforced in `before_save`
+- `#[validate(..)]` rules (email format, unique email, name length), run by every create and update
 
 If a request involves users, extend `src/models/users.rs` rather than creating a
 parallel model.

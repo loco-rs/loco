@@ -1,11 +1,10 @@
 [workspace]
-members = ["xtask", "loco-gen"]
-exclude = ["starters", "examples"]
+members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-bench", "loco-orm-bench/models", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
+exclude = ["starters", "examples", "tests/golden"]
 
 [workspace.package]
 edition = "2024"
-# MSRV floor raised for Sea-ORM 2.0 + sqlx 0.9: sea-orm 2.0.0 declares rustc
-# 1.94 as its own MSRV, so we match it.
+# MSRV floor: rustc 1.94 (sqlx 0.9 and loco-orm).
 # Edition 2024 needs rustc >= 1.85, satisfied by the 1.94 floor above.
 rust-version = "1.94"
 license = "Apache-2.0"
@@ -39,138 +38,151 @@ exclude = [
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
-default = [
-    "auth",
-    "cli",
-    "with-db",
-    "cache_inmem",
-    "worker",
-    "db-sqlite",
-    "db-postgres",
-    "compression",
-    "generators",
-    "mailer",
+# What a typical new app needs: SQLite, logins, email and the `cargo loco`
+# CLI. `loco new` writes an explicit list with `default-features = false`, so
+# generated apps do not follow changes to this default.
+default = ["sqlite", "auth", "mailer", "cli"]
+
+# The database: loco-orm (Loco's ActiveRecord on sqlx) in `AppContext::db`, the
+# `db` CLI commands, migrations, seeds, fixtures, multi-tenancy, the database
+# cache and session stores, and the database-backed job queue. Each driver
+# feature brings all of it; either or both can be on. With neither, the app
+# has no database. The code is gated on the `loco_db` cfg, which build.rs sets
+# when a driver feature is on.
+#
+# SQLite (a C build of SQLite).
+sqlite = [
+    "dep:loco-orm",
+    "dep:sqlx",
+    "dep:ulid",
+    "loco-orm/yaml",
+    "loco-orm/encryption",
+    "loco-orm/fixtures",
+    "loco-orm/msgpack",
+    "loco-orm/sqlite",
+    "sqlx/sqlite",
+    "loco-gen?/with-db",
 ]
-# Email: the `Mailer` trait, SMTP delivery and the mailer queue worker. lettre
-# brings an SMTP parser and a rustls TLS stack; an app that sends no mail
-# (the no-database starter) leaves this off.
-mailer = ["dep:lettre", "dep:include_dir"]
-# HS256/384/512 JWTs on RustCrypto HMAC; pure Rust, no C toolchain.
-# It also carries argon2 password hashing.
-auth = ["dep:hmac", "dep:sha2", "dep:base64", "dep:argon2"]
-# Signed (tamper-evident) cookies and a cookie-backed session with
-# `CurrentUser`/`MaybeCurrentUser` extractors. Reuses the `auth` HMAC/SHA-2
-# crates through `cookie`'s `signed` feature; no new crates.
-auth_session = ["auth", "axum-extra/cookie-signed", "dep:cookie"]
-# Encrypted (AES-256-GCM) cookies on top of `auth_session`. Opt-in because it
-# is the one piece that adds a crate (`aes-gcm`, pure Rust) to the tree.
-auth_session_encrypted = ["auth_session", "axum-extra/cookie-private"]
+# Postgres.
+postgres = [
+    "dep:loco-orm",
+    "dep:sqlx",
+    "dep:ulid",
+    "loco-orm/yaml",
+    "loco-orm/encryption",
+    "loco-orm/fixtures",
+    "loco-orm/msgpack",
+    "loco-orm/postgres",
+    "sqlx/postgres",
+    "loco-gen?/with-db",
+]
+# Logins: HS256/384/512 JWTs on RustCrypto HMAC, argon2 password hashing, API
+# keys, and signed and encrypted (AES-256-GCM) cookies with a cookie-backed
+# session and `CurrentUser`/`MaybeCurrentUser` extractors. Pure Rust.
+auth = [
+    "dep:hmac",
+    "dep:sha2",
+    "dep:base64",
+    "dep:argon2",
+    "dep:cookie",
+    "axum-extra/cookie-signed",
+    "axum-extra/cookie-private",
+]
 # "Sign in with GitHub / Google / any OAuth2 provider": mountable
 # `/auth/{provider}` routes, an `OAuthHandler` trait and a normalized
 # `Identity`. Brings an HTTP client (reqwest 0.12 on rustls + ring, so still no
-# C toolchain) for the token exchange and profile fetch, and the encrypted
-# cookies that keep its state cookie (PKCE verifier, `return_to`) unreadable.
-auth_oauth = ["auth_session_encrypted", "dep:reqwest"]
-# Notifiers delivered in the background to Slack incoming webhooks, signed
-# JSON webhooks and (with `mailer`) email. Brings the same reqwest 0.12 on
-# rustls + ring as `auth_oauth`, and RustCrypto HMAC for webhook signatures.
-notifications = ["dep:reqwest", "dep:hmac", "dep:sha2"]
-cli = ["dep:clap"]
-testing = ["testing-core", "testing-html"]
-# Request, mailer and DB test helpers, without the HTML selector assertions.
-# Generated apps use this: `scraper`'s dependency tree turns on extra features
-# of `derive_more` and `stable_deref_trait`, crates that sea-orm and url also
-# use, so with it `cargo test` recompiles ~60 crates `cargo build` already built.
-testing-core = ["dep:axum-test", "dep:tree-fs"]
-# `assert_css_*` HTML selector assertions (pulls in `scraper`).
-testing-html = ["testing-core", "dep:scraper"]
-with-db = [
-    "dep:toml",
-    "dep:sea-orm",
-    "dep:sea-orm-migration",
-    "dep:sqlx",
-    "loco-gen?/with-db",
+# C toolchain) for the token exchange and profile fetch.
+oauth = ["auth", "dep:reqwest"]
+# Email: the `Mailer` trait, SMTP delivery and the mailer queue worker. lettre
+# brings an SMTP parser and a rustls TLS stack.
+mailer = ["dep:lettre", "dep:include_dir"]
+# Redis: the Redis job queue, cache and session store, over plain TCP or TLS
+# (`rediss://`, for managed providers) with webpki-bundled roots.
+redis = [
+    "dep:bb8-redis",
+    "dep:bb8",
+    "dep:redis",
+    "dep:ulid",
+    "dep:rustls",
+    "redis/tokio-rustls-comp",
+    "redis/tls-rustls-webpki-roots",
 ]
-# SQLite SeaORM/sqlx drivers and the SQLite queue worker. Off by default when
-# consumers use `default-features = false` (e.g. Postgres-only apps that skip
-# libsqlite3-sys compile cost).
-db-sqlite = [
-    "sea-orm?/sqlx-sqlite",
-    "sea-orm-migration?/sqlx-sqlite",
-    "sqlx?/sqlite",
-]
-# Postgres SeaORM/sqlx drivers and the Postgres queue worker. Leave it out with
-# `default-features = false` for SQLite-only apps, which then skip
-# `sqlx-postgres` and its crypto/unicode dependencies.
-db-postgres = [
-    "sea-orm?/sqlx-postgres",
-    "sea-orm-migration?/sqlx-postgres",
-    "sqlx?/postgres",
-]
-# `cargo loco generate` (debug builds only). Pulls `loco-gen` and, through
-# `rrgen`, a second (Tera 1) template engine; release builds never use it.
-generators = ["dep:loco-gen"]
-# The `compression` middleware. `compression` is gzip only, which every client
-# accepts, and is the default. `compression-full` adds brotli, deflate and zstd;
-# zstd is a C build and brotli a large one, together more compile time than the
-# rest of tower-http.
-compression = ["tower-http/compression-gzip"]
-compression-full = ["compression", "tower-http/compression-full"]
-# Explicit tenant scoping for Sea-ORM models and queries.
-multi-tenancy = ["with-db"]
-# Storage features
-all_storage = ["storage_aws_s3", "storage_azure", "storage_gcp"]
-# The local and in-memory drivers are plain tokio; OpenDAL comes in only for
-# the cloud backends, or for wrapping another OpenDAL service yourself with
-# `drivers::opendal_adapter`. The cloud backends also need opendal's HTTP
-# client, which opendal installs at startup through `auto-register-services`.
-storage_opendal = ["dep:opendal"]
-storage_aws_s3 = [
-    "storage_opendal",
+# Cloud storage backends, on OpenDAL. The local and in-memory drivers need no
+# feature.
+storage-s3 = [
+    "dep:opendal",
     "opendal/services-s3",
     "opendal/http-transport-reqwest",
     "opendal/auto-register-services",
 ]
-storage_azure = [
-    "storage_opendal",
+storage-azure = [
+    "dep:opendal",
     "opendal/services-azblob",
     "opendal/http-transport-reqwest",
     "opendal/auto-register-services",
 ]
-storage_gcp = [
-    "storage_opendal",
+storage-gcs = [
+    "dep:opendal",
     "opendal/services-gcs",
     "opendal/http-transport-reqwest",
     "opendal/auto-register-services",
 ]
-# Cache feature
+# Notifiers delivered in the background to Slack incoming webhooks, signed
+# JSON webhooks and (with `mailer`) email. Brings the same reqwest 0.12 on
+# rustls + ring as `oauth`, and RustCrypto HMAC for webhook signatures.
+notifications = ["dep:reqwest", "dep:hmac", "dep:sha2"]
+# Static assets and templates compiled into the binary.
+embedded-assets = []
+# brotli, deflate and zstd for the `compression` middleware (gzip is always
+# built). zstd is a C build and brotli a large one.
+compression-full = ["tower-http/compression-full"]
+# The `cargo loco` command line, including `cargo loco generate` (debug builds
+# only) from `loco-gen`. Off only for embedding Loco as a library.
+cli = ["dep:clap", "dep:loco-gen"]
+
+# Test helpers for a dev-dependency: request, mailer and database helpers.
+testing = ["dep:axum-test", "dep:tree-fs"]
+# `assert_css_*` HTML selector assertions (pulls in `scraper`). Separate
+# because `scraper`'s dependency tree turns on extra features of crates that
+# sqlx and url also use, so `cargo test` would recompile ~60 crates.
+testing-html = ["testing", "dep:scraper"]
+
+# Former names, kept for one release so existing manifests keep building.
+# Remove them in the release after.
+db-sqlite = ["sqlite"]
+db-postgres = ["postgres"]
+with-db = []
+orm = []
+multi-tenancy = []
+worker = []
 cache_inmem = []
-# `dep:redis` so the session store's Lua scripts (`redis::Script`) compile
-# without `worker_redis`.
-cache_redis = ["dep:bb8-redis", "dep:bb8", "dep:redis"]
-worker = ["dep:sqlx", "dep:ulid"]
-worker_redis = ["worker", "dep:redis"]
-# Redis over TLS (`rediss://`) for managed providers (ElastiCache, Upstash,
-# Azure Cache, ...). Arms both the worker and cache redis paths — the same
-# `redis` crate, unified by Cargo — with webpki-bundled roots (portable to
-# slim/distroless images). Enable alongside `worker_redis`/`cache_redis` and
-# use a `rediss://` URL in config; no code changes required. See `dep:rustls`
-# above for why the provider is pinned to ring.
-redis_tls = ["redis/tokio-rustls-comp", "redis/tls-rustls-webpki-roots", "dep:rustls"]
-# Embed assets into binary
-embedded_assets = []
+compression = []
+macros = []
+generators = ["cli"]
+auth_session = ["auth"]
+auth_session_encrypted = ["auth"]
+auth_oauth = ["oauth"]
+worker_redis = ["redis"]
+cache_redis = ["redis"]
+redis_tls = ["redis"]
+# Also kept for `storage::drivers::opendal_adapter` over another service.
+storage_opendal = ["dep:opendal"]
+storage_aws_s3 = ["storage-s3"]
+storage_azure = ["storage-azure"]
+storage_gcp = ["storage-gcs"]
+all_storage = ["storage-s3", "storage-azure", "storage-gcs"]
+embedded_assets = ["embedded-assets"]
+testing-core = ["testing"]
 
 [dependencies]
 loco-gen = { version = "1.4.0", path = "./loco-gen", optional = true }
+loco-macros = { version = "1.4.0", path = "./loco-macros" }
+loco-orm = { path = "loco-orm", version = "0.1.0", default-features = false, optional = true }
 backtrace_printer = { version = "1.3.0" }
 
 # cli
 clap = { version = "4.4.7", features = ["derive"], optional = true }
 colored = { workspace = true }
-sea-orm = { version = "2.0", features = [
-    "runtime-tokio-rustls",
-    "macros",
-], optional = true }
 
 tokio = { version = "1.45", default-features = false, features = ["fs", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
@@ -182,18 +194,21 @@ serde_json = { workspace = true }
 # continuation. Kept under the `serde_yaml` name so source paths are unchanged.
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 serde_variant = "0.1.2"
-# Reads `[package.metadata.db.entity]` for `cargo loco db entities`.
-toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"], optional = true }
 
 async-trait = { workspace = true }
 
 axum = { workspace = true }
+# The router axum itself matches with. Used only to find route conflicts at
+# boot, so they are reported together instead of as one panic. Already in the
+# tree through axum. Pinned to the exact version axum 0.8.9 pins (`=0.8.4`),
+# so the check agrees with the router axum builds; bump it with axum.
+matchit = "=0.8.4"
 axum-extra = { version = "0.10", features = ["cookie"] }
-# `auth_session` only: named directly for `cookie::time::Duration` (Max-Age).
+# `auth` only: named directly for `cookie::time::Duration` (Max-Age).
 # Already in the tree through axum-extra.
 cookie = { version = "0.18", optional = true }
-# `auth_oauth` only: the token exchange and profile fetch. 0.12 rather than
-# 0.13 because 0.12's `rustls-tls` uses the pure-Rust `ring` provider, while
+# `oauth` and `notifications` only: the HTTP client. 0.12 rather than 0.13
+# because 0.12's `rustls-tls` uses the pure-Rust `ring` provider, while
 # 0.13's `rustls` defaults to aws-lc-rs, a C build.
 reqwest = { version = "0.12", default-features = false, features = [
     "json",
@@ -223,7 +238,7 @@ tracing-appender = { version = "0.2.3", default-features = false }
 duct = { workspace = true }
 shlex = "2.0.1"
 
-tower-http = { workspace = true }
+tower-http = { workspace = true, features = ["compression-gzip"] }
 
 argon2 = { version = "0.5", features = ["std"], optional = true }
 rand = { version = "0.9", features = ["std"] }
@@ -232,9 +247,19 @@ sha2 = { version = "0.10", optional = true }
 base64 = { version = "0.22", optional = true }
 validator = { version = "0.20.0", features = ["derive"] }
 futures-util = "0.3"
+# Not used directly. The test harness (`axum-test`) turns these features on,
+# and a feature that only `cargo test` enables makes the first test run
+# recompile hyper, axum, sqlx, loco-orm and loco-rs (about 25 crates) that
+# `cargo build` already built. Turning them on here keeps both builds on one
+# feature set; they add two small crates and no measurable build time.
+hyper = { version = "1", default-features = false, features = ["client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy"] }
+futures-channel = { version = "0.3", features = ["default"] }
 # `util` is already on through axum; named here for `ServiceExt::oneshot`.
 tower = { workspace = true, features = ["util"] }
 http-body-util = "0.1"
+# `Frame`, for the body that keeps a streaming response in the request scope.
+http-body = "1"
 bytes = "1.11"
 axum-client-ip = { version = "1.3", features = ["forwarded-header"] }
 semver = { version = "1", features = ["serde"] }
@@ -260,12 +285,10 @@ bb8 = { version = "0.9", optional = true }
 # Scheduler
 english-to-cron = { version = "0.1.2" }
 
-# worker: pg + sqlite backed queue workers.
-# `tls-rustls-ring-webpki` gives the standalone pg/sqlite worker pool a TLS
-# backend on its own (matching sea-orm's `runtime-tokio-rustls`), so a
-# worker-only build — a pg queue without `with-db` — can still reach a
-# TLS-only managed Postgres. In `with-db` builds this unifies with sea-orm's
-# ring-based rustls. Managed Postgres TLS is then opt-in purely via the
+# The database (`sqlite`/`postgres`) and its pg + sqlite backed queue workers.
+# `tls-rustls-ring-webpki` gives the pg/sqlite worker pool a TLS backend
+# (matching loco-orm's sqlx TLS backend, with which it unifies) so the queue
+# can reach a TLS-only managed Postgres. Managed Postgres TLS is then opt-in purely via the
 # connection URL (`sslmode=require`, `sslrootcert=...`); see the how-to docs.
 sqlx = { version = "0.9", default-features = false, features = [
     "json",
@@ -274,14 +297,14 @@ sqlx = { version = "0.9", default-features = false, features = [
 ], optional = true }
 ulid = { version = "1", optional = true }
 
-# worker_redis: redis backed queue workers
+# `redis`: redis backed queue workers, cache and session store
 redis = { version = "1", features = ["aio", "tokio-comp", "script"], optional = true }
-# `redis_tls` only: redis' TLS path calls `rustls::ClientConfig::builder()`,
+# `redis` only: redis' TLS path calls `rustls::ClientConfig::builder()`,
 # which resolves rustls' *process-default* crypto provider at build time. redis
 # pulls rustls with no provider of its own, so we bring rustls with the
 # pure-Rust `ring` provider (no C toolchain — matching Loco's zero-friction
 # onboarding) to guarantee a provider is compiled in even for redis-only builds.
-# Unifies with sea-orm/sqlx, which also select ring.
+# Unifies with sqlx, which also selects ring.
 rustls = { version = "0.23", default-features = false, features = [
     "ring",
 ], optional = true }
@@ -289,6 +312,8 @@ rustls = { version = "0.23", default-features = false, features = [
 scraper = { version = "0.25.0", features = ["deterministic"], optional = true }
 
 dashmap = "6"
+# `.env*` files for config rendering (read into an overlay, never `set_var`).
+dotenvy = "0.15"
 notify = "8.1.0"
 
 [workspace.dependencies]
@@ -315,25 +340,14 @@ tower-http = { version = "0.6.8", features = [
 heck = "0.5.0"
 duct = { version = "1.0.0" }
 
-[dependencies.sea-orm-migration]
-optional = true
-version = "2.0"
-# Its default `cli` feature builds sea-orm-cli; Loco runs migrations itself.
-default-features = false
-features = [
-    # Enable at least one `ASYNC_RUNTIME` and `DATABASE_DRIVER` feature if you want to run migration via CLI.
-    # View the list of supported features at https://www.sea-ql.org/SeaORM/docs/install-and-config/database-and-async-runtime.
-    # e.g.
-    "runtime-tokio-rustls", # `ASYNC_RUNTIME` feature
-    # `DATABASE_DRIVER` features come from `db-postgres` / `db-sqlite`.
-]
-
 [package.metadata.docs.rs]
-features = ["testing", "multi-tenancy", "auth_oauth", "auth_session_encrypted"]
+features = ["testing", "testing-html", "postgres", "oauth"]
 
 [dev-dependencies]
-loco-rs = { path = ".", features = ["testing"] }
+loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }
+tokio = { version = "1.45", default-features = false, features = ["test-util"] }
 rstest = "0.26.1"
+trybuild = "1"
 insta = { version = "1.34.0", features = ["filters"] }
 tree-fs = { version = "0.3" }
 reqwest = { version = "0.12.7", features = ["json"] }
@@ -348,3 +362,9 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 testcontainers = { version = "0.27" }
 serial_test = { version = "3.5.0" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

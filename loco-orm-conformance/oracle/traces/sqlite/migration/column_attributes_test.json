@@ -1,0 +1,720 @@
+{
+  "file": "test/cases/migration/column_attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_add_column_newline_default",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_add_column_newline_default",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo\nbar",
+          "value": "foo\nbar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"command\" varchar DEFAULT 'foo\nbar'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_add_column_with_precision_and_scale",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_add_column_with_precision_and_scale",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 9,
+          "value": 9,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"wealth\" decimal(9,7)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_add_column_without_limit",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_add_column_without_limit",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"description\" varchar",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_add_remove_single_field_using_string_arguments",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_add_remove_single_field_using_string_arguments",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_no_column",
+          "expected": "last_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_column",
+          "expected": "last_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at",
+                "last_name"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"last_name\" varchar",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_no_column",
+          "expected": "last_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"last_name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"last_name\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"last_name\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"created_at\",\"updated_at\")\n                     SELECT \"id\",\"created_at\",\"updated_at\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_add_remove_single_field_using_symbol_arguments",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_add_remove_single_field_using_symbol_arguments",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_no_column",
+          "expected": "last_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_column",
+          "expected": "last_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at",
+                "last_name"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"last_name\" varchar",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_no_column",
+          "expected": "last_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"last_name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"last_name\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"last_name\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"created_at\",\"updated_at\")\n                     SELECT \"id\",\"created_at\",\"updated_at\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_change_column_preserve_other_column_precision_and_scale",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_change_column_preserve_other_column_precision_and_scale",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 9,
+          "value": 9,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"last_name\" varchar",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"wealth\" decimal(9,7)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 9,
+          "value": 9,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"last_name\" varchar, \"wealth\" decimal(9,7))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"last_name\",\"wealth\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"last_name\",\"wealth\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"last_name\" varchar NOT NULL, \"wealth\" decimal(9,7))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"created_at\",\"updated_at\",\"last_name\",\"wealth\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"last_name\",\"wealth\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/migration/column_attributes_test.rb::ActiveRecord::Migration::ColumnAttributesTest#test_change_column_with_new_precision_and_scale",
+      "class": "ActiveRecord::Migration::ColumnAttributesTest",
+      "name": "test_change_column_with_new_precision_and_scale",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 12,
+          "value": 12,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"wealth\" decimal(9,7)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"wealth\" decimal(9,7))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"wealth\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"wealth\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"wealth\" decimal(12,8))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"created_at\",\"updated_at\",\"wealth\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"wealth\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 8,
+          "value": 8,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 23
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

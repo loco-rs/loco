@@ -1,0 +1,5 @@
+error: `created_at` is managed by Loco and must be `Timestamp`; add `#[timestamp(none)]` to manage this column yourself
+ --> tests/ui/g1_managed_timestamp_type.rs:6:21
+  |
+6 |     pub created_at: i64,
+  |                     ^^^

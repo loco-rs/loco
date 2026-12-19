@@ -1,0 +1,22 @@
+error[E0599]: the method `ilike` exists for struct `loco_orm::col::Col<Post, post::__names::votes, 0, 4>`, but its trait bounds were not satisfied
+ --> tests/ui/q_ilike_on_int.rs:5:25
+  |
+5 |     let _ = Post::votes.ilike("1%");
+  |                         ^^^^^ method cannot be called due to unsatisfied trait bounds
+  |
+ ::: src/col.rs
+  |
+  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
+  | ---------------------------------------------------- doesn't satisfy `<_ as IntoExpr>::Type = String` or `_: Text`
+  |
+  = note: the following trait bounds were not satisfied:
+          `<loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type = std::string::String`
+          which is required by `loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
+          `<&loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type = std::string::String`
+          which is required by `&loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
+          `&loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
+          `<&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type = std::string::String`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
+          `&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`

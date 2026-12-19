@@ -1,12 +1,12 @@
 // Choose the correct engine implementation based on the feature flag
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 pub mod engine_embedded;
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 pub use engine_embedded as engines;
 
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 pub mod engine;
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 pub use engine as engines;
 
 use axum::{extract::FromRequestParts, http::request::Parts, Extension};
@@ -15,9 +15,14 @@ pub mod helpers;
 pub mod tera_builtins;
 use crate::Result;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod pagination;
 
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `ViewRenderer`",
+    label = "this type must implement `ViewRenderer`",
+    note = "implement `render` on your view engine type and insert it in an initializer (see `src/initializers/view_engine.rs`)"
+)]
 pub trait ViewRenderer {
     /// Render a view template located by `key`
     ///
@@ -57,7 +62,7 @@ pub fn template<S>(template: &str, data: S) -> Result<String>
 where
     S: Serialize,
 {
-    let tera = crate::tera::instance();
+    let tera = crate::tera::view_instance();
     // Not autoescaped: this renders an arbitrary caller-supplied string with no
     // filename to infer a content type from, matching what Tera 1 did here (its
     // `render_str` named the template `__tera_one_off`, which matched no

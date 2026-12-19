@@ -1,0 +1,22 @@
+{
+ "f8b": "run 164: F8 + F8b set on one SHA",
+ "kpi12_apps": "pass (kpi12_apps::every_corpus_app, sqlite and pg; 1 KNOWN_FAILING entry: geodata pg)",
+ "mutation": {
+  "caught": 38,
+  "missed": 0,
+  "shard": "0/50",
+  "timeout": 0,
+  "total": 38,
+  "unviable": 12
+ },
+ "repeat_identical": true,
+ "sha": "8e7b7cab0 (integration)",
+ "strict_clippy": "pass (rc 0: loco-orm --all-features, loco-orm-conformance, loco-rs, loco-gen, loco-gen --all-features)",
+ "tiers": {
+  "V0": "pass",
+  "V1": "pass",
+  "V2": "pass",
+  "V3": "pass",
+  "V4": "pass"
+ }
+}

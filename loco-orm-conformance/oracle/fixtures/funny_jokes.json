@@ -1,0 +1,42 @@
+{
+  "set": "funny_jokes",
+  "model_class": null,
+  "table": {
+    "__sym": "funny_jokes"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "funny_jokes"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Knock knock"
+        },
+        {
+          "id": 2,
+          "name": "The \\n Aristocrats\nAte the candy\n"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

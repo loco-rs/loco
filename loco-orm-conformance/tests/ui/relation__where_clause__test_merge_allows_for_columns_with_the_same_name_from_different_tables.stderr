@@ -1,0 +1,29 @@
+error[E0277]: `Table2` is not part of this query (scope `Table`); join it or use a relation condition
+  --> tests/ui/relation__where_clause__test_merge_allows_for_columns_with_the_same_name_from_different_tables.rs:17:60
+   |
+17 |     let _ = Table::filter(Table::id.eq(Id::new(1))).filter(Table2::id.eq(Id::new(2)));
+   |                                                     ------ ^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `Table2`, which the query does not
+   |                                                     |
+   |                                                     required by a bound introduced by this call
+   |
+help: the trait `loco_orm::scope::Within<Table, _>` is not implemented for `Table2`
+  --> tests/ui/relation__where_clause__test_merge_allows_for_columns_with_the_same_name_from_different_tables.rs:12:1
+   |
+12 | pub struct Table2 {
+   | ^^^^^^^^^^^^^^^^^
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |               |
+   |               unsatisfied requirement introduced here: `Table2: loco_orm::scope::Within<Table, _>`
+   = note: required for `Cond<Table2>` to implement `loco_orm::expr::IntoCond<Table, _>`
+note: required by a bound in `Query::<M, S, L>::filter`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn filter<C, I>(mut self, condition: C) -> Self
+   |            ------ required by a bound in this associated function
+   |     where
+   |         C: IntoCond<S, I>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::filter`

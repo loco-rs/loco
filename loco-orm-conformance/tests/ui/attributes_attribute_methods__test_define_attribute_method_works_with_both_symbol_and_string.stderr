@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `define_attribute_method` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_define_attribute_method_works_with_both_symbol_and_string.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `define_attribute_method` not found for this struct
+...
+13 |     Topic::define_attribute_method("foo");
+   |            ^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

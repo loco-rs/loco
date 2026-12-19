@@ -20,6 +20,7 @@ mod frontend;
 mod initializers;
 mod mailer;
 mod module_name;
+mod wiring;
 
 pub struct TestGenerator {
     tree: tree_fs::Tree,

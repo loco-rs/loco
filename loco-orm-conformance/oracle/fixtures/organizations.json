@@ -1,0 +1,42 @@
+{
+  "set": "organizations",
+  "model_class": "Organization",
+  "table": "organizations",
+  "labels": {
+    "discordians": 467475935,
+    "nsa": 61818053
+  },
+  "tables": [
+    {
+      "table": "organizations",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 61818053,
+          "name": "No Such Agency"
+        },
+        {
+          "id": 467475935,
+          "name": "Discordians"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

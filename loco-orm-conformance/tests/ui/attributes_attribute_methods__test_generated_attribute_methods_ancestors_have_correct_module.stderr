@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `generated_attribute_methods` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_generated_attribute_methods_ancestors_have_correct_module.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `generated_attribute_methods` not found for this struct
+...
+13 |     Topic::generated_attribute_methods();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated function `encrypted_attributes` with a similar name
+   |
+13 -     Topic::generated_attribute_methods();
+13 +     Topic::encrypted_attributes();
+   |

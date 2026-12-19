@@ -15,16 +15,12 @@ macro_rules! configure_insta {
 async fn test_model() {
     configure_insta!();
 
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
 
     // query your model, e.g.:
     //
-    // let item = models::posts::Model::find_by_pid(
-    //     &boot.app_context.db,
-    //     "11111111-1111-1111-1111-111111111111",
-    // )
-    // .await;
+    // let item = models::posts::Post::query().all(&boot.app_context.db).await;
 
     // snapshot the result:
     // assert_debug_snapshot!(item);

@@ -1,0 +1,582 @@
+{
+  "file": "test/cases/suppressor_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/suppressor_test.rb::SuppressorTest#test_resumes_saving_after_suppression_complete",
+      "class": "SuppressorTest",
+      "name": "test_resumes_saving_after_suppression_complete",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 50
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "UserWithNotification Create",
+              "binds": [
+                "ANeLNJRjk1htvzkxxPqFnjGg",
+                "y4L9D3mq7qvkDvytpNP6TKw2G79jE2QeNRms",
+                "2026-12-02 17:11:30.165298",
+                "2026-12-02 17:11:30.165298"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"notifications\" (\"message\") VALUES ($1) RETURNING \"id\"",
+              "name": "Notification Create",
+              "binds": [
+                "New Comment"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_create",
+      "class": "SuppressorTest",
+      "name": "test_suppresses_create",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 9,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 9
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_create_in_callback",
+      "class": "SuppressorTest",
+      "name": "test_suppresses_create_in_callback",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 40
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"users\"",
+              "name": "User Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "UserWithNotification Create",
+              "binds": [
+                "gUDZP6R9nXaAHmJqY5WmsqxV",
+                "MQyaqJVCCrKrwbiDMaM5TJ3ZbDbGUtHAcMYw",
+                "2026-12-02 17:11:30.139509",
+                "2026-12-02 17:11:30.139509"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"users\"",
+              "name": "User Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_update",
+      "class": "SuppressorTest",
+      "name": "test_suppresses_update",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 22,
+          "expected": "asdf",
+          "value": "asdf",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "asdf",
+                "J2NXWGPMmgWbXWPzorerB6WW46PNYV43AhsA",
+                "2026-12-02 17:11:30.175944",
+                "2026-12-02 17:11:30.175944"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": "User Load",
+              "binds": [
+                7,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 22,
+          "expected": "asdf",
+          "value": "asdf",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": "User Load",
+              "binds": [
+                7,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 22,
+          "expected": "asdf",
+          "value": "asdf",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": "User Load",
+              "binds": [
+                7,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 22,
+          "expected": "asdf",
+          "value": "asdf",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": "User Load",
+              "binds": [
+                7,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_validations_on_create",
+      "class": "SuppressorTest",
+      "name": "test_suppresses_validations_on_create",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 56
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "4iZ5uhuBn6osiomfcJGdPCRe",
+                "NBUkmFqeStuGtkjtE84hYNjeKoNZB6duCDrh",
+                "2026-12-02 17:11:30.154419",
+                "2026-12-02 17:11:30.154419"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "zgHcgcuj5FN4AkBkSWVEDd5W",
+                "gAtC5dwvnetC7dehYVRpZ85YwAQ6zP55DWMM",
+                "2026-12-02 17:11:30.156132",
+                "2026-12-02 17:11:30.156132"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "fDPetf4GjCEzp5HqLtadQsrE",
+                "FShaXv7QYhg2s59hjvKut2Z72jSo1KaDaynX",
+                "2026-12-02 17:11:30.158086",
+                "2026-12-02 17:11:30.158086"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "dYih3gJzY6PVY23Bmpo6cY1z",
+                "NbRRwPnjBCAndCfDnSnYa59Wd5JV4knj1QBX",
+                "2026-12-02 17:11:30.159400",
+                "2026-12-02 17:11:30.159400"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/suppressor_test.rb::SuppressorTest#test_suppresses_when_nested_multiple_times",
+      "class": "SuppressorTest",
+      "name": "test_suppresses_when_nested_multiple_times",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 67
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"notifications\"",
+              "name": "Notification Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

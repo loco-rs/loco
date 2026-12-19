@@ -1,4 +1,4 @@
-//! Signed (and, with `auth_session_encrypted`, encrypted) cookies keyed off
+//! Signed and encrypted cookies keyed off
 //! `auth.session.secret` — Rails' `cookies.signed` / `cookies.encrypted`.
 //!
 //! A **signed** cookie is readable by the browser but tamper-evident: any
@@ -35,7 +35,6 @@ use axum::{
     http::request::Parts,
     response::{IntoResponseParts, ResponseParts},
 };
-#[cfg(feature = "auth_session_encrypted")]
 pub use axum_extra::extract::cookie::PrivateCookieJar;
 pub use axum_extra::extract::cookie::{Cookie, Key, SameSite, SignedCookieJar};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
@@ -71,9 +70,7 @@ pub fn derive_key(secret: &str) -> Key {
 /// Whether `config` leaves the session secret at its development default.
 #[must_use]
 pub fn uses_default_secret(config: &Config) -> bool {
-    session_config(config)
-        .and_then(|s| s.secret.as_deref())
-        .is_none_or(|s| s.is_empty() || s == DEV_SESSION_SECRET)
+    crate::config::uses_default_session_secret(config)
 }
 
 fn session_config(config: &Config) -> Option<&SessionConfig> {
@@ -204,7 +201,7 @@ struct Sealed<T> {
 /// When `value` does not serialize.
 pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
     let ttl = i64::try_from(ttl_seconds).unwrap_or(i64::MAX);
-    let exp = chrono::Utc::now().timestamp().saturating_add(ttl);
+    let exp = crate::clock::now().timestamp().saturating_add(ttl);
     let json = serde_json::to_vec(&Sealed { exp, v: value })?;
     Ok(URL_SAFE_NO_PAD.encode(json))
 }
@@ -213,10 +210,10 @@ pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
 /// expired.
 #[must_use]
 pub fn unseal<T: DeserializeOwned>(text: &str) -> Option<T> {
-    unseal_at(text, chrono::Utc::now().timestamp())
+    unseal_at(text, crate::clock::now().timestamp())
 }
 
-fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
+pub(crate) fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
     let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
     let sealed: Sealed<T> = serde_json::from_slice(&bytes).ok()?;
     (sealed.exp > now).then_some(sealed.v)
@@ -230,6 +227,8 @@ fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
 #[derive(Debug, Clone)]
 pub struct SignedCookies {
     jar: SignedCookieJar,
+    /// Kept for values Loco encrypts itself (the flash cookie).
+    key: Key,
     options: CookieOptions,
 }
 
@@ -238,7 +237,8 @@ impl SignedCookies {
     #[must_use]
     pub fn from_headers(headers: &axum::http::HeaderMap, key: Key, options: CookieOptions) -> Self {
         Self {
-            jar: SignedCookieJar::from_headers(headers, key),
+            jar: SignedCookieJar::from_headers(headers, key.clone()),
+            key,
             options,
         }
     }
@@ -271,6 +271,11 @@ impl SignedCookies {
         &self.options
     }
 
+    /// The key this jar signs with.
+    pub(crate) const fn key(&self) -> &Key {
+        &self.key
+    }
+
     /// The underlying axum-extra jar.
     pub fn into_inner(self) -> SignedCookieJar {
         self.jar
@@ -285,7 +290,6 @@ where
     type Rejection = Error;
 
     // Header and config inspection only; the shape is axum's.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = AppContext::from_ref(state);
         Ok(Self::from_headers(
@@ -306,14 +310,12 @@ impl IntoResponseParts for SignedCookies {
 
 /// An encrypted (AES-256-GCM) cookie jar keyed off `auth.session.secret`:
 /// the browser can neither read nor alter the values.
-#[cfg(feature = "auth_session_encrypted")]
 #[derive(Debug, Clone)]
 pub struct EncryptedCookies {
     jar: PrivateCookieJar,
     options: CookieOptions,
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 impl EncryptedCookies {
     /// A jar over `headers`' cookies, decrypted with `key`.
     #[must_use]
@@ -357,7 +359,6 @@ impl EncryptedCookies {
     }
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 impl<S> FromRequestParts<S> for EncryptedCookies
 where
     AppContext: FromRef<S>,
@@ -365,7 +366,6 @@ where
 {
     type Rejection = Error;
 
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = AppContext::from_ref(state);
         Ok(Self::from_headers(
@@ -376,7 +376,6 @@ where
     }
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 impl IntoResponseParts for EncryptedCookies {
     type Error = std::convert::Infallible;
 
@@ -487,6 +486,21 @@ pub(crate) mod tests {
         assert_eq!(unseal::<String>(&URL_SAFE_NO_PAD.encode("{}")), None);
     }
 
+    #[tokio::test]
+    async fn sealed_values_expire_when_the_clock_travels() {
+        let clock = crate::clock::Clock::system();
+        clock.freeze();
+        clock
+            .scope(async {
+                let text = seal(&"payload", 60).unwrap();
+                clock.travel(chrono::Duration::seconds(59));
+                assert_eq!(unseal::<String>(&text).as_deref(), Some("payload"));
+                clock.travel(chrono::Duration::seconds(2));
+                assert_eq!(unseal::<String>(&text), None);
+            })
+            .await;
+    }
+
     #[test]
     fn cookie_attributes_are_secure_by_default() {
         let cookie = options().cookie("a", "b").to_string();
@@ -550,7 +564,6 @@ pub(crate) mod tests {
         assert!(key_for(&config, &Environment::Production).is_ok());
     }
 
-    #[cfg(feature = "auth_session_encrypted")]
     #[test]
     fn an_encrypted_cookie_round_trips_and_hides_its_value() {
         let key = derive_key("encryption-secret");

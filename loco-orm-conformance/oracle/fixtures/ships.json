@@ -1,0 +1,98 @@
+{
+  "set": "ships",
+  "model_class": "Ship",
+  "table": "ships",
+  "labels": {
+    "black_pearl": 751016583,
+    "interceptor": 2
+  },
+  "tables": [
+    {
+      "table": "ships",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "pirate_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "developer_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "update_only_pirate_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "treasures_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "created_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 2,
+          "name": "Interceptor",
+          "pirate_id": null,
+          "developer_id": null,
+          "update_only_pirate_id": null,
+          "treasures_count": 0,
+          "created_at": null,
+          "created_on": null,
+          "updated_at": null,
+          "updated_on": null
+        },
+        {
+          "id": 751016583,
+          "name": "Black Pearl",
+          "pirate_id": 959118195,
+          "developer_id": null,
+          "update_only_pirate_id": null,
+          "treasures_count": 0,
+          "created_at": null,
+          "created_on": null,
+          "updated_at": null,
+          "updated_on": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

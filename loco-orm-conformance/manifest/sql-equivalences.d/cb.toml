@@ -1,0 +1,49 @@
+# CB: regexp / not-regexp nodes (Arel postgres_test.rb L138-L190): Rails inlines the pattern, loco-orm binds it.
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_regexp_should_know_how_to_visit"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\".\"name\" ~ 'foo.*'"
+loco = 'SELECT "users"."name" ~ ? FROM "users"'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_regexp_can_handle_case_insensitive"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\".\"name\" ~* 'foo.*'"
+loco = 'SELECT "users"."name" ~* ? FROM "users"'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_notregexp_should_know_how_to_visit"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\".\"name\" !~ 'foo.*'"
+loco = 'SELECT "users"."name" !~ ? FROM "users"'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensitive"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\".\"name\" !~* 'foo.*'"
+loco = 'SELECT "users"."name" !~* ? FROM "users"'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_regexp_can_handle_subqueries"
+key = "L15"
+dialect = "postgres"
+reason = "unqualified-column+bind-vs-literal"
+rails = "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" ~ 'foo.*')"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (SELECT "users"."id" FROM "users" WHERE "users"."name" ~ ?)'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries"
+key = "L15"
+dialect = "postgres"
+reason = "unqualified-column+bind-vs-literal"
+rails = "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" !~ 'foo.*')"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (SELECT "users"."id" FROM "users" WHERE "users"."name" !~ ?)'

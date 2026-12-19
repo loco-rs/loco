@@ -1,0 +1,91 @@
+{
+  "set": "categories",
+  "model_class": "Category",
+  "table": "categories",
+  "labels": {
+    "cooking": 4,
+    "general": 1,
+    "sti_test": 3,
+    "sub_special_1": 100,
+    "sub_special_2": 101,
+    "sub_special_3": 102,
+    "technology": 2
+  },
+  "tables": [
+    {
+      "table": "categories",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "categorizations_count",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "General",
+          "type": "Category",
+          "categorizations_count": null
+        },
+        {
+          "id": 2,
+          "name": "Technology",
+          "type": "Category",
+          "categorizations_count": null
+        },
+        {
+          "id": 3,
+          "name": "Special category",
+          "type": "SpecialCategory",
+          "categorizations_count": null
+        },
+        {
+          "id": 4,
+          "name": "Cooking",
+          "type": "Category",
+          "categorizations_count": null
+        },
+        {
+          "id": 100,
+          "name": "A special category in a subdir file",
+          "type": "SpecialCategory",
+          "categorizations_count": null
+        },
+        {
+          "id": 101,
+          "name": "Another special category",
+          "type": "SpecialCategory",
+          "categorizations_count": null
+        },
+        {
+          "id": 102,
+          "name": "A special category in an arbitrarily named subsubdir file",
+          "type": "SpecialCategory",
+          "categorizations_count": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

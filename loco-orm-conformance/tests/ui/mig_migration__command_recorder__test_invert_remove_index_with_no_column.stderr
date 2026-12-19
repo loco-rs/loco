@@ -1,0 +1,15 @@
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+ --> tests/ui/mig_migration__command_recorder__test_invert_remove_index_with_no_column.rs:8:7
+  |
+8 |     s.remove_index("table");
+  |       ^^^^^^^^^^^^--------- argument #2 is missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+  |
+  |     pub fn remove_index(&mut self, table: &str, columns: impl Columns) -> &mut IndexBuilder {
+  |            ^^^^^^^^^^^^
+help: provide the argument
+  |
+8 |     s.remove_index("table", /* columns */);
+  |                           +++++++++++++++

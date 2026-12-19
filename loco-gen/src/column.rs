@@ -10,7 +10,7 @@
 //! It is the single source of truth for column type information used by the
 //! migration/model/scaffold generators.
 
-use cruet::Inflector;
+use crate::inflect::Inflect;
 use heck::ToUpperCamelCase;
 
 use crate::{Error, Result};
@@ -54,6 +54,11 @@ pub enum ColumnKind {
     Reference {
         target: String,
         fk_field: Option<String>,
+    },
+    /// A polymorphic reference (`<name>_type` + `<name>_id`). `targets` are the model names
+    /// (`Post`, `Article`); empty when the DSL did not list them (`references{polymorphic}`).
+    Morph {
+        targets: Vec<String>,
     },
 }
 
@@ -127,6 +132,8 @@ impl Flag {
 ///   `NOT NULL`, `references?` is nullable -- the opposite bare-is-nullable
 ///   convention on purpose, matching the retired field-type parser this
 ///   replaced)
+///   Append `{to_table=users}` (`author:references{to_table=users}`) when the
+///   target table is not named like the relation; the key stays `author_id`.
 /// * `enum:a,b,c` (+ `!`/`^`)          => `ScalarType::Enum`
 /// * `decimal_len:P:S` (+ `!`/`^`)     => `ScalarType::DecimalLen`
 /// * `var_binary:N` (+ `!`/`^`)        => `ScalarType::VarBinary`
@@ -164,6 +171,78 @@ fn peel_flags(spec: &str) -> (&str, bool, bool) {
     }
 }
 
+/// Splits a trailing `{to_table=users}` (or `{to_table:users}`) option block
+/// off a `references` spec.
+///
+/// # Errors
+/// An unterminated block, an unknown option, or an empty table name.
+fn split_reference_options(spec: &str) -> Result<(&str, Option<String>)> {
+    let Some((head, opts)) = spec.split_once('{') else {
+        return Ok((spec, None));
+    };
+    let Some(opts) = opts.strip_suffix('}') else {
+        return Err(Error::Message(format!(
+            "unterminated option block in `{spec}` (expected `references{{to_table=users}}`)"
+        )));
+    };
+    let Some(table) = opts
+        .strip_prefix("to_table=")
+        .or_else(|| opts.strip_prefix("to_table:"))
+    else {
+        return Err(Error::Message(format!(
+            "unknown reference option `{opts}`; the only one is `to_table=<table>`"
+        )));
+    };
+    if table.is_empty() {
+        return Err(Error::Message(
+            "`to_table` needs a table name, e.g. `author:references{to_table=users}`".to_string(),
+        ));
+    }
+    Ok((head, Some(table.to_string())))
+}
+
+/// A polymorphic reference: `commentable:references{polymorphic}` (Rails' spelling; the
+/// targets are filled in on the model afterwards) or `commentable:morph{Post,Article}`
+/// (ours: the targets go straight into `#[polymorphic(..)]`). `None` for any other spec.
+///
+/// # Errors
+/// A nullable polymorphic reference, an empty target, or a `morph` without targets.
+fn parse_morph(name: &str, spec: &str) -> Result<Option<Column>> {
+    let Some((head, opts)) = spec.split_once('{') else {
+        return Ok(None);
+    };
+    let Some(opts) = opts.strip_suffix('}') else {
+        return Ok(None);
+    };
+    let targets: Vec<String> = match head {
+        "references" | "references?" if opts == "polymorphic" => Vec::new(),
+        "morph" | "morph?" => {
+            let list: Vec<String> = opts
+                .split(',')
+                .map(|t| t.trim().to_singular().to_upper_camel_case())
+                .collect();
+            if list.iter().any(String::is_empty) {
+                return Err(Error::Message(format!(
+                    "`{name}:morph{{..}}` needs model names, e.g. `{name}:morph{{Post,Article}}`"
+                )));
+            }
+            list
+        }
+        _ => return Ok(None),
+    };
+    if head.ends_with('?') {
+        return Err(Error::Message(format!(
+            "`{name}:{head}{{..}}`: a polymorphic reference is NOT NULL (both `{name}_type` and `{name}_id`)"
+        )));
+    }
+    Ok(Some(Column {
+        name: name.to_string(),
+        kind: ColumnKind::Morph { targets },
+        nullable: false,
+        unique: false,
+    }))
+}
+
 /// Parses one `name:spec` pair from a generator invocation into a [`Column`].
 ///
 /// # Errors
@@ -178,6 +257,19 @@ fn peel_flags(spec: &str) -> (&str, bool, bool) {
 // scatter the grammar across helpers without making any single branch clearer.
 #[allow(clippy::too_many_lines)]
 pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
+    if let Some(col) = parse_morph(name, spec)? {
+        return Ok(col);
+    }
+    // `author:references{to_table=users}` names the table (and so the model)
+    // the key points at, when it is not called like the relation -- Rails'
+    // `foreign_key: {to_table: :users}`. Peel the options off first so the
+    // rest of the grammar sees a plain `references[?][:fk]`.
+    let (spec, to_table) = split_reference_options(spec)?;
+    if to_table.is_some() && !spec.starts_with("references") {
+        return Err(Error::Message(format!(
+            "`{{to_table=..}}` only applies to `references` columns, got `{name}:{spec}`"
+        )));
+    }
     if spec == "references"
         || spec == "references?"
         || spec.starts_with("references:")
@@ -194,7 +286,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         return Ok(Column {
             name: name.to_string(),
             kind: ColumnKind::Reference {
-                target: name.to_string(),
+                target: to_table.unwrap_or_else(|| name.to_string()),
                 fk_field,
             },
             nullable,
@@ -327,12 +419,18 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         }
     }
 
-    Ok(Column {
+    let mut column = Column {
         name: name.to_string(),
         kind,
         nullable,
         unique,
-    })
+    };
+    // A counter (`comments_count:int`, `lock_version:int`) starts at zero and is never NULL: the
+    // model layer increments it in place, which NULL would break.
+    if column.is_counter() {
+        column.nullable = false;
+    }
+    Ok(column)
 }
 
 /// Maps a bare scalar DSL base name to its `ScalarType`.
@@ -443,7 +541,7 @@ impl Column {
     pub fn col_type(&self) -> String {
         let flag = Flag::of(self.nullable, self.unique);
         match &self.kind {
-            ColumnKind::Reference { .. } => "BigInteger".to_string(),
+            ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => "BigInteger".to_string(),
             ColumnKind::Array(inner) => {
                 let inner_name = array_col_type_name(inner);
                 match flag {
@@ -501,7 +599,7 @@ impl Column {
     #[must_use]
     pub fn dto_rust_type(&self) -> String {
         let base = match &self.kind {
-            ColumnKind::Reference { .. } => "i64".to_string(),
+            ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => "i64".to_string(),
             ColumnKind::Array(inner) => format!("Vec<{}>", scalar_rust_type(inner, &self.name)),
             ColumnKind::Scalar(scalar) => scalar_rust_type(scalar, &self.name),
         };
@@ -517,7 +615,7 @@ impl Column {
     #[must_use]
     pub fn ts_type(&self) -> Option<String> {
         let base = match &self.kind {
-            ColumnKind::Reference { .. } => Some("number"),
+            ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => Some("number"),
             ColumnKind::Array(_) => None,
             ColumnKind::Scalar(scalar) => scalar_ts_override(scalar),
         };
@@ -532,10 +630,186 @@ impl Column {
     #[must_use]
     pub fn form_input(&self) -> FormKind {
         match &self.kind {
-            ColumnKind::Reference { .. } => FormKind::Number,
+            ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => FormKind::Number,
             ColumnKind::Array(_) => FormKind::Textarea,
             ColumnKind::Scalar(scalar) => scalar_form_input(scalar),
         }
+    }
+}
+
+impl Column {
+    /// The loco-orm migration builder call for this column as `(method, args)`:
+    /// `("string", "")`, `("decimal", "10, 2")`, `("enum_text", "[\"a\", \"b\"]")`.
+    ///
+    /// A `create_table` closure writes `t.<method>("<name>", <args>)`; an
+    /// `add_column` closure writes `c.<method>(<args>)`.
+    #[must_use]
+    pub fn orm_call(&self) -> (String, String) {
+        let call = |m: &str, a: &str| (m.to_string(), a.to_string());
+        match &self.kind {
+            ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => call("bigint", ""),
+            ColumnKind::Array(inner) => call(
+                "array",
+                &format!("|e| {{ e.{}(); }}", orm_scalar_method(inner)),
+            ),
+            ColumnKind::Scalar(scalar) => match scalar {
+                ScalarType::DecimalLen { precision, scale } => {
+                    call("decimal", &format!("{precision}, {scale}"))
+                }
+                ScalarType::Money => call("decimal", "19, 4"),
+                ScalarType::Enum { values } => {
+                    let list = values
+                        .iter()
+                        .map(|v| format!("\"{}\"", heck::ToSnakeCase::to_snake_case(v.as_str())))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    call("enum_text", &format!("[{list}]"))
+                }
+                ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => call("binary", ""),
+                other => call(orm_scalar_method(other), ""),
+            },
+        }
+    }
+
+    /// The modifiers chained after the type call: `.null()` and/or `.unique()`.
+    #[must_use]
+    pub fn orm_modifiers(&self) -> String {
+        let mut out = String::new();
+        if self.nullable {
+            out.push_str(".null()");
+        }
+        if self.is_counter() {
+            out.push_str(".default(0)");
+        }
+        if self.unique {
+            out.push_str(".unique()");
+        }
+        out
+    }
+
+    /// An integer column named `*_count` (a `counter_cache` target) or
+    /// `lock_version` (Rails' optimistic-locking column): both default to 0 and
+    /// are `NOT NULL`.
+    #[must_use]
+    pub fn is_counter(&self) -> bool {
+        (self.name.ends_with("_count") || self.name == "lock_version")
+            && matches!(
+                &self.kind,
+                ColumnKind::Scalar(
+                    ScalarType::SmallInt
+                        | ScalarType::Int
+                        | ScalarType::BigInt
+                        | ScalarType::SmallUnsigned
+                        | ScalarType::Unsigned
+                        | ScalarType::BigUnsigned
+                )
+            )
+    }
+
+    /// The field type in a `#[model]` struct: `String`, `Option<i64>`, `Vec<String>`.
+    #[must_use]
+    pub fn orm_rust_type(&self) -> String {
+        let base = match &self.kind {
+            ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => "i64".to_string(),
+            ColumnKind::Array(inner) => format!("Vec<{}>", orm_scalar_rust(inner, &self.name)),
+            ColumnKind::Scalar(scalar) => orm_scalar_rust(scalar, &self.name),
+        };
+        if self.nullable {
+            format!("Option<{base}>")
+        } else {
+            base
+        }
+    }
+
+    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `uniqueness`.
+    #[must_use]
+    pub fn orm_validate(&self) -> Option<String> {
+        let mut rules = Vec::new();
+        let is_text = matches!(
+            &self.kind,
+            ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
+        );
+        if is_text && !self.nullable {
+            rules.push("presence");
+        }
+        if self.unique {
+            rules.push("uniqueness");
+        }
+        if rules.is_empty() {
+            None
+        } else {
+            Some(format!("#[validate({})]", rules.join(", ")))
+        }
+    }
+
+    /// For an `enum:a,b,c` column: the Rust enum name and its variants.
+    #[must_use]
+    pub fn orm_enum(&self) -> Option<(String, Vec<String>)> {
+        match &self.kind {
+            ColumnKind::Scalar(ScalarType::Enum { values }) => Some((
+                self.name.to_singular().to_upper_camel_case(),
+                values
+                    .iter()
+                    .map(|v| heck::ToUpperCamelCase::to_upper_camel_case(v.as_str()))
+                    .collect(),
+            )),
+            _ => None,
+        }
+    }
+}
+
+/// The `ColumnBuilder` method for a plain scalar (`t.<method>("name")`).
+const fn orm_scalar_method(scalar: &ScalarType) -> &'static str {
+    match scalar {
+        ScalarType::String => "string",
+        ScalarType::Uuid => "uuid",
+        ScalarType::SmallInt | ScalarType::SmallUnsigned => "small_integer",
+        ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
+            "bigint"
+        }
+        ScalarType::Float => "float",
+        ScalarType::Double => "double",
+        ScalarType::Decimal => "decimal_unbounded",
+        ScalarType::Bool => "boolean",
+        ScalarType::Date => "date",
+        ScalarType::Time => "time",
+        ScalarType::DateTime => "datetime",
+        ScalarType::DateTimeTz => "timestamp",
+        ScalarType::Json | ScalarType::Jsonb => "json",
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => "binary",
+        // `text` is the safe fallback for the parametrized kinds, which `orm_call`
+        // handles before it gets here.
+        ScalarType::Text
+        | ScalarType::DecimalLen { .. }
+        | ScalarType::Money
+        | ScalarType::Enum { .. } => "text",
+    }
+}
+
+/// The Rust field type of a scalar column.
+fn orm_scalar_rust(scalar: &ScalarType, column_name: &str) -> String {
+    match scalar {
+        ScalarType::String | ScalarType::Text => "String".to_string(),
+        ScalarType::Uuid => "Uuid".to_string(),
+        ScalarType::SmallInt | ScalarType::SmallUnsigned => "i16".to_string(),
+        ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
+            "i64".to_string()
+        }
+        ScalarType::Float => "f32".to_string(),
+        ScalarType::Double => "f64".to_string(),
+        ScalarType::Decimal | ScalarType::DecimalLen { .. } | ScalarType::Money => {
+            "Decimal".to_string()
+        }
+        ScalarType::Bool => "bool".to_string(),
+        ScalarType::Date => "Date".to_string(),
+        ScalarType::Time => "Time".to_string(),
+        ScalarType::DateTime => "chrono::NaiveDateTime".to_string(),
+        ScalarType::DateTimeTz => "Timestamp".to_string(),
+        ScalarType::Json | ScalarType::Jsonb => "orm::Json<serde_json::Value>".to_string(),
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => {
+            "Vec<u8>".to_string()
+        }
+        ScalarType::Enum { .. } => column_name.to_singular().to_upper_camel_case(),
     }
 }
 
@@ -732,7 +1006,33 @@ mod tests {
         }
     }
 
+    /// Rails' optimistic-locking column starts at 0 and is never NULL.
+    #[test]
+    fn lock_version_defaults_to_zero() {
+        let c = col("lock_version", "int");
+        assert!(!c.nullable);
+        assert_eq!(c.orm_modifiers(), ".default(0)");
+        assert!(!col("version", "int").is_counter());
+    }
+
     // ---- parser: references ----------------------------------------------
+
+    #[test]
+    fn polymorphic_references_parse_both_spellings() {
+        let rails = col("commentable", "references{polymorphic}");
+        assert_eq!(rails.kind, ColumnKind::Morph { targets: vec![] });
+        assert!(!rails.nullable);
+        let ours = col("commentable", "morph{post, articles}");
+        assert_eq!(
+            ours.kind,
+            ColumnKind::Morph {
+                targets: vec!["Post".to_string(), "Article".to_string()]
+            }
+        );
+        assert!(parse_column("c", "morph?{Post}").is_err());
+        assert!(parse_column("c", "morph{}").is_err());
+        assert!(parse_column("c", "references{to_table=users}").is_ok());
+    }
 
     #[test]
     fn references_is_not_null_by_default() {
@@ -788,7 +1088,7 @@ mod tests {
     }
 
     #[test]
-    fn references_always_reduces_to_big_integer_col_type() {
+    fn references_always_reduces_to_bigint_col_type() {
         assert_eq!(col("user", "references").col_type(), "BigInteger");
         assert_eq!(col("user", "references?").col_type(), "BigInteger");
     }

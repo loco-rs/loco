@@ -1,0 +1,3103 @@
+{
+  "file": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_calling_connected_to_on_a_default_role_for_non_existent_shard_raises",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_calling_connected_to_on_a_default_role_for_non_existent_shard_raises",
+      "line": 327,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined for 'foo' shard."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.271550', '2026-12-10 20:45:38.271550'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.271550', '2026-12-10 20:45:38.271550'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.271550', '2026-12-10 20:45:38.271550')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 338,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "No database connection defined for 'foo' shard.",
+          "value": "No database connection defined for 'foo' shard.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 339,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ActiveRecord::Base",
+          "value": "ActiveRecord::Base",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 340,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "foo"
+          },
+          "value": {
+            "__sym": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 341,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "writing"
+          },
+          "value": {
+            "__sym": "writing"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_calling_connected_to_on_a_non_existent_role_for_shard_raises",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_calling_connected_to_on_a_non_existent_role_for_shard_raises",
+      "line": 309,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined for 'shard_one' shard and 'non_existent' role."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.267756', '2026-12-10 20:45:38.267756'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.267756', '2026-12-10 20:45:38.267756'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.267756', '2026-12-10 20:45:38.267756')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 321,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "No database connection defined for 'shard_one' shard and 'non_existent' role.",
+          "value": "No database connection defined for 'shard_one' shard and 'non_existent' role.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 322,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ActiveRecord::Base",
+          "value": "ActiveRecord::Base",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "shard_one"
+          },
+          "value": {
+            "__sym": "shard_one"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 324,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "non_existent"
+          },
+          "value": {
+            "__sym": "non_existent"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_calling_connected_to_on_a_non_existent_shard_raises",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_calling_connected_to_on_a_non_existent_shard_raises",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined for 'foo' shard and 'reading' role."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.224898', '2026-12-10 20:45:38.224898'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.224898', '2026-12-10 20:45:38.224898'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.224898', '2026-12-10 20:45:38.224898')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "No database connection defined for 'foo' shard and 'reading' role.",
+          "value": "No database connection defined for 'foo' shard and 'reading' role.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ActiveRecord::Base",
+          "value": "ActiveRecord::Base",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 305,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "foo"
+          },
+          "value": {
+            "__sym": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 306,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "reading"
+          },
+          "value": {
+            "__sym": "reading"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_can_swap_roles_while_shard_swapping_is_prohibited",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_can_swap_roles_while_shard_swapping_is_prohibited",
+      "line": 373,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 387,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.189745', '2026-12-10 20:45:38.189745'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.189745', '2026-12-10 20:45:38.189745'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.189745', '2026-12-10 20:45:38.189745')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_cannot_swap_shards_while_prohibited",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_cannot_swap_shards_while_prohibited",
+      "line": 344,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "cannot swap `shard` while shard swapping is prohibited."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.254111', '2026-12-10 20:45:38.254111'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.254111', '2026-12-10 20:45:38.254111'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.254111', '2026-12-10 20:45:38.254111')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_connected_to_raises_without_a_shard_or_role",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_connected_to_raises_without_a_shard_or_role",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "must provide a `shard` and/or `role`."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.308651', '2026-12-10 20:45:38.308651'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.308651', '2026-12-10 20:45:38.308651'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.308651', '2026-12-10 20:45:38.308651')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must provide a `shard` and/or `role`.",
+          "value": "must provide a `shard` and/or `role`.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_connects_to_raises_with_a_shard_and_database_key",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_connects_to_raises_with_a_shard_and_database_key",
+      "line": 280,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "`connects_to` can only accept a `database` or `shards` argument, but not both arguments."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.217832', '2026-12-10 20:45:38.217832'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.217832', '2026-12-10 20:45:38.217832'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.217832', '2026-12-10 20:45:38.217832')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "`connects_to` can only accept a `database` or `shards` argument, but not both arguments.",
+          "value": "`connects_to` can only accept a `database` or `shards` argument, but not both arguments.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_default_shard_is_chosen_by_first_key_or_default",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_default_shard_is_chosen_by_first_key_or_default",
+      "line": 414,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 418,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "not_default"
+          },
+          "value": {
+            "__sym": "not_default"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.266406', '2026-12-10 20:45:38.266406'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.266406', '2026-12-10 20:45:38.266406'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.266406', '2026-12-10 20:45:38.266406')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 419,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "default"
+          },
+          "value": {
+            "__sym": "default"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_establish_connection_using_3_levels_config",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_establish_connection_using_3_levels_config",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "default"
+            },
+            {
+              "__sym": "shard_one"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "default"
+            },
+            {
+              "__sym": "shard_one"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.292656', '2026-12-10 20:45:38.292656'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.292656', '2026-12-10 20:45:38.292656'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.292656', '2026-12-10 20:45:38.292656')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3",
+          "value": "test/db/primary.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary_shard_one.sqlite3",
+          "value": "test/db/primary_shard_one.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_establish_connection_using_3_levels_config_with_integer_keys",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_establish_connection_using_3_levels_config_with_integer_keys",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            0,
+            1
+          ],
+          "value": [
+            0,
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.284873', '2026-12-10 20:45:38.284873'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.284873', '2026-12-10 20:45:38.284873'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.284873', '2026-12-10 20:45:38.284873')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3",
+          "value": "test/db/primary.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary_shard_one.sqlite3",
+          "value": "test/db/primary_shard_one.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary_shard_one_replica.sqlite3",
+          "value": "test/db/primary_shard_one_replica.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 147,
+          "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-sqlite-w0/test/db/primary_shard_one.sqlite3",
+          "expected": "primary_shard_one.sqlite3",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-sqlite-w0/test/db/primary_shard_one.sqlite3"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT file FROM pragma_database_list;",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 151,
+          "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-sqlite-w0/test/db/primary_shard_one_replica.sqlite3",
+          "expected": "primary_shard_one_replica.sqlite3",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "/home/user/loco/loco-orm-conformance/oracle/scratch/ar-sqlite-w0/test/db/primary_shard_one_replica.sqlite3"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT file FROM pragma_database_list;",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined for ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::IntegerKeysBase with '2' shard."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_establish_connection_using_3_levels_config_with_shards_and_replica",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_establish_connection_using_3_levels_config_with_shards_and_replica",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.219072', '2026-12-10 20:45:38.219072'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.219072', '2026-12-10 20:45:38.219072'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.219072', '2026-12-10 20:45:38.219072')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3",
+          "value": "test/db/primary.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3",
+          "value": "test/db/primary.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary_shard_one.sqlite3",
+          "value": "test/db/primary_shard_one.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary_shard_one.sqlite3",
+          "value": "test/db/primary_shard_one.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 19,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__record": "Person",
+            "attributes": {
+              "id": 1,
+              "first_name": "Michael",
+              "primary_contact_id": 2,
+              "gender": "M",
+              "number1_fan_id": 3,
+              "lock_version": 0,
+              "comments": null,
+              "followers_count": 1,
+              "friends_too_count": 1,
+              "best_friend_id": null,
+              "best_friend_of_id": null,
+              "insures": 0,
+              "born_at": null,
+              "cars_count": 1,
+              "created_at": "2026-12-10T20:45:38.301173Z",
+              "updated_at": "2026-12-10T20:45:38.301173Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.301173', '2026-12-10 20:45:38.301173'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.301173', '2026-12-10 20:45:38.301173'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.301173', '2026-12-10 20:45:38.301173')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"people\".* FROM \"people\" ORDER BY \"people\".\"id\" ASC LIMIT ?",
+              "name": "Person Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 19,
+          "expected": [
+            {
+              "__sym": "default"
+            },
+            {
+              "__sym": "shard_one"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "default"
+            },
+            {
+              "__sym": "shard_one"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_retrieve_connection_pool_with_invalid_shard",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_retrieve_connection_pool_with_invalid_shard",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.298089', '2026-12-10 20:45:38.298089'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.298089', '2026-12-10 20:45:38.298089'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.298089', '2026-12-10 20:45:38.298089')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_retrieves_proper_connection_with_nested_connected_to",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_retrieves_proper_connection_with_nested_connected_to",
+      "line": 227,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 248,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 246,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.269156', '2026-12-10 20:45:38.269156'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.269156', '2026-12-10 20:45:38.269156'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.269156', '2026-12-10 20:45:38.269156')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 246,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 246,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 246,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_same_shards_across_clusters",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_same_shards_across_clusters",
+      "line": 422,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 433,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 426,
+          "expected": "test_model_default",
+          "value": "test_model_default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.246841', '2026-12-10 20:45:38.246841'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.246841', '2026-12-10 20:45:38.246841'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.246841', '2026-12-10 20:45:38.246841')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"shard_connection_test_models\" (\"shard_key\") VALUES (?)",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Create",
+              "binds": [
+                "test_model_default"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_model_bs` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"shard_connection_test_model_bs\" (\"shard_key\") VALUES (?)",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModelB Create",
+              "binds": [
+                "test_model_b_default"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"shard_connection_test_models\".* FROM \"shard_connection_test_models\" WHERE \"shard_connection_test_models\".\"shard_key\" = ? LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Load",
+              "binds": [
+                "test_model_default",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 434,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 426,
+          "expected": "test_model_b_default",
+          "value": "test_model_b_default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"shard_connection_test_model_bs\".* FROM \"shard_connection_test_model_bs\" WHERE \"shard_connection_test_model_bs\".\"shard_key\" = ? LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModelB Load",
+              "binds": [
+                "test_model_b_default",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_sharding_separation",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_sharding_separation",
+      "line": 438,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 455,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 454,
+          "value": {
+            "__record": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel",
+            "attributes": {
+              "shard_key": "foo"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.289018', '2026-12-10 20:45:38.289018'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.289018', '2026-12-10 20:45:38.289018'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.289018', '2026-12-10 20:45:38.289018')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"shard_connection_test_models\" (\"shard_key\") VALUES (?)",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Create",
+              "binds": [
+                "foo"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"shard_connection_test_models\".* FROM \"shard_connection_test_models\" WHERE \"shard_connection_test_models\".\"shard_key\" = ? LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Load",
+              "binds": [
+                "foo",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 461,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 460,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"shard_connection_test_models\".* FROM \"shard_connection_test_models\" WHERE \"shard_connection_test_models\".\"shard_key\" = ? LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Load",
+              "binds": [
+                "foo",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 467,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"shard_connection_test_models\" (\"shard_key\") VALUES (?)",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Create",
+              "binds": [
+                "bar"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"shard_connection_test_models\".* FROM \"shard_connection_test_models\" WHERE \"shard_connection_test_models\".\"shard_key\" = ? LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Load",
+              "binds": [
+                "bar",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 468,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel",
+            "attributes": {
+              "shard_key": "foo"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"shard_connection_test_models\".* FROM \"shard_connection_test_models\" WHERE \"shard_connection_test_models\".\"shard_key\" = ? LIMIT ?",
+              "name": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest::ShardConnectionTestModel Load",
+              "binds": [
+                "foo",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_swapping_granular_shards_and_roles_in_a_multi_threaded_environment",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_swapping_granular_shards_and_roles_in_a_multi_threaded_environment",
+      "line": 568,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 620,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 618,
+          "expected": "shard_key_one_secondary",
+          "value": "shard_key_one_secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.197256', '2026-12-10 20:45:38.197256'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.197256', '2026-12-10 20:45:38.197256'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.197256', '2026-12-10 20:45:38.197256')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default_b')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default_secondary')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default_secondary_b')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one_b')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one_secondary')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one_secondary_b')",
+              "name": null
+            },
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 621,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 618,
+          "expected": "shard_key_default_b",
+          "value": "shard_key_default_b",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            },
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 624,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 618,
+          "expected": "shard_key_one_secondary",
+          "value": "shard_key_one_secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 625,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 618,
+          "expected": "shard_key_one_secondary_b",
+          "value": "shard_key_one_secondary_b",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 613,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "shard_key_default",
+          "value": "shard_key_default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 614,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "shard_key_default_b",
+          "value": "shard_key_default_b",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_swapping_shards_and_roles_in_a_multi_threaded_environment",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_swapping_shards_and_roles_in_a_multi_threaded_environment",
+      "line": 514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 552,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 550,
+          "expected": "shard_key_one_secondary",
+          "value": "shard_key_one_secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.256535', '2026-12-10 20:45:38.256535'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.256535', '2026-12-10 20:45:38.256535'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.256535', '2026-12-10 20:45:38.256535')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default_secondary')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one_secondary')",
+              "name": null
+            },
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 546,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "shard_key_default",
+          "value": "shard_key_default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_swapping_shards_globally_in_a_multi_threaded_environment",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_swapping_shards_globally_in_a_multi_threaded_environment",
+      "line": 471,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 502,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 500,
+          "expected": "shard_key_one",
+          "value": "shard_key_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.277640', '2026-12-10 20:45:38.277640'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.277640', '2026-12-10 20:45:38.277640'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.277640', '2026-12-10 20:45:38.277640')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_default')",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `shard_connection_test_models` (shard_key VARCHAR (255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `shard_connection_test_models` VALUES ('shard_key_one')",
+              "name": null
+            },
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 496,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "shard_key_default",
+          "value": "shard_key_default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT shard_key from shard_connection_test_models",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_handlers_sharding_db_test.rb::ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest#test_switching_connections_via_handler",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest",
+      "name": "test_switching_connections_via_handler",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 186,
+          "expected": {
+            "__sym": "reading"
+          },
+          "value": {
+            "__sym": "reading"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.274840', '2026-12-10 20:45:38.274840'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:38.274840', '2026-12-10 20:45:38.274840'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:38.274840', '2026-12-10 20:45:38.274840')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 186,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 186,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 186,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 186,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 186,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 195,
+          "expected": {
+            "__sym": "writing"
+          },
+          "value": {
+            "__sym": "writing"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 195,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 195,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 195,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 195,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 195,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 204,
+          "expected": {
+            "__sym": "reading"
+          },
+          "value": {
+            "__sym": "reading"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 204,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 204,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 204,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 204,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 204,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 213,
+          "expected": {
+            "__sym": "writing"
+          },
+          "value": {
+            "__sym": "writing"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 213,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 213,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 213,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 213,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 213,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

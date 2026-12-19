@@ -1,0 +1,70 @@
+{
+  "set": "vegetables",
+  "model_class": "Vegetable",
+  "table": "vegetables",
+  "labels": {
+    "first_cabbage": 2,
+    "first_cucumber": 1,
+    "red_cabbage": 4,
+    "second_cabbage": 3
+  },
+  "tables": [
+    {
+      "table": "vegetables",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "seller_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "custom_type",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "my cucumber",
+          "seller_id": null,
+          "custom_type": "Cucumber"
+        },
+        {
+          "id": 2,
+          "name": "my cabbage",
+          "seller_id": null,
+          "custom_type": "Cabbage"
+        },
+        {
+          "id": 3,
+          "name": "his cabbage",
+          "seller_id": null,
+          "custom_type": "Cabbage"
+        },
+        {
+          "id": 4,
+          "name": "red cabbage",
+          "seller_id": 3,
+          "custom_type": "RedCabbage"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

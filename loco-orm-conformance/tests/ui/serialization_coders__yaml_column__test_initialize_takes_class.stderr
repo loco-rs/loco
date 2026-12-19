@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `object_class` found for struct `Yaml<T>` in the current scope
+ --> tests/ui/serialization_coders__yaml_column__test_initialize_takes_class.rs:7:34
+  |
+7 |     let _ = Yaml::<Vec<String>>::object_class();
+  |                                  ^^^^^^^^^^^^ associated function or constant not found in `Yaml<Vec<std::string::String>>`

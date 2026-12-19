@@ -1,0 +1,448 @@
+{
+  "file": "test/cases/arel/delete_manager_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest#test_0001_handles limit properly",
+      "class": "Arel::DeleteManagerTest",
+      "name": "test_0001_handles limit properly",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 13,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\" LIMIT 10"
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 13,
+          "at": 13,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "LIMIT 10",
+            "options": 0
+          },
+          "value": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::DeleteManager",
+          "sql": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\" LIMIT 10"
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::from#test_0001_uses from",
+      "class": "Arel::DeleteManagerTest::from",
+      "name": "test_0001_uses from",
+      "line": 17,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 21,
+          "at": 21,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\""
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 21,
+          "at": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DELETE FROM \"users\"",
+          "value": "DELETE FROM \"users\"",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::DeleteManager",
+          "sql": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::from#test_0002_chains",
+      "class": "Arel::DeleteManagerTest::from",
+      "name": "test_0002_chains",
+      "line": 24,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "mysql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "DELETE FROM \"users\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "mysql": {
+                "sql": "DELETE FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "DELETE FROM \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::DeleteManager",
+          "sql": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::where#test_0001_uses where values",
+      "class": "Arel::DeleteManagerTest::where",
+      "name": "test_0001_uses where values",
+      "line": 32,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 37,
+          "at": 37,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "value": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::DeleteManager",
+          "sql": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::where#test_0002_chains",
+      "class": "Arel::DeleteManagerTest::where",
+      "name": "test_0002_chains",
+      "line": 40,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 43,
+          "at": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::DeleteManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::DeleteManager",
+          "sql": {
+            "postgresql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "mysql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "sqlite": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

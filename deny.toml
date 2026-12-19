@@ -50,8 +50,8 @@ tar crate.
   { id = "RUSTSEC-2026-0543", reason = """
 `chrono` is unmaintained; the advisory reports no vulnerability and no
 alternative release exists. It is part of Loco's public API and also comes in
-through `sea-orm`, `sea-query` and `sqlx`, so replacing it (with `jiff` or
-`time`) needs those crates to move first.
+through `sqlx` and `loco-orm`, so replacing it (with `jiff` or `time`) needs
+those to move first.
 """ },
 ]
 

@@ -1,0 +1,2172 @@
+{
+  "file": "test/cases/connection_adapters/connection_swapping_nested_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_application_record_prevent_writes_can_be_changed",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_application_record_prevent_writes_can_be_changed",
+      "line": 489,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 496,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 495,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.899848', '2026-12-10 20:45:41.899848'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.899848', '2026-12-10 20:45:41.899848'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.899848', '2026-12-10 20:45:41.899848')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 497,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 495,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 500,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 495,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 506,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 495,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_connected_to_many",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_connected_to_many",
+      "line": 344,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 391,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.889953', '2026-12-10 20:45:41.889953'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.889953', '2026-12-10 20:45:41.889953'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.889953', '2026-12-10 20:45:41.889953')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 393,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "tertiary",
+          "value": "tertiary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 398,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "secondary_replica",
+          "value": "secondary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 399,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "tertiary_replica",
+          "value": "tertiary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "secondary_replica",
+          "value": "secondary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 405,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "tertiary",
+          "value": "tertiary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 410,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 411,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 412,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 390,
+          "expected": "tertiary",
+          "value": "tertiary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_prevent_writes_can_be_changed_granularly",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_prevent_writes_can_be_changed_granularly",
+      "line": 420,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 440,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.884379', '2026-12-10 20:45:41.884379'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.884379', '2026-12-10 20:45:41.884379'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.884379', '2026-12-10 20:45:41.884379')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 441,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 442,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 446,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 451,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 452,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 456,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 457,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 461,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 462,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 467,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 468,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 471,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 472,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 476,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 477,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 439,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_prevent_writes_handles_class_reloading",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_prevent_writes_handles_class_reloading",
+      "line": 516,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 523,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 521,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.930882', '2026-12-10 20:45:41.930882'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.930882', '2026-12-10 20:45:41.930882'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.930882', '2026-12-10 20:45:41.930882')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 534,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 532,
+          "expected": "preventing_writes?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_roles_and_shards_can_be_swapped_granularly",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_roles_and_shards_can_be_swapped_granularly",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 293,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.917927', '2026-12-10 20:45:41.917927'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.917927', '2026-12-10 20:45:41.917927'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.917927', '2026-12-10 20:45:41.917927')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 298,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary_shard_one_replica",
+          "value": "secondary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 308,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary_shard_two",
+          "value": "secondary_shard_two",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 313,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 314,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary_shard_one_replica",
+          "value": "secondary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary_shard_one",
+          "value": "secondary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary_shard_one_replica",
+          "value": "primary_shard_one_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 331,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 292,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_roles_can_be_swapped_granularly",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_roles_can_be_swapped_granularly",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.933455', '2026-12-10 20:45:41.933455'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.933455', '2026-12-10 20:45:41.933455'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.933455', '2026-12-10 20:45:41.933455')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary_replica",
+          "value": "secondary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": {
+            "__sym": "writing"
+          },
+          "value": {
+            "__sym": "writing"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": {
+            "__sym": "reading"
+          },
+          "value": {
+            "__sym": "reading"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary_replica",
+          "value": "secondary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary_replica",
+          "value": "secondary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary_replica",
+          "value": "primary_replica",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_shard_swapping_prohibition_exception_recovery",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_shard_swapping_prohibition_exception_recovery",
+      "line": 206,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 227,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.892732', '2026-12-10 20:45:41.892732'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.892732', '2026-12-10 20:45:41.892732'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.892732', '2026-12-10 20:45:41.892732')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 227,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 227,
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "cannot swap `shard` while shard swapping is prohibited."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 227,
+          "expected": {
+            "__regexp": "cannot swap"
+          },
+          "value": "cannot swap `shard` while shard swapping is prohibited.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 227,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 227,
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "cannot swap `shard` while shard swapping is prohibited."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 227,
+          "expected": {
+            "__regexp": "cannot swap"
+          },
+          "value": "cannot swap `shard` while shard swapping is prohibited.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 227,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/connection_swapping_nested_test.rb::ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest#test_shards_can_be_swapped_granularly",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest",
+      "name": "test_shards_can_be_swapped_granularly",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"people\";\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.878993', '2026-12-10 20:45:41.878993'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-10 20:45:41.878993', '2026-12-10 20:45:41.878993'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-10 20:45:41.878993', '2026-12-10 20:45:41.878993')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary_shard_one",
+          "value": "secondary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary_shard_two",
+          "value": "secondary_shard_two",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary_shard_one",
+          "value": "secondary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary_shard_one",
+          "value": "secondary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary_shard_one",
+          "value": "primary_shard_one",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 154,
+          "expected": "secondary",
+          "value": "secondary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

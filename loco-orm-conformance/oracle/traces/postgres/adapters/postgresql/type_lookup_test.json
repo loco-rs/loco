@@ -1,0 +1,178 @@
+{
+  "file": "test/cases/adapters/postgresql/type_lookup_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/type_lookup_test.rb::PostgresqlTypeLookupTest#test_array_delimiters_are_looked_up_correctly",
+      "class": "PostgresqlTypeLookupTest",
+      "name": "test_array_delimiters_are_looked_up_correctly",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": ";",
+          "value": ";",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": ",",
+          "value": ",",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/type_lookup_test.rb::PostgresqlTypeLookupTest#test_array_types_correctly_respect_registration_of_subtypes",
+      "class": "PostgresqlTypeLookupTest",
+      "name": "test_array_types_correctly_respect_registration_of_subtypes",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "123456789123456789 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{123456789123456789}",
+          "value": "{123456789123456789}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/type_lookup_test.rb::PostgresqlTypeLookupTest#test_range_types_correctly_respect_registration_of_subtypes",
+      "class": "PostgresqlTypeLookupTest",
+      "name": "test_range_types_correctly_respect_registration_of_subtypes",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "123456789123456789 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "[0,123456789123456789]",
+          "value": "[0,123456789123456789]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

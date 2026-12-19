@@ -1,0 +1,147 @@
+# Rails -> loco-orm vocabulary for the conformance oracle (PLAN §5.2).
+#
+# [values] documents how a recorded Ruby value is spelled on the Rust side; the
+# comparison itself follows the `ser` rules in src/ser.rs, which these restate.
+# [exceptions] is read by src/oracle.rs: a recorded `{"__exception": "<Rails
+# class>"}` matches a Rust `Err(e)` when the class maps to e's variant here. A
+# class that is not listed never matches: add it here, not in a test.
+
+[values]
+nil = "None"
+true = "true"
+false = "false"
+Integer = "i16 | i32 | i64 (any integer, compared numerically)"
+Float = "f32 | f64; NaN and the infinities as {\"__float\": ..}"
+BigDecimal = "Decimal, compared by value"
+String = "String | &str"
+"String (binary)" = "Vec<u8>"
+Date = "Date"
+Time = "Timestamp | NaiveDateTime, as UTC with microseconds"
+"time column" = "Time (Rails reads it on 2000-01-01)"
+Array = "Vec<T> | [T; N] | tuple"
+Hash = "serde_json::Value | Json<T>"
+"ActiveRecord::Base" = "a #[model] struct, compared by attributes"
+
+[exceptions]
+"ActiveRecord::RecordNotFound" = "Error::NotFound"
+"ActiveRecord::SoleRecordExceeded" = "Error::MultipleRows"
+"ActiveRecord::StaleObjectError" = "Error::Stale"
+"ActiveRecord::RecordInvalid" = "Error::Validation"
+"ActiveRecord::RecordNotSaved" = "Error::Aborted"
+"ActiveRecord::RecordNotDestroyed" = "Error::Aborted"
+# D259: a test model's own exception raised from a before hook to stop the destroy (habtm_destroy_order).
+"LessonError" = "Error::Aborted"
+# D261: a serialized column whose stored document has the wrong shape.
+"ActiveRecord::SerializationTypeMismatch" = "Error::Decode"
+"ActiveRecord::RecordNotUnique" = "Error::UniqueViolation"
+"ActiveRecord::InvalidForeignKey" = "Error::ForeignKeyViolation"
+"ActiveRecord::DeleteRestrictionError" = "Error::ForeignKeyViolation"
+"ActiveRecord::NotNullViolation" = "Error::NotNullViolation"
+# D1952: SQLite3::ConstraintException, recorded as the cause of a translated constraint error (adapter_test.rb).
+"SQLite3::ConstraintException" = "Error::UniqueViolation | Error::NotNullViolation | Error::ForeignKeyViolation | Error::CheckViolation"
+# D1955: PostgreSQL driver classes recorded as the cause of a translated error (adapter_test.rb).
+"PG::UniqueViolation" = "Error::UniqueViolation"
+"PG::NotNullViolation" = "Error::NotNullViolation"
+"PG::ForeignKeyViolation" = "Error::ForeignKeyViolation"
+"PG::StringDataRightTruncation" = "Error::ValueTooLong"
+"PG::NumericValueOutOfRange" = "Error::ValueOutOfRange"
+# D1956: a server warning raised under db_warnings_action :raise (pg adapter warnings rows).
+"ActiveRecord::SQLWarning" = "Error::Warning"
+"ActiveRecord::ConnectionNotDefined" = "Error::Configuration"
+"ActiveRecord::MultiparameterAssignmentErrors" = "Error::MultiparameterAssignment"
+"ActiveRecord::PreparedStatementInvalid" = "Error::Configuration"
+"ActiveRecord::AdapterNotSpecified" = "Error::Configuration"
+# D3692: columns_hash on an abstract class (base_test.rb L1806); variant from XH D2736.
+"ActiveRecord::TableNotSpecified" = "Error::TableNotSpecified"
+"ActiveRecord::TypeConflictError" = "Error::Configuration"
+"ActiveModel::MissingAttributeError" = "Error::MissingAttribute"
+"ActiveRecord::NoDatabaseError" = "Error::NoDatabase"
+"ActiveRecord::DatabaseConnectionError" = "Error::ConnectionLost"
+# D1957: a failed query assertion (assert_queries_count / _match, assertions/query_assertions_test.rb): the `Err` of loco_orm::query_assertions::check_*.
+"Minitest::Assertion" = "QueryAssertion::Failed"
+"ActiveRecord::CheckViolation" = "Error::CheckViolation"
+# D2623: a YAML column whose stored document is not YAML (coders/yaml_column_test.rb): the model read fails to decode it.
+"Psych::SyntaxError" = "Error::Decode"
+"ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
+"ActiveRecord::RangeError" = "Error::ValueOutOfRange"
+"ActiveModel::RangeError" = "Error::ValueOutOfRange"
+"NoMethodError" = "Error::NoMethod"
+"ActiveRecord::ConnectionAdapters::PostgreSQL::Quoting::IntegerOutOf64BitRange" = "Error::ValueOutOfRange"
+"ActiveRecord::ValueTooLong" = "Error::ValueTooLong"
+"ActiveRecord::Deadlocked" = "Error::Deadlock"
+"ActiveRecord::SerializationFailure" = "Error::SerializationFailure"
+"ActiveRecord::LockWaitTimeout" = "Error::LockTimeout"
+"ActiveRecord::QueryCanceled" = "Error::StatementTimeout"
+"ActiveRecord::TransactionIsolationError" = "Error::TransactionIsolation"
+"ActiveRecord::UnknownPrimaryKey" = "Error::UnknownPrimaryKey"
+"ActiveRecord::ProtectedEnvironmentError" = "Error::ProtectedEnvironment"
+"ActiveRecord::EnvironmentMismatchError" = "Error::EnvironmentMismatch"
+"ActiveRecord::NoEnvironmentInSchemaError" = "Error::NoEnvironmentInSchema"
+"ActiveSupport::MessageVerifier::InvalidSignature" = "Error::InvalidSignature"
+"ActiveRecord::InvalidMigrationTimestampError" = "Error::InvalidMigrationTimestamp"
+"ActiveRecord::ReadOnlyError" = "Error::ReadOnly"
+"ActiveRecord::ReadOnlyRecord" = "Error::ReadOnly"
+"ActiveRecord::Rollback" = "Error::RolledBack"
+"ActiveRecord::DeprecatedAssociationError" = "Error::DeprecatedAssociation"
+"ActiveRecord::ConnectionFailed" = "Error::ConnectionLost"
+"ActiveRecord::ConnectionNotEstablished" = "Error::ConnectionLost"
+"ActiveRecord::FutureResult::Canceled" = "Error::AsyncCanceled"
+"ActiveRecord::ConnectionTimeoutError" = "Error::PoolTimeout"
+"ActiveRecord::ExclusiveConnectionTimeoutError" = "Error::ExclusiveConnectionTimeout"
+"ActiveRecord::IrreversibleMigration" = "Error::Irreversible"
+"ActiveRecord::IrreversibleOrderError" = "Error::IrreversibleOrder"
+"ActiveRecord::HasManyThroughNestedAssociationsAreReadonly" = "Error::Unsupported"
+"ActiveRecord::HasOneThroughNestedAssociationsAreReadonly" = "Error::Unsupported"
+"ActiveRecord::ConcurrentMigrationError" = "Error::MigrationLocked"
+"ActiveRecord::UnknownMigrationVersionError" = "Error::UnknownMigrationVersion"
+"ActiveRecord::PendingMigrationError" = "Error::PendingMigrations"
+"ActiveRecord::StatementInvalid" = "Error::Database"
+# D2152: the base class is also what delete_all/update_all raise for a relation they refuse (distinct, with): Error::Unsupported.
+"ActiveRecord::ActiveRecordError" = "Error::Database | Error::Unsupported"
+"ActiveRecord::NestedAttributes::TooManyRecords" = "Error::TooManyRecords"
+"ActiveRecord::SubclassNotFound" = "Error::Decode"
+"ArgumentError" = "Error::Configuration | Error::Decode"
+# D3516: arel_test rows (assert_raises in the trace's `raises` list): BindError from BoundSqlLiteral.new, EmptyJoinError from join("").
+"Arel::BindError" = "Error::Configuration"
+"Arel::EmptyJoinError" = "Error::Configuration"
+"RuntimeError" = "Error::Configuration"
+# D3624: Ruby NameError (an unknown constant/config name) is a configuration error; a bare Exception (rake create/collation/render-context rows) is any Loco error a caller can raise.
+"NameError" = "Error::Configuration"
+# D482: comment.rb's `class ::OopsError < RuntimeError`, raised by a relation extension (extension-override).
+"OopsError" = "Error::Configuration"
+# An anonymous `Class.new(StandardError)` raised by the test itself (recorded as a null class).
+"" = "Error::Configuration"
+"ActiveRecord::Tasks::DatabaseNotSupported" = "Error::Configuration"
+# D1951: a bare StandardError is a catch-all; a missing fixture (fixtures_test.rb test_nil_raises) answers NotFound.
+# D1954: also SQLite read_uncommitted without shared cache (sqlite3 transaction_test.rb L38).
+"StandardError" = "Error::Database | Error::NotFound | Error::TransactionIsolation | Error::Configuration"
+# D3300: resolver_test.rb: an unknown URL scheme and a URL without a scheme are rejected as configuration errors.
+"ActiveRecord::AdapterNotFound" = "Error::Configuration"
+"ActiveRecord::DatabaseConfigurations::InvalidConfigurationError" = "Error::Configuration"
+"ActiveRecord::Fixture::FormatError" = "Error::Configuration"
+"ActiveRecord::Fixture::FixtureError" = "Error::Configuration"
+# D1949: encryption errors (encryption/*_test.rb). ForbiddenClass is added when Loco builds it; Encoding added for D2121.
+"ActiveRecord::Encryption::Errors::Decryption" = "EncryptionError::Decryption"
+"ActiveRecord::Encryption::Errors::Encryption" = "EncryptionError::Encryption"
+"ActiveRecord::Encryption::Errors::EncryptedContentIntegrity" = "EncryptionError::EncryptedContentIntegrity"
+"ActiveRecord::Encryption::Errors::Encoding" = "EncryptionError::Encoding"
+"ActiveRecord::Encryption::Errors::Configuration" = "Error::Configuration"
+
+# D3400: fixtures_test.rb test_generates_the_correct_value: a label reference to a custom primary key.
+"ActiveRecord::FixtureSet::TableRow::PrimaryKeyError" = "Error::Configuration"
+# D3110: a plain `Exception` (sqlite_rake db_create_with_error_prints_message): any loco_orm::Error.
+"Exception" = "Error::NotFound | Error::MissingAttribute | Error::DeprecatedAssociation | Error::IrreversibleOrder | Error::IrreversibleOrderText | Error::AsynchronousQueryInsideTransaction | Error::StrictLoading | Error::MultipleRows | Error::Stale | Error::Aborted | Error::ReplaceNotSaved | Error::NotDestroyed | Error::Validation | Error::StrictValidation | Error::Decode | Error::UniqueViolation | Error::ForeignKeyViolation | Error::NotNullViolation | Error::CheckViolation | Error::ExclusionViolation | Error::ValueOutOfRange | Error::ValueTooLong | Error::Deadlock | Error::SerializationFailure | Error::LockTimeout | Error::StatementTimeout | Error::TransactionAborted | Error::ReadOnly | Error::Suppressed | Error::TransactionIsolation | Error::RolledBack | Error::ConnectionLost | Error::NoDatabase | Error::PoolTimeout | Error::ExclusiveConnectionTimeout | Error::PoolClosed | Error::Warning | Error::Configuration | Error::ConnectionNotDefined | Error::Io | Error::UnfilteredWrite | Error::TooManyRecords | Error::InvalidSignature | Error::UnknownPrimaryKey | Error::DeleteRestricted | Error::UnknownAttribute | Error::MultiparameterAssignment | Error::NestedNotFound | Error::Unsupported | Error::Irreversible | Error::MigrationLocked | Error::ConcurrentMigration | Error::ProtectedEnvironment | Error::EnvironmentMismatch | Error::NoEnvironmentInSchema | Error::MigrationDirty | Error::UnknownMigrationVersion | Error::InvalidMigrationTimestamp | Error::PendingMigrations | Error::Database"
+
+# D2626: ActiveSupport::MessagePack raises MissingClassError for a record whose class is gone (message_pack_test.rb). (The base had
+# `Exception` twice, D3624 and D3110, a TOML parse error: the broader D3110 entry stays. `RuntimeError` is already Error::Configuration.)
+"ActiveSupport::MessagePack::MissingClassError" = "Error::Configuration"
+
+# D2627: `serialize` over a json or array column (json_shared_test_cases.rb, adapters/postgresql/array_test.rb): `Schema::check_coded_columns` refuses it.
+"ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError" = "Error::Configuration"
+
+# D2628: a YAML column holding a document the codec's type does not allow (an undefined or unpermitted class): the model read fails to decode it
+# (coders/yaml_column_test.rb). ArgumentError also covers the undefined-class refusal.
+"Psych::DisallowedClass" = "Error::Decode"
+
+# D2632: an asynchronous query started inside a joinable transaction on a pool that runs statements concurrently (asynchronous_queries_test.rb).
+"ActiveRecord::AsynchronousQueryInsideTransactionError" = "Error::AsynchronousQueryInsideTransaction"

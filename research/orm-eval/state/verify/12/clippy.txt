@@ -1,0 +1,11 @@
+    Checking sqlx-core v0.9.1
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `dev` profile [unoptimized] target(s) in 7.53s
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 14.85s

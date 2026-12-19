@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query/disabled.rs b/loco-orm/src/query/disabled.rs
+index e54a2e241..1e82ddfbf 100644
+--- a/loco-orm/src/query/disabled.rs
++++ b/loco-orm/src/query/disabled.rs
+@@ -275,7 +275,7 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
+                 None => return Ok(None),
+             }
+         }
+-        Ok(Some(if width == 1 {
++        Ok(Some(if width != 1 {
+             parts.remove(0)
+         } else {
+             Bind::Row(parts)

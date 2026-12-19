@@ -1,0 +1,467 @@
+{
+  "file": "test/cases/structured_event_subscriber_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_async_query",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_async_query",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_basic_query_logging",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_basic_query_logging",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\"",
+              "name": "Developer Load"
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_binary_data_hash",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_binary_data_hash",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-08 04:38:16.846679', '2026-12-08 04:38:16.846679')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"binaries\" (\"data\") VALUES (?) RETURNING \"id\"",
+              "name": "Binary Create",
+              "binds": [
+                "{:a=>1}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 18,
+          "expected": "data",
+          "value": "data",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 18,
+          "expected": {
+            "__regexp": "<(6|7) bytes of binary data>"
+          },
+          "value": "<7 bytes of binary data>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_binary_data_is_not_logged",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_binary_data_is_not_logged",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"binaries\" (\"data\") VALUES (?) RETURNING \"id\"",
+              "name": "Binary Create",
+              "binds": [
+                "some binary data"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_cached_queries",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_cached_queries",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\"",
+              "name": "Developer Load"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\"",
+              "name": "Developer Load",
+              "cached": true
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_exists_query_logging",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_exists_query_logging",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_explain_statements_are_ignored",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_explain_statements_are_ignored",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_schema_statements_are_ignored",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_schema_statements_are_ignored",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_strict_loding_violation",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_strict_loding_violation",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"audit_logs\".* FROM \"audit_logs\" WHERE \"audit_logs\".\"developer_id\" = ?",
+              "name": "AuditLog Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/structured_event_subscriber_test.rb::ActiveRecord::StructuredEventSubscriberTest#test_where_in_binds_logging_include_attribute_names",
+      "class": "ActiveRecord::StructuredEventSubscriberTest",
+      "name": "test_where_in_binds_logging_include_attribute_names",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 18,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" IN (?, ?, ?, ?, ?)",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

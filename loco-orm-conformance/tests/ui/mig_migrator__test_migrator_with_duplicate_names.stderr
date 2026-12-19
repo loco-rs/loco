@@ -1,0 +1,5 @@
+error: migration version 1 is used twice: `m00000000_000001_chunky` and `m00000000_000001_chunky`
+ --> tests/ui/mig_migrator__test_migrator_with_duplicate_names.rs:7:52
+  |
+7 |     loco_orm::migrations![m00000000_000001_chunky, m00000000_000001_chunky];
+  |                                                    ^^^^^^^^^^^^^^^^^^^^^^^

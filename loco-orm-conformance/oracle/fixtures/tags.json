@@ -1,0 +1,55 @@
+{
+  "set": "tags",
+  "model_class": "Tag",
+  "table": "tags",
+  "labels": {
+    "blue": 3,
+    "general": 1,
+    "misc": 2
+  },
+  "tables": [
+    {
+      "table": "tags",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "taggings_count",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "General",
+          "taggings_count": 0
+        },
+        {
+          "id": 2,
+          "name": "Misc",
+          "taggings_count": 0
+        },
+        {
+          "id": 3,
+          "name": "Blue",
+          "taggings_count": 0
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

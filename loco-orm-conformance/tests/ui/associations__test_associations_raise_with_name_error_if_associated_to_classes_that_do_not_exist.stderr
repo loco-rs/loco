@@ -1,0 +1,22 @@
+error[E0425]: cannot find type `NonExistentClass` in this scope
+  --> tests/ui/associations__test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist.rs:10:29
+   |
+10 |     pub ghost_id: Option<Id<NonExistentClass>>,
+   |                             ^^^^^^^^^^^^^^^^ not found in this scope
+   |
+help: you might be missing a type parameter
+   |
+ 8 | pub struct Thing<NonExistentClass> {
+   |                 ++++++++++++++++++
+
+error[E0425]: cannot find type `NonExistentClass` in this scope
+  --> tests/ui/associations__test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist.rs:10:29
+   |
+10 |     pub ghost_id: Option<Id<NonExistentClass>>,
+   |                             ^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find type `NonExistentClass` in this scope
+ --> tests/ui/associations__test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist.rs:7:21
+  |
+7 | #[belongs_to(ghost: NonExistentClass)]
+  |                     ^^^^^^^^^^^^^^^^ not found in this scope

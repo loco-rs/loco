@@ -1,0 +1,1787 @@
+{
+  "file": "test/cases/integration_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_changes_when_child_touched",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_changes_when_child_touched",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 146,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"pet_id\" = ? LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-08 04:37:48.350677",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "2026-12-08 04:37:49",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-08 04:37:49",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "owners/1-20261208043748350677",
+          "value": "owners/1-20261208043749000000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_for_existing_record_is_not_timezone_dependent",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_for_existing_record_is_not_timezone_dependent",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 123,
+          "expected": "developers/1-20261208043748229905",
+          "value": "developers/1-20261208043748229905",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_for_newer_updated_at",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_for_newer_updated_at",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "developers/1-20261208053748229905",
+          "value": "developers/1-20261208053748229905",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_for_newer_updated_on",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_for_newer_updated_on",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "developers/1-20261208053748229905",
+          "value": "developers/1-20261208053748229905",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_for_updated_on",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_for_updated_on",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "developers/1-20261208043748229905",
+          "value": "developers/1-20261208043748229905",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_format_for_existing_record_with_nil_updated_timestamps",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_format_for_existing_record_with_nil_updated_timestamps",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "/1$"
+          },
+          "value": "developers/1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 10
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                null,
+                null,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_format_for_existing_record_with_updated_at",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_format_for_existing_record_with_updated_at",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "developers/1-20261208043748229905",
+          "value": "developers/1-20261208043748229905",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_format_for_existing_record_with_updated_at_and_custom_cache_timestamp_format",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_format_for_existing_record_with_updated_at_and_custom_cache_timestamp_format",
+      "line": 134,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cached_developers/1-20261208043748",
+          "value": "cached_developers/1-20261208043748",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".* FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "CachedDeveloper Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_format_is_not_too_precise",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_format_is_not_too_precise",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "developers/1-20261208043748366753",
+          "value": "developers/1-20261208043748366753",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:48.366753",
+                "2026-12-08 04:37:48.366753",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_format_is_precise_enough",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_format_is_precise_enough",
+      "line": 176,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "developers/1-20261208043748229905",
+          "value": "developers/1-20261208043748000000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:48",
+                "2026-12-08 04:37:48",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_is_stable_with_versioning_on",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_is_stable_with_versioning_on",
+      "line": 212,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 213,
+          "expected": "developers/1",
+          "value": "developers/1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:48.274713",
+                "2026-12-08 04:37:48.274713",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_key_retains_version_when_custom_timestamp_is_used",
+      "class": "IntegrationTest",
+      "name": "test_cache_key_retains_version_when_custom_timestamp_is_used",
+      "line": 239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 240,
+          "expected": "developers/1-20261208043748229905",
+          "value": "developers/1-20261208043758000000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:58",
+                "2026-12-08 04:37:58",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_version_changes_with_versioning_on",
+      "class": "IntegrationTest",
+      "name": "test_cache_version_changes_with_versioning_on",
+      "line": 224,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 225,
+          "expected": "20261208043748229905",
+          "value": "20261208043758000000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:58",
+                "2026-12-08 04:37:58",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_version_format_is_not_too_precise",
+      "class": "IntegrationTest",
+      "name": "test_cache_version_format_is_not_too_precise",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 204,
+          "expected": "20261208043748305784",
+          "value": "20261208043748305784",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:48.305784",
+                "2026-12-08 04:37:48.305784",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_cache_version_format_is_precise_enough",
+      "class": "IntegrationTest",
+      "name": "test_cache_version_format_is_precise_enough",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 193,
+          "expected": "20261208043748229905",
+          "value": "20261208043748000000",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"companies\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-08 04:37:48.229905', '2026-12-08 04:37:48.229905');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-08 04:37:48.231935', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-08 04:37:48.231935', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-08 04:37:48.232346', '2026-12-08 04:37:48.232346'), (2, 'chew', 2, NULL, '2026-12-08 04:37:48.232346', '2026-12-08 04:37:48.232346'), (3, 'mochi', 2, NULL, '2026-12-08 04:37:48.232346', '2026-12-08 04:37:48.232346'), (4, 'bulbul', 1, NULL, '2026-12-08 04:37:48.232346', '2026-12-08 04:37:48.232346')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" ORDER BY \"developers\".\"id\" ASC LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"developers\" SET \"legacy_updated_at\" = ?, \"legacy_updated_on\" = ? WHERE \"developers\".\"id\" = ?",
+              "name": "Developer Update",
+              "binds": [
+                "2026-12-08 04:37:48",
+                "2026-12-08 04:37:48",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 17
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_param_delimiter_changes_delimiter_used_in_to_param",
+      "class": "IntegrationTest",
+      "name": "test_param_delimiter_changes_delimiter_used_in_to_param",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 106,
+          "expected": "1,123",
+          "value": "1,123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_param_delimiter_is_defined_per_class",
+      "class": "IntegrationTest",
+      "name": "test_param_delimiter_is_defined_per_class",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 112,
+          "expected": "1,123",
+          "value": "1,123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 112,
+          "expected": "1;123",
+          "value": "1;123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-flamboyant-software",
+          "value": "4-flamboyant-software",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_multibyte_character",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_multibyte_character",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4",
+          "value": "4",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_squishes",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_squishes",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-ab-ab-ab-ab-ab-ab-ab",
+          "value": "4-ab-ab-ab-ab-ab-ab-ab",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_truncates",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_truncates",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-a-a-a-a-a-a-a-a-a-a",
+          "value": "4-a-a-a-a-a-a-a-a-a-a",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_truncates_after_parameterize",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_truncates_after_parameterize",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-huey-dewey-louie-llc",
+          "value": "4-huey-dewey-louie-llc",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_truncates_after_parameterize_with_hyphens",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_truncates_after_parameterize_with_hyphens",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-door-to-door-wash-n",
+          "value": "4-door-to-door-wash-n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_truncates_case_shown_in_doc",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_truncates_case_shown_in_doc",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-david-heinemeier",
+          "value": "4-david-heinemeier",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_truncates_edge_case",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_truncates_edge_case",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-david",
+          "value": "4-david",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_truncates_words_properly",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_truncates_words_properly",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4-flamboyant-software",
+          "value": "4-flamboyant-software",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_uses_default_if_blank",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_uses_default_if_blank",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4",
+          "value": "4",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?) AND \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Firm Load",
+              "binds": [
+                "Firm",
+                "Agency",
+                4,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "4",
+          "value": "4",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_class_method_uses_default_if_not_persisted",
+      "class": "IntegrationTest",
+      "name": "test_to_param_class_method_uses_default_if_not_persisted",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_for_a_composite_primary_key_model",
+      "class": "IntegrationTest",
+      "name": "test_to_param_for_a_composite_primary_key_model",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1_123",
+          "value": "1_123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_returns_id_if_not_persisted_but_id_is_set",
+      "class": "IntegrationTest",
+      "name": "test_to_param_returns_id_if_not_persisted_but_id_is_set",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_returns_nil_if_not_persisted",
+      "class": "IntegrationTest",
+      "name": "test_to_param_returns_nil_if_not_persisted",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_should_return_string",
+      "class": "IntegrationTest",
+      "name": "test_to_param_should_return_string",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "String"
+          },
+          "value": {
+            "__class": "String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?, ?, ?) ORDER BY \"companies\".\"id\" ASC LIMIT ?",
+              "name": "Client Load",
+              "binds": [
+                "Client",
+                "SpecialClient",
+                "LargeClient",
+                "VerySpecialClient",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/integration_test.rb::IntegrationTest#test_to_param_with_no_arguments",
+      "class": "IntegrationTest",
+      "name": "test_to_param_with_no_arguments",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Firm",
+          "value": "Firm",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

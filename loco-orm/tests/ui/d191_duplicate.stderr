@@ -1,0 +1,5 @@
+error: the stored integer 1 is used by two variants
+ --> tests/ui/d191_duplicate.rs:6:12
+  |
+6 |     Read = 1,
+  |            ^

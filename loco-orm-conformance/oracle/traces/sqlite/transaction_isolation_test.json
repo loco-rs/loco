@@ -1,0 +1,74 @@
+{
+  "file": "test/cases/transaction_isolation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationUnsupportedTest#test_current_transaction.isolation_returns_nil_when_no_transaction",
+      "class": "TransactionIsolationUnsupportedTest",
+      "name": "test_current_transaction.isolation_returns_nil_when_no_transaction",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_isolation_test.rb::TransactionIsolationUnsupportedTest#test_setting_the_isolation_level_raises_an_error",
+      "class": "TransactionIsolationUnsupportedTest",
+      "name": "test_setting_the_isolation_level_raises_an_error",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::TransactionIsolationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::TransactionIsolationError",
+            "message": "SQLite3 only supports the `read_uncommitted` transaction isolation level"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

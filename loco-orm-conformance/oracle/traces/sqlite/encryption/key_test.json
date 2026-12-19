@@ -1,0 +1,99 @@
+{
+  "file": "test/cases/encryption/key_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/key_test.rb::ActiveRecord::Encryption::KeyTest#test_.derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password",
+      "class": "ActiveRecord::Encryption::KeyTest",
+      "name": "test_.derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "ZNMzRj8whUbg3yOi0+rAmvT9PQxjZ9vm+4Yrrqgag10="
+          },
+          "value": {
+            "__binary": "ZNMzRj8whUbg3yOi0+rAmvT9PQxjZ9vm+4Yrrqgag10="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_test.rb::ActiveRecord::Encryption::KeyTest#test_A_key_can_store_a_secret_and_public_tags",
+      "class": "ActiveRecord::Encryption::KeyTest",
+      "name": "test_A_key_can_store_a_secret_and_public_tags",
+      "line": 6,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the secret",
+          "value": "the secret",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the key reference",
+          "value": "the key reference",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

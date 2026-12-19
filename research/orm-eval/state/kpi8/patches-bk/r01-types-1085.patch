@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/types.rs b/loco-orm/src/types.rs
+index dc3166332..96d850863 100644
+--- a/loco-orm/src/types.rs
++++ b/loco-orm/src/types.rs
+@@ -1082,7 +1082,7 @@ impl<T: AttributeType> std::fmt::Debug for Attr<T> {
+ }
+ impl<T: AttributeType> PartialEq for Attr<T> {
+     fn eq(&self, other: &Self) -> bool {
+-        self.0 == other.0
++        self.0 != other.0
+     }
+ }
+ 

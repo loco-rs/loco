@@ -44,6 +44,28 @@ Mark tests `#[serial]` (from the `serial_test` crate) whenever they share app-le
 
 If your test needs a real, freshly created database (registering a user, then reading it back), use `request_with_create_db` instead — see [DB model tests](/docs/how-to/model-tests) for the full story on DB-backed tests and cleanup.
 
+An app generated with a database already has its own pair in `tests/support/mod.rs`: `crate::support::request(|request, ctx| ..)` and `crate::support::boot_test()`. They boot the app on a SQLite file of its own per test binary (or, with `ORM_PG_URL`, a PostgreSQL database made for the test and dropped after it), and the generated tests use them. `tests/requests/prepare_data.rs` has `init_user_login` (register, verify and log in a user, returning its token) and `auth_header(token)` for calling routes that need a JWT:
+
+```rust
+use super::prepare_data::{auth_header, init_user_login};
+
+#[tokio::test]
+#[serial]
+async fn can_create_a_post() {
+    crate::support::request(|request, ctx| async move {
+        let user = init_user_login(&request, &ctx).await;
+        let (key, value) = auth_header(&user.token);
+        let res = request
+            .post("/api/posts")
+            .add_header(key, value)
+            .json(&serde_json::json!({ "title": "Hello", "content": "World" }))
+            .await;
+        assert_eq!(res.status_code(), 201);
+    })
+    .await;
+}
+```
+
 ## 3. Assert on the response
 
 `request`/`response` come straight from axum-test — the common assertions:
@@ -91,7 +113,10 @@ With the `auth_session` feature, `sign_in` (Devise's `sign_in user`) gives the t
 use loco_rs::testing::prelude::*;
 
 request::<App, _, _>(|mut request, ctx| async move {
-    let user = users::Model::find_by_email(&ctx.db, "user1@example.com").await.unwrap();
+    let user = User::find_by_email("user1@example.com", &ctx.db)
+        .await
+        .unwrap()
+        .expect("seeded user");
     sign_in(&mut request, &ctx, user.pid.to_string()).await.unwrap();
     request.get("/dashboard").await.assert_status_ok();
 
@@ -119,7 +144,7 @@ async fn test_something() {
 }
 ```
 
-`boot_test<H: Hooks>()` is **single-generic** — it takes only your `Hooks` implementation (typically `App`), not a second `Migrator` type parameter. Signatures live in `src/testing/request.rs`:
+`boot_test<H: Hooks>()` takes only your `Hooks` implementation (typically `App`); migrations come from its `Hooks::migrations`. Signatures live in `src/testing/request.rs`:
 
 | Function | Use when |
 |---|---|
@@ -128,6 +153,25 @@ async fn test_something() {
 | `boot_test_unique_port::<App>(port)` | You need the server actually bound to a TCP port (rare — most tests should use `request`/`TestServer` instead). |
 
 `request`/`boot_test` both boot with `Environment::Test`, so they read `config/test.yaml` — see [configuration precedence](/docs/reference/configuration#loading-precedence) for how the config folder and environment name are resolved.
+
+## 6. Move the clock instead of sleeping
+
+To test an expiry — a reset token, a JWT, a session, a cache entry — travel the app's clock rather than sleeping or back-dating rows. `ctx.clock` is shared by every clone and every request runs inside it, so a jump is seen by the next request:
+
+```rust
+#[tokio::test]
+#[serial]
+async fn reset_tokens_expire() {
+    request::<App, _, _>(|request, ctx| async move {
+        // ... request a reset token ...
+        ctx.clock.travel(chrono::Duration::minutes(16));
+        // ... the reset now fails ...
+    })
+    .await;
+}
+```
+
+`freeze()`, `travel(duration)`, `travel_to(datetime)` and `travel_back()` are available under the `testing` feature. App code must read the time through `ctx.clock.now()` (or `loco_rs::clock::now()` where there is no ctx) for this to reach it. Redis TTLs, queued background jobs and the scheduler run on wall time and do not travel.
 
 ## Verify it
 

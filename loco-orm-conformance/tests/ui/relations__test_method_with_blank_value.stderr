@@ -1,0 +1,18 @@
+error[E0277]: the trait bound `[&str; 1]: Column` is not satisfied
+  --> tests/ui/relations__test_method_with_blank_value.rs:13:29
+   |
+13 |     let _ = Author::query().group([""]);
+   |                             ^^^^^ the trait `Column` is not implemented for `[&str; 1]`
+   |
+   = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
+             `()` implements `loco_orm::query::Projection<S, ()>`
+             `(P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7, I8, I9, I10, I11, I12, I13, I14, I15, I16)>`
+             `(P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I10, I11, I12, I13, I14, I15, I16)>`
+             `(P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I11, I12, I13, I14, I15, I16)>`
+             `(P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I12, I13, I14, I15, I16)>`
+             `(P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I13, I14, I15, I16)>`
+             `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
+             `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
+           and $N others
+   = note: required for `[&str; 1]` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `[&str; 1]` to implement `loco_orm::query::Projection<Author, loco_orm::expr::ByExpr<_>>`

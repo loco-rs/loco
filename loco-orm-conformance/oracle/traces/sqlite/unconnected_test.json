@@ -1,0 +1,144 @@
+{
+  "file": "test/cases/unconnected_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/unconnected_test.rb::TestUnconnectedAdapter#test_connection_no_longer_established",
+      "class": "TestUnconnectedAdapter",
+      "name": "test_connection_no_longer_established",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/unconnected_test.rb::TestUnconnectedAdapter#test_error_message_when_connection_not_established",
+      "class": "TestUnconnectedAdapter",
+      "name": "test_error_message_when_connection_not_established",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConnectionNotDefined"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConnectionNotDefined",
+            "message": "No database connection defined."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "No database connection defined.",
+          "value": "No database connection defined.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/unconnected_test.rb::TestUnconnectedAdapter#test_underlying_adapter_no_longer_active",
+      "class": "TestUnconnectedAdapter",
+      "name": "test_underlying_adapter_no_longer_active",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

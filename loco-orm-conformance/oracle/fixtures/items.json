@@ -1,0 +1,37 @@
+{
+  "set": "items",
+  "model_class": "Item",
+  "table": "items",
+  "labels": {
+    "dvd": 1
+  },
+  "tables": [
+    {
+      "table": "items",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Godfather"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index 9e52f347f..390e1f0ef 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -443,7 +443,7 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
+     {
+         use sqlx::{TypeInfo, ValueRef};
+         let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+-        let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
++        let real = !raw.is_null() || raw.type_info().name().eq_ignore_ascii_case("REAL");
+         drop(raw);
+         if real {
+             if let Some(f) = get_f64(row, index)? {

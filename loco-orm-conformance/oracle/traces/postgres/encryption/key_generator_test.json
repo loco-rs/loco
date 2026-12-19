@@ -1,0 +1,500 @@
+{
+  "file": "test/cases/encryption/key_generator_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_derive_key_derives_a_key_with_a_custom_length",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_derive_key_derives_a_key_with_a_custom_length",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "ZNMzRj8whUbg3yOi"
+          },
+          "value": {
+            "__binary": "ZNMzRj8whUbg3yOi"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "ZNMzRj8whUbg3yOi"
+          },
+          "value": {
+            "__binary": "tMe9TKbO85do1DKL"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 12,
+          "value": 12,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "ZNMzRj8whUbg3yOi0+rAmvT9PQxjZ9vm+4Yrrqgag10="
+          },
+          "value": {
+            "__binary": "ZNMzRj8whUbg3yOi0+rAmvT9PQxjZ9vm+4Yrrqgag10="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "ZNMzRj8whUbg3yOi0+rAmvT9PQxjZ9vm+4Yrrqgag10="
+          },
+          "value": {
+            "__binary": "tMe9TKbO85do1DKL1t227JrVAVVJMfAKb1g537mKJGc="
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 32,
+          "value": 32,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_derive_keys_using_the_configured_digest_algorithm",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_derive_keys_using_the_configured_digest_algorithm",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 31,
+          "expected": 20,
+          "value": 20,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 31,
+          "expected": {
+            "__binary": "hLVeFHng14gGMgIQb8ycIsdbr7o="
+          },
+          "value": {
+            "__binary": "hLVeFHng14gGMgIQb8ycIsdbr7o="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 51,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 32,
+          "expected": 20,
+          "value": 20,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 32,
+          "expected": {
+            "__binary": "AfQtg2B8iO+PIiOFocQwsoJic0Y="
+          },
+          "value": {
+            "__binary": "AfQtg2B8iO+PIiOFocQwsoJic0Y="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "dc8d5248aceed3cdb211",
+          "value": "bd406e3e92b8efdbaa08",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "9e946c44dcdf98d813deed7ee5f1d980ad0e439e145ffb5363384d0ed55edbf0",
+          "value": "b258c3f3f21968a72ef693aaeade15863620d4f65b2894b7dea01cc8335dca28",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 32,
+          "value": 32,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_generate_random_key_generates_random_keys_with_a_custom_length",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_generate_random_key_generates_random_keys_with_a_custom_length",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "8ELIaw7zKcK26A=="
+          },
+          "value": {
+            "__binary": "Zc0fWVFyjzBKEA=="
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/key_generator_test.rb::ActiveRecord::Encryption::KeyGeneratorTest#test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default",
+      "class": "ActiveRecord::Encryption::KeyGeneratorTest",
+      "name": "test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__binary": "eCNEB2x229LDXAjWG2ifD3vJtndrexWFB+OvmbcxLHQ="
+          },
+          "value": {
+            "__binary": "vlXhG5CMtLjYEbSFai+rfbDNiKB3ZjPW9Asc1AsiqF0="
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 32,
+          "value": 32,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -11,16 +11,16 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
+    db,
     environment::Environment,
     task::Tasks,
     Result,
 };
-use migration::Migrator;
-
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
 };
+use crate::settings::AppSettings;
 
 pub struct App;
 #[async_trait]
@@ -40,12 +40,18 @@ impl Hooks for App {
     }
 
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
-        
+        create_app::<Self>(mode, environment, config).await
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
         Ok(vec![])
+    }
+
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        ctx.settings::<AppSettings>()?;
+        Ok(ctx)
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
@@ -60,9 +66,10 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove) 
     }
-    async fn truncate(_ctx: &AppContext) -> Result<()> {
-        Ok(())
-    } 
+
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
     async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
         Ok(())
     }

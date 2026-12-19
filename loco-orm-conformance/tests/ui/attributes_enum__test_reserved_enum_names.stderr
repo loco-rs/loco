@@ -1,0 +1,5 @@
+error: You tried to define an enum named "column" on the model "Book", but this will generate a class method "columns", which is already defined by Loco.
+ --> tests/ui/attributes_enum__test_reserved_enum_names.rs:7:25
+  |
+7 | #[db_enum(int, on(Book::column))]
+  |                         ^^^^^^

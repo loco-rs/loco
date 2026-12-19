@@ -1,0 +1,38 @@
+{
+  "set": "fk_test_has_fk",
+  "model_class": null,
+  "table": {
+    "__sym": "fk_test_has_fk"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "fk_test_has_fk"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "fk_id",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "fk_id": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

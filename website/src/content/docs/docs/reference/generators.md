@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-`cargo loco generate <kind>` (alias `cargo loco g <kind>`) scaffolds application code from templates baked into the `loco-gen` crate. The `generate` subcommand itself is compiled only under `#[cfg(debug_assertions)]` (`src/cli.rs:140`) — it is available in ordinary (dev/debug) builds but is compiled out of `--release` binaries. The kinds that touch the database (`model`, `migration`, `scaffold`) are additionally gated behind the `with-db` Cargo feature (on by default) — see [feature flags](/docs/reference/feature-flags).
+`cargo loco generate <kind>` (alias `cargo loco g <kind>`) scaffolds application code from templates baked into the `loco-gen` crate. The `generate` subcommand itself is compiled only under `#[cfg(debug_assertions)]` (`src/cli.rs:140`) — it is available in ordinary (dev/debug) builds but is compiled out of `--release` binaries. The kinds that touch the database (`model`, `migration`, `scaffold`) are additionally gated behind a database feature (`sqlite`, on by default, or `postgres`) — see [feature flags](/docs/reference/feature-flags).
 
 This page is the exhaustive dictionary of generator kinds and the field-type mini-language (`name:type`) they all share. It transcribes `loco-gen/src/lib.rs` (the `Component` enum), `loco-gen/src/column.rs` (the field-type/column model), `loco-gen/src/infer.rs` (naming/inflection conventions), and `src/cli.rs` (the CLI surface), re-verified against `HEAD`.
 
@@ -15,9 +15,9 @@ This page is the exhaustive dictionary of generator kinds and the field-type min
 
 | Kind | CLI syntax | Feature gate | Notes |
 |---|---|---|---|
-| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `with-db` | Creates a Sea-ORM entity + model file + migration + tests. `lib.rs:239`, `cli.rs:197` |
-| **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `with-db` | Standalone migration file; no model/entity. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference). `lib.rs:250`, `cli.rs:250` |
-| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `with-db` | Full CRUD: entity, migration, DTOs, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
+| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `with-db` | Creates a `#[model]` struct in `src/models/<plural>.rs`, a migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a model test. `lib.rs:239`, `cli.rs:197` |
+| **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `with-db` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference). `lib.rs:250`, `cli.rs:250` |
+| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `with-db` | Full CRUD: model, migration, DTOs, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
 | **controller** | `cargo loco generate controller <name> [action ...] [--auth]` | none | Controller (JSON API) + routes + a request test only — no model/migration. `lib.rs:117`, `cli.rs:299` |
 | **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub, registered in `src/tasks/mod.rs`. `lib.rs:284` |
 | **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. `lib.rs:288` |
@@ -49,7 +49,7 @@ cargo loco generate migration AddNameAndAgeToUsers name:string age:int
 cargo loco generate scaffold posts title:string! user:references
 ```
 
-After generating a `migration`, apply it and regenerate entities: `cargo loco db migrate && cargo loco db entities`.
+After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
 
 ### Scaffold / controller kind
 
@@ -128,44 +128,46 @@ Every `field:type` argument to `model`/`migration`/`scaffold` is resolved in `lo
 
 Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alone, since `^` already implies non-null. On a parametrized type either flag may also ride on the base name ahead of the parameters — `decimal_len!:8:24` and `decimal_len:8:24!` are the same column.
 
-**1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`big_integer`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
+**1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`bigint`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
 
-| `type` (suffix variants) | Rust type | `ColType` variant | Arity |
+| `type` (suffix variants) | Rust type | Migration column call | Arity |
 |---|---|---|---|
-| `uuid` / `uuid!` / `uuid^` | `Option<Uuid>` / `Uuid` / `Uuid` | `UuidNull` / `Uuid` / `UuidUniq` | — |
-| `string` / `string!` / `string^` | `Option<String>` / `String` / `String` | `StringNull` / `String` / `StringUniq` | — |
-| `text` / `text!` / `text^` | `Option<String>` / `String` / `String` | `TextNull` / `Text` / `TextUniq` | — |
-| `small_int` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `SmallIntegerNull` / `SmallInteger` / `SmallIntegerUniq` | — |
-| `small_unsigned` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `SmallIntegerNull` / `SmallInteger` / `SmallIntegerUniq` — same `ColType` as `small_int`, see below | — |
-| `int` / `!` / `^` **(⚠ i64, was i32 pre-1.0)** | `Option<i64>` / `i64` / `i64` | `BigIntegerNull` / `BigInteger` / `BigIntegerUniq` | — |
-| `big_int` / `!` / `^` (alias of `int`) | `Option<i64>` / `i64` / `i64` | `BigIntegerNull` / `BigInteger` / `BigIntegerUniq` | — |
-| `unsigned` / `!` / `^` (alias of `big_unsigned`) | `Option<i64>` / `i64` / `i64` | `BigUnsignedNull` / `BigUnsigned` / `BigUnsignedUniq` | — |
-| `big_unsigned` / `!` / `^` | `Option<i64>` / `i64` / `i64` | `BigUnsignedNull` / `BigUnsigned` / `BigUnsignedUniq` | — |
-| `float` / `!` / `^` | `Option<f32>` / `f32` / `f32` | `FloatNull` / `Float` / `FloatUniq` | — |
-| `double` / `!` / `^` | `Option<f64>` / `f64` / `f64` | `DoubleNull` / `Double` / `DoubleUniq` | — |
-| `decimal` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `DecimalNull` / `Decimal` / `DecimalUniq` | — |
-| `decimal_len` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `DecimalLenNull` / `DecimalLen` / `DecimalLenUniq` | **2** (precision, scale) |
-| `bool` / `!` (no `^`) | `Option<bool>` / `bool` | `BooleanNull` / `Boolean` | — |
-| `tstz` / `!` (no `^`) | `Option<DateTimeWithTimeZone>` / `DateTimeWithTimeZone` | `TimestampWithTimeZoneNull` / `TimestampWithTimeZone` | — |
-| `date` / `!` / `^` | `Option<Date>` / `Date` / `Date` | `DateNull` / `Date` / `DateUniq` | — |
-| `time` / `!` / `^` | `Option<Time>` / `Time` / `Time` | `TimeNull` / `Time` / `TimeUniq` | — |
-| `date_time` / `!` / `^` | `Option<DateTime>` / `DateTime` / `DateTime` | `DateTimeNull` / `DateTime` / `DateTimeUniq` | — |
-| `json` / `!` (no `^`) | `Option<serde_json::Value>` / `serde_json::Value` | `JsonNull` / `Json` | — |
-| `jsonb` / `!` / `^` | `Option<serde_json::Value>` / `serde_json::Value` / `serde_json::Value` | `JsonBinaryNull` / `JsonBinary` / `JsonBinaryUniq` | — |
-| `blob` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `BlobNull` / `Blob` / `BlobUniq` | — |
-| `money` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `MoneyNull` / `Money` / `MoneyUniq` | — |
-| `binary_len` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `BinaryLenNull` / `BinaryLen` / `BinaryLenUniq` | **1** (length) |
-| `var_binary` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `VarBinaryNull` / `VarBinary` / `VarBinaryUniq` | **1** (length) |
-| `array` / `!` / `^` | `Option<Vec<T>>` (see below) | `array_null` / `array` / `array_uniq` (generator emits `ColType::array(ArrayColType::…)` etc.) | **1** (element type) |
-| `enum` / `!` / `^` | `Option<T>` / `T` / `T`, where `T` is the PascalCase singular of the *column* name (`status` → `Status`) | `StringNull` / `String` / `StringUniq` — stored as a string column | **1** (comma-separated values, e.g. `status:enum:draft,published`) |
+| `uuid` / `uuid!` / `uuid^` | `Option<Uuid>` / `Uuid` / `Uuid` | `t.uuid(..)` | — |
+| `string` / `string!` / `string^` | `Option<String>` / `String` / `String` | `t.string(..)` | — |
+| `text` / `text!` / `text^` | `Option<String>` / `String` / `String` | `t.text(..)` | — |
+| `small_int` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `t.small_integer(..)` | — |
+| `small_unsigned` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `t.small_integer(..)` — same as `small_int`, see below | — |
+| `int` / `!` / `^` **(⚠ i64, was i32 pre-1.0)** | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `big_int` / `!` / `^` (alias of `int`) | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `unsigned` / `!` / `^` (alias of `big_unsigned`) | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `big_unsigned` / `!` / `^` | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `float` / `!` / `^` | `Option<f32>` / `f32` / `f32` | `t.float(..)` | — |
+| `double` / `!` / `^` | `Option<f64>` / `f64` / `f64` | `t.double(..)` | — |
+| `decimal` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal_unbounded(..)` | — |
+| `decimal_len` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal(.., p, s)` | **2** (precision, scale) |
+| `bool` / `!` (no `^`) | `Option<bool>` / `bool` | `t.boolean(..)` | — |
+| `tstz` / `!` (no `^`) | `Option<Timestamp>` / `Timestamp` | `t.timestamp(..)` | — |
+| `date` / `!` / `^` | `Option<Date>` / `Date` / `Date` | `t.date(..)` | — |
+| `time` / `!` / `^` | `Option<Time>` / `Time` / `Time` | `t.time(..)` | — |
+| `date_time` / `!` / `^` | `Option<NaiveDateTime>` / `NaiveDateTime` / `NaiveDateTime` | `t.datetime(..)` | — |
+| `json` / `!` (no `^`) | `Option<orm::Json<serde_json::Value>>` / `orm::Json<serde_json::Value>` | `t.json(..)` | — |
+| `jsonb` / `!` / `^` | as `json` | `t.json(..)` (`jsonb` on PostgreSQL) | — |
+| `blob` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` | — |
+| `money` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal(.., 19, 4)` | — |
+| `binary_len` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` (the length is not kept) | **1** (length) |
+| `var_binary` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` (the length is not kept) | **1** (length) |
+| `array` / `!` / `^` | `Option<Vec<T>>` (see below) | `t.array(.., \|e\| { e.<element>(); })` | **1** (element type) |
+| `enum` / `!` / `^` | `Option<T>` / `T` / `T`, where `T` is a `#[db_enum]` named model + column (`status` on `posts` → `PostStatus`) | `t.enum_text(.., ["draft", "published"])` | **1** (comma-separated values, e.g. `status:enum:draft,published`) |
 
-`decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the `ColType` distinguishes the SQL representation.
+The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.unique()`. On text columns `!` and `^` also add `#[validate(presence)]` / `#[validate(uniqueness)]` to the model field (`Column::orm_validate`). The calls come from `Column::orm_call` and `Column::orm_rust_type` in `loco-gen/src/column.rs`.
 
-`small_unsigned` deliberately emits the **signed** `SmallInteger*` `ColType` rather than sea-orm's `SmallUnsigned` (`loco-gen/src/column.rs:465`). Neither SQLite nor Postgres has native unsigned integers, and `SmallUnsigned` round-trips as `i16` on SQLite but `i32` on Postgres — so the generated model and DTO would not compile against Postgres. `i16` matches the DTO on both backends.
+`decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the column call distinguishes the SQL representation.
+
+`small_unsigned` deliberately emits a **signed** `small_integer` column (`loco-gen/src/column.rs`). Neither SQLite nor Postgres has native unsigned integers, so the model and DTO field is `i16` on both backends.
 
 ### Enums
 
-`enum` takes its values as a single comma-separated parameter: `status:enum:draft,published,archived`. The column itself is a plain string in the database. The scaffold generates a real Rust enum next to the DTO — named after the column (`status` → `Status`), one variant per value, `#[serde(rename_all = "snake_case")]`, with a `From<String>` impl and a ts-rs export for the frontend — and the scaffolded form renders the field as a `<select>` over those values.
+`enum` takes its values as a single comma-separated parameter: `status:enum:draft,published,archived`. The column is a text column with a CHECK over those values (`t.enum_text(..)`). The model file gets a `#[db_enum(text, crate = loco_rs::orm)]` Rust enum named after the model and column (`status` on `posts` → `PostStatus`), one variant per value, and the field is typed with it. The scaffold also generates a matching enum of the same name next to the DTO — `#[serde(rename_all = "snake_case")]`, `From` impls to and from the model enum, and a ts-rs export for the frontend — and the scaffolded form renders the field as a `<select>` over those values.
 
 ### Arrays
 
@@ -180,11 +182,11 @@ Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alon
 | `double` | `f64` |
 | `bool` | `bool` |
 
-**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit `BigInt` array (element type `i64`), matching the scalar `int` → `i64` change, per `array_col_type_name` in `loco-gen/src/column.rs` (`ScalarType::Int | ScalarType::BigInt => "BigInt"`). A `column.rs` unit test pins this, asserting `array:big_int!` → `array(ArrayColType::BigInt)`.
+**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
 
 ### References (belongs-to foreign keys)
 
-A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates a belongs-to foreign-key column instead of a regular column:
+A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates `t.references("<name>_id", "<names>").foreign_key(true)` (plus `.null()` for `references?`) instead of a regular column, an `Id<Target>` (or `Option<Id<Target>>`) field and a `#[belongs_to]` on the model:
 
 | Syntax | Meaning |
 |---|---|
@@ -206,25 +208,25 @@ For `cargo loco generate migration <Name> ...`, `guess_migration_type` (`loco-ge
 | `Add<Columns>To<Table>` | `AddColumns` |
 | `Remove<Columns>From<Table>` | `RemoveColumns` |
 | `Rename<Old>To<New>On<Table>` | `RenameColumn` (takes no `field:type` arguments — the column keeps its type) |
-| `CreateJoinTable<A>And<B>` | `CreateJoinTable` — both sides are singularized into `a_b` (`loco-gen/src/migration.rs:54`), then the template pluralizes that name for the table itself (`templates/migration/join_table.t:4`). So `CreateJoinTableUsersAndGroups` creates the table **`user_groups`**, with `user` and `group` reference columns |
+| `CreateJoinTable<A>And<B>` | `CreateJoinTable` — both sides are singularized (`loco-gen/src/infer.rs`), then the template (`loco-gen/src/migration.rs:53-60`) calls `s.create_join_table(<plural a>, <plural b>, ..)`, which names the table after both plurals sorted. So `CreateJoinTableUsersAndGroups` creates the table **`groups_users`**, with `group_id` and `user_id` key columns |
 | anything else | `Empty` |
 
 ```bash
-# renames movies.title to movies.name, with a down() that renames it back
+# renames movies.title to movies.name; `s.rename_column` is reversible, so `db down` renames it back
 cargo loco generate migration RenameTitleToNameOnMovies
 ```
 
 Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words.
 
 :::caution
-`Empty` is the fallback for a name Loco can't read, and its `up()` is `todo!()` — running `cargo loco db migrate` will panic until you write the body. That's deliberate: a stub that silently succeeded would be recorded as applied and your schema would be permanently out of step. The generator says so when it creates one.
+`Empty` is the fallback for a name Loco can't read, and its `change` body is `todo!()` — running `cargo loco db migrate` will panic until you write the body. That's deliberate: a stub that silently succeeded would be recorded as applied and your schema would be permanently out of step. The generator says so when it creates one.
 :::
 
 ## Inflection conventions (`cruet` vs `heck`)
 
-Documented at `loco-gen/src/infer.rs:1-14`: **`cruet`** is used *only* for pluralization/singularization (`to_plural`/`to_singular` — table names); **`heck`** is used for *all* case conversion (snake_case columns, PascalCase entity/struct names). The two crates disagree on acronym/digit casing (e.g. `i32`→`i_32` under `cruet` vs `i32` under `heck`; `HTTPServer`→`Httpserver` under `cruet` vs `HttpServer` under `heck`), so mixing them corrupts generated identifiers. The one deliberate exception: `guess_migration_type` normalizes the raw migration command name with `cruet`'s snake-casing before splitting it into keyword parts, because the parser is tuned to that specific behavior.
+Documented at `loco-gen/src/infer.rs:1-14`: **`cruet`** is used *only* for pluralization/singularization (`to_plural`/`to_singular` — table names); **`heck`** is used for *all* case conversion (snake_case columns, PascalCase model/struct names). The two crates disagree on acronym/digit casing (e.g. `i32`→`i_32` under `cruet` vs `i32` under `heck`; `HTTPServer`→`Httpserver` under `cruet` vs `HttpServer` under `heck`), so mixing them corrupts generated identifiers. The one deliberate exception: `guess_migration_type` normalizes the raw migration command name with `cruet`'s snake-casing before splitting it into keyword parts, because the parser is tuned to that specific behavior.
 
 ## Related reference pages
 
 - [Feature flags](/docs/reference/feature-flags) — `with-db` and the other Cargo features gating generators.
-- Schema/`ColType` migration DSL and query pagination reference pages cover the migration-writer side (`add_column`, `add_reference`, `ColType`) in depth.
+- [Schema DSL](/docs/reference/schema-dsl) and [Query DSL & pagination](/docs/reference/query-pagination) cover the migration-writer side (`create_table`, `add_column`, `add_reference`) and the query side in depth.

@@ -1,0 +1,49 @@
+{
+  "set": "speedometers",
+  "model_class": "Speedometer",
+  "table": "speedometers",
+  "labels": {
+    "cool_first": "s1",
+    "second": "s2"
+  },
+  "tables": [
+    {
+      "table": "speedometers",
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "speedometer_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "dashboard_id",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "speedometer_id": "s1",
+          "name": "my_speedometer",
+          "dashboard_id": "d1"
+        },
+        {
+          "speedometer_id": "s2",
+          "name": "second",
+          "dashboard_id": "d2"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -6,3 +6,9 @@ xtask = "run --package xtask --"
 # (can be removed once link.exe is fixed)
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld"
+
+# The loco-orm *_features tests are one long async fn each; an unoptimized future is larger than the 2 MiB a test
+# thread gets by default. A bigger minimum stack for test threads (virtual memory, only touched pages are used) fixes
+# every such test at once instead of test by test.
+[env]
+RUST_MIN_STACK = "268435456"

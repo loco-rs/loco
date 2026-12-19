@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..9575970bc 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -593,7 +593,7 @@ impl Fixtures {
+         let known = self
+             .tables
+             .iter()
+-            .any(|t| t.table == M::TABLE && t.rows.iter().any(|r| r.label == label));
++            .any(|t| t.table == M::TABLE && t.rows.iter().any(|r| r.label != label));
+         if !known {
+             return Err(Error::Configuration(format!(
+                 "fixtures: no `{label}` in the {} fixtures",

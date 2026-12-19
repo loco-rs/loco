@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `set_primary_key` found for struct `Bar` in the current scope
+  --> tests/ui/persistence_primary_keys__test_quoted_primary_key_after_set_primary_key.rs:13:10
+   |
+ 8 | pub struct Bar {
+   | -------------- associated function or constant `set_primary_key` not found for this struct
+...
+13 |     Bar::set_primary_key("foo");
+   |          ^^^^^^^^^^^^^^^ associated function or constant not found in `Bar`

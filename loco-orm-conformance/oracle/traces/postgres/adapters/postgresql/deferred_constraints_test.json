@@ -1,0 +1,334 @@
+{
+  "file": "test/cases/adapters/postgresql/deferred_constraints_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/deferred_constraints_test.rb::PostgresqlDeferredConstraintsTest#test_defer_constraints",
+      "class": "PostgresqlDeferredConstraintsTest",
+      "name": "test_defer_constraints",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::InvalidForeignKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::InvalidForeignKey",
+            "message": "PG::ForeignKeyViolation: ERROR:  insert or update on table \"authors\" violates foreign key constraint \"fk_rails_94423a17a3\"\nDETAIL:  Key (author_address_id)=(-1) is not present in table \"author_addresses\".\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS ALL DEFERRED",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\", \"author_address_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "John Doe",
+                -1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS ALL IMMEDIATE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/deferred_constraints_test.rb::PostgresqlDeferredConstraintsTest#test_defer_constraints_only_defers_single_fk",
+      "class": "PostgresqlDeferredConstraintsTest",
+      "name": "test_defer_constraints_only_defers_single_fk",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::InvalidForeignKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::InvalidForeignKey",
+            "message": "PG::ForeignKeyViolation: ERROR:  insert or update on table \"authors\" violates foreign key constraint \"fk_rails_94423a17a3\"\nDETAIL:  Key (author_address_id)=(-1) is not present in table \"author_addresses\".\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS \"fk_rails_2d8a694165\" DEFERRED",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\", \"author_address_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "John Doe",
+                -1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/deferred_constraints_test.rb::PostgresqlDeferredConstraintsTest#test_defer_constraints_with_multiple_fks",
+      "class": "PostgresqlDeferredConstraintsTest",
+      "name": "test_defer_constraints_with_multiple_fks",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::InvalidForeignKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::InvalidForeignKey",
+            "message": "PG::ForeignKeyViolation: ERROR:  insert or update on table \"authors\" violates foreign key constraint \"fk_rails_94423a17a3\"\nDETAIL:  Key (author_address_id)=(-1) is not present in table \"author_addresses\".\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS \"fk_rails_2d8a694165\", \"fk_rails_94423a17a3\" DEFERRED",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\", \"author_address_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "John Doe",
+                -1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS \"fk_rails_2d8a694165\", \"fk_rails_94423a17a3\" IMMEDIATE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/postgresql/deferred_constraints_test.rb::PostgresqlDeferredConstraintsTest#test_defer_constraints_with_specific_fk",
+      "class": "PostgresqlDeferredConstraintsTest",
+      "name": "test_defer_constraints_with_specific_fk",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::InvalidForeignKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::InvalidForeignKey",
+            "message": "PG::ForeignKeyViolation: ERROR:  insert or update on table \"authors\" violates foreign key constraint \"fk_rails_94423a17a3\"\nDETAIL:  Key (author_address_id)=(-1) is not present in table \"author_addresses\".\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS \"fk_rails_94423a17a3\" DEFERRED",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\", \"author_address_id\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "John Doe",
+                -1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS \"fk_rails_94423a17a3\" IMMEDIATE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/deferred_constraints_test.rb::PostgresqlDeferredConstraintsTest#test_set_constraints_requires_valid_value",
+      "class": "PostgresqlDeferredConstraintsTest",
+      "name": "test_set_constraints_requires_valid_value",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "deferred must be :deferred or :immediate"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

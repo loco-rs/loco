@@ -38,22 +38,86 @@ template they are filters: `{{ post.created_at | time_ago_in_words }} ago`,
 In Rust (mailers, JSON) the same functions live in
 `loco_rs::controller::views::helpers`.
 
+### Forms: post, redirect, flash (PRG)
+
+A form post answers with a redirect, never a re-rendered page (a refresh would
+resubmit). Carry the outcome across that one redirect with the session
+(`auth_session` feature, `auth.session` configured), Rails' `flash` and
+Laravel's `withErrors()->withInput()`:
+
+```rust no-syntax-check="handler fragment; Session, ModelError and the model are the app's"
+async fn create(
+    State(ctx): State<AppContext>,
+    session: Session,
+    Form(params): Form<PostParams>,
+) -> Result<Response> {
+    match Post::create_from(&params, &ctx.db).await {
+        Ok(post) => Ok((
+            session.flash("notice", "Post created")?,
+            format::redirect(&format!("/posts/{}", post.id))?,
+        )
+            .into_response()),
+        Err(ModelError::Validation(errors)) => Ok((
+            session.flash_errors(&errors)?.flash_input(&params)?,
+            format::redirect("/posts/new")?,
+        )
+            .into_response()),
+        Err(e) => Err(e.into()),
+    }
+}
+```
+
+```jinja
+{% for kind, msg in flash() %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+{% for e in field_errors(name="base") %}<p class="error">{{ e }}</p>{% endfor %}
+<input name="title" value="{{ old(name="title") }}">
+{% for e in field_errors(name="title") %}<p class="error">{{ e }}</p>{% endfor %}
+```
+
+- `flash()` is every message (`flash(key="notice")` one); `old(name=, default=)`
+  is the submitted value; `field_errors(name=)` is the list of messages. Outside
+  a request they are empty, never an error. A handler can take the `Flash`
+  extractor instead (`flash.get("notice")`, `.errors(field)`, `.old(field)`).
+- Errors that belong to no single field (a struct-level
+  `#[validate(schema(..))]` rule, a form that could not be parsed) are under
+  `base`, Rails' `errors[:base]`; render them once at the top of the form. A
+  real field named `base` shares that list, so do not name one `base`.
+- `flash_input` drops secrets the way Rails' `filter_parameters` does: any field
+  whose name contains `passw`, `secret`, `token`, `_key`, `crypt`, `salt`,
+  `certificate`, `otp`, `ssn`, `cvv` or `cvc`, in any case and at any depth of
+  nested objects and arrays. It needs a struct/object that serializes. Keep the
+  form small: the flash cookie holds about 2 KB (over is an error naming the
+  method), since it rides along with the session and CSRF cookies.
+- A flash is shown once: the first `text/html` response that is not a redirect
+  consumes it, so it survives redirect chains and JSON/asset requests in between.
+  `HEAD` requests and prefetches (`Sec-Purpose: prefetch`, Turbo's hover
+  prefetch) do not consume it. A page that shows a flash and flashes again
+  passes on only the new messages.
+- It lives in its own signed cookie (`<session cookie>_flash`; encrypted too with
+  the `auth_session_encrypted` feature), so it works on the cookie, database and
+  redis stores alike. `session.clear()` / `renew()` drop a flash not yet shown;
+  flash after them (`session.clear().flash("notice", "Signed out")?`). It rides
+  the `flash` middleware of the default stack; keep it if you override
+  `Hooks::middlewares`. The `flash()`, `old()` and `field_errors()` functions
+  exist in view templates, not in mailer templates.
+- Not included: `flash.now` (render-only, no redirect) and `flash.keep`.
+
 ## Shape of a controller
 
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{models::posts, views::post::PostResponse};
+use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
 async fn list(State(ctx): State<AppContext>) -> Result<Response> {
-    let posts = posts::Model::published(&ctx.db).await?;
+    let posts = Post::published(&ctx.db).await?;
     format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
 }
 
 #[debug_handler]
-async fn show(Path(id): Path<i32>, State(ctx): State<AppContext>) -> Result<Response> {
-    let post = posts::Model::find_by_id(&ctx.db, id).await?;
+async fn show(Path(id): Path<i64>) -> Result<Response> {
+    let post = Post::find(id).await?;
     format::json(PostResponse::from(&post))
 }
 
@@ -62,16 +126,16 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<CreateParams>,
 ) -> Result<Response> {
-    let post = posts::Model::create(&ctx.db, &params).await?;
+    let post = Post::create_from(&params, &ctx.db).await?;
     format::json(PostResponse::from(&post))
 }
 
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(show))
+        .get("/", list)
+        .post("/", create)
+        .get("/{id}", show)
 }
 ```
 
@@ -86,38 +150,104 @@ reaching into `axum::` in a controller, check the prelude list in
 
 ## Building routes
 
-`Routes` is a builder. Two equivalent styles:
+`Routes` is a builder. Two styles that serve the same requests:
 
 ```rust
-let explicit = Routes::new().prefix("/api/posts").add("/", get(list));
-let convenience = Routes::new().prefix("/api/posts").get("/", list);
+let by_handler = Routes::new().prefix("/api/posts").get("/", list);
+let erased = Routes::new().prefix("/api/posts").add("/", get(list));
 ```
+
+Write the first one (`.get`, `.post`, `.put`, `.patch`, `.delete`): it is what
+the generators emit, and it is the only one that tells Loco *which handler*
+answers the route. `.add(uri, get(list))` hands Loco an already-built
+`MethodRouter`, so the route is served but `path(list, ..)` cannot find it and
+`cargo loco routes` shows `-` in its handler column. Keep `.add` for what the
+verb methods cannot say, such as one `MethodRouter` with a layer of its own.
 
 Also available: `Routes::at(prefix)`, `.nest(path, routes)`, `.merge(other)`,
 `.layer(l)` for a route-group-scoped tower layer.
 
 Path parameters use Axum 0.8 brace syntax: `/{id}`, not `/:id`.
 
-## Responses — never serialize an entity
+Route conflicts are found at boot, all of them at once: the same method and
+path routed twice, or two patterns one request matches (`/posts/{id}` and
+`/posts/{slug}`). The boot fails with one error that lists every conflict with
+its handlers. An axum 0.7 segment (`/:id`, `/*rest`) is refused the same way,
+instead of panicking. A handler routed at two paths, and a wildcard that also
+covers narrower routes (`/docs/{*path}` over `/docs/new`; a root `/{*path}` is
+not reported), are logged once as `suspicious routes`. A trailing `/` is
+dropped from every path, so `/x` and `/x/` are one route. A route added with
+`.add(uri, any(handler))` is listed with method `ANY`. `cargo loco routes` and
+`cargo loco doctor` print the same report without booting.
 
-`format::json(user)` on a `users::Model` puts the password hash and API key on
-the wire. Render a response type from `src/dtos/` (where `scaffold` puts them) or
+## Building URLs
+
+Never `format!` a URL to one of your own routes. Name the handler, the way
+Rails names a route (`post_path(post)`):
+
+```rust
+// in a handler: the table of the app serving this request
+let href = path(posts::show, post.id.into_inner())?;       // "/api/posts/7"
+let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
+
+// anywhere there is a ctx (a mailer, a worker, a task): no request needed
+let href = ctx.path(posts::show, post.id.into_inner())?;   // "/api/posts/7"
+let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:5150/api/auth/verify/…"
+```
+
+```html
+<a href="{{ path(to='posts::show', id=post.id) }}">{{ post.title }}</a>
+```
+
+- The handler is a Rust path, so renaming or deleting it breaks every link to
+  it at compile time. The handler must be reachable from where you link
+  (`pub async fn show`).
+- One param: pass the value (any integer type, `&str`, `String`, `&String`,
+  `Uuid`, `&Uuid`; a model's `Id<Post>` is `post.id.into_inner()`). Several: pass `[(name, value); N]` or a
+  `BTreeMap<String, String>`. No params: `()`. A missing or unknown param is
+  an `Err`, not a broken URL. Values are percent-encoded; a `{*rest}` param
+  keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
+  inside a `{*rest}` value) is an `Err`: a browser would resolve it to
+  another route.
+- `url_for` prefixes `ctx.config.server.full_url()`, which is
+  `{server.host}:{server.port}`: the port is always written. Set
+  `server.host` and `server.port` per environment; behind a proxy on the
+  default port, join your own base URL with `ctx.path(..)` instead.
+- In Tera, `to` is the handler's name or any `::`-suffix of its full path
+  (`posts::show`); every other argument fills the `{param}` of that name, and
+  must be a string, an integer or a bool.
+  `path(..)` works while a request is being rendered. A mailer template is
+  rendered outside one: build the URL in Rust with `ctx.url_for` and pass it
+  in as a local (see `src/mailers/auth.rs`).
+- A handler routed at two paths is ambiguous: `path` returns an error naming
+  both. Pick one with `ctx.routes.path_at("/api/posts/{id}", id)`.
+- `ctx.routes.entries()` is the whole table (`method`, `uri`, `handler`).
+  The boot fills it in every process (server, worker, `cargo loco task`,
+  seeds, the scheduler), right after `Hooks::after_context`, so it is empty
+  only inside `Hooks::routes` and `after_context` themselves, and in a
+  context made with `AppContext::builder`.
+
+## Responses — never serialize a model
+
+`format::json(user)` on a `User` would put the password hash and API key on the
+wire (`#[model]` does not derive `Serialize`, so it does not compile until
+someone adds the derive — do not). Render a response type from `src/dtos/` (where `scaffold` puts them) or
 `src/views/` (where the starter keeps its auth responses):
 
 ```rust
 // src/views/post.rs
 use serde::{Deserialize, Serialize};
-use crate::models::_entities::posts;
+use crate::models::posts::Post;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct PostResponse {
-    pub id: i32,
+    pub id: i64,
     pub title: String,
 }
 
-impl From<&posts::Model> for PostResponse {
-    fn from(post: &posts::Model) -> Self {
-        Self { id: post.id, title: post.title.clone() }
+impl From<&Post> for PostResponse {
+    fn from(post: &Post) -> Self {
+        Self { id: post.id.into_inner(), title: post.title.clone() }
     }
 }
 ```
@@ -133,26 +263,26 @@ it is an extractor:
 
 ```rust
 #[debug_handler]
-async fn list(
-    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Response> {
-    let res = query::paginate(&ctx.db, posts::Entity::find(), None, &pagination).await?;
-    let results: Vec<PostResponse> = res.page.iter().map(PostResponse::from).collect();
-    format::json(Pager::new(results, res.meta))
+async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
+    let page = Post::query()
+        .order(Post::id.desc())
+        .paginate(p.page, p.page_size)
+        .await?;
+    format::json(Pager::from(page.map(|post| PostResponse::from(&post))))
 }
 ```
 
-`paginate` returns `PageResponse { page: Vec<Model>, meta: PagerMeta }`, and
-`res.meta` is already the `PagerMeta` that `Pager` wants — map the rows to your
-view type and hand the meta straight through. The body is:
+`paginate` returns an `orm::Page<Post>` (`items`, `page`, `page_size`,
+`total_pages`, `total_items`); `page.map(..)` turns the rows into your view
+type and `Pager::from` builds the envelope. The body is:
 
 ```json
 { "results": [ ... ], "pagination": { "page": 1, "page_size": 25, "total_pages": 4, "total_items": 87 } }
 ```
 
-Note it serializes as `pagination`, not `info`. Pass a condition as the third
-argument to filter: `query::paginate(&ctx.db, E::find(), Some(cond), &pagination)`.
+Note it serializes as `pagination`, not `info`. To filter, paginate a filtered
+query: `Post::filter(cond).paginate(..)`. A scaffold's typed `dtos::common::Page`
+is built the same way, with `Page::<PostDto>::from_orm(page)`.
 
 ### The `format` helpers
 
@@ -174,7 +304,7 @@ Each returns `Result<Response>`, so a handler ends with one of these and no
 ```rust
 #[debug_handler]
 async fn go(State(ctx): State<AppContext>, Path(slug): Path<String>) -> Result<Response> {
-    let link = links::Model::find_by_slug(&ctx, &slug).await?;
+    let link = Link::find_by_slug(&slug, &ctx).await?;
     format::redirect(&link.url)
 }
 ```
@@ -214,9 +344,9 @@ async fn create(
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    let post = posts::Model::create_from(&ctx.db, &params).await?;
+    let post = Post::create_from(&params, &ctx.db).await?;
     let stream = TurboStream::prepend("posts", "")
-        .render(&v, "posts/_post.html", data!({ "post": post }))?;
+        .render(&v, "posts/_post.html", data!({ "post": PostResponse::from(&post) }))?;
     Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream.clone());
     if turbo.0 {
         return Ok(stream.into_response());
@@ -248,12 +378,11 @@ Rails' `respond_to do |format|` is `format::respond_to`. Do not write a second
 async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,
-    Path(id): Path<i32>,
-    State(ctx): State<AppContext>,
+    Path(id): Path<i64>,
 ) -> Result<Response> {
-    let post = Model::find_by_id(&ctx.db, id).await?;
+    let post = Post::find(id).await?;
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": &post })))
+        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": PostResponse::from(&post) })))
         .json(|| format::json(PostResponse::from(&post)))
         .render()
 }
@@ -305,20 +434,25 @@ any*. Know what you get before you add a `match`:
 |---|---|---|
 | `ModelError::EntityNotFound` | **404** | `{"error": "not_found", ...}` |
 | `ModelError::EntityAlreadyExists` | **409** | `{"error": "conflict", ...}` |
-| `ModelError::Validation(..)` | **400** | the per-field validation errors |
-| `ModelError::DbErr`, `Jwt`, `Any`, `Message` | **500** | generic; details are not leaked |
+| `ModelError::Validation(..)` | **422** or **400** | the per-field validation errors; see "What the caller gets" below |
+| `ModelError::Jwt`, `Any`, `Message` | **500** | generic; details are not leaked |
+
+An `orm::Error` (or `ModelError::Orm` wrapping one) maps the same way: `NotFound`
+is 404, a validation failure is the validation response, `UniqueViolation` and
+`Stale` are 409, a callback's `Aborted` is 422, anything else 500.
 
 ```rust
 // The 404 is already correct — there is nothing to add.
-let user = users::Model::find_by_pid(&ctx.db, &pid).await?;
+let user = User::find_by_pid(&pid, &ctx.db).await?;
 ```
 
-**409, not 400, is the default for a duplicate.** If your API contract says a
-conflict must be 400, you have to say so explicitly — `?` will not do it:
+**409, not 400, is the default for a duplicate** that reaches the unique index
+(a `#[validate(uniqueness)]` rule catches most first, as a validation error). If
+your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust
-match users::Model::find_by_pid(&ctx.db, &pid).await {
-    Err(ModelError::EntityAlreadyExists) => bad_request("that slug is taken"),
+let user = match User::create_with_password(&params, &ctx.db).await {
+    Err(ModelError::EntityAlreadyExists) => return bad_request("that email is taken"),
     other => other?,
 };
 ```
@@ -327,18 +461,252 @@ Match a specific variant only when you need a status or message different from
 the table. Restating the mapping the framework already applies is the most
 common form of redundant error handling in a Loco handler.
 
+### Missing rows: `or_404()`
+
+`find_by(..)` and `.first(..)` return `orm::Result<Option<Post>>`. Do not unwrap
+the `Option` by hand; `OrNotFound` (in the prelude) turns `None` into a 404 and
+passes a real database error through as a 500:
+
+```rust
+let post = Post::find_by(Post::slug.eq(&slug)).await.or_404()?;
+let user = maybe_user.or_404()?;            // works on a plain Option too
+```
+
+Not `.await?.ok_or(Error::NotFound)?`, and not a local `not_found()` helper.
+
+### Your own error types: `HttpError`
+
+An app error enum gets its status by implementing `HttpError`; `?` then
+converts it into `loco_rs::Error` (Rails' `rescue_from`, minus the
+indirection):
+
+```rust
+use loco_rs::prelude::*;
+
+#[derive(Debug, thiserror::Error)]
+pub enum OrderError {
+    #[error("order {0} already shipped")]
+    Shipped(i64),
+    #[error(transparent)]
+    Db(#[from] orm::Error),
+}
+
+impl HttpError for OrderError {
+    fn status(&self) -> StatusCode {
+        match self {
+            Self::Shipped(_) => StatusCode::CONFLICT,
+            Self::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+    // optional: defaults to the status's word ("conflict")
+    fn code(&self) -> &str {
+        match self {
+            Self::Shipped(_) => "order_shipped",
+            Self::Db(_) => "internal_server_error",
+        }
+    }
+}
+```
+
+The body is the usual `{"error": code, "description": ...}`. `description` is
+the `Display` text for a 4xx and is left out for a 5xx, so a database message
+never reaches the client (it is logged). Override `description()` to change
+that.
+
+The derive macros are always available in `loco-rs`; derive it
+instead:
+
+```rust
+#[derive(Debug, thiserror::Error, HttpError)]
+pub enum OrderError {
+    #[error("order {0} already shipped")]
+    #[http(status = 409, code = "order_shipped")]
+    Shipped(i64),
+    #[error(transparent)]
+    #[http(status = 500)]
+    Db(#[from] orm::Error),
+}
+```
+
+Every variant needs `#[http(status = ..)]`; `code` and `expose` (show the text
+as `description`, default: status below 500) are optional. A variant without
+it does not compile, instead of becoming a silent 500. The generated code
+names `::loco_rs`, so it only works where the dependency is called `loco-rs`;
+behind a renamed dependency or a re-export, implement `HttpError` by hand.
+
+Do not write `impl From<OrderError> for loco_rs::Error` by hand: it conflicts
+with the `HttpError` conversion, and `CustomError(status, ErrorDetail)` is the
+1.x spelling of the same thing.
+
+### HTML error pages
+
+A browser that hits an error gets `assets/views/errors/<status>.html` when the
+app has one (server-side starters ship `404.html` and `500.html`); API
+clients still get JSON, byte for byte. The page is chosen when the request's
+`Accept` lists `text/html`, the path does not end in `.json`, and
+`respond_to` did not mark it JSON, so a browser form post gets the page too.
+The template sees `status`, `code`, `description` (absent for a 5xx) and
+`request_id`. Keep these pages free of `extends` and custom functions: if one
+fails to render, the JSON is sent instead (with a warning in the log, so a
+broken `path()` call shows up). Turn pages off with `errors.pages: false`
+(`recipes/config.md`).
+
+Which page an *unmatched* URL gets depends on the `fallback` middleware. It
+is on by default outside production, and while it is on it answers every
+unmatched route with its own page: `errors/404.html` is used only for a
+`404` a handler returns (`or_404()`). Set `server.middlewares.fallback.enable:
+false` (production leaves it off unless configured) and unmatched routes get
+`errors/404.html` too. `Accept` is negotiated by `q`: `text/html` has to
+rank at least as high as `application/json` and `*/*`, so
+`application/json, text/html;q=0.1` still gets JSON.
+
+Middleware of your own can read the `ErrorInfo` response extension
+(`status`, `code`, `description`) on any error response `IntoResponse for
+Error` produced.
+
 ## Params
 
-Define a params struct, derive `Deserialize`, and extract it. Validation belongs
-on the model (`Validatable`), not as inline `if` checks in the handler.
+Define a params struct, derive `Deserialize`, and extract it.
 
 ```rust
 #[derive(Debug, Deserialize)]
-pub struct CreateParams {
-    pub title: String,
-    pub content: String,
+pub struct ListParams {
+    pub page: Option<u64>,
 }
 ```
+
+## Validating input
+
+Wrap the extractor in `Valid`: the body is parsed, then its `validator` rules
+run, and the handler only sees a value that passed. Rails' strong params plus
+`validates`, Laravel's `FormRequest`.
+
+```rust no-syntax-check="handler fragment; the model is the app's"
+#[derive(Debug, Deserialize, Validate)]
+pub struct CreatePost {
+    #[validate(custom(function = "loco_rs::validation::not_blank"))]
+    pub title: String,
+    pub slug: String,
+    pub category_id: Id<Category>,
+}
+
+async fn create(
+    State(ctx): State<AppContext>,
+    Valid(Json(params)): Valid<Json<CreatePost>>,
+) -> Result<Response> {
+    let post = Post::create_from(&params, &ctx.db).await?;
+    format::json(PostResponse::from(&post))
+}
+```
+
+`Valid<Json<T>>`, `Valid<Form<T>>` and `Valid<Query<T>>` all work; the inner
+extractor decides where the data comes from.
+
+### Rules that need the database
+
+"This slug is taken" and "that category exists" cannot be `validator`
+attributes: those are synchronous and cannot see the database. Put them in
+`ValidateWith` and extract with `ValidWith`:
+
+```rust no-syntax-check="fragment; the models are the app's"
+impl ValidateWith for CreatePost {
+    async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
+        rules.unique("slug", Post::slug.eq(self.slug.clone())).await?;
+        rules.exists("category_id", Category::id.eq(self.category_id)).await?;
+        Ok(())
+    }
+}
+
+async fn create(
+    State(ctx): State<AppContext>,
+    ValidWith(Json(params)): ValidWith<Json<CreatePost>>,
+) -> Result<Response> { /* ... */ }
+```
+
+- The `validator` rules run first; the database rules only run when those
+  pass, so a blank form costs no query.
+- `rules.add("field", error)` records a `ValidationError` from a check of your
+  own; `rules.db()` is the connection.
+- An update must not collide with itself, and the id is in the path, which a
+  body extractor cannot see. Run that rule in the handler:
+
+  ```rust no-syntax-check="handler fragment"
+  let mut rules = Rules::new(&ctx.db);
+  rules
+      .unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(Id::new(id)))
+      .await?;
+  rules.finish()?;
+  ```
+- `unique` is a courtesy to the caller, not the guarantee: two requests can
+  both pass it. **Keep the unique index.** The request that loses the race
+  gets `ModelError::EntityAlreadyExists` (`409`) from the insert.
+- A hand-written `Post::filter(..).count()` in a handler to check
+  uniqueness is the smell this replaces.
+- `ValidWith<Json<T>>` on a type without `ValidateWith` does not compile; the
+  message says to use `Valid`.
+
+`cargo loco generate scaffold posts title:string! slug:string^ category:references`
+writes all of this: `string!`/`text!` become the blank rule, `^` becomes
+`unique` (and `unique_except` on update), `references` becomes `exists`.
+
+### What the caller gets
+
+Set by `errors.validation_response` in `config/<env>.yaml` (`unprocessable_entity`
+is the default):
+
+| `validation_response` | Status | Body |
+|---|---|---|
+| `unprocessable_entity` | **422** | `{"error":"unprocessable_entity","description":"Validation failed","errors":{"title":["can't be blank"]}}` |
+| `bad_request` (or `legacy`) | **400** | `{"errors":{"title":[{"code":"length","message":"can't be blank"}]}}` |
+
+The same shape answers a failed `#[validate(..)]` rule on a model's write,
+so input rules and model rules look alike to a client. A struct-level
+(`#[validate(schema(..))]`) failure is keyed `base`. A body that cannot be
+parsed at all is not a validation failure: it keeps axum's status and
+`{"error":"Bad Request"}`.
+
+Model invariants still belong on the model (`#[validate(..)]`, P3). `Valid` is for
+the shape of the request; do not restate a model rule on the params struct
+unless the caller needs the message before the insert.
+
+### HTML forms
+
+An HTML handler should redirect back with the errors, not answer JSON. Take
+the extractor as a `Result` and flash the rejection (`auth_session` feature):
+
+```rust no-syntax-check="handler fragment; Session and the model are the app's"
+async fn create(
+    State(ctx): State<AppContext>,
+    session: Session,
+    form: Result<Valid<Form<PostParams>>, Invalid>,
+) -> Result<Response> {
+    let Valid(Form(params)) = match form {
+        Ok(valid) => valid,
+        Err(invalid) => {
+            return Ok((invalid.flash(session)?, format::redirect("/posts/new")?).into_response())
+        }
+    };
+    let post = Post::create_from(&params, &ctx.db).await?;
+    Ok((
+        session.flash("notice", "Post created")?,
+        format::redirect(&format!("/posts/{}", post.id))?,
+    )
+        .into_response())
+}
+```
+
+`Invalid::flash` is `flash_errors` plus `flash_input` (see "Forms: post,
+redirect, flash" above), so the page shows `field_errors(name="title")` and
+refills `old(name="title")`. A form that could not be parsed flashes one
+`base` error. A database rule that could not be checked is returned as the
+error it is (`500`), not flashed.
+
+### The 1.x extractors
+
+`JsonValidate`, `FormValidate`, `QueryValidate` and their `*WithMessage`
+variants are deprecated: `JsonValidateWithMessage<T>` is `Valid<Json<T>>`. The
+plain ones answered a bare `400` with no field detail; `Valid` always reports
+the fields.
 
 ## Check your work
 

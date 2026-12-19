@@ -1,0 +1,4570 @@
+{
+  "file": "test/cases/store_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_YAML_coder_initializes_the_store_when_a_Nil_value_is_given",
+      "class": "StoreTest",
+      "name": "test_YAML_coder_initializes_the_store_when_a_Nil_value_is_given",
+      "line": 345,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+          },
+          "value": {
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_accessing_attributes_not_exposed_by_accessors",
+      "class": "StoreTest",
+      "name": "test_accessing_attributes_not_exposed_by_accessors",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "graeters",
+          "value": "graeters",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"settings\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "---\ncolor: black\nicecream: graeters\n",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"id\" = ? LIMIT ?",
+              "name": "Admin::User Load",
+              "binds": [
+                721854607,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_accessing_attributes_not_exposed_by_accessors_encoded_with_JSON",
+      "class": "StoreTest",
+      "name": "test_accessing_attributes_not_exposed_by_accessors_encoded_with_JSON",
+      "line": 291,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "somecoolstuff",
+          "value": "somecoolstuff",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"json_data\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "{\"height\":\"tall\",\"somestuff\":\"somecoolstuff\"}",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"id\" = ? LIMIT ?",
+              "name": "Admin::User Load",
+              "binds": [
+                721854607,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_all_stored_attributes_are_returned",
+      "class": "StoreTest",
+      "name": "test_all_stored_attributes_are_returned",
+      "line": 312,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 313,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "color"
+            },
+            {
+              "__sym": "homepage"
+            },
+            {
+              "__sym": "favorite_food"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "color"
+            },
+            {
+              "__sym": "homepage"
+            },
+            {
+              "__sym": "favorite_food"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_changing_one_accessor_does_not_report_a_change_for_a_sibling_accessor",
+      "class": "StoreTest",
+      "name": "test_changing_one_accessor_does_not_report_a_change_for_a_sibling_accessor",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"settings\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "---\ncolor: black\nhomepage: http://www.example.com\n",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "saved_change_to_color?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"settings\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "---\ncolor: red\nhomepage: http://www.example.com\n",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_convert_store_attributes_from_Hash_to_HashWithIndifferentAccess_saving_the_data_and_access_attributes_indifferently",
+      "class": "StoreTest",
+      "name": "test_convert_store_attributes_from_Hash_to_HashWithIndifferentAccess_saving_the_data_and_access_attributes_indifferently",
+      "line": 253,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "symbol",
+          "value": "symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"name\" = ? LIMIT ?",
+              "name": "Admin::User Load",
+              "binds": [
+                "Jamis",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "symbol",
+          "value": "symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 259,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "symbol",
+          "value": "symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "symbol",
+          "value": "symbol",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 265,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "string",
+          "value": "string",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_convert_store_attributes_from_any_format_other_than_Hash_or_HashWithIndifferentAccess_losing_the_data",
+      "class": "StoreTest",
+      "name": "test_convert_store_attributes_from_any_format_other_than_Hash_or_HashWithIndifferentAccess_losing_the_data",
+      "line": 269,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "low",
+          "value": "low",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "low",
+          "value": "low",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_dirty_methods_for_prefixed_accessors",
+      "class": "StoreTest",
+      "name": "test_dirty_methods_for_prefixed_accessors",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "partner_name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dallas",
+          "value": "Dallas",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Dallas",
+            "Lena"
+          ],
+          "value": [
+            "Dallas",
+            "Lena"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_dirty_methods_for_suffixed_accessors",
+      "class": "StoreTest",
+      "name": "test_dirty_methods_for_suffixed_accessors",
+      "line": 163,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "two_factor_auth_configs_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            true
+          ],
+          "value": [
+            null,
+            true
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_dump,_load_and_dump_again_a_model",
+      "class": "StoreTest",
+      "name": "test_dump,_load_and_dump_again_a_model",
+      "line": 349,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Admin::User",
+            "attributes": {
+              "id": 721854607,
+              "name": "John Doe",
+              "settings": {
+                "color": "black"
+              },
+              "parent": {
+                "name": "Quinn"
+              },
+              "spouse": {
+                "name": "Dallas",
+                "birthday": "1997-11-1"
+              },
+              "configs": {
+              },
+              "preferences": {
+                "remember_login": true
+              },
+              "json_data": {
+                "height": "tall"
+              },
+              "json_data_empty": {
+                "is_a_good_guy": true
+              },
+              "params": {
+              },
+              "account_id": null,
+              "json_options": null
+            }
+          },
+          "value": {
+            "__record": "Admin::User",
+            "attributes": {
+              "id": 721854607,
+              "name": "John Doe",
+              "settings": {
+                "color": "black"
+              },
+              "parent": {
+                "name": "Quinn"
+              },
+              "spouse": {
+                "name": "Dallas",
+                "birthday": "1997-11-1"
+              },
+              "configs": {
+              },
+              "preferences": {
+                "remember_login": true
+              },
+              "json_data": {
+                "height": "tall"
+              },
+              "json_data_empty": {
+                "is_a_good_guy": true
+              },
+              "params": {
+              },
+              "account_id": null,
+              "json_options": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 356,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Admin::User",
+            "attributes": {
+              "id": 721854607,
+              "name": "John Doe",
+              "settings": {
+                "color": "black"
+              },
+              "parent": {
+                "name": "Quinn"
+              },
+              "spouse": {
+                "name": "Dallas",
+                "birthday": "1997-11-1"
+              },
+              "configs": {
+              },
+              "preferences": {
+                "remember_login": true
+              },
+              "json_data": {
+                "height": "tall"
+              },
+              "json_data_empty": {
+                "is_a_good_guy": true
+              },
+              "params": {
+              },
+              "account_id": null,
+              "json_options": null
+            }
+          },
+          "value": {
+            "__record": "Admin::User",
+            "attributes": {
+              "id": 721854607,
+              "name": "John Doe",
+              "settings": {
+                "color": "black"
+              },
+              "parent": {
+                "name": "Quinn"
+              },
+              "spouse": {
+                "name": "Dallas",
+                "birthday": "1997-11-1"
+              },
+              "configs": {
+              },
+              "preferences": {
+                "remember_login": true
+              },
+              "json_data": {
+                "height": "tall"
+              },
+              "json_data_empty": {
+                "is_a_good_guy": true
+              },
+              "params": {
+              },
+              "account_id": null,
+              "json_options": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_new_record_and_no_accessors_changes",
+      "class": "StoreTest",
+      "name": "test_new_record_and_no_accessors_changes",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "red",
+          "value": "red",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_nullifying_the_store_mark_accessor_as_changed",
+      "class": "StoreTest",
+      "name": "test_nullifying_the_store_mark_accessor_as_changed",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "black",
+          "value": "black",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "black",
+            null
+          ],
+          "value": [
+            "black",
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_object_initialization_with_not_nullable_column",
+      "class": "StoreTest",
+      "name": "test_object_initialization_with_not_nullable_column",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_object_initialization_with_not_nullable_column_encoded_with_JSON",
+      "class": "StoreTest",
+      "name": "test_object_initialization_with_not_nullable_column_encoded_with_JSON",
+      "line": 303,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_overriding_a_read_accessor",
+      "class": "StoreTest",
+      "name": "test_overriding_a_read_accessor",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(123) 456-7890",
+          "value": "(123) 456-7890",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_overriding_a_read_accessor_using_super",
+      "class": "StoreTest",
+      "name": "test_overriding_a_read_accessor_using_super",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "red",
+          "value": "red",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_overriding_a_write_accessor",
+      "class": "StoreTest",
+      "name": "test_overriding_a_write_accessor",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1234567890",
+          "value": "1234567890",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_overriding_a_write_accessor_using_super",
+      "class": "StoreTest",
+      "name": "test_overriding_a_write_accessor_using_super",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "blue",
+          "value": "blue",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_prefix/suffix_do_not_affect_stored_attributes",
+      "class": "StoreTest",
+      "name": "test_prefix/suffix_do_not_affect_stored_attributes",
+      "line": 389,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "secret_question"
+            },
+            {
+              "__sym": "two_factor_auth"
+            },
+            {
+              "__sym": "login_retry"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "secret_question"
+            },
+            {
+              "__sym": "two_factor_auth"
+            },
+            {
+              "__sym": "login_retry"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_preserve_store_attributes_data_in_HashWithIndifferentAccess_format_without_any_conversion",
+      "class": "StoreTest",
+      "name": "test_preserve_store_attributes_data_in_HashWithIndifferentAccess_format_without_any_conversion",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "low",
+          "value": "low",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "low",
+          "value": "low",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "heavy",
+          "value": "heavy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 233,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "heavy",
+          "value": "heavy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_read_accessor_without_pre/suffix_in_the_same_store_as_other_pre/suffixed_accessors_still_works",
+      "class": "StoreTest",
+      "name": "test_read_accessor_without_pre/suffix_in_the_same_store_as_other_pre/suffixed_accessors_still_works",
+      "line": 379,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 381,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "What is your high school?",
+          "value": "What is your high school?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_read_store_attributes_through_accessors_with_custom_suffix",
+      "class": "StoreTest",
+      "name": "test_read_store_attributes_through_accessors_with_custom_suffix",
+      "line": 369,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_read_store_attributes_through_accessors_with_default_suffix",
+      "class": "StoreTest",
+      "name": "test_read_store_attributes_through_accessors_with_default_suffix",
+      "line": 359,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_reading_store_attributes_through_accessors",
+      "class": "StoreTest",
+      "name": "test_reading_store_attributes_through_accessors",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "black",
+          "value": "black",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_reading_store_attributes_through_accessors_encoded_with_JSON",
+      "class": "StoreTest",
+      "name": "test_reading_store_attributes_through_accessors_encoded_with_JSON",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 279,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "tall",
+          "value": "tall",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 280,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_reading_store_attributes_through_accessors_with_prefix",
+      "class": "StoreTest",
+      "name": "test_reading_store_attributes_through_accessors_with_prefix",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Quinn",
+          "value": "Quinn",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dallas",
+          "value": "Dallas",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1997-11-1",
+          "value": "1997-11-1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_reading_store_attributes_with_indifferent_access",
+      "class": "StoreTest",
+      "name": "test_reading_store_attributes_with_indifferent_access",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "yes",
+          "value": "yes",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "no",
+          "value": "no",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_saved_changes_tracking_for_accessors",
+      "class": "StoreTest",
+      "name": "test_saved_changes_tracking_for_accessors",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "partner_name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"spouse\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "---\nname: Lena\nbirthday: '1997-11-1'\n",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "saved_change_to_partner_name?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Dallas",
+            "Lena"
+          ],
+          "value": [
+            "Dallas",
+            "Lena"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dallas",
+          "value": "Dallas",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_saved_changes_tracking_for_accessors_with_json_column",
+      "class": "StoreTest",
+      "name": "test_saved_changes_tracking_for_accessors_with_json_column",
+      "line": 188,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "enable_friend_requests_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"json_options\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "{\"enable_friend_requests\":true}",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "saved_change_to_enable_friend_requests?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            true
+          ],
+          "value": [
+            null,
+            true
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"json_options\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "{\"enable_friend_requests\":false}",
+                721854607
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_serialize_stored_nested_attributes",
+      "class": "StoreTest",
+      "name": "test_serialize_stored_nested_attributes",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"name\" = ? LIMIT ?",
+              "name": "Admin::User Load",
+              "binds": [
+                "Jamis",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"settings\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "---\ncolor:\n  jenny: blue\nhomepage: rails\n",
+                721854606
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "blue",
+          "value": "blue",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "blue",
+          "value": "blue",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type",
+      "class": "StoreTest",
+      "name": "test_store_accessor_raises_an_exception_if_the_column_is_not_either_serializable_or_a_structured_type",
+      "line": 393,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 398,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConfigurationError",
+            "message": "the column 'name' has not been configured as a store. Please make sure the column is declared serializable via 'ActiveRecord.store' or, if your database supports it, use a structured column type like hstore or json."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 402,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConfigurationError",
+            "message": "the column 'name' has not been configured as a store. Please make sure the column is declared serializable via 'ActiveRecord.store' or, if your database supports it, use a structured column type like hstore or json."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_store_takes_precedence_when_updating_store_and_accessor",
+      "class": "StoreTest",
+      "name": "test_store_takes_precedence_when_updating_store_and_accessor",
+      "line": 245,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 249,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "rails",
+          "value": "rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"admin_users\";\nINSERT INTO \"admin_users\" (\"id\", \"name\", \"settings\", \"parent\", \"spouse\", \"configs\", \"preferences\", \"json_data\", \"json_data_empty\", \"params\", \"account_id\", \"json_options\") VALUES (127326141, 'David', NULL, NULL, NULL, NULL, '', NULL, '', NULL, 330255392, NULL), (721854606, 'Jamis', '---\n:symbol: symbol\nstring: string\n', NULL, NULL, NULL, '', NULL, '', NULL, 330255392, NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"name\" = ? LIMIT ?",
+              "name": "Admin::User Load",
+              "binds": [
+                "Jamis",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"admin_users\" SET \"settings\" = ? WHERE \"admin_users\".\"id\" = ?",
+              "name": "Admin::User Update",
+              "binds": [
+                "---\nhomepage: rails\n",
+                721854606
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "rails",
+          "value": "rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_stored_attributes_are_tracked_per_class",
+      "class": "StoreTest",
+      "name": "test_stored_attributes_are_tracked_per_class",
+      "line": 316,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 324,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "color"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "color"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "width"
+            },
+            {
+              "__sym": "height"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "width"
+            },
+            {
+              "__sym": "height"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_stored_attributes_are_tracked_per_subclass",
+      "class": "StoreTest",
+      "name": "test_stored_attributes_are_tracked_per_subclass",
+      "line": 328,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 339,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "color"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "color"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 340,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "color"
+            },
+            {
+              "__sym": "width"
+            },
+            {
+              "__sym": "height"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "color"
+            },
+            {
+              "__sym": "width"
+            },
+            {
+              "__sym": "height"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 341,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "color"
+            },
+            {
+              "__sym": "area"
+            },
+            {
+              "__sym": "volume"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "color"
+            },
+            {
+              "__sym": "area"
+            },
+            {
+              "__sym": "volume"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 342,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "color"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "color"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_and_changing_it_back_won't_mark_accessor_as_changed",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_and_changing_it_back_won't_mark_accessor_as_changed",
+      "line": 121,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "black",
+          "value": "black",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "settings_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_populates_the_accessor_changed_array_correctly",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_populates_the_accessor_changed_array_correctly",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "black",
+          "value": "black",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "black",
+          "value": "black",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "red",
+          "value": "red",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_populates_the_changed_array_correctly",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_populates_the_changed_array_correctly",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "black",
+          "value": "black",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "red",
+          "value": "red",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_will_mark_accessor_as_changed",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_will_mark_accessor_as_changed",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_will_mark_it_as_changed",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_will_mark_it_as_changed",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "settings_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_will_mark_it_as_changed_encoded_with_JSON",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_will_mark_it_as_changed_encoded_with_JSON",
+      "line": 298,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "json_data_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_won't_mark_accessor_as_changed_if_the_value_isn't_changed",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_won't_mark_accessor_as_changed_if_the_value_isn't_changed",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_won't_mark_accessor_as_changed_if_the_whole_store_was_updated",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_won't_mark_accessor_as_changed_if_the_whole_store_was_updated",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "settings_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_updating_the_store_won't_mark_it_as_changed_if_an_attribute_isn't_changed",
+      "class": "StoreTest",
+      "name": "test_updating_the_store_won't_mark_it_as_changed_if_an_attribute_isn't_changed",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "settings_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_write_accessor_without_pre/suffix_in_the_same_store_as_other_pre/suffixed_accessors_still_works",
+      "class": "StoreTest",
+      "name": "test_write_accessor_without_pre/suffix_in_the_same_store_as_other_pre/suffixed_accessors_still_works",
+      "line": 384,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 386,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "What was the Rails version when you first worked on it?",
+          "value": "What was the Rails version when you first worked on it?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_write_store_attributes_through_accessors_with_custom_suffix",
+      "class": "StoreTest",
+      "name": "test_write_store_attributes_through_accessors_with_custom_suffix",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 376,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_write_store_attributes_through_accessors_with_default_suffix",
+      "class": "StoreTest",
+      "name": "test_write_store_attributes_through_accessors_with_default_suffix",
+      "line": 364,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 366,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_writing_store_attributes_does_not_update_unchanged_value",
+      "class": "StoreTest",
+      "name": "test_writing_store_attributes_does_not_update_unchanged_value",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+          },
+          "value": {
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_writing_store_attributes_through_accessors",
+      "class": "StoreTest",
+      "name": "test_writing_store_attributes_through_accessors",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "red",
+          "value": "red",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "37signals.com",
+          "value": "37signals.com",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_writing_store_attributes_through_accessors_encoded_with_JSON",
+      "class": "StoreTest",
+      "name": "test_writing_store_attributes_through_accessors_encoded_with_JSON",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "short",
+          "value": "short",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "heavy",
+          "value": "heavy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_writing_store_attributes_through_accessors_with_prefix",
+      "class": "StoreTest",
+      "name": "test_writing_store_attributes_through_accessors_with_prefix",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "River",
+          "value": "River",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1999-2-11",
+          "value": "1999-2-11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_writing_with_not_nullable_column",
+      "class": "StoreTest",
+      "name": "test_writing_with_not_nullable_column",
+      "line": 209,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/store_test.rb::StoreTest#test_writing_with_not_nullable_column_encoded_with_JSON",
+      "class": "StoreTest",
+      "name": "test_writing_with_not_nullable_column_encoded_with_JSON",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"name\", \"settings\", \"parent\", \"spouse\", \"preferences\", \"json_data\", \"json_data_empty\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Admin::User Create",
+              "binds": [
+                "John Doe",
+                "---\ncolor: black\n",
+                "---\nname: Quinn\n",
+                "---\nname: Dallas\nbirthday: '1997-11-1'\n",
+                "{\"remember_login\":true}",
+                "{\"height\":\"tall\"}",
+                "{\"is_a_good_guy\":true}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,218 @@
+{
+  "set": "developers",
+  "model_class": "Developer",
+  "table": "developers",
+  "labels": {
+    "david": 1,
+    "dev_10": 10,
+    "dev_3": 3,
+    "dev_4": 4,
+    "dev_5": 5,
+    "dev_6": 6,
+    "dev_7": 7,
+    "dev_8": 8,
+    "dev_9": 9,
+    "jamis": 2,
+    "poor_jamis": 11
+  },
+  "tables": [
+    {
+      "table": "developers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "first_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "salary",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "firm_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "mentor_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "legacy_created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "legacy_updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "legacy_created_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "legacy_updated_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "David",
+          "first_name": null,
+          "salary": 80000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 2,
+          "name": "Jamis",
+          "first_name": null,
+          "salary": 150000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 3,
+          "name": "fixture_3",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 4,
+          "name": "fixture_4",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 5,
+          "name": "fixture_5",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 6,
+          "name": "fixture_6",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 7,
+          "name": "fixture_7",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 8,
+          "name": "fixture_8",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 9,
+          "name": "fixture_9",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 10,
+          "name": "fixture_10",
+          "first_name": null,
+          "salary": 100000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        },
+        {
+          "id": 11,
+          "name": "Jamis",
+          "first_name": null,
+          "salary": 9000,
+          "firm_id": null,
+          "mentor_id": null,
+          "legacy_created_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_at": "2026-12-02T17:01:03.742318Z",
+          "legacy_created_on": "2026-12-02T17:01:03.742318Z",
+          "legacy_updated_on": "2026-12-02T17:01:03.742318Z"
+        }
+      ],
+      "volatile_columns": [
+        "legacy_created_at",
+        "legacy_created_on",
+        "legacy_updated_at",
+        "legacy_updated_on"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,358 @@
+{
+  "file": "test/cases/hot_compatibility_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_insert_after_remove_column",
+      "class": "HotCompatibilityTest",
+      "name": "test_insert_after_remove_column",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"hot_compatibilities\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar, \"bar\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007fe7114df5a8> Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"ahot_compatibilities\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar, \"bar\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"ahot_compatibilities\" (\"id\",\"foo\",\"bar\")\n                     SELECT \"id\",\"foo\",\"bar\" FROM \"hot_compatibilities\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"hot_compatibilities\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"id\",\"foo\")\n                     SELECT \"id\",\"foo\" FROM \"ahot_compatibilities\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"ahot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"foo\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007fe7114df5a8> Create",
+              "binds": [
+                "foo"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = ? LIMIT ?",
+              "name": "HotCompatibility Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 23
+    },
+    {
+      "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_update_after_remove_column",
+      "class": "HotCompatibilityTest",
+      "name": "test_update_after_remove_column",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"hot_compatibilities\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar, \"bar\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"foo\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007fe710998ac8> Create",
+              "binds": [
+                "foo"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"ahot_compatibilities\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar, \"bar\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"ahot_compatibilities\" (\"id\",\"foo\",\"bar\")\n                     SELECT \"id\",\"foo\",\"bar\" FROM \"hot_compatibilities\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"hot_compatibilities\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"id\",\"foo\")\n                     SELECT \"id\",\"foo\" FROM \"ahot_compatibilities\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"ahot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = ? LIMIT ?",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hot_compatibilities\" SET \"foo\" = ? WHERE \"hot_compatibilities\".\"id\" = ?",
+              "name": "#<Class:0x00007fe710998ac8> Update",
+              "binds": [
+                "bar",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = ? LIMIT ?",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 23
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

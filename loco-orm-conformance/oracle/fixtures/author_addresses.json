@@ -1,0 +1,43 @@
+{
+  "set": "author_addresses",
+  "model_class": "AuthorAddress",
+  "table": "author_addresses",
+  "labels": {
+    "bob_address": 4,
+    "david_address": 1,
+    "david_address_extra": 2,
+    "mary_address": 3
+  },
+  "tables": [
+    {
+      "table": "author_addresses",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

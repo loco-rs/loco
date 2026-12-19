@@ -1,0 +1,63 @@
+{
+  "set": "cpk_reviews",
+  "model_class": "Cpk::Review",
+  "table": "cpk_reviews",
+  "labels": {
+    "first_book_review": 241272716,
+    "second_book_review_for_book_with_partial_pk_defined": 847693197
+  },
+  "tables": [
+    {
+      "table": "cpk_reviews",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "number",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "rating",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "comment",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 241272716,
+          "author_id": 737290635,
+          "number": 400839447,
+          "rating": 5,
+          "comment": "The first book was alright."
+        },
+        {
+          "id": 847693197,
+          "author_id": 550090038,
+          "number": 342015473,
+          "rating": 5,
+          "comment": "The first book was alright."
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

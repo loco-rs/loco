@@ -11,7 +11,7 @@ name = "tester"
 loco-rs = { version = "1.2" }
 
 [dependencies]
-loco-rs = { workspace = true, features = ["auth_oauth"] }
+loco-rs = { workspace = true, features = ["oauth"] }
 serde = "1"
 
 [dev-dependencies]

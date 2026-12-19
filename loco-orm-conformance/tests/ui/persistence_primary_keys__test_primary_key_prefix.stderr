@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `reset_primary_key` found for struct `Topic` in the current scope
+  --> tests/ui/persistence_primary_keys__test_primary_key_prefix.rs:13:12
+   |
+ 8 | pub struct Topic {
+   | ---------------- associated function or constant `reset_primary_key` not found for this struct
+...
+13 |     Topic::reset_primary_key();
+   |            ^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

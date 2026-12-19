@@ -8,6 +8,14 @@ slow third party, fanning out webhooks.
 not retried, not observable, and dies with the process. If you are reaching for
 it, you want a worker.
 
+For in-process concurrency that is not a job (fanning out inside a handler, a
+loop an initializer starts), use `loco_rs::spawn`, not `tokio::spawn`. A tokio
+task does not inherit the request's database scope or clock, so the ORM calls in
+it fall back to the process default and a test's `travel_to` does not reach it;
+`loco_rs::spawn` runs the future on the caller's database and clock. Inside a `transaction(..)` block the task gets the transaction's pool,
+not the transaction, so it does not see the block's uncommitted writes.
+`cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM.
+
 ```sh
 cargo loco generate worker onboarding
 ```
@@ -18,7 +26,7 @@ cargo loco generate worker onboarding
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::users;
+use crate::models::users::User;
 
 pub struct OnboardingWorker {
     pub ctx: AppContext,
@@ -26,7 +34,7 @@ pub struct OnboardingWorker {
 
 #[derive(Deserialize, Debug, Serialize)]
 pub struct OnboardingWorkerArgs {
-    pub user_id: i32,
+    pub user_id: i64,
 }
 
 #[async_trait]
@@ -36,15 +44,15 @@ impl BackgroundWorker<OnboardingWorkerArgs> for OnboardingWorker {
     }
 
     async fn perform(&self, args: OnboardingWorkerArgs) -> Result<()> {
-        let user = users::Model::find_by_id(&self.ctx.db, args.user_id).await?;
-        tracing::info!(user_id = user.id, "running onboarding");
+        let user = User::find(args.user_id).await?;
+        tracing::info!(user_id = %user.id, "running onboarding");
         Ok(())
     }
 }
 ```
 
 Args must be `Serialize + Deserialize` — they are persisted to the queue, so
-pass **identifiers, not objects**. Sending a whole `Model` means the worker acts
+pass **identifiers, not objects**. Sending a whole `User` means the worker acts
 on a stale snapshot; send `user_id` and re-load.
 
 The generator registers it in `src/app.rs`:
@@ -59,7 +67,7 @@ async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
 ## Enqueue it
 
 ```rust
-OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id }).await?;
+OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id.into_inner() }).await?;
 ```
 
 `perform_later` returns `Result<String>` — the job id. There is also
@@ -99,7 +107,7 @@ trigger), enqueue with a key:
 // perform_later_unique(ctx: &AppContext, args: A, key: String) -> Result<String>
 OnboardingWorker::perform_later_unique(
     &ctx,
-    OnboardingWorkerArgs { user_id: user.id },
+    OnboardingWorkerArgs { user_id: user.id.into_inner() },
     format!("onboarding:{}", user.id),
 )
 .await?;
@@ -117,6 +125,40 @@ Retries keep the rule. When a unique job fails, or the reaper picks it up,
 while a twin with the same key is already queued, it is cancelled rather than
 requeued, because the twin does the same work. `retry_failed` leaves such a job
 `failed`.
+
+## Delayed jobs
+
+To run a job later, not as soon as a worker is free:
+
+```rust no-syntax-check="call statements, not items"
+// perform_in(ctx: &AppContext, args: A, delay: std::time::Duration) -> Result<String>
+ReminderWorker::perform_in(&ctx, ReminderArgs { user_id }, Duration::from_secs(600)).await?;
+// perform_at(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> Result<String>
+ReminderWorker::perform_at(&ctx, ReminderArgs { user_id }, invoice.due_at).await?;
+```
+
+A `run_at` in the past means "now". Do not model this with a scheduler entry
+plus a "due" column.
+
+| Mode | Behaviour |
+|---|---|
+| `BackgroundQueue` | stored with `run_at`, invisible to workers until due; durable |
+| `ForegroundBlocking` | **runs immediately, the delay is ignored**, so tests see the side effect synchronously |
+| `BackgroundAsync` | sleeps in-process until `run_at`, then runs; not durable, lost on restart |
+
+On SQLite `run_at` is stored to the whole second (rounded down), so a sub-second delay
+runs as soon as a worker polls.
+
+`run_at` comes from the wall clock, not `ctx.clock`: the DB or a separate worker
+process decides when it is due. The lower-level form is
+`queue.enqueue_at(class, queue, args, tags, priority, run_at)`. A custom
+`QueueProvider` that does not override `enqueue_at` rejects future jobs rather
+than running them early.
+
+Redis limit: workers scan at most 1000 entries per queue by priority, so more
+than 1000 not-yet-due jobs at or above a due job's priority delay that job
+until they fall due. Prefer Postgres or SQLite when you schedule many jobs far
+ahead.
 
 ## Retries: return `Err`, set the policy on the worker
 

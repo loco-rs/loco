@@ -1,0 +1,56 @@
+Err(Error { status: 500, type: "sqlx_core::error::Error", context: [], error: no such column: users.email (Connection: sqlite, Driver: SQLite, SQL: select `posts`.* from `posts` where `users`.`email` = ?)
+
+Caused by:
+    0: error returned from database: (code: 1) no such column: users.email
+    1: (code: 1) no such column: users.email
+
+Stack backtrace:
+   0: <anyhow::Error>::new::<sqlx_core::error::Error>
+   1: <laravel::error::Error as laravel::error::ErrorInternals>::wrap::<sqlx_core::error::Error, laravel::db::diagnostics::QueryError>
+   2: <laravel::db::diagnostics::QueryInfo>::error
+   3: laravel::db::query::pooled_error::<sqlx_sqlite::database::Sqlite>
+   4: <laravel::db::query::Session<sqlx_sqlite::database::Sqlite>>::run::<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}::{closure#0}>::{closure#0}::{closure#0}
+   5: <core::result::Result<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, sqlx_core::error::Error>>::map_err::<laravel::error::Error, <laravel::db::query::Session<sqlx_sqlite::database::Sqlite>>::run<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>
+   6: <laravel::db::query::Session<sqlx_sqlite::database::Sqlite>>::run::<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}::{closure#0}>::{closure#0}
+   7: <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::run_query::<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}::{closure#0}>::{closure#0}
+   8: <tracing::instrument::Instrumented<<laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::run_query<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}::{closure#0}>::{closure#0}> as core::future::future::Future>::poll
+   9: <core::pin::Pin<alloc::boxed::Box<dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, laravel::error::Error>> + core::marker::Send>> as core::future::future::Future>::poll
+  10: <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::run::<alloc::vec::Vec<sqlx_sqlite::row::SqliteRow>, <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}::{closure#0}>::{closure#0}
+  11: <laravel::db::query::Query<sqlx_sqlite::database::Sqlite>>::select::{closure#0}
+  12: <laravel::db::neutral::query::AnyQuery>::select::{closure#0}
+  13: <laravel::db::builder::Builder>::rows::{closure#0}
+  14: <laravel::db::builder::Builder<laravel_bench::models::Post>>::get::{closure#0}
+  15: p3::main::{closure#0}::{closure#0}::{closure#0}::<i32>
+  16: <tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>> as core::future::future::Future>::poll::{closure#0}
+  17: <tokio::task::task_local::LocalKey<laravel::context::Context>>::scope_inner::<<tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>> as core::future::future::Future>::poll::{closure#0}, core::option::Option<core::task::poll::Poll<()>>>
+  18: <tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>> as core::future::future::Future>::poll
+  19: <tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>>> as core::future::future::Future>::poll::{closure#0}
+  20: <tokio::task::task_local::LocalKey<core::option::Option<laravel::db::callbacks::Scope>>>::scope_inner::<<tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>>> as core::future::future::Future>::poll::{closure#0}, core::option::Option<core::task::poll::Poll<()>>>
+  21: <tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>>> as core::future::future::Future>::poll
+  22: <tokio::task::task_local::TaskLocalFuture<laravel::db::defaults::Defaults, tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>>>> as core::future::future::Future>::poll::{closure#0}
+  23: <tokio::task::task_local::LocalKey<laravel::db::defaults::Defaults>>::scope_inner::<<tokio::task::task_local::TaskLocalFuture<laravel::db::defaults::Defaults, tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>>>> as core::future::future::Future>::poll::{closure#0}, core::option::Option<core::task::poll::Poll<()>>>
+  24: <tokio::task::task_local::TaskLocalFuture<laravel::db::defaults::Defaults, tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p3::main::{closure#0}::{closure#0}::{closure#0}<i32>>>> as core::future::future::Future>::poll
+  25: <laravel::foundation::Application>::scope::<(), p3::main::{closure#0}::{closure#0}>::{closure#0}
+  26: p3::main::{closure#0}
+  27: <core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>> as core::future::future::Future>::poll
+  28: <tokio::runtime::park::CachedParkThread>::block_on::<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>::{closure#0}
+  29: <tokio::runtime::park::CachedParkThread>::block_on::<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>
+  30: <tokio::runtime::context::blocking::BlockingRegionGuard>::block_on::<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>
+  31: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>::{closure#0}
+  32: tokio::runtime::context::runtime::enter_runtime::<<tokio::runtime::scheduler::multi_thread::MultiThread>::block_on<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>::{closure#0}, ()>
+  33: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>
+  34: <tokio::runtime::runtime::Runtime>::block_on_inner::<core::pin::Pin<alloc::boxed::Box<p3::main::{closure#0}>>>
+  35: <tokio::runtime::runtime::Runtime>::block_on::<p3::main::{closure#0}>
+  36: p3::main
+  37: <fn() as core::ops::function::FnOnce<()>>::call_once
+  38: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>
+  39: std::rt::lang_start::<()>::{closure#0}
+  40: std::rt::lang_start_internal
+  41: std::rt::lang_start::<()>
+  42: main
+  43: __libc_start_call_main
+             at ./csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+  44: __libc_start_main_impl
+             at ./csu/../csu/libc-start.c:360:3
+  45: _start, location: Some(Location { file: "probes/p3.rs", line: 12, column: 70 }) })
+exit=0

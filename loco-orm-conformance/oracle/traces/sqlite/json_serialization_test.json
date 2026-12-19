@@ -1,0 +1,3005 @@
+{
+  "file": "test/cases/json_serialization_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_includes_doesnt_merge_opts_from_base",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_includes_doesnt_merge_opts_from_base",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "\"title\":\"Welcome to the weblog\"",
+          "value": "{\"id\":1,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 39
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_includes_fetches_nth_level_associations",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_includes_fetches_nth_level_associations",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"David\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":1,\"tag_id\":1,\"super_tag_id\":2,\"taggable_type\":\"Post\",\"taggable_id\":1,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":2,\"tag_id\":1,\"super_tag_id\":null,\"taggable_type\":\"Post\",\"taggable_id\":2,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = ? AND \"taggings\".\"taggable_type\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                1,
+                "Post"
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = ? LIMIT ?",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = ? AND \"taggings\".\"taggable_type\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                2,
+                "Post"
+              ]
+            },
+            {
+              "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = ? LIMIT ?",
+              "name": "Tag Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"tag_id\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = ? AND \"taggings\".\"taggable_type\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                4,
+                "Post"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = ? AND \"taggings\".\"taggable_type\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                5,
+                "Post"
+              ]
+            },
+            {
+              "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = ? AND \"taggings\".\"taggable_type\" = ?",
+              "name": "Tagging Load",
+              "binds": [
+                6,
+                "Post"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"posts\":\\["
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":1,\"tag_id\":1,\"super_tag_id\":2,\"taggable_type\":\"Post\",\"taggable_id\":1,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":2,\"tag_id\":1,\"super_tag_id\":null,\"taggable_type\":\"Post\",\"taggable_id\":2,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 172
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 237,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"taggings\":\\["
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":1,\"tag_id\":1,\"super_tag_id\":2,\"taggable_type\":\"Post\",\"taggable_id\":1,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":2,\"tag_id\":1,\"super_tag_id\":null,\"taggable_type\":\"Post\",\"taggable_id\":2,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 474
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"tag\":\\{\"name\":\"General\"\\}"
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":1,\"tag_id\":1,\"super_tag_id\":2,\"taggable_type\":\"Post\",\"taggable_id\":1,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[{\"id\":2,\"tag_id\":1,\"super_tag_id\":null,\"taggable_type\":\"Post\",\"taggable_id\":2,\"comment\":null,\"tag\":{\"name\":\"General\"}}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"taggings\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 576
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_includes_fetches_second_level_associations",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_includes_fetches_second_level_associations",
+      "line": 208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"David\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Thank you for the welcome\"},{\"body\":\"Thank you again for the welcome\"}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Don't think too hard\"}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Very Special type\"},{\"body\":\"Special type\"},{\"body\":\"Special type 2\"},{\"body\":\"Normal type\"},{\"body\":\"Sub special comment\"}]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Normal type\"},{\"body\":\"Special Type\"},{\"body\":\"afrase\"}]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"comments\";\nDELETE FROM \"posts\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-08 04:37:49.909542', NULL, NULL, 15);\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                6
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"posts\":\\["
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Thank you for the welcome\"},{\"body\":\"Thank you again for the welcome\"}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Don't think too hard\"}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Very Special type\"},{\"body\":\"Special type\"},{\"body\":\"Special type 2\"},{\"body\":\"Normal type\"},{\"body\":\"Sub special comment\"}]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Normal type\"},{\"body\":\"Special Type\"},{\"body\":\"afrase\"}]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 172
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"comments\":\\["
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Thank you for the welcome\"},{\"body\":\"Thank you again for the welcome\"}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Don't think too hard\"}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Very Special type\"},{\"body\":\"Special type\"},{\"body\":\"Special type 2\"},{\"body\":\"Normal type\"},{\"body\":\"Sub special comment\"}]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Normal type\"},{\"body\":\"Special Type\"},{\"body\":\"afrase\"}]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 474
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\{\"body\":\"Thank you again for the welcome\"\\}"
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Thank you for the welcome\"},{\"body\":\"Thank you again for the welcome\"}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Don't think too hard\"}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Very Special type\"},{\"body\":\"Special type\"},{\"body\":\"Special type 2\"},{\"body\":\"Normal type\"},{\"body\":\"Sub special comment\"}]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Normal type\"},{\"body\":\"Special Type\"},{\"body\":\"afrase\"}]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 523
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\{\"body\":\"Don't think too hard\"\\}"
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Thank you for the welcome\"},{\"body\":\"Thank you again for the welcome\"}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Don't think too hard\"}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Very Special type\"},{\"body\":\"Special type\"},{\"body\":\"Special type 2\"},{\"body\":\"Normal type\"},{\"body\":\"Sub special comment\"}]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Normal type\"},{\"body\":\"Special Type\"},{\"body\":\"afrase\"}]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[]}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 878
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"post_id\":"
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Thank you for the welcome\"},{\"body\":\"Thank you again for the welcome\"}]},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Don't think too hard\"}]},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Very Special type\"},{\"body\":\"Special type\"},{\"body\":\"Special type 2\"},{\"body\":\"Normal type\"},{\"body\":\"Sub special comment\"}]},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[{\"body\":\"Normal type\"},{\"body\":\"Special Type\"},{\"body\":\"afrase\"}]},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null,\"comments\":[]}]}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"post_id\":",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 25
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_includes_uses_association_name",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_includes_uses_association_name",
+      "line": 179,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"posts\":\\["
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 172
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"id\":1"
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"David\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"author_id\":1"
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 189
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"title\":\"Welcome to the weblog\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 203
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"body\":\"Such a lovely day\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 235
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"title\":\"So I was thinking\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 497
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"body\":\"Like I hopefully always am\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 525
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_includes_uses_association_name_and_applies_attribute_filters",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_includes_uses_association_name_and_applies_attribute_filters",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"David\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"title\":\"Welcome to the weblog\"},{\"title\":\"So I was thinking\"},{\"title\":\"sti comments\"},{\"title\":\"sti me\"},{\"title\":\"habtm sti test\"}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"posts\":\\["
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"title\":\"Welcome to the weblog\"},{\"title\":\"So I was thinking\"},{\"title\":\"sti comments\"},{\"title\":\"sti me\"},{\"title\":\"habtm sti test\"}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 172
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"title\":\"Welcome to the weblog\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"title\":\"Welcome to the weblog\"},{\"title\":\"So I was thinking\"},{\"title\":\"sti comments\"},{\"title\":\"sti me\"},{\"title\":\"habtm sti test\"}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 182
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"body\":\"Such a lovely day\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"title\":\"Welcome to the weblog\"},{\"title\":\"So I was thinking\"},{\"title\":\"sti comments\"},{\"title\":\"sti me\"},{\"title\":\"habtm sti test\"}]}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"body\":\"Such a lovely day\"",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"title\":\"So I was thinking\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"title\":\"Welcome to the weblog\"},{\"title\":\"So I was thinking\"},{\"title\":\"sti comments\"},{\"title\":\"sti me\"},{\"title\":\"habtm sti test\"}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 216
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"body\":\"Like I hopefully always am\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"posts\":[{\"title\":\"Welcome to the weblog\"},{\"title\":\"So I was thinking\"},{\"title\":\"sti comments\"},{\"title\":\"sti me\"},{\"title\":\"habtm sti test\"}]}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"body\":\"Like I hopefully always am\"",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_allow_except_option_for_list_of_authors",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_should_allow_except_option_for_list_of_authors",
+      "line": 266,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 267,
+          "expected": "[{\"id\":1},{\"id\":2}]",
+          "value": "[{\"id\":1},{\"id\":2}]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_allow_includes_for_list_of_authors",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_should_allow_includes_for_list_of_authors",
+      "line": 277,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "\"name\":\"David\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "\"posts\":[",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 2,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":1}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 3,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":2}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 4,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":4}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 5,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":5}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 6,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":6}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 7,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "\"name\":\"Mary\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 8,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "\"posts\":[",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 9,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":7}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 288,
+          "occurrence": 10,
+          "kind": "assert_includes",
+          "at": 287,
+          "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]",
+          "expected": "{\"id\":9}",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "[{\"name\":\"David\",\"posts\":[{\"id\":1},{\"id\":2},{\"id\":4},{\"id\":5},{\"id\":6}]},{\"name\":\"Mary\",\"posts\":[{\"id\":7},{\"id\":9},{\"id\":11}]}]"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_allow_only_option_for_list_of_authors",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_should_allow_only_option_for_list_of_authors",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 260,
+          "expected": "[{\"name\":\"David\"},{\"name\":\"Mary\"}]",
+          "value": "[{\"name\":\"David\"},{\"name\":\"Mary\"}]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_allow_options_for_hash_of_authors",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_should_allow_options_for_hash_of_authors",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 298,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 293,
+          "expected": "{\"1\":{\"author\":{\"name\":\"David\"}}}",
+          "value": "{\"1\":{\"author\":{\"name\":\"David\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_be_able_to_encode_relation",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_should_be_able_to_encode_relation",
+      "line": 302,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 307,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": "[{\"author\":{\"name\":\"David\"}},{\"author\":{\"name\":\"Mary\"}}]",
+          "value": "[{\"author\":{\"name\":\"David\"}},{\"author\":{\"name\":\"Mary\"}}]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" IN (?, ?) ORDER BY \"authors\".\"id\" ASC",
+              "name": "Author Load",
+              "binds": [
+                1,
+                2
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::DatabaseConnectedJsonEncodingTest#test_should_not_call_methods_on_associations_that_dont_respond",
+      "class": "DatabaseConnectedJsonEncodingTest",
+      "name": "test_should_not_call_methods_on_associations_that_dont_respond",
+      "line": 250,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "favorite_quote",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"favorite_quote\":\"Constraints are liberating\""
+          },
+          "value": "{\"id\":1,\"name\":\"David\",\"author_address_id\":1,\"author_address_extra_id\":2,\"organization_id\":\"No Such Agency\",\"owned_essay_id\":\"A Modest Proposal\",\"published_author_id\":null,\"favorite_quote\":\"Constraints are liberating\",\"posts\":[{\"id\":1,\"author_id\":1,\"title\":\"Welcome to the weblog\",\"body\":\"Such a lovely day\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":2,\"author_id\":1,\"title\":\"So I was thinking\",\"body\":\"Like I hopefully always am\",\"legacy_comments_count\":1,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":1,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":4,\"author_id\":1,\"title\":\"sti comments\",\"body\":\"hello\",\"legacy_comments_count\":5,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":5,\"author_id\":1,\"title\":\"sti me\",\"body\":\"hello\",\"legacy_comments_count\":2,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null},{\"id\":6,\"author_id\":1,\"title\":\"habtm sti test\",\"body\":\"hello\",\"legacy_comments_count\":0,\"taggings_with_delete_all_count\":0,\"taggings_with_destroy_count\":0,\"tags_count\":0,\"indestructible_tags_count\":0,\"tags_with_destroy_count\":0,\"tags_with_nullify_count\":0,\"deleted_at\":null}]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 172
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_does_not_include_inheritance_column_from_sti",
+      "class": "JsonSerializationTest",
+      "name": "test_does_not_include_inheritance_column_from_sti",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ContactSti",
+          "value": "ContactSti",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 11
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "type"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "type",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "ContactSti"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "ContactSti",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_methods_are_called_on_object",
+      "class": "JsonSerializationTest",
+      "name": "test_methods_are_called_on_object",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"label\":\"Has cheezburger\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"label\":\"Has cheezburger\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"label\":\"Has cheezburger\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"label\":\"Has cheezburger\",\"favorite_quote\":\"Constraints are liberating\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"favorite_quote\":\"Constraints are liberating\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"label\":\"Has cheezburger\",\"favorite_quote\":\"Constraints are liberating\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 49
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_serializable_hash_should_not_modify_options_in_argument",
+      "class": "JsonSerializationTest",
+      "name": "test_serializable_hash_should_not_modify_options_in_argument",
+      "line": 163,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "name": "Konata Izumi"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti",
+      "class": "JsonSerializationTest",
+      "name": "test_serializable_hash_with_default_except_option_and_excluding_inheritance_column_from_sti",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ContactSti",
+          "value": "ContactSti",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 11
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "age"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "age",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "type"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "type",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "ContactSti"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "ContactSti",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_should_allow_attribute_filtering_with_except",
+      "class": "JsonSerializationTest",
+      "name": "test_should_allow_attribute_filtering_with_except",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"id\":null,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"name\":\"Konata Izumi\"",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"id\":null,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"age\":16",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"id\":null,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 73
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"id\":null,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"id\":null,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"id\":null,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 88
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_should_allow_attribute_filtering_with_only",
+      "class": "JsonSerializationTest",
+      "name": "test_should_allow_attribute_filtering_with_only",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"awesome\":true",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "{\"name\":\"Konata Izumi\",\"age\":16}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_should_demodulize_root_in_json",
+      "class": "JsonSerializationTest",
+      "name": "test_should_demodulize_root_in_json",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 41,
+          "expected": {
+            "__regexp": "^\\{\"namespaced_contact\":\\{"
+          },
+          "value": "{\"namespaced_contact\":{\"id\":null,\"name\":\"whatever\",\"age\":null,\"avatar\":null,\"created_at\":null,\"awesome\":null,\"preferences\":null,\"alternative_id\":null}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_should_encode_all_encodable_attributes",
+      "class": "JsonSerializationTest",
+      "name": "test_should_encode_all_encodable_attributes",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 11
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 33
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 104
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 119
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_should_include_root_in_json",
+      "class": "JsonSerializationTest",
+      "name": "test_should_include_root_in_json",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 49,
+          "expected": {
+            "__regexp": "^\\{\"contact\":\\{"
+          },
+          "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 49,
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 22
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 49,
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 44
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 49,
+          "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 49,
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 115
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 49,
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"contact\":{\"id\":null,\"name\":\"Konata Izumi\",\"age\":16,\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 130
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_uses_serializable_hash_with_except_option",
+      "class": "JsonSerializationTest",
+      "name": "test_uses_serializable_hash_with_except_option",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 11
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 95
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "age"
+          },
+          "value": "{\"id\":null,\"name\":\"Konata Izumi\",\"avatar\":\"binarydata\",\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"},\"alternative_id\":null}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "age",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_uses_serializable_hash_with_frozen_hash",
+      "class": "JsonSerializationTest",
+      "name": "test_uses_serializable_hash_with_frozen_hash",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "awesome"
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "awesome",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "age"
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "age",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/json_serialization_test.rb::JsonSerializationTest#test_uses_serializable_hash_with_only_option",
+      "class": "JsonSerializationTest",
+      "name": "test_uses_serializable_hash_with_only_option",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "awesome"
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "awesome",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "age"
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "age",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

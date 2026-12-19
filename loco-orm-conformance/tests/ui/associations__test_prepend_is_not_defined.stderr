@@ -1,0 +1,5 @@
+error[E0599]: no method named `prepend` found for struct `HasManyOf<'a, R>` in the current scope
+  --> tests/ui/associations__test_prepend_is_not_defined.rs:18:31
+   |
+18 |     josh.assoc(Author::posts).prepend(&post, db).await
+   |                               ^^^^^^^ method not found in `HasManyOf<'_, author::posts>`

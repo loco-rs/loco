@@ -1,0 +1,15 @@
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot take `&str`
+ --> tests/ui/p1_change_setter_value.rs:5:31
+  |
+5 |     let _ = post.change().set(Post::votes, "x");
+  |                               ^^^^^^^^^^^ expected a `i32` value or an expression of that type
+  |
+  = help: the trait `loco_orm::upsert::SetValue<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32, NotNull, (loco_orm::expr::Plain, (Post, _))>` is not implemented for `&str`
+  = note: a NOT NULL column takes a value or an expression that cannot be NULL; a nullable one also `Some(..)` and `None`
+  = note: required for `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` to implement `loco_orm::write::ChangeKey<Post, &str, (loco_orm::expr::Plain, (Post, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+note: required by a bound in `PostChangeset::<T>::set`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChangeset::<T>::set`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

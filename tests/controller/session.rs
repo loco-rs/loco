@@ -15,7 +15,6 @@ use loco_rs::{
     tests_cfg::db::AppHook,
     TestServer,
 };
-use sea_orm::{ConnectionTrait, Statement};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -112,16 +111,12 @@ async fn app(configure: impl FnOnce(&mut SessionConfig)) -> App {
 }
 
 async fn scalar(ctx: &AppContext, sql: &str) -> i64 {
-    let row = ctx
-        .db
-        .query_one_raw(Statement::from_string(
-            ctx.db.get_database_backend(),
-            sql.to_string(),
-        ))
+    loco_rs::orm::raw::query::<(i64,)>(sql)
+        .one()
+        .on(&ctx.db)
         .await
         .unwrap()
-        .unwrap();
-    row.try_get_by_index(0).unwrap()
+        .0
 }
 
 #[tokio::test]
@@ -193,8 +188,9 @@ async fn expired_sessions_are_absent() {
     let App { server, ctx } = app(|_| {}).await;
     server.get("/login?user=alice").await;
     server.get("/me").await.assert_text("alice");
-    ctx.db
-        .execute_unprepared("UPDATE loco_sessions SET expires_at = 1")
+    loco_rs::orm::raw::execute("UPDATE loco_sessions SET expires_at = 1")
+        .run()
+        .on(&ctx.db)
         .await
         .unwrap();
     server.get("/me").await.assert_status_unauthorized();
@@ -260,8 +256,9 @@ async fn a_replayed_remember_token_is_theft_and_revokes_the_series() {
     let owner = server.get("/me").await.cookie("loco_remember");
 
     // Past the parallel-request grace window the thief replays the old one.
-    ctx.db
-        .execute_unprepared("UPDATE loco_remember_tokens SET rotated_at = rotated_at - 600")
+    loco_rs::orm::raw::execute("UPDATE loco_remember_tokens SET rotated_at = rotated_at - 600")
+        .run()
+        .on(&ctx.db)
         .await
         .unwrap();
     server.clear_cookies();
@@ -460,16 +457,14 @@ async fn reading_a_session_late_in_its_life_slides_the_idle_timeout() {
     let App { server, ctx } = app(|s| s.ttl = Some(1000)).await;
     server.get("/login?user=alice").await;
     scalar(&ctx, "SELECT count(*) FROM loco_sessions").await;
-    ctx.db
-        .execute_raw(Statement::from_string(
-            ctx.db.get_database_backend(),
-            format!(
-                "UPDATE loco_sessions SET expires_at = {}",
-                chrono::Utc::now().timestamp() + 100
-            ),
-        ))
-        .await
-        .unwrap();
+    loco_rs::orm::raw::execute(&format!(
+        "UPDATE loco_sessions SET expires_at = {}",
+        chrono::Utc::now().timestamp() + 100
+    ))
+    .run()
+    .on(&ctx.db)
+    .await
+    .unwrap();
 
     // A request that only reads still extends it.
     server.get("/maybe").await.assert_text("alice");
@@ -495,8 +490,9 @@ async fn theft_signs_the_user_out_of_every_device() {
     let minted = res.cookie("loco_session");
 
     // ... until the owner's rotation makes the copy stale and it is replayed.
-    ctx.db
-        .execute_unprepared("UPDATE loco_remember_tokens SET rotated_at = rotated_at - 600")
+    loco_rs::orm::raw::execute("UPDATE loco_remember_tokens SET rotated_at = rotated_at - 600")
+        .run()
+        .on(&ctx.db)
         .await
         .unwrap();
     server.clear_cookies();
@@ -540,30 +536,12 @@ async fn the_remember_cookie_does_not_slide_when_it_rotates() {
 
 // ---- the redis store through a router --------------------------------------
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 mod on_redis {
     use bb8_redis::redis;
-    use testcontainers::{
-        core::{ContainerPort, WaitFor},
-        runners::AsyncRunner,
-        ContainerAsync, GenericImage,
-    };
 
     use super::*;
-
-    async fn container() -> (String, ContainerAsync<GenericImage>) {
-        let container = GenericImage::new("redis", "7-alpine")
-            .with_exposed_port(ContainerPort::Tcp(6379))
-            .with_wait_for(WaitFor::message_on_stdout("Ready to accept connections"))
-            .start()
-            .await
-            .expect("start redis");
-        let port = container
-            .get_host_port_ipv4(6379)
-            .await
-            .expect("redis port");
-        (format!("redis://127.0.0.1:{port}"), container)
-    }
+    use crate::infra_cfg::redis::start as container;
 
     async fn redis_app(url: &str) -> App {
         let url = url.to_string();

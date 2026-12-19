@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/serialization_coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_dump.rs:8:48
+  |
+8 |     let _ = <Yaml<Vec<String>> as Codec>::dump(&times);
+  |             ---------------------------------- ^^^^^^ expected `&Vec<String>`, found `&Vec<DateTime<Utc>>`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected reference `&Vec<std::string::String>`
+             found reference `&Vec<chrono::DateTime<chrono::Utc>>`
+note: associated function defined here
+ --> $WORKSPACE/loco-orm/src/coded.rs
+  |
+  |     fn dump(value: &Self::Value) -> Option<String>;
+  |        ^^^^

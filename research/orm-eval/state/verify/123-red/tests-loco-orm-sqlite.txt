@@ -1,0 +1,3316 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+warning: unused attribute
+  --> loco-orm/tests/b7e_features.rs:17:1
+   |
+17 | #![recursion_limit = "512"]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: remove this attribute
+   |
+note: attribute also specified here
+  --> loco-orm/tests/b7e_features.rs:8:1
+   |
+ 8 | #![recursion_limit = "256"]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (test "b7e_features") generated 1 warning (run `cargo fix --test "b7e_features" -p loco-orm` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 1.53s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm-06b7797aca978a56)
+
+running 127 tests
+test exec::classifier_tests::what_writes ... ok
+test error::pluralize_tests::follows_active_support_defaults ... ok
+test exec::explain::pretty_tests::two_rows_widest_line_sets_the_rule ... ok
+test exec::explain::pretty_tests::one_row ... ok
+test exec::jitter_tests::jitter_range_and_spread ... ok
+test exec::log::tests::binary_values_show_their_size_only ... ok
+test exec::log::tests::in_list_binds_share_the_column ... ok
+test exec::signing::tests::a_respelled_token_is_refused ... ok
+test exec::signing::tests::base64url_has_one_spelling ... ok
+test exec::signing::tests::hex_has_one_spelling ... ok
+test fixtures::tests::identify_is_zlibs_crc32_modulo_max_id ... ok
+test load::chunk_tests::a_long_composite_key_list_splits_into_chunks ... ok
+test driver::by_code_tests::sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation ... ok
+test exec::log::tests::insert_binds_follow_the_column_list ... ok
+test exec::log::tests::where_and_limit_binds_are_named ... ok
+test load::chunk_tests::a_long_key_list_is_not_a_deep_chain ... ok
+test load::scope_join_tests::a_long_alias_is_cut_on_a_character_boundary ... ok
+test load::scope_join_tests::a_long_alias_is_cut_to_the_alias_length ... ok
+test load::scope_join_tests::a_middle_link_of_a_through_chain_is_aliased_with_join ... ok
+test load::scope_join_tests::a_table_read_again_is_aliased_by_count ... ok
+test load::scope_join_tests::a_term_mixing_the_link_and_a_scope_join_is_refused ... ok
+test load::scope_join_tests::terms_are_routed_by_their_first_column ... ok
+test migrate::catalog::tests::index_names_follow_rails ... ok
+test migrate::catalog::tests::sha256_known_answer ... ok
+test migrate::catalog::tests::words ... ok
+test migrate::recorder::tests::join_table_names ... ok
+test migrate::reflect::column_of_tests::a_type_suffix_after_the_arguments_stays_in_the_type_name ... ok
+test password::all_checked_tests::checks_every_item_even_after_a_failure ... ok
+test load::chunk_tests::chunk_of_keeps_the_binds_of_a_statement_under_the_limit ... ok
+test load::scope_join_tests::a_habtm_chain_is_named_from_its_parent_table ... ok
+test load::scope_join_tests::a_link_read_under_an_alias_is_not_split ... ok
+test pg_value::tests::hstore_binary_rejects_truncated_input ... ok
+test pg_value::tests::bc_text_forms ... ok
+test pg_value::tests::hstore_binary_reads_values_nulls_and_empties ... ok
+test present::tests::blank_and_zero ... ok
+test pg_value::tests::hstore_text_quotes_and_nulls ... ok
+test query::compose::tests::chained_set_operations_nest ... ok
+test raw::portable_tests::postgres_numbers_placeholders_outside_literals ... ok
+test raw::portable_tests::double_question_mark_is_literal ... ok
+test query::compose::tests::reverse_without_order_or_key_is_pending ... ok
+test render::ddl::golden::bless_ddl_golden ... ignored, writes the golden file
+test raw::portable_tests::sqlite_is_unchanged ... ok
+test render::ddl::tests::ddl_ops_render_on_both_dialects ... ok
+test render::ddl::golden::ddl_text_matches_the_golden_transcript ... ok
+test render::ddl::tests::foreign_key_name_with_a_quote_is_a_capability_check ... ok
+test render::ddl::tests::dotted_table_names_split_on_the_first_dot ... ok
+test render::ddl::tests::quotes_defaults_and_generated_columns_are_pinned ... ok
+test render::ddl::tests::quote_table_keeps_quoted_parts_whole ... ok
+test render::ddl::tests::inline_foreign_key_schema_qualified_target ... ok
+test render::ddl::tests::rebuild_quotes_the_table_as_one_identifier ... ok
+test password::equal_work_tests::found_and_missing_cost_the_same ... ok
+test render::dialect::tests::dialect_tags ... ok
+test render::ddl::tests::schema_qualified_table_names_quote_per_part ... ok
+test render::ddl::tests::sqlite_inline_foreign_key_name_is_dropped ... ok
+test render::dialect::tests::push_uint_edges ... ok
+test render::expr::tests::date_function_is_pinned_per_dialect ... ok
+test render::expr::tests::cast_to_decimal_is_pinned_per_dialect ... ok
+test render::expr::tests::add_days_is_pinned_per_dialect ... ok
+test render::expr::tests::date_trunc_is_pinned_per_dialect ... ok
+test render::expr::tests::days_between_renders_per_dialect ... ok
+test render::expr::tests::greatest_and_least_are_plain_calls_per_dialect ... ok
+test render::expr::tests::insert_quirks_are_pinned ... ok
+test render::expr::tests::insert_expression_lists_are_pinned ... ok
+test render::dialect::tests::placeholders_run_to_seventy_thousand ... ok
+test render::expr::tests::ltrim_and_trim_render_on_both_dialects ... ok
+test render::expr::tests::modulo_is_an_arithmetic_operator ... ok
+test render::expr::tests::needs_parens_pins_the_written_rules ... ok
+test render::expr::tests::insert_subqueries_render ... ok
+test render::expr::tests::rtrim_renders_on_both_dialects ... ok
+test render::expr::tests::seconds_between_is_pinned_per_dialect ... ok
+test render::expr::tests::prec_table_matches_written_parenthesisation ... ok
+test render::expr::tests::insert_select_snapshot ... ok
+test render::expr::tests::update_sets_and_returning_snapshot ... ok
+test render::mut_tests::bind_limit_boundary_sqlite ... ok
+test render::mut_tests::bind_limit_boundary_postgres ... ok
+test render::mut_tests::insert_owned_bind_limit_sqlite ... ok
+test render::mut_tests::insert_owned_general_path_keeps_conflict_and_expression_returning ... ok
+test render::mut_tests::insert_owned_rejects_a_ragged_row ... ok
+test render::mut_tests::insert_owned_writes_rows_and_returning ... ok
+test render::mut_tests::insert_select_checks_the_width ... ok
+test render::mut_tests::insert_select_ignore_ends_a_sqlite_join_with_where_1 ... ok
+test render::mut_tests::limited_ids_postgres_aliases_order_then_key ... ok
+test render::mut_tests::limited_ids_sqlite_selects_the_key_alone ... ok
+test render::mut_tests::select_inline_writes_the_literals ... ok
+test render::mut_tests::update_from_spells_aliases_per_dialect ... ok
+test render::reflect::tests::catalog_sql_snapshot ... ok
+test render::reflect::tests::existence_probes_are_targeted ... ok
+test render::reflect::tests::kinds_a_dialect_does_not_have_are_none ... ok
+test render::reflect::tests::whole_schema_reads_take_an_optional_table_filter ... ok
+test render::select::tests::annotated_shapes_are_pinned_on_both_dialects ... ok
+test render::select::tests::annotations_are_written_on_every_select ... ok
+test render::select::tests::annotations_on_compound_cte_and_derived_selects_write_one_note ... ok
+test render::select::tests::clauses_keys_aliases_limits ... ok
+test render::select::tests::compound_arms_and_wrapping_are_pinned ... ok
+test render::select::tests::from_derived_tableless_and_empty_columns ... ok
+test render::select::tests::full_join_is_pinned ... ok
+test render::select::tests::join_on_chain_parentheses_are_pinned ... ok
+test render::select::tests::materialized_ctes_are_pinned ... ok
+test render::select::tests::row_locks_are_pinned ... ok
+test render::mut_tests::insert_owned_bind_limit_postgres ... ok
+test render::expr::tests::twenty_thousand_seeded_trees_snapshot ... ok
+test render::select::tests::subquery_arms_render ... ok
+test render::select::tests::where_chain_parentheses_are_pinned ... ok
+test render::select::tests::with_clauses_are_pinned ... ok
+test render::sql::tests::array_binds_fail_on_sqlite_before_writing ... ok
+test render::sql::tests::array_binds_go_out_as_text_under_a_cast ... ok
+test render::sql::tests::array_error_order_on_sqlite ... ok
+test render::sql::tests::array_text_forms ... ok
+test render::sql::tests::binds_only_sink_uses_the_provided_defaults ... ok
+test render::sql::tests::binds_only_writes_no_text ... ok
+test render::sql::tests::buffer_counts_sizes_and_defers_out_of_range ... ok
+test render::sql::tests::helpers_write_numbers_literals_lists ... ok
+test render::sql::tests::identifiers_quote_and_double ... ok
+test render::sql::tests::inline_sink_writes_text_and_literals ... ok
+test render::sql::tests::limit_and_offset_are_i64_binds ... ok
+test render::sql::tests::no_per_push_allocation_for_quoting ... ok
+test render::sql::tests::normalise_is_dialect_checked ... ok
+test render::sql::tests::owned_binds_normalise_like_borrowed_ones ... ok
+test render::sql::tests::placeholders_number_in_bind_order ... ok
+test render::sql::tests::placeholders_reach_seventy_thousand ... ok
+test render::sql::tests::scalar_binds_normalise_to_the_round_trip ... ok
+test render::sql::tests::tables_and_columns_split_schemas ... ok
+test render::sql::tests::unencodable_and_bad_elements_are_configuration_errors ... ok
+test render::sql::tests::with_capacity_reserves_both ... ok
+test render::expr::tests::insert_shapes_snapshot ... ok
+test render::select::tests::seeded_insert_selects_snapshot ... ok
+test render::select::tests::seeded_selects_snapshot ... ok
+
+test result: ok. 126 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.92s
+
+     Running tests/a1_features.rs (target/debug/deps/a1_features-36fdab08c14e5d93)
+
+running 3 tests
+test snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running tests/a2_features.rs (target/debug/deps/a2_features-f2bcd7d71bca331a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/a3_features.rs (target/debug/deps/a3_features-2eefccf0d71c55c2)
+
+running 3 tests
+test widening_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/a4_features.rs (target/debug/deps/a4_features-b7d847d0ce855439)
+
+running 6 tests
+test insert_select_of_the_empty_set_sends_nothing ... ok
+test insert_select_refuses_a_column_named_twice ... ok
+test insert_select_snapshots ... ok
+test json_contains_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/ab_features.rs (target/debug/deps/ab_features-fd0f4ff23c1133c7)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/adapter_truncate.rs (target/debug/deps/adapter_truncate-43b4a50b18be66a1)
+
+running 5 tests
+test adapter__test_disable_referential_integrity ... ok
+test adapter__test_reset_empty_table_with_custom_pk ... ok
+test adapter__test_reset_table_with_non_integer_pk ... ok
+test adapter__test_truncate ... ok
+test adapter__test_truncate_tables ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/ag_adapter_errors.rs (target/debug/deps/ag_adapter_errors-63d3f7856b81bf48)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/ag_change_column.rs (target/debug/deps/ag_change_column-2e208602e5d0623a)
+
+running 6 tests
+test change_column_swaps_a_uuid_default_function ... ok
+test array_columns_take_array_defaults_and_cannot_be_cast_blindly ... ok
+test using_replaces_the_default_cast ... ok
+test string_to_array_on_an_empty_table ... ok
+test string_to_timestamp_keeps_the_values ... ok
+test using_back_drives_the_revert ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/ag_create_database.rs (target/debug/deps/ag_create_database-f43053103450fc24)
+
+running 5 tests
+test default_encoding_is_utf8 ... ok
+test encoding_collation_and_ctype ... ok
+test locale_provider_template_owner_limits ... ok
+test sqlite_ignores_options_and_resolves_relative_paths ... ok
+test postgres_creates_with_typed_options ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/ag_decimal_aggregate.rs (target/debug/deps/ag_decimal_aggregate-c4286ba1e7890d50)
+
+running 1 test
+test having_sum_compares_numerically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/ag_features.rs (target/debug/deps/ag_features-3232bff741f7fa11)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/ag_nested_callbacks.rs (target/debug/deps/ag_nested_callbacks-e9afd03e4696e596)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/ag_params_composite_id.rs (target/debug/deps/ag_params_composite_id-354ce1f688d86681)
+
+running 1 test
+test params_carry_the_key_once_and_the_other_columns ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ag_pg_array_more.rs (target/debug/deps/ag_pg_array_more-e5c7a15c67845c38)
+
+running 1 test
+test multi_dimensional_and_uniqueness ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/ag_pg_array_rows.rs (target/debug/deps/ag_pg_array_rows-3d1eeb616b3a66d7)
+
+running 1 test
+test strings_and_integers_round_trip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/ag_structure_options.rs (target/debug/deps/ag_structure_options-fc884fba2309c163)
+
+running 3 tests
+test sqlite_ignores_exact_names_and_prefixes ... ok
+test sqlite_paths_with_spaces_and_failures ... ok
+test postgres_schemas_flags_env_and_failures ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+
+     Running tests/ag_unsaved_owner.rs (target/debug/deps/ag_unsaved_owner-268803a3f2749037)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/ah_filter_inherit.rs (target/debug/deps/ah_filter_inherit-897e39d96ad33cec)
+
+running 2 tests
+test inherited_filters_redact_debug ... ok
+test subclasses_get_their_parents_defaults ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ah_pg_buckets.rs (target/debug/deps/ah_pg_buckets-23f921816e365acf)
+
+running 3 tests
+test sqlite_refuses_tsvector ... ok
+test tsvector_column_round_trips ... ok
+test domain_column_acts_like_its_base_type ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/ah_pg_schema.rs (target/debug/deps/ah_pg_schema-9e3cec2784d2aaaf)
+
+running 4 tests
+test qualified_model_basics ... ok
+test rename_schema_live ... ok
+test create_and_drop_schema_live ... ok
+test tables_indexes_and_keys_across_schemas ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+     Running tests/ah_pg_two_row.rs (target/debug/deps/ah_pg_two_row-e39e85d2c7015162)
+
+running 1 test
+test add_and_validate_constraints_are_invertible ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ar_change_exists.rs (target/debug/deps/ar_change_exists-91a311718b7c70ce)
+
+running 5 tests
+test a_block_sees_its_own_timestamps_references_and_morphs ... ok
+test without_a_database_probes_answer_false ... ok
+test a_later_probe_sees_the_earlier_operations_of_its_migration ... ok
+test probes_answer_from_the_live_schema ... ok
+test foreign_key_and_check_probes_see_the_live_schema_and_the_block ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/ar_change_table.rs (target/debug/deps/ar_change_table-02f292b907f081af)
+
+running 3 tests
+test remove_timestamps_and_references_plan_in_rails_order ... ok
+test remove_timestamps_and_references_run_and_revert ... ok
+test remove_if_exists_and_add_if_not_exists_in_a_change_table_block ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running tests/ar_count_filtered.rs (target/debug/deps/ar_count_filtered-620de67f65fb6b80)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ar_count_for.rs (target/debug/deps/ar_count_for-a6240e3d3263b0cc)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/ar_count_keyed.rs (target/debug/deps/ar_count_keyed-d2e2beb9ad5b3f09)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ar_count_twice.rs (target/debug/deps/ar_count_twice-8b1959858e718763)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/ar_create_database_rows.rs (target/debug/deps/ar_create_database_rows-4b4e81318e479946)
+
+running 5 tests
+test adapters__postgresql__active_schema__test_create_database_with_collation_and_ctype ... ok
+test adapters__postgresql__active_schema__test_create_database_with_encoding ... ok
+test adapters__postgresql__active_schema__test_create_database_with_locale_provider_and_locale ... ok
+test adapters__postgresql__postgresql_adapter__test_database_exists_returns_false_when_the_database_does_not_exist ... ok
+test adapters__postgresql__postgresql_adapter__test_database_exists_returns_true_when_the_database_exists ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/ar_database_configurations.rs (target/debug/deps/ar_database_configurations-0cf25ce3c68d154c)
+
+running 27 tests
+test connection_adapters__merge_and_resolve_default_url_config__test_database_url_with_ipv6_host_and_port ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_http_url ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_no_url_sub_key_with_database_url_doesnt_trample_other_envs ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_supplied_url ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_https_url ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_containing_only_database_name ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_url_removed_from_hash ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key_with_database_url ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_url_with_hyphenated_scheme ... ok
+test connection_adapters__merge_and_resolve_default_url_config__test_url_with_equals_in_query_value ... ok
+test database_configurations__resolver__test_encoded_password ... ok
+test database_configurations__resolver__test_pool_config_with_invalid_type ... ok
+test database_configurations__resolver__test_url_absolute_path_for_sqlite3 ... ok
+test database_configurations__resolver__test_url_from_environment ... ok
+test database_configurations__resolver__test_url_invalid_adapter ... ok
+test database_configurations__resolver__test_url_host_db ... ok
+test database_configurations__resolver__test_url_host_no_db ... ok
+test database_configurations__resolver__test_url_memory_db_for_sqlite3 ... ok
+test database_configurations__resolver__test_url_relative_path_for_sqlite3 ... ok
+test database_configurations__resolver__test_url_missing_scheme ... ok
+test database_configurations__resolver__test_url_port ... ok
+test database_configurations__resolver__test_url_sub_key ... ok
+test database_configurations__resolver__test_url_sub_key_for_sqlite3 ... ok
+test database_configurations__resolver__test_url_sub_key_merges_correctly ... ok
+test database_configurations__resolver__test_url_sub_key_merges_correctly_when_query_param ... ok
+test database_configurations__resolver__test_url_with_authority_for_sqlite3 ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ar_default_eager.rs (target/debug/deps/ar_default_eager-03fa72ed3774211f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ar_eager_filter.rs (target/debug/deps/ar_eager_filter-76305a656ec9f54b)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/ar_grouping.rs (target/debug/deps/ar_grouping-ca14a10ec6281cda)
+
+running 3 tests
+test snapshots ... ok
+test sqlite_is_unsupported ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/ar_is_scope.rs (target/debug/deps/ar_is_scope-fb69a3184d5b7fa5)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/ar_keyset.rs (target/debug/deps/ar_keyset-ede52ebaebe619ab)
+
+running 3 tests
+test snapshots ... ok
+test the_primary_key_is_required ... ok
+test keyset_walks_equal_the_ordered_list ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests/ar_limit_per_parent.rs (target/debug/deps/ar_limit_per_parent-b005b223ff2434c0)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/ar_loaded_parts.rs (target/debug/deps/ar_loaded_parts-f0a76f38041609f5)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/ar_pg_bucket_rows.rs (target/debug/deps/ar_pg_bucket_rows-d3ea05b7c59ffafe)
+
+running 20 tests
+test adapters__postgresql__collation__test_add_column_with_collation ... ok
+test adapters__postgresql__collation__test_string_column_with_collation ... ok
+test adapters__postgresql__collation__test_text_column_with_collation ... ok
+test adapters__postgresql__collation__test_change_column_with_collation ... ok
+test adapters__postgresql__enum__test_drop_enum ... ok
+test adapters__postgresql__enum__test_enum_type_explicit_schema ... ok
+test adapters__postgresql__enum__test_enum_type_scoped_to_schemas ... ok
+test adapters__postgresql__serial__test_bigserial_column ... ok
+test adapters__postgresql__invertible_migration__test_migrate_revert_create_enum ... ok
+test adapters__postgresql__serial__test_not_serial_column ... ok
+test adapters__postgresql__serial__test_not_bigserial_column ... ok
+test adapters__postgresql__invertible_migration__test_migrate_revert_drop_enum ... ok
+test adapters__postgresql__serial__test_serial_column ... ok
+test adapters__sqlite3__collation__test_add_column_with_collation ... ok
+test adapters__sqlite3__collation__test_change_column_with_collation ... ok
+test adapters__sqlite3__collation__test_string_column_with_collation ... ok
+test adapters__sqlite3__collation__test_text_column_with_collation ... ok
+test adapters__postgresql__serial__test_serial_columns_2 ... ok
+test adapters__postgresql__invertible_migration__test_migrate_revert_rename_enum_value ... ok
+test adapters__postgresql__serial__test_serial_columns ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+
+     Running tests/ar_prevent_writes_rows.rs (target/debug/deps/ar_prevent_writes_rows-79f4dacd9d98b603)
+
+running 26 tests
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_error_when_a_set_query_is_called_while_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_cursors_is_called_while_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_error_when_a_show_query_is_called_while_preventing_writes ... ok
+test adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_false ... ok
+test adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_unspecified ... ok
+test adapters__sqlite3__sqlite3_adapter__test_db_is_readonly_when_readonly_option_is_true ... ok
+test adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_readonly_databases ... ok
+test adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes ... ok
+test adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes ... ok
+test adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes ... ok
+test adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_replace_query_is_called_while_preventing_writes ... ok
+test adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_insert_query_is_called_while_preventing_writes ... ok
+test adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes ... ok
+test base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preventing_writes ... ok
+test base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing_writes ... ok
+test base_prevent_writes__test_creating_a_record_raises_if_preventing_writes ... ok
+test base_prevent_writes__test_current_preventing_writes ... ok
+test base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes ... ok
+test base_prevent_writes__test_preventing_writes_applies_to_all_connections_in_block ... ok
+test base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventing_writes ... ok
+test base_prevent_writes__test_updating_a_record_raises_if_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_errors_when_an_insert_query_is_called_while_preventing_writes ... ok
+test adapters__postgresql__postgresql_adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/ar_projection.rs (target/debug/deps/ar_projection-4a50d505bdee3a8b)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/ar_scope_join.rs (target/debug/deps/ar_scope_join-a19522e91774ab95)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/ar_select_loads.rs (target/debug/deps/ar_select_loads-0aa5c3ffe08a3699)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/ar_strict_declared.rs (target/debug/deps/ar_strict_declared-5725eb2456a7eaf2)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/ar_strict_loading.rs (target/debug/deps/ar_strict_loading-2f743a633dfe635b)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/ar_strict_n_plus_one.rs (target/debug/deps/ar_strict_n_plus_one-29a3fab94445d275)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/ar_strict_propagation.rs (target/debug/deps/ar_strict_propagation-2f79b4838bb42682)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/ar_with_count.rs (target/debug/deps/ar_with_count-63dcaa4cb3553e1f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/at_features.rs (target/debug/deps/at_features-88cd5a8c6cf87d97)
+
+running 11 tests
+test a_part_names_columns_of_its_own_model ... ok
+test guide_a_converter_may_answer_nil_and_nil_runs_none ... ok
+test compose_in_update_all ... ok
+test guide_compose_none_writes_null ... ok
+test guide_compose_from_runs_the_converter ... ok
+test guide_present_on_a_create_shape ... ok
+test guide_present_with_booleans_and_after_a_round_trip ... ok
+test values_answer_without_a_model ... ok
+test guide_compose_writes_every_mapped_column ... ok
+test guide_predicate_of_a_computed_column ... ok
+test guide_predicates_by_type ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests/at_features_b.rs (target/debug/deps/at_features_b-8018d3c01fc1e0e5)
+
+running 8 tests
+test a_new_record_has_no_key_changes_until_the_document_is_set ... ok
+test a_value_that_spells_the_mask_is_not_a_masked_value ... ok
+test guide_name_patterns_and_rewrites ... ok
+test guide_default_filter_attributes ... ok
+test key_was_is_none_when_the_store_column_is_unchanged ... ok
+test guide_model_filter_attributes ... ok
+test guide_store_key_changes ... ok
+test guide_store_saved_key_changes ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/at_features_c.rs (target/debug/deps/at_features_c-c3c90fa9682b9506)
+
+running 4 tests
+test guide_the_json_text_null_and_a_blank_blob_read_as_the_default ... ok
+test guide_a_document_is_written_as_the_document ... ok
+test guide_null_reads_as_the_default ... ok
+test guide_a_document_of_another_type_is_an_error ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/at_float_enum.rs (target/debug/deps/at_float_enum-880e20a870914863)
+
+running 3 tests
+test a_float_reads_back_as_the_variant_that_stores_it ... ok
+test a_variant_is_its_stored_float ... ok
+test it_binds_as_a_double ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/au_features.rs (target/debug/deps/au_features-1f1d18db485c9d9f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/aw_features.rs (target/debug/deps/aw_features-968cb8d3c29b61c3)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/b2_features.rs (target/debug/deps/b2_features-0b2a9307dc9adb95)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/b7e_features.rs (target/debug/deps/b7e_features-9070bde5528c45bb)
+
+running 7 tests
+test aggregate_sql ... ok
+test nested_alias_names_the_loaded_type ... ok
+test create_and_drop_database_sqlite ... ok
+test db_debug_hides_password ... ok
+test sqlite ... ok
+test create_and_drop_database_postgres ... ok
+test postgres ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.77s
+
+     Running tests/b7m_features.rs (target/debug/deps/b7m_features-e14a1d766b03db50)
+
+running 3 tests
+test validators_by_themselves ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/b7p_features.rs (target/debug/deps/b7p_features-1853de99de967227)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/b7s_features.rs (target/debug/deps/b7s_features-ee0c96ff54331724)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+     Running tests/b7w_features.rs (target/debug/deps/b7w_features-cfb7a7915578a52a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+
+     Running tests/be_dump_pg_range_uuid.rs (target/debug/deps/be_dump_pg_range_uuid-6398fa3a539d81b8)
+
+running 1 test
+test range_and_uuid_defaults_dump_as_values ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/be_fault_telemetry.rs (target/debug/deps/be_fault_telemetry-bdd131316ee72667)
+
+running 7 tests
+test pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows ... ok
+test pg_dropped_insert_many_future_leaves_no_rows ... ok
+test pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing ... ok
+test sqlite_unique_violation_in_a_later_chunk_leaves_no_rows ... ok
+test pg_unique_violation_in_a_later_chunk_leaves_no_rows ... ok
+test pg_upsert_many_cancelled_by_the_server_is_typed ... ok
+test pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.86s
+
+     Running tests/be_features.rs (target/debug/deps/be_features-ebd0022536ac9464)
+
+running 5 tests
+test ignored_columns_names_and_from_table ... ok
+test table_names_follow_the_macro_settings ... ok
+test rails_time_writes_millis_and_z ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/be_fixtures_files.rs (target/debug/deps/be_fixtures_files-107827f3991680fd)
+
+running 6 tests
+test a_directory_of_files_is_one_table_at_any_depth ... ok
+test a_directory_without_files_is_an_error ... ok
+test a_file_that_is_not_a_hash_is_named_by_path ... ok
+test a_row_that_is_not_a_hash_is_named_with_the_path_and_its_keys ... ok
+test unknown_columns_are_reported_together ... ok
+test a_label_in_two_files_takes_the_later_row ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/be_fixtures_rows.rs (target/debug/deps/be_fixtures_rows-c2f322fa675953c0)
+
+running 5 tests
+test an_invalid_config_row_is_named ... ok
+test a_composite_key_row_is_found_by_label ... ok
+test a_label_under_a_custom_key_association_is_refused ... ok
+test a_file_read_by_path_has_its_labels_and_values ... ok
+test symbol_keys_load_and_an_integer_label_interpolates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/be_json_key_order.rs (target/debug/deps/be_json_key_order-c5345679de9cab82)
+
+running 1 test
+test json_object_keys_keep_insertion_order ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/be_locale.rs (target/debug/deps/be_locale-05a9a8ae07b681a4)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/be_pg_active_schema.rs (target/debug/deps/be_pg_active_schema-2822d7bd42c1e9a2)
+
+running 2 tests
+test remove_index_sql_matches_rails ... ok
+test add_index_sql_matches_rails ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/be_pg_constraints.rs (target/debug/deps/be_pg_constraints-cf7b6b481e781fdf)
+
+running 1 test
+test several_names_and_repair_before_commit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/be_pg_custom_multirange.rs (target/debug/deps/be_pg_custom_multirange-d9e135bbf4ad925d)
+
+running 1 test
+test merges_and_round_trips ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/be_pg_enum.rs (target/debug/deps/be_pg_enum-d9b87c73adda8941)
+
+running 1 test
+test model_over_a_pg_enum_column ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/be_pg_numbers.rs (target/debug/deps/be_pg_numbers-bf81329501197025)
+
+running 1 test
+test numbers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/be_pg_quoting.rs (target/debug/deps/be_pg_quoting-f76dea9cf7d85814)
+
+running 3 tests
+test pg_renders_nonfinite_float_defaults_as_quoted_words ... ok
+test sqlite_still_refuses_a_nonfinite_default ... ok
+test pg_applies_them ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/be_pg_schema_rows.rs (target/debug/deps/be_pg_schema_rows-d96be0edb603497d)
+
+running 2 tests
+test qualified_index_fk_and_search_path_rows ... ok
+test schema_ddl_rows ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/be_pg_serial.rs (target/debug/deps/be_pg_serial-28533ec0f956b285)
+
+running 1 test
+test serial_is_decided_by_the_sequence_name ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/be_pg_text_limit.rs (target/debug/deps/be_pg_text_limit-4a6a68c063d56c06)
+
+running 1 test
+test text_has_no_length ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/be_pg_timestamp.rs (target/debug/deps/be_pg_timestamp-7eee87589cc9855f)
+
+running 1 test
+test timestamp_infinity_and_bc ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/be_pg_uuid_rows.rs (target/debug/deps/be_pg_uuid_rows-18c99e39c3fb6305)
+
+running 2 tests
+test acceptable_inputs ... ok
+test uuid_rows ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/be_pg_warnings.rs (target/debug/deps/be_pg_warnings-55db0a7ef0e12a09)
+
+running 7 tests
+test custom_proc ... ok
+test copy_path ... ok
+test unrecognized_oid_is_a_typed_error ... ok
+test clearing_and_errors ... ok
+test stream_path ... ok
+test warning_actions ... ok
+test allowlists_and_notice_level ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/be_pool_stat.rs (target/debug/deps/be_pool_stat-9b44a3560957bd6d)
+
+running 7 tests
+test postgres_waiting_and_flush_keep ... ok
+test sqlite_counters_and_flush ... ok
+test postgres_counters_and_flush ... ok
+test sqlite_waiting_and_flush_keep ... ok
+test sqlite_keepalive_timer_leaves_live_connections ... ok
+test postgres_max_age_retires_a_connection ... ok
+test postgres_keepalive_timer_replaces_a_killed_connection ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests/be_prevent_writes_cursor.rs (target/debug/deps/be_prevent_writes_cursor-fcfb15539a0416d7)
+
+running 1 test
+test postgres_cursor_reads_pass_the_guard ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/be_sqlite_roundtrip.rs (target/debug/deps/be_sqlite_roundtrip-9a73d23a48fcee48)
+
+running 1 test
+test a_written_value_is_unchanged_and_reads_back_as_written ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/be_sqlite_strict_default.rs (target/debug/deps/be_sqlite_strict_default-7b9f00d2fbb1e739)
+
+running 1 test
+test strict_strings_by_default_is_overridden_per_connection ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bk_built_children.rs (target/debug/deps/bk_built_children-5bd0c65cd5fa2fb1)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/bk_extensions.rs (target/debug/deps/bk_extensions-08e2deb667f29ed8)
+
+running 2 tests
+test sqlite_has_no_extensions ... ok
+test postgres_extension_migrations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/bk_foreign_tables.rs (target/debug/deps/bk_foreign_tables-41f4a29bfbd7b7d3)
+
+running 2 tests
+test sqlite_has_no_foreign_tables ... ok
+test postgres_foreign_tables ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/bk_pg_session.rs (target/debug/deps/bk_pg_session-4159cfb1d8ae47e2)
+
+running 4 tests
+test sql_text ... ok
+test sqlite_rejects_both ... ok
+test postgres_session_variables ... ok
+test postgres_set_constraints ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/bk_prevent_writes.rs (target/debug/deps/bk_prevent_writes-f437dac2f5e84e05)
+
+running 2 tests
+test sqlite_prevent_writes_verbs ... ok
+test postgres_prevent_writes_verbs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/bk_structure_options.rs (target/debug/deps/bk_structure_options-8745c19cd4bd51d4)
+
+running 4 tests
+test schema_lists_and_per_driver_flags ... ok
+test sqlite_ignore_named_and_path_with_spaces ... ok
+test postgres_dump_schemas_from_a_search_path ... ok
+test postgres_dump_options_and_failures ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.53s
+
+     Running tests/bm_features.rs (target/debug/deps/bm_features-386ffc582bf6f358)
+
+running 6 tests
+test dialects_are_the_two_we_run ... ok
+test inline_literals_per_dialect ... ok
+test model_settings_are_consts ... ok
+test parameterize_and_truncate ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/brief.rs (target/debug/deps/brief-3bd35f734165f52a)
+
+running 2 tests
+test brief_on_sqlite ... ok
+test brief_on_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/bx_features.rs (target/debug/deps/bx_features-4a7e07ab83d01043)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/c1_features.rs (target/debug/deps/c1_features-091b5a283bbd6706)
+
+running 3 tests
+test collection_query_snapshot ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests/c2_features.rs (target/debug/deps/c2_features-0140d7f227d961d0)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests/c3_features.rs (target/debug/deps/c3_features-645c8ed16078adab)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/callbacks_chain.rs (target/debug/deps/callbacks_chain-0b2887c1ce229762)
+
+running 2 tests
+test both_dialects ... ok
+test sql_snapshot ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/cast_decimal.rs (target/debug/deps/cast_decimal-797328ed3f967f0d)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/cb_build_added.rs (target/debug/deps/cb_build_added-8e61b4e0fa00026a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/cd_features.rs (target/debug/deps/cd_features-8e01316cbb3f42b7)
+
+running 4 tests
+test a_merge_takes_the_from_of_the_merged_query ... ok
+test a_merged_join_to_a_table_already_read_is_aliased ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/ck_features.rs (target/debug/deps/ck_features-208a18b9d07f371a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/ck_through_more.rs (target/debug/deps/ck_through_more-bab5d11e46d0e44a)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/cm_fk_restrict.rs (target/debug/deps/cm_fk_restrict-28daf9cbf4923b0e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/cm_json_bool.rs (target/debug/deps/cm_json_bool-9bb77651f3830624)
+
+running 1 test
+test bool_at_on_both_dialects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/cm_update_all_expr.rs (target/debug/deps/cm_update_all_expr-4648004a38760f50)
+
+running 1 test
+test update_all_with_column_expression_on_both_dialects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/co_features.rs (target/debug/deps/co_features-d9395299cd21309d)
+
+running 3 tests
+test insert_select_ignore_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/collation_reflect.rs (target/debug/deps/collation_reflect-ca3e987f3dfeaf8c)
+
+running 2 tests
+test sqlite_columns_report_their_collation ... ok
+test postgres_columns_report_their_collation ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/correlate_alias.rs (target/debug/deps/correlate_alias-7143f5dfd4d8b1fb)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/correlated_scalar.rs (target/debug/deps/correlated_scalar-985f42241158efdf)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/cr_features.rs (target/debug/deps/cr_features-f2e173d990662c91)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.42s
+
+     Running tests/crypto.rs (target/debug/deps/crypto-6ff0a7db89c9f9d4)
+
+running 7 tests
+test cipher_rejects_bad_keys_tampering_and_missing_headers ... ok
+test cipher_round_trips_and_deterministic_is_stable ... ok
+test null_and_partial_encryptors ... ok
+test key_generator_and_derivation ... ok
+test properties_cannot_be_overridden ... ok
+test serializer_round_trip_and_rejections ... ok
+test content_encryptor_compresses_long_payloads_and_merges_public_tags ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/crypto_messages.rs (target/debug/deps/crypto_messages-dd73a6e21c004a49)
+
+running 16 tests
+test message_add_header_lets_you_add_headers ... ok
+test message_add_headers_lets_you_add_multiple_headers ... ok
+test message_headers_cannot_be_overridden ... ok
+test properties_add_all_adds_every_property_passed ... ok
+test message_payload_is_nil_or_bytes ... ok
+test properties_cannot_override_a_default_property ... ok
+test properties_behave_like_a_hash ... ok
+test properties_have_accessors_for_the_default_properties ... ok
+test serializer_detects_a_payload_that_is_not_base64 ... ok
+test serializer_detects_random_json_data ... ok
+test serializer_detects_random_json_hashes ... ok
+test serializer_does_not_load_classes_from_json ... ok
+test serializer_refuses_more_than_one_nested_message ... ok
+test serializer_serializes_messages ... ok
+test serializer_refuses_other_data_types ... ok
+test serializer_serializes_nested_messages_in_their_headers ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/crypto_rows.rs (target/debug/deps/crypto_rows-dd0bedd511f29478)
+
+running 34 tests
+test cipher__by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation ... ok
+test cipher__decrypt_will_raise_a_decryption_error_when_none_of_the_keys_works ... ok
+test cipher__can_encode_unicode_strings_with_emojis ... ok
+test cipher__decrypt_can_work_with_multiple_keys ... ok
+test cipher__deterministic_encryption_with_deterministic_param ... ok
+test cipher__iv_length_returns_the_iv_length_of_the_cipher ... ok
+test cipher__encrypts_returns_a_encrypted_test_that_can_be_decrypted_with_the_same_key ... ok
+test cipher__generates_different_ciphertexts_on_different_invocations_with_the_same_key ... ok
+test cipher__raises_an_ArgumentError_when_provided_a_key_with_the_wrong_length ... ok
+test encrypting_only_encryptor__decrypt_returns_the_passed_data_and_encrypt_encrypts ... ok
+test cipher__keep_encoding_from_the_source_string ... ok
+test encryptor__accept_a_custom_compressor ... ok
+test encryptor__content_is_compressed ... ok
+test encryptor__decrypt_an_invalid_string_will_raise_a_decryption_error ... ok
+test encryptor__content_is_not_compressed_when_disabled ... ok
+test encryptor__decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_decryption_error ... ok
+test encryptor__encrypted_returns_whether_the_passed_text_is_encrypted ... ok
+test encryptor__if_an_encryption_error_happens_when_encrypting_it_should_raise ... ok
+test key__a_key_can_store_a_secret_and_public_tags ... ok
+test encryptor__decrypt_respects_encoding_even_when_compression_is_used ... ok
+test encryptor__store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider ... ok
+test key_generator__derive_key_uses_the_cipher_key_length_by_default ... ok
+test encryptor__encrypt_and_decrypt_a_string ... ok
+test key_generator__derive_key_with_a_custom_length ... ok
+test key__derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password ... ok
+test key_generator__derive_keys_using_the_configured_digest_algorithm ... ok
+test key_generator__random_hex_keys_use_the_cipher_key_length_by_default ... ok
+test key_generator__random_hex_keys_with_a_custom_length ... ok
+test null_encryptor__encrypt_decrypt_and_encrypted_pass_data_through ... ok
+test key_generator__random_keys_use_the_cipher_key_length_by_default ... ok
+test key_generator__random_keys_with_a_custom_length ... ok
+test scheme__should_create_a_encryptor_well_when_compressor_is_given_or_compress_is_false ... ok
+test read_only_null_encryptor__decrypt_returns_the_message_and_encrypt_raises ... ok
+test scheme__validates_config_options_when_using_encrypted_attributes ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/custom_pk_hm_source.rs (target/debug/deps/custom_pk_hm_source-ee8c96d97482b45d)
+
+running 1 test
+test has_many_through_with_custom_primary_key_on_has_many_source ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/cw_built_read.rs (target/debug/deps/cw_built_read-9f295a6ae2e8f2e6)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/cw_create_with_nested.rs (target/debug/deps/cw_create_with_nested-66f63cbe62c0b7bd)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/cw_extract.rs (target/debug/deps/cw_extract-9f4e3f4d8cc7f1b2)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/cw_lateral.rs (target/debug/deps/cw_lateral-f4046e9cd5bd101c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/cw_pg_array_bytea.rs (target/debug/deps/cw_pg_array_bytea-80cb71d3d98033fa)
+
+running 7 tests
+test explicit_nil ... ok
+test insert_fixture ... ok
+test limitless_1gb ... ok
+test precision_is_respected_on_timestamp_columns ... ok
+test quoting_non_standard_delimiters ... ok
+test type_cast_binary_converts_the_encoding ... ok
+test uniqueness_validation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s
+
+     Running tests/cw_pg_array_rows.rs (target/debug/deps/cw_pg_array_rows-9bc762a47f36ff54)
+
+running 1 test
+test postgres_array_rows ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/cw_pg_enum.rs (target/debug/deps/cw_pg_enum-0269d1334948a8c5)
+
+running 6 tests
+test test_enum_type_cast ... ok
+test test_assigning_enum_to_nil ... ok
+test test_invalid_enum_update ... ok
+test test_enum_defaults ... ok
+test test_column ... ok
+test test_native_enum_typed_read_write ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/cw_pg_partials.rs (target/debug/deps/cw_pg_partials-ebb9c930d3a7d09a)
+
+running 6 tests
+test citext_change_table_supports_json ... ok
+test cidr_changed_with_nil_values ... ok
+test infinity_float_and_datetime ... ok
+test cursor_reads_under_preventing_writes ... ok
+test reflected_tsvector_and_ltree_columns ... ok
+test reset_pk_sequence_with_non_integer_pk ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running tests/cw_pg_uuid_numbers.rs (target/debug/deps/cw_pg_uuid_numbers-0770e2a1daabff61)
+
+running 9 tests
+test data_type_of_uuid_types ... ok
+test id_allows_default_override_via_nil ... ok
+test invalid_uuid_dont_match_to_nil ... ok
+test invalid_uuid_dont_modify_before_type_cast ... ok
+test reassigning_infinity ... ok
+test reassigning_nan_not_marked_changed ... ok
+test uniqueness_validation_ignores_uuid ... ok
+test uuid_change_format_does_not_mark_dirty ... ok
+test uuid_primary_key_and_disable_joins_with_delegate_cache ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s
+
+     Running tests/cw_ts_quoting_adapter.rs (target/debug/deps/cw_ts_quoting_adapter-03b27db9bf419f67)
+
+running 16 tests
+test adapter_test_retry_after_remote_disconnection_lands_once ... ok
+test adapter_test_invalidates_transaction_on_rollback_error ... ok
+test adapter_test_execute_is_retryable ... ok
+test adapter_test_querying_after_a_failed_non_retryable_query_restores_and_succeeds ... ok
+test adapter_test_retry_disabled_or_exhausted_or_not_retryable ... ok
+test adapter_test_retry_under_limit_reruns_the_block ... ok
+test adapter_test_select_methods_passing_a_association_relation ... ok
+test adapter_test_select_methods_passing_a_relation ... ok
+test adapter_test_table_alias ... ok
+test pg_timestamp_test_bc_timestamp ... ok
+test pg_timestamp_test_bc_timestamp_leap_year ... ok
+test sqlite3_quoting_test_quoted_time_normalizes_date_qualified_time ... ok
+test sqlite3_quoting_test_quoting_binary_strings ... ok
+test pg_timestamp_test_bc_timestamp_year_zero ... ok
+test pg_timestamp_test_load_infinity_and_beyond ... ok
+test pg_timestamp_test_save_infinity_and_beyond ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+
+     Running tests/d1030_pg_text_types.rs (target/debug/deps/d1030_pg_text_types-94c53f6e045fa3cb)
+
+running 4 tests
+test sqlite_refuses ... ok
+test bit_strings_round_trip_and_enforce_length ... ok
+test citext_compares_case_insensitively ... ok
+test hstore_cycles_arrays_and_defaults ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running tests/d1151_tsvector.rs (target/debug/deps/d1151_tsvector-b05ee73c904d93c7)
+
+running 1 test
+test tsvector_round_trip_and_update ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/d1152_pg_domain.rs (target/debug/deps/d1152_pg_domain-da4f6a689cfe20ee)
+
+running 2 tests
+test create_domain_is_pg_only ... ok
+test domain_column_acts_like_its_base_type_and_reverses ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/d1153_advisory_lock.rs (target/debug/deps/d1153_advisory_lock-cd0db578a606f7a0)
+
+running 3 tests
+test advisory_locks_are_pg_only ... ok
+test release_non_existent_advisory_lock_is_false ... ok
+test get_and_release_advisory_lock ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/d1155_row_compare.rs (target/debug/deps/d1155_row_compare-c51539368f8021b5)
+
+running 2 tests
+test row_value_ordering_sql ... ok
+test row_value_ordering_compares_lexicographically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/d1156_promotion.rs (target/debug/deps/d1156_promotion-a247276e68542ea6)
+
+running 3 tests
+test promotion_sql_has_no_cast ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d1157_numeric_pairs.rs (target/debug/deps/d1157_numeric_pairs-3158f4155709aef9)
+
+running 3 tests
+test pairs_sql_has_no_cast ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d1158_mixed_widths.rs (target/debug/deps/d1158_mixed_widths-9b9a740dce97d29f)
+
+running 3 tests
+test mixed_sql_has_no_cast ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/d145_driver.rs (target/debug/deps/d145_driver-d3f7bbfabca42c94)
+
+running 15 tests
+test close_ends_the_pool_and_later_calls_fail ... ok
+test concurrent_migrators_serialise ... ok
+test copy_carries_every_logical_type ... ok
+test copy_declines_when_a_bind_does_not_match_its_column ... ok
+test copy_runs_only_above_the_threshold ... ok
+test a_terminated_backend_is_replaced_not_fatal ... ok
+test file_databases_default_to_rails_8_pragmas ... ok
+test copy_types_are_cached_until_the_schema_cache_is_cleared ... ok
+test in_memory_databases_keep_sqlites_defaults ... ok
+test options_of_the_other_dialect_are_unsupported ... ok
+test pool_options_are_accepted ... ok
+test pragma_options_override_the_defaults ... ok
+test copy_stores_what_insert_stores ... ok
+test float_binds_into_numeric_and_integer_columns_store_as_insert_does ... ok
+test a_dropped_copy_leaves_the_pool_usable ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests/d1550_window.rs (target/debug/deps/d1550_window-63bc4e2dce439a30)
+
+running 1 test
+test renders_on_both_dialects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/d1551_round_mode.rs (target/debug/deps/d1551_round_mode-ed034bf266ba0406)
+
+running 2 tests
+test sqlite_matches_rust_decimal ... ok
+test postgres_matches_rust_decimal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running tests/d1552_join_table_fixtures.rs (target/debug/deps/d1552_join_table_fixtures-0aa41e9e72e7b6ed)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d1603_fulltext.rs (target/debug/deps/d1603_fulltext-a08db036a6688980)
+
+running 2 tests
+test sql_snapshots ... ok
+test full_text_search ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/d1604_network.rs (target/debug/deps/d1604_network-4e46850d36f66843)
+
+running 2 tests
+test sql_snapshots ... ok
+test network_addresses ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/d1605_interval_ops.rs (target/debug/deps/d1605_interval_ops-2430b07282dbcf27)
+
+running 2 tests
+test sql_snapshots ... ok
+test interval_ops ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/d1607_money_ops.rs (target/debug/deps/d1607_money_ops-19d4f79813fdc823)
+
+running 2 tests
+test sql_snapshots_and_ddl ... ok
+test money_ops ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/d1608_bit_ops.rs (target/debug/deps/d1608_bit_ops-f7eefe53f1b637fa)
+
+running 2 tests
+test sql_snapshots ... ok
+test bit_ops ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/d1609_geometry_ops.rs (target/debug/deps/d1609_geometry_ops-0355a85020c2cfc6)
+
+running 2 tests
+test sql_snapshots ... ok
+test geometry_ops ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/d1610_xml_ops.rs (target/debug/deps/d1610_xml_ops-e8477d980ad1ea25)
+
+running 2 tests
+test sql_snapshots ... ok
+test xml_ops ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/d1612_multirange.rs (target/debug/deps/d1612_multirange-5012801ac8f4e8fb)
+
+running 2 tests
+test sql_snapshots ... ok
+test multirange_features ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/d1613_range_rows.rs (target/debug/deps/d1613_range_rows-f5b0a9e947d0b61a)
+
+running 2 tests
+test sql_snapshots ... ok
+test range_rows ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/d1615_custom_range.rs (target/debug/deps/d1615_custom_range-5366aae74dbbc82e)
+
+running 2 tests
+test sql_snapshots ... ok
+test custom_range_rows ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/d1617_fleet_ops.rs (target/debug/deps/d1617_fleet_ops-e0276aca319a5dd2)
+
+running 2 tests
+test sql_on_both_dialects ... ok
+test varchar_array_and_custom_range_operators ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/d162_features.rs (target/debug/deps/d162_features-a86f8be6ffb89c16)
+
+running 3 tests
+test composed_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/d164_features.rs (target/debug/deps/d164_features-84fdc8fb38bb9a96)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests/d165_features.rs (target/debug/deps/d165_features-7ba1e0ff32d23780)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/d166_features.rs (target/debug/deps/d166_features-7f7cd2034b64bb61)
+
+running 7 tests
+test a_relation_scope_annotates_the_read ... ok
+test annotate_renders_after_the_clauses_and_before_order ... ok
+test annotate_sanitizes_comment_delimiters ... ok
+test annotate_merges_without_repeats_and_scopes_a_relation ... ok
+test a_join_gets_no_comment ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/d176_features.rs (target/debug/deps/d176_features-a65bac77198a9d08)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/d185_features.rs (target/debug/deps/d185_features-451e686ac6465437)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/d187_features.rs (target/debug/deps/d187_features-a7fc6d898b3d528c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/d191_features.rs (target/debug/deps/d191_features-a654ef295e70562f)
+
+running 5 tests
+test a_subtype_filters_on_its_integer_kind ... ok
+test filters_bind_the_integer ... ok
+test the_discriminants_are_the_stored_integers ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+     Running tests/d1_features.rs (target/debug/deps/d1_features-b133fed9be52c309)
+
+running 4 tests
+test default_scope_is_in_every_select ... ok
+test unscoped_and_unscope_take_it_off ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+
+     Running tests/d262_features.rs (target/debug/deps/d262_features-f2ceb3b290028c1c)
+
+running 6 tests
+test parent_touches_in_a_transaction_are_one_update ... ok
+test counter_and_touch_are_one_update ... ok
+test unbounded_decimal_column_declares_numeric ... ok
+test the_whole_statement_is_counted ... ok
+test text_literals_are_quoted ... ok
+test long_in_list_is_written_as_literals ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s
+
+     Running tests/d2_features.rs (target/debug/deps/d2_features-828e0161c89b8e07)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/d643_json_path.rs (target/debug/deps/d643_json_path-01e6f8a923d1f972)
+
+running 3 tests
+test snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d679_fulltext.rs (target/debug/deps/d679_fulltext-a7164ba2de6898a7)
+
+running 3 tests
+test plain_query_and_rank_cd_render ... ok
+test sqlite_is_unsupported ... ok
+test renders_on_postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/d960_features.rs (target/debug/deps/d960_features-0e347fe783376c94)
+
+running 14 tests
+test geometric_round_trip ... ok
+test every_geometric_type ... ok
+test hstore_round_trip_and_operators ... ok
+test infinity_round_trip ... ok
+test operator_sql_snapshots ... ok
+test money_round_trip ... ok
+test network_round_trip ... ok
+test range_edges ... ok
+test sqlite_refuses ... ok
+test geometric_and_network_operators ... ok
+test range_operators ... ok
+test timestamp_and_numeric_ranges ... ok
+test range_round_trip ... ok
+test timestamp_infinity ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.08s
+
+     Running tests/d960_schema.rs (target/debug/deps/d960_schema-858ead3f57b16513)
+
+running 2 tests
+test sqlite_schema_features ... ok
+test postgres_schema_features ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/d961_interval.rs (target/debug/deps/d961_interval-9033182598e4b424)
+
+running 2 tests
+test sqlite_refuses ... ok
+test interval_round_trip_and_order ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/d962_enum_schema.rs (target/debug/deps/d962_enum_schema-bbe39eb098f41f4b)
+
+running 2 tests
+test sql_snapshots ... ok
+test schema_enum_behaviour ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/d963_range.rs (target/debug/deps/d963_range-648486067fc195b6)
+
+running 2 tests
+test sql_snapshots ... ok
+test range_functions_and_set_operators ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d965_infinity.rs (target/debug/deps/d965_infinity-cd4e38d3c1748721)
+
+running 1 test
+test infinity_features ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/d966_money.rs (target/debug/deps/d966_money-19ca2de6c2aa855d)
+
+running 1 test
+test money_features ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/d967_serial.rs (target/debug/deps/d967_serial-8f018ebaee6dd0c6)
+
+running 2 tests
+test sql_snapshots ... ok
+test serial_reflection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/d968_citext.rs (target/debug/deps/d968_citext-8dc074c0da5c55ee)
+
+running 1 test
+test citext_features ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d969_hstore.rs (target/debug/deps/d969_hstore-3cd5b236b9030a0f)
+
+running 3 tests
+test helpers ... ok
+test sql_snapshots ... ok
+test key_tests_and_edits ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/d970_sqlite_config.rs (target/debug/deps/d970_sqlite_config-ed597c34d51abc99)
+
+running 6 tests
+test postgres_refuses_shared_cache ... ok
+test previous_value_is_put_back ... ok
+test refused_without_shared_cache_or_for_other_levels ... ok
+test read_uncommitted_holds_for_the_transaction_only ... ok
+test encoding_and_timeouts ... ok
+test shared_cache_flag ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/d971_pg_kinds.rs (target/debug/deps/d971_pg_kinds-a2065b1c78c6adb6)
+
+running 4 tests
+test null_in_every_type ... ok
+test box_lseg_line_path_operators ... ok
+test reflection_reports_each_type_and_array ... ok
+test point_lies_in_box ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+     Running tests/d972_ignore_case.rs (target/debug/deps/d972_ignore_case-684fa82a28595f14)
+
+running 4 tests
+test both_columns_are_encrypted_on_disk ... ok
+test row_without_original_returns_the_stored_value ... ok
+test queries_ignore_case_and_reading_keeps_it ... ok
+test update_rewrites_both_columns ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/d973_unencrypted.rs (target/debug/deps/d973_unencrypted-499446100712e683)
+
+running 2 tests
+test off_refuses_unencrypted_data_and_reads_encrypted_data_normally ... ok
+test on_reads_unencrypted_data_and_encrypts_on_the_next_write ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/date_fn.rs (target/debug/deps/date_fn-5e62a0d033865171)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/date_trunc.rs (target/debug/deps/date_trunc-fc6c6c2a9046ea02)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/day_series.rs (target/debug/deps/day_series-61116eb8414b8ae2)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/db_error_classes.rs (target/debug/deps/db_error_classes-2ae145823a3c70f4)
+
+running 2 tests
+test postgres ... ok
+test sqlite ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.13s
+
+     Running tests/db_error_classes_co.rs (target/debug/deps/db_error_classes_co-6f57862ee6b4fe1d)
+
+running 5 tests
+test serialization_failure_in_a_savepoint_is_recoverable ... ok
+test sqlite_nested_savepoint_is_recoverable ... ok
+test serialization_failure_in_a_transaction_and_a_nested_savepoint ... ok
+test deadlock_in_a_transaction_a_nested_savepoint_and_recovery ... ok
+test lock_wait_timeout_query_canceled_and_interrupt ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.94s
+
+     Running tests/dj_features.rs (target/debug/deps/dj_features-f4ef2287ba02cb33)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/ds_features.rs (target/debug/deps/ds_features-8700358cd8cca739)
+
+running 4 tests
+test regroup_replaces_the_grouping ... ok
+test eight_table_scope_sql ... ok
+test guide_ds_page ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.20s
+
+     Running tests/dt_features.rs (target/debug/deps/dt_features-f447ef1ef40bf033)
+
+running 5 tests
+test reflection ... ok
+test composite_link_columns ... ok
+test scope_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/dy_features.rs (target/debug/deps/dy_features-ba37a7ea893fd1ff)
+
+running 13 tests
+test a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes ... ok
+test a_create_shape_reports_what_it_would_change ... ok
+test a_json_document_in_a_text_column_plucks_back_typed ... ok
+test a_hinted_query_still_runs ... ok
+test guide_raw_connection ... ok
+test guide_rekey ... ok
+test association_changed_reads_the_foreign_key ... ok
+test timestamps_index_creates_one_index_per_column ... ok
+test guide_hints_and_like ... ok
+test rekey_of_a_composite_key_takes_the_tuple ... ok
+test guide_rolled_back ... ok
+test unique_scoped_by_a_column_rejects_the_same_pair_only ... ok
+test touch_saved_reports_the_stamp_and_the_lock_version ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
+
+     Running tests/e3_features.rs (target/debug/deps/e3_features-ecefa7c072b306a0)
+
+running 3 tests
+test primary_key_join_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests/e4_features.rs (target/debug/deps/e4_features-06531d258f371936)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/ea_adapter_retry.rs (target/debug/deps/ea_adapter_retry-7b425cd5058a87ab)
+
+running 6 tests
+test an_error_in_a_transaction_invalidates_it ... ok
+test block_without_a_retry_policy_runs_once ... ok
+test failed_write_is_typed_and_the_next_read_restores ... ok
+test read_after_a_killed_connection_lands_on_a_fresh_one ... ok
+test block_with_a_retry_policy_runs_again_and_lands ... ok
+test retry_past_its_deadline_surfaces_the_error ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests/ea_composite_counter.rs (target/debug/deps/ea_composite_counter-579c7d468f674525)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/ea_cte_marker.rs (target/debug/deps/ea_cte_marker-c3bde73e81607e2b)
+
+running 3 tests
+test renders_with_clause_under_its_name ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/ea_features.rs (target/debug/deps/ea_features-5e0bee1d3ab065a2)
+
+running 5 tests
+test reads_alias_of_an_unjoined_table_is_an_error ... ok
+test self_join_eager_load_snapshots ... ok
+test circular_join_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/ea_pg_geometric.rs (target/debug/deps/ea_pg_geometric-5ff18e6bdb8049b1)
+
+running 6 tests
+test creating_columns_of_each_type ... ok
+test hash_assignment ... ok
+test geometric_types_text_and_dump ... ok
+test line_type ... ok
+test point_columns_defaults_dump ... ok
+test point_values ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+
+     Running tests/ea_pg_habtm_schema.rs (target/debug/deps/ea_pg_habtm_schema-24f4d2ffbfc1fb8e)
+
+running 1 test
+test habtm_join_table_in_a_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/ea_pg_hstore.rs (target/debug/deps/ea_pg_hstore-4a84ad6efc207824)
+
+running 11 tests
+test cast_value_on_write ... ok
+test arrays_and_selects ... ok
+test clone_hstore_with_serialized_attributes ... ok
+test defaults_and_migrations ... ok
+test sqlite_refuses ... ok
+test extensions_and_column ... ok
+test hstore_with_serialized_attributes ... ok
+test schema_dump_shorthand ... ok
+test store_accessors_and_dirty ... ok
+test type_cast_and_cycles ... ok
+test yaml_round_trip_with_store_accessors ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.48s
+
+     Running tests/ea_pg_infinity_rows.rs (target/debug/deps/ea_pg_infinity_rows-8f4266c7634e3e26)
+
+running 1 test
+test infinity_rows ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/ea_pg_money_rows.rs (target/debug/deps/ea_pg_money_rows-1b18308fd3dadeb8)
+
+running 1 test
+test money_rows ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ea_pg_network_rows.rs (target/debug/deps/ea_pg_network_rows-9a3b4b58890dd41c)
+
+running 2 tests
+test serialize_and_parse_rows ... ok
+test network_columns_and_round_trip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/ea_pg_partial_rows.rs (target/debug/deps/ea_pg_partial_rows-4f14aeb1dd213b36)
+
+running 2 tests
+test ltree_column_reflection_and_citext_added_later ... ok
+test serial_columns_with_collided_and_long_sequence_names ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/ea_pg_range.rs (target/debug/deps/ea_pg_range-d21a3296b8142da3)
+
+running 6 tests
+test create_and_update_timestamptz_ranges ... ok
+test create_and_update_timestamp_ranges ... ok
+test create_and_update_discrete_ranges ... ok
+test data_type_of_range_types ... ok
+test range_values_of_every_subtype ... ok
+test where_and_update_all_with_ranges ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.73s
+
+     Running tests/ea_pg_range_infinity.rs (target/debug/deps/ea_pg_range_infinity-9e9e7ffc3d3eb45e)
+
+running 2 tests
+test custom_range_text_parses_like_postgres ... ok
+test infinity_and_endless_values ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/ea_pg_range_ops_infinite.rs (target/debug/deps/ea_pg_range_ops_infinite-8d77b454580e342c)
+
+running 1 test
+test infinite_range_operators ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/ea_pg_range_schema.rs (target/debug/deps/ea_pg_range_schema-31c33ceaa44868d8)
+
+running 1 test
+test data_type_of_range_types ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/ea_pg_range_text.rs (target/debug/deps/ea_pg_range_text-1dad3e3fcfd9af94)
+
+running 18 tests
+test empty_string_is_the_empty_range ... ok
+test empty_string_bounds_stay_empty_strings ... ok
+test bounds_containing_newlines ... ok
+test malformed_text_is_a_typed_error ... ok
+test excluded_lower_bound_is_a_typed_error ... ok
+test open_bounds_with_commas ... ok
+test partially_quoted_bounds ... ok
+test quoted_bounds_with_commas ... ok
+test quoted_bounds_with_commas_quotes_and_backslashes ... ok
+test ranges_correctly_unescape_output ... ok
+test ranges_correctly_escape_input ... ok
+test display_reads_back ... ok
+test timezone_awareness_endless_and_beginless_tstzrange ... ok
+test timezone_array_awareness_tstzrange ... ok
+test numrange_infinite_bounds_round_trip ... ok
+test timezone_awareness_tsrange_and_preserve_usec ... ok
+test timezone_awareness_tstzrange ... ok
+test type_cast_for_schema_defaults_round_trip_through_dump ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+
+     Running tests/ea_pg_schema_ddl_errors.rs (target/debug/deps/ea_pg_schema_ddl_errors-29952f299deb9626)
+
+running 1 test
+test schema_ddl_failures ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/ea_pg_schema_qualified.rs (target/debug/deps/ea_pg_schema_qualified-d6fcbf33c1c97403)
+
+running 1 test
+test schema_qualified_rows ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running tests/ea_pool_keepalive.rs (target/debug/deps/ea_pool_keepalive-5229d154aa131163)
+
+running 1 test
+test keepalive_with_max_age_jitter_replaces_a_dead_connection_and_spares_a_live_one ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s
+
+     Running tests/ea_prevent_writes_rows.rs (target/debug/deps/ea_prevent_writes_rows-abbd1c11cd892ee4)
+
+running 4 tests
+test classifier_ignores_comments_and_their_contents ... ok
+test sqlite_comment_prefixed_statements_through_the_guard ... ok
+test sqlite_read_only_option_true_false_and_unspecified ... ok
+test postgres_comment_prefixed_statements_through_the_guard ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/ea_scope_group.rs (target/debug/deps/ea_scope_group-14e6657e2bb94ef7)
+
+running 4 tests
+test a_join_refuses_a_grouped_relation_scope ... ok
+test a_grouped_relation_scope_reads_through_related ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/ea_sqlite_config_rows.rs (target/debug/deps/ea_sqlite_config_rows-2fedb22854110c9d)
+
+running 2 tests
+test an_empty_config_is_an_error ... ok
+test strict_strings_default_true_and_false ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/ea_through_alias.rs (target/debug/deps/ea_through_alias-92a30cded288806e)
+
+running 3 tests
+test the_scope_of_the_aliased_read_follows_the_alias ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/eg_features.rs (target/debug/deps/eg_features-bc312225a5897ec9)
+
+running 2 tests
+test reorder_replaces_the_default_order ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/enc_rows_api.rs (target/debug/deps/enc_rows_api-44faf8275958552e)
+
+running 30 tests
+test encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_value_when_the_record_is_new ... ok
+test encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_new_value ... ok
+test encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_decrypted_value ... ok
+test encryption__encryptable_record_api__test_ciphertext_for_returns_the_persisted_ciphertext_for_a_non_deterministically_encrypted_attribute ... ok
+test encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_for_a_given_attribute ... ok
+test encryption__encryptable_record_api__test_decrypt_can_be_invoked_multiple_times ... ok
+test encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_attributes ... ok
+test encryption__encryptable_record_api__test_encrypt_attributes_encrypted_with_a_previous_encryption_scheme ... ok
+test encryption__encryptable_record_api__test_encrypt_can_be_invoked_multiple_times ... ok
+test encryption__encryptable_record_api__test_encrypt_encrypts_all_the_encryptable_attributes ... ok
+test encryption__encryptable_record_api__test_encrypt_will_preserve_case_when_ignore_case_option_is_used ... ok
+test encryption__encryptable_record_api__test_encrypt_won_t_change_the_encoding_of_strings_even_when_compression_is_used ... ok
+test encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes_without_attributes_to_encrypt ... ok
+test encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_encrypted_attributes_which_content_is_not_encrypted ... ok
+test encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_regular_attributes ... ok
+test encryption__encryptable_record_api__test_encrypted_attribute_returns_true_for_encrypted_attributes_which_content_is_encrypted ... ok
+test encryption__encryptable_record_api__test_re_encrypting_will_preserve_case_when_ignore_case_option_is_used ... ok
+test encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_encrypted_uncompressed_and_serialized_with_message_pack ... ok
+test encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_serialized_with_message_pack ... ok
+test encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encrypted_automatically ... ok
+test encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatically ... ok
+test encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_case_true_gets_encrypted_automatically ... ok
+test encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_off_it_works_with_unencrypted_attributes_normally ... ok
+test encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_on_it_won_t_work_with_unencrypted_attributes ... ok
+test encryption__uniqueness_validations__test_uniqueness_validation_does_not_revalidate_the_attribute_with_current_encryption_type ... ok
+test encryption__uniqueness_validations__test_uniqueness_validations_do_not_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_out_per_attribute ... ok
+test encryption__uniqueness_validations__test_uniqueness_validations_work ... ok
+test encryption__uniqueness_validations__test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data ... ok
+test encryption__uniqueness_validations__test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_in_per_attribute ... ok
+test encryption__uniqueness_validations__test_uniqueness_validations_work_when_using_old_encryption_schemes ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.61s
+
+     Running tests/enc_rows_primitives.rs (target/debug/deps/enc_rows_primitives-7cf97c7513c42851)
+
+running 68 tests
+test encryption__cipher__aes256_gcm__test_uses_non_deterministic_encryption_by_default ... ok
+test encryption__cipher__aes256_gcm__test_it_generates_different_ivs_for_different_ciphertexts ... ok
+test encryption__cipher__aes256_gcm__test_in_deterministic_mode_it_generates_the_same_ciphertext_for_the_same_inputs ... ok
+test encryption__cipher__aes256_gcm__test_encrypts_strings ... ok
+test encryption__cipher__aes256_gcm__test_works_with_empty_strings ... ok
+test encryption__cipher__test_by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation ... ok
+test encryption__cipher__test_can_encode_unicode_strings_with_emojis ... ok
+test encryption__cipher__test_decrypt_can_work_with_multiple_keys ... ok
+test encryption__cipher__test_encrypts_returns_a_encrypted_test_that_can_be_decrypted_with_the_same_key ... ok
+test encryption__cipher__test_decrypt_will_raise_an_activerecord_encryption_errors_decryption_error_when_none_of_the_keys_works ... ok
+test encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic ... ok
+test encryption__cipher__test_deterministic_encryption_with_deterministic_param ... ok
+test encryption__cipher__test_iv_length_returns_the_iv_length_of_the_cipher ... ok
+test encryption__configurable__test_can_access_context_properties_with_top_level_getters ... ok
+test encryption__cipher__test_keep_encoding_from_the_source_string ... ok
+test encryption__cipher__test_raises_an_argumenterror_when_provided_a_key_with_the_wrong_length ... ok
+test encryption__encrypting_only_encryptor__test_decrypt_returns_the_passed_data ... ok
+test encryption__configurable__test_configure_configures_initial_config_properties ... ok
+test encryption__encrypting_only_encryptor__test_encrypt_encrypts_the_passed_data ... ok
+test encryption__encryptor__test_accept_a_custom_compressor ... ok
+test encryption__encryptor__test_content_is_compressed ... ok
+test encryption__encryptor__test_content_is_not_compressed_when_disabled ... ok
+test encryption__encryptor__test_decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_decryption_error ... ok
+test encryption__encryptor__test_decrypt_an_invalid_string_will_raise_a_decryption_error ... ok
+test encryption__encryptor__test_encrypt_and_decrypt_a_string ... ok
+test encryption__encryptor__test_encrypted_returns_whether_the_passed_text_is_encrypted ... ok
+test encryption__encryptor__test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise ... ok
+test encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider ... ok
+test encryption__key__test_a_key_can_store_a_secret_and_public_tags ... ok
+test encryption__key__test_derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password ... ok
+test encryption__key_generator__test_derive_key_derives_a_key_with_a_custom_length ... ok
+test encryption__key_generator__test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default ... ok
+test encryption__key_generator__test_derive_keys_using_the_configured_digest_algorithm ... ok
+test encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length ... ok
+test encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default ... ok
+test encryption__key_generator__test_generate_random_key_generates_random_keys_with_a_custom_length ... ok
+test encryption__key_generator__test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default ... ok
+test encryption__message__test_add_header_lets_you_add_headers ... ok
+test encryption__message__test_add_headers_lets_you_add_multiple_headers ... ok
+test encryption__message__test_headers_can_t_be_overridden ... ok
+test encryption__message__test_validates_that_payloads_are_either_nil_or_strings ... ok
+test encryption__message_pack_message_serializer__test_detects_random_data_and_raises_a_decryption_error ... ok
+test encryption__message_pack_message_serializer__test_detects_random_json_hashes_and_raises_a_decryption_error ... ok
+test encryption__message_pack_message_serializer__test_raises_a_typeerror_when_trying_to_deserialize_other_data_types ... ok
+test encryption__message_pack_message_serializer__test_raises_decryption_when_trying_to_parse_message_with_more_than_one_nested_message ... ok
+test encryption__message_pack_message_serializer__test_serializes_messages ... ok
+test encryption__message_pack_message_serializer__test_serializes_messages_with_nested_messages_in_their_headers ... ok
+test encryption__message_serializer__test_detects_json_hashes_with_a_p_key_that_is_not_encoded_in_base64 ... ok
+test encryption__message_serializer__test_detects_random_json_data_and_raises_a_decryption_error ... ok
+test encryption__message_serializer__test_detects_random_json_hashes_and_raises_a_decryption_error ... ok
+test encryption__message_serializer__test_raises_a_typeerror_when_trying_to_deserialize_other_data_types ... ok
+test encryption__message_serializer__test_raises_decryption_when_trying_to_parse_message_with_more_than_one_nested_message ... ok
+test encryption__message_serializer__test_serializes_messages ... ok
+test encryption__message_serializer__test_serializes_messages_with_nested_messages_in_their_headers ... ok
+test encryption__message_serializer__test_won_t_load_classes_from_json ... ok
+test encryption__null_encryptor__test_decrypt_returns_the_passed_data ... ok
+test encryption__null_encryptor__test_encrypt_returns_the_passed_data ... ok
+test encryption__null_encryptor__test_encrypted_returns_false ... ok
+test encryption__properties__test_add_will_add_all_the_properties_passed ... ok
+test encryption__properties__test_behaves_like_a_hash ... ok
+test encryption__properties__test_defines_custom_accessors_for_some_default_properties ... ok
+test encryption__properties__test_raises_encryptedcontentintegrity_when_trying_to_override_properties ... ok
+test encryption__read_only_null_encryptor__test_decrypt_returns_the_encrypted_message ... ok
+test encryption__read_only_null_encryptor__test_encrypt_raises_an_encryption ... ok
+test encryption__scheme__test_should_create_a_encryptor_well_when_compress_is_false ... ok
+test encryption__encryptor__test_decrypt_respects_encoding_even_when_compression_is_used ... ok
+test encryption__scheme__test_validates_config_options_when_using_encrypted_attributes ... ok
+test encryption__scheme__test_should_create_a_encryptor_well_when_compressor_is_given ... ok
+
+test result: ok. 68 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/enc_rows_providers.rs (target/debug/deps/enc_rows_providers-a2b6cb0d2b36d94a)
+
+running 27 tests
+test encryption__contexts__test_can_t_encrypt_or_decrypt_in_protected_mode ... ok
+test encryption__contexts__test_with_encryption_context_can_be_nested_multiple_times ... ok
+test encryption__contexts__test_protecting_encrypted_data_allows_db_queries_on_deterministic_attributes ... ok
+test encryption__contexts__test_protecting_encrypted_data_will_raise_a_validation_error_when_modifying_encrypting_attributes ... ok
+test encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attributes_automatically ... ok
+test encryption__contexts__test_with_encryption_context_lets_you_override_properties ... ok
+test encryption__derived_secret_key_provider__test_will_derive_a_key_with_the_right_length_from_the_given_password ... ok
+test encryption__derived_secret_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false ... ok
+test encryption__derived_secret_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true ... ok
+test encryption__deterministic_key_provider__test_will_raise_a_configuration_error_when_trying_to_configure_multiple_keys ... ok
+test encryption__envelope_encryption_key_provider__test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key ... ok
+test encryption__envelope_encryption_key_provider__test_encryption_key_returns_random_encryption_keys ... ok
+test encryption__envelope_encryption_key_provider__test_generate_random_encryption_key_generates_keys_of_32_bytes ... ok
+test encryption__envelope_encryption_key_provider__test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key ... ok
+test encryption__envelope_encryption_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false ... ok
+test encryption__envelope_encryption_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true ... ok
+test encryption__key_provider__test_serves_a_single_key_for_encrypting_and_decrypting ... ok
+test encryption__key_provider__test_serves_the_last_key_for_encrypting ... ok
+test encryption__key_provider__test_when_store_key_references_is_false_the_encryption_key_contains_a_reference_to_the_key_itself ... ok
+test encryption__key_provider__test_when_store_key_references_is_true_the_encryption_key_contains_a_reference_to_the_key_itself ... ok
+test encryption__key_provider__test_when_the_message_does_not_contain_any_key_reference_it_returns_all_the_keys ... ok
+test encryption__key_provider__test_when_the_message_to_decrypt_contains_a_reference_to_the_key_id_it_will_return_an_array_only_with_that_message ... ok
+test encryption__key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false ... ok
+test encryption__key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true ... ok
+test encryption__contexts__test_with_encryption_context_will_restore_previous_context_properties_when_there_is_an_error ... ok
+test encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_encoded_data ... ok
+test encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_data_automatically ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+
+     Running tests/enc_rows_queries.rs (target/debug/deps/enc_rows_queries-e6ce83383bd7809f)
+
+running 31 tests
+test encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes ... ok
+test encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature ... ok
+test encryption__encryption_schemes__test_deterministic_encryption_is_fixed_by_default_it_will_always_use_the_oldest_scheme_to_encrypt_data ... ok
+test encryption__encryption_schemes__test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_fixed_false ... ok
+test encryption__encryption_schemes__test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme ... ok
+test encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries ... ok
+test encryption__encryption_schemes__test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt ... ok
+test encryption__encryption_schemes__test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on ... ok
+test encryption__encryption_schemes__test_support_previous_contexts ... ok
+test encryption__encryption_schemes__test_use_a_custom_encryptor ... ok
+test encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes ... ok
+test encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data ... ok
+test encryption__encryption_schemes__test_use_global_previous_schemes_when_performing_queries ... ok
+test encryption__encryption_schemes__test_when_defining_previous_encryption_schemes_you_still_get_decryption_errors_when_using_invalid_clear_values ... ok
+test encryption__extended_deterministic_queries__test_does_not_mutate_arguments ... ok
+test encryption__extended_deterministic_queries__test_downcased_clean_text_candidate ... ok
+test encryption__extended_deterministic_queries__test_exists_works ... ok
+test encryption__extended_deterministic_queries__test_find_or_create_by_works ... ok
+test encryption__extended_deterministic_queries__test_finds_records_when_data_is_encrypted ... ok
+test encryption__extended_deterministic_queries__test_finds_records_when_data_is_unencrypted ... ok
+test encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_encrypted_data ... ok
+test encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_unencrypted_data ... ok
+test encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_encrypted_data ... ok
+test encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_unencrypted_data ... ok
+test encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_can_find_encrypted_data ... ok
+test encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_cannot_find_unencrypted_data ... ok
+test encryption__extended_deterministic_queries__test_where_first_or_create_works ... ok
+test encryption__extended_deterministic_queries__test_works_well_with_downcased_attributes ... ok
+test encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names ... ok
+test encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names_where ... ok
+test string_attribute_name_errors_and_plain_columns ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.77s
+
+     Running tests/enc_rows_record.rs (target/debug/deps/enc_rows_record-0ec7468e1b06aff4)
+
+running 43 tests
+test encryption__encryptable_record__test_by_default_encryption_is_not_deterministic ... ok
+test encryption__encryptable_record__test_attribute_is_not_accessible_with_the_wrong_key ... ok
+test encryption__encryptable_record__test_binary_data_can_be_encrypted ... ok
+test encryption__encryptable_record__test_binary_data_can_be_encrypted_uncompressed ... ok
+test encryption__encryptable_record__test_by_default_it_s_case_sensitive ... ok
+test encryption__encryptable_record__test_can_dump_and_load_records_that_use_encryption ... ok
+test encryption__encryptable_record__test_can_compress_data_with_custom_compressor ... ok
+test encryption__encryptable_record__test_can_configure_a_custom_key_on_a_per_record_class_basis_through_the_key_option ... ok
+test encryption__encryptable_record__test_can_configure_a_custom_key_provider_on_a_per_record_class_basis_through_the_key_provider_option ... ok
+test encryption__encryptable_record__test_can_work_with_pre_encryption_empty_values ... ok
+test encryption__encryptable_record__test_can_work_with_pre_encryption_nil_values ... ok
+test encryption__encryptable_record__test_deterministic_encrypted_attributes_returns_the_list_of_deterministic_encrypted_attributes_in_a_model_each_record_class_holds_their_own_list ... ok
+test encryption__encryptable_record__test_encrypted_attributes_returns_the_list_of_encrypted_attributes_in_a_model_each_record_class_holds_their_own_list ... ok
+test encryption__encryptable_record__test_deterministic_attributes_can_be_created_by_passing_deterministic_true ... ok
+test encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared ... ok
+test encryption__encryptable_record__test_deterministic_attributes_can_be_searched_with_active_record_queries ... ok
+test encryption__encryptable_record__test_deterministic_ciphertexts_remain_constant ... ok
+test encryption__encryptable_record__test_encryption_errors_when_saving_records_will_raise_the_error_and_don_t_save_anything ... ok
+test encryption__encryptable_record__test_encrypts_attribute_data ... ok
+test encryption__encryptable_record__test_encrypts_multiple_attributes_with_different_options_at_the_same_time ... ok
+test encryption__encryptable_record__test_encrypts_normalized_data ... ok
+test encryption__encryptable_record__test_encrypts_serialized_attributes ... ok
+test encryption__encryptable_record__test_encrypts_serialized_attributes_where_encrypts_is_declared_first ... ok
+test encryption__encryptable_record__test_encrypts_store_attributes_with_accessors ... ok
+test encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_when_creating_and_updating_records ... ok
+test encryption__encryptable_record__test_ignores_empty_values ... ok
+test encryption__encryptable_record__test_ignores_nil_values ... ok
+test encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values ... ok
+test encryption__encryptable_record__test_reading_a_not_encrypted_value_will_raise_a_decryption_error_when_support_unencrypted_data_is_false ... ok
+test encryption__encryptable_record__test_reading_a_not_encrypted_value_won_t_raise_a_decryption_error_when_support_unencrypted_data_is_true ... ok
+test encryption__encryptable_record__test_serialized_binary_data_can_be_encrypted ... ok
+test encryption__encryptable_record__test_support_encrypted_attributes_defined_on_columns_with_default_values ... ok
+test encryption__encryptable_record__test_type_method_returns_cast_type ... ok
+test encryption__encryptable_record__test_supports_decrypting_data_encrypted_non_deterministically_with_sha1_when_digest_class_is_sha256 ... ok
+test encryption__encryptable_record__test_swapping_key_providers_via_with_encryption_context ... ok
+test encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes ... ok
+test encryption__encryptable_record__test_when_downcase_true_it_creates_content_downcased ... ok
+test encryption__encryptable_record__test_when_ignore_case_true_it_ignores_case_in_queries_but_keep_it_when_reading_the_attribute ... ok
+test encryption__encryptable_record__test_when_ignore_case_true_it_keeps_both_the_attribute_and_the_original_counterpart_encrypted ... ok
+test encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_update_attributes_normally ... ok
+test encryption__encryptable_record__test_when_ignore_case_true_it_returns_the_actual_value_when_not_encrypted ... ok
+test encryption__encryptable_record__test_when_ignore_case_true_users_can_override_accessors_and_call_super ... ok
+test encryption__encryptable_record__test_when_using_downcase_true_it_ignores_case_since_everything_will_be_downcase ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.98s
+
+     Running tests/encryption.rs (target/debug/deps/encryption-4c5124386c5f7b93)
+
+running 7 tests
+test debug_hides_the_plaintext ... ok
+test an_empty_key_is_rejected ... ok
+test deterministic_is_stable_and_random_is_not ... ok
+test retired_keys_still_decrypt_and_unencrypted_data_is_optional ... ok
+test tampering_and_wrong_keys_fail ... ok
+test round_trip_both_modes ... ok
+test stored_encrypted_read_back_and_queried ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/encryption_attrs.rs (target/debug/deps/encryption_attrs-fdec71c037f4edcd)
+
+running 3 tests
+test ciphertext_for_downcases_and_is_encrypted_detects_messages ... ok
+test previous_scheme_data_is_read_and_found ... ok
+test extended_query_finds_current_previous_and_plain_rows ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/encryption_binary.rs (target/debug/deps/encryption_binary-eccddf418f789f9d)
+
+running 3 tests
+test serialized_binary_data_can_be_encrypted ... ok
+test binary_data_can_be_encrypted ... ok
+test binary_data_can_be_encrypted_postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/encryption_model_api.rs (target/debug/deps/encryption_model_api-fdbb50596ee2eea3)
+
+running 9 tests
+test encrypted_default_is_stored_encrypted ... ok
+test lists_encrypted_and_deterministic_attributes ... ok
+test encrypt_and_decrypt_rewrite_the_row ... ok
+test nil_empty_and_default_values ... ok
+test previous_changes_of_encrypted_attributes ... ok
+test encrypted_default_is_stored_encrypted_postgres ... ok
+test previous_changes_of_encrypted_attributes_postgres ... ok
+test encrypt_and_decrypt_rewrite_the_row_postgres ... ok
+test nil_empty_and_default_values_postgres ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/encryption_providers.rs (target/debug/deps/encryption_providers-b72af654ac0473eb)
+
+running 23 tests
+test a_panic_inside_a_context_restores_the_previous_one ... ok
+test contexts_nest_and_the_inner_scope_wins ... ok
+test derived_provider_can_store_key_references ... ok
+test derived_provider_derives_every_password_and_uses_the_last ... ok
+test deterministic_provider_takes_exactly_one_key ... ok
+test envelope_can_store_key_references_and_exposes_the_active_primary_key ... ok
+test envelope_encrypts_each_message_with_a_fresh_wrapped_key ... ok
+test envelope_fails_with_the_wrong_primary_key_or_a_missing_wrapped_key ... ok
+test key_references_are_stored_only_when_asked_and_select_the_decryption_key ... ok
+test last_key_encrypts_all_keys_decrypt ... ok
+test msgpack_rejects_garbage_json_and_trailing_bytes ... ok
+test msgpack_round_trips_every_header_type ... ok
+test binary_column_is_a_msgpack_message_on_disk ... ok
+test a_scheme_with_its_own_key_provider_ignores_the_default_keys ... ok
+test protected_mode_returns_ciphertext_and_refuses_writes ... ok
+test provider_round_trips_and_a_foreign_key_cannot_decrypt ... ok
+test single_key_encrypts_and_decrypts ... ok
+test protected_mode_still_queries_deterministic_columns ... ok
+test swapping_key_providers_via_a_context ... ok
+test binary_column_round_trips_all_byte_values ... ok
+test without_encryption_passes_binary_data_through ... ok
+test without_encryption_stores_and_reads_plaintext ... ok
+test postgres ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/encryption_unique_fixtures.rs (target/debug/deps/encryption_unique_fixtures-8a7c7284028dcde9)
+
+running 5 tests
+test an_attribute_can_opt_out_of_unencrypted_data ... ok
+test uniqueness_holds_on_a_deterministic_encrypted_column ... ok
+test fixtures_encrypt_on_load ... ok
+test a_duplicate_reports_one_error_not_one_per_scheme ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/ep_features.rs (target/debug/deps/ep_features-752f5c7da62e258e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/fc_features.rs (target/debug/deps/fc_features-bc82870fb2ef6ca3)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/fc_raw_features.rs (target/debug/deps/fc_raw_features-5a5c6d42c2ff5568)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/features_json_columns.rs (target/debug/deps/features_json_columns-2a6ce71d001807fa)
+
+running 1 test
+test json_documents_round_trip_typed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/features_multiple_databases.rs (target/debug/deps/features_multiple_databases-79a6bad4f62197b0)
+
+running 1 test
+test two_databases_stay_apart ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/features_pagination.rs (target/debug/deps/features_pagination-1beee74e03041647)
+
+running 1 test
+test paginate_returns_page_total_and_page_count ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/features_pool_config.rs (target/debug/deps/features_pool_config-cd8b915e953abd92)
+
+running 1 test
+test max_connections_and_acquire_timeout_bound_the_pool ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+     Running tests/features_raw_sql.rs (target/debug/deps/features_raw_sql-c230bc137e76f9ef)
+
+running 1 test
+test raw_queries_bind_and_decode_typed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/features_read_replicas.rs (target/debug/deps/features_read_replicas-39c2d24f02e6820c)
+
+running 1 test
+test replica_reads_its_own_pool_and_primary_writes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests/features_savepoints.rs (target/debug/deps/features_savepoints-50cf461a649391b6)
+
+running 1 test
+test savepoints_nest_and_roll_back_independently ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/features_typed_joins.rs (target/debug/deps/features_typed_joins-26777c3edfc3dc7c)
+
+running 1 test
+test joined_columns_select_as_typed_tuples ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/features_uuid_keys.rs (target/debug/deps/features_uuid_keys-9425422b733f0eba)
+
+running 1 test
+test uuid_keys_generate_find_and_relate ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/features_validations.rs (target/debug/deps/features_validations-6af5c51ad3e6e4cc)
+
+running 1 test
+test validations_rules_contexts_and_chain ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/filter_attributes_inherit.rs (target/debug/deps/filter_attributes_inherit-9f19d7c1f50f5de7)
+
+running 1 test
+test each_model_filters_its_own_list ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/fixtures_accessors.rs (target/debug/deps/fixtures_accessors-b9c8d3b19c7e61ee)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/fixtures_assoc.rs (target/debug/deps/fixtures_assoc-e4a4f2a93e2b7771)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/fixtures_cache.rs (target/debug/deps/fixtures_cache-86a1e0ae92293509)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/fixtures_chunking.rs (target/debug/deps/fixtures_chunking-39b6e66ce18ef0fd)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests/fixtures_extras.rs (target/debug/deps/fixtures_extras-5c2cba7019a498d7)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/fixtures_features.rs (target/debug/deps/fixtures_features-fd2af34fc16327a7)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/fixtures_files.rs (target/debug/deps/fixtures_files-a816f2849f8977e5)
+
+running 9 tests
+test missing_file_is_an_error ... ok
+test empty_and_comment_only_files_have_no_rows ... ok
+test one_invalid_row_refuses_the_file ... ok
+test config_row_is_removed_and_defaults_are_not_a_row ... ok
+test erb_is_refused_not_evaluated ... ok
+test wrong_formats_are_errors ... ok
+test symbol_keys_are_columns_and_unknown_ones_are_errors ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/fixtures_identify.rs (target/debug/deps/fixtures_identify-a9734380453a1e03)
+
+running 3 tests
+test composite_identify_is_stable_and_positional ... ok
+test identifies_consistently ... ok
+test identifies_strings ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fixtures_multidb.rs (target/debug/deps/fixtures_multidb-cfd4aef1665f241e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/fixtures_sequences.rs (target/debug/deps/fixtures_sequences-1813416719606662)
+
+running 3 tests
+test composite_identify_follows_rails ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/fixtures_template.rs (target/debug/deps/fixtures_template-c921b2ceb1cf8324)
+
+running 6 tests
+test erb_in_fixtures ... ok
+test ignore_labels_are_not_rows ... ok
+test binary_and_serialized_fixtures ... ok
+test insert_with_datetime ... ok
+test inserts_with_null_and_pre_and_suffix ... ok
+test insert_with_default_value_and_function ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+     Running tests/fixtures_transaction.rs (target/debug/deps/fixtures_transaction-d60f168d1eab7c82)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/fixtures_uuid.rs (target/debug/deps/fixtures_uuid-508c4bd90c3ce33c)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/g2_features.rs (target/debug/deps/g2_features-1d85824113cb762d)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/generated_columns.rs (target/debug/deps/generated_columns-7b121bda2a2d1063)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/hb_features.rs (target/debug/deps/hb_features-8a923a4af4d29189)
+
+running 4 tests
+test reflection_is_typed_relation_metadata ... ok
+test the_join_table_rails_derives ... ok
+test an_extension_reads_the_collection_as_a_query ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/hc_features.rs (target/debug/deps/hc_features-e7ae2c9aa1477e44)
+
+running 2 tests
+test aggregates_and_counter_caches_and_keyless_targets_are_reflected ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/hm_features.rs (target/debug/deps/hm_features-f72e88bcdad8aaee)
+
+running 3 tests
+test an_unscope_in_a_relation_scope_drops_the_default_scope_condition ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/hp_bind_parameter.rs (target/debug/deps/hp_bind_parameter-acd7f9fe29100a46)
+
+running 12 tests
+test adapters__postgresql__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters ... ok
+test adapters__postgresql__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters ... ok
+test adapters__postgresql__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters ... ok
+test adapters__sqlite3__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters ... ok
+test adapters__sqlite3__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters ... ok
+test adapters__sqlite3__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters ... ok
+test adapters__sqlite3__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters ... ok
+test adapters__sqlite3__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters ... ok
+test adapters__sqlite3__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters ... ok
+test adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters ... ok
+test adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters ... ok
+test adapters__postgresql__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/hp_pg_bit_string.rs (target/debug/deps/hp_pg_bit_string-069263b75261a1b7)
+
+running 6 tests
+test adapters__postgresql__bit_string__test_assigning_invalid_hex_string_raises_exception ... ok
+test adapters__postgresql__bit_string__test_default ... ok
+test adapters__postgresql__quoting__test_quote_bit_string ... ok
+test adapters__postgresql__bit_string__test_bit_string_column ... ok
+test adapters__postgresql__bit_string__test_bit_string_varying_column ... ok
+test adapters__postgresql__bit_string__test_roundtrip ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/hp_pg_bytea.rs (target/debug/deps/hp_pg_bytea-f4c873f69de7a13b)
+
+running 10 tests
+test adapters__postgresql__bytea__test_read_nil_value ... ok
+test adapters__postgresql__bytea__test_binary_columns_are_limitless_the_upper_limit_is_one_gb ... ok
+test adapters__postgresql__bytea__test_type_case_nil ... ok
+test adapters__postgresql__bytea__test_type_cast_binary_converts_the_encoding ... ok
+test adapters__postgresql__bytea__test_read_value ... ok
+test adapters__postgresql__bytea__test_column ... ok
+test adapters__postgresql__bytea__test_type_cast_binary_value ... ok
+test adapters__postgresql__bytea__test_write_nil ... ok
+test adapters__postgresql__bytea__test_write_binary ... ok
+test adapters__postgresql__bytea__test_write_value ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests/hp_pg_citext.rs (target/debug/deps/hp_pg_citext-d6ef5f35b7e16d19)
+
+running 6 tests
+test adapters__postgresql__citext__test_case_insensitiveness ... ok
+test adapters__postgresql__citext__test_column ... ok
+test adapters__postgresql__citext__test_citext_enabled ... ok
+test adapters__postgresql__citext__test_change_table_supports_json ... ok
+test adapters__postgresql__citext__test_select_case_insensitive ... ok
+test adapters__postgresql__citext__test_write ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running tests/hp_pg_infinity.rs (target/debug/deps/hp_pg_infinity-9e7317c7c80c80d8)
+
+running 13 tests
+test adapters__postgresql__date__test_load_infinity_and_beyond ... ok
+test adapters__postgresql__date__test_bc_date_leap_year ... ok
+test adapters__postgresql__date__test_bc_date ... ok
+test adapters__postgresql__date__test_bc_date_year_zero ... ok
+test adapters__postgresql__date__test_save_infinity_and_beyond ... ok
+test adapters__postgresql__infinity__test_type_casting_infinity_on_a_float_column ... ok
+test adapters__postgresql__infinity__test_type_casting_infinity_on_a_date_column ... ok
+test adapters__postgresql__infinity__test_update_all_with_infinity_on_a_datetime_column ... ok
+test adapters__postgresql__infinity__test_type_casting_infinity_on_a_datetime_column ... ok
+test adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_datetime_column ... ok
+test adapters__postgresql__infinity__test_update_all_with_infinity_on_a_float_column ... ok
+test adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_date_column ... ok
+test tz_aware_datetime_keeps_infinity ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running tests/hp_pg_money.rs (target/debug/deps/hp_pg_money-8d800b295e9411e0)
+
+running 7 tests
+test adapters__postgresql__money__test_default ... ok
+test adapters__postgresql__money__test_column ... ok
+test adapters__postgresql__money__test_money_values ... ok
+test adapters__postgresql__money__test_create_and_update_money ... ok
+test adapters__postgresql__money__test_pluck_with_type_cast ... ok
+test adapters__postgresql__money__test_sum_with_type_cast ... ok
+test adapters__postgresql__money__test_update_all_with_money_numeric ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+
+     Running tests/hp_pg_network.rs (target/debug/deps/hp_pg_network-eb2e93c6f4498acd)
+
+running 9 tests
+test adapters__postgresql__cidr__test_type_casting_ipaddr_for_database ... ok
+test adapters__postgresql__cidr__test_changed_with_nil_values ... ok
+test adapters__postgresql__network__test_cidr_column ... ok
+test adapters__postgresql__network__test_cidr_change_prefix ... ok
+test adapters__postgresql__network__test_inet_column ... ok
+test adapters__postgresql__network__test_mac_address_change_case_does_not_mark_dirty ... ok
+test adapters__postgresql__network__test_invalid_network_address ... ok
+test adapters__postgresql__network__test_macaddr_column ... ok
+test adapters__postgresql__network__test_network_types ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+
+     Running tests/hp_pg_single_rows.rs (target/debug/deps/hp_pg_single_rows-d92bd65af418c464)
+
+running 2 tests
+test adapters__postgresql__connection__test_prepare_false_with_binds ... ok
+test adapters__postgresql__case_insensitive__test_case_insensitiveness ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/hp_pg_uuid.rs (target/debug/deps/hp_pg_uuid-fb32ec3becc25a43)
+
+running 17 tests
+test adapters__postgresql__uuid__test_acceptable_uuid_regex ... ok
+test adapters__postgresql__uuid__test_find_by_with_uuid ... ok
+test adapters__postgresql__uuid__test_data_type_of_uuid_types ... ok
+test adapters__postgresql__uuid__test_auto_create_uuid ... ok
+test adapters__postgresql__uuid__test_collection_association_with_uuid ... ok
+test adapters__postgresql__uuid__test_id_allows_default_override_via_nil ... ok
+test adapters__postgresql__uuid__test_find_with_uuid ... ok
+test adapters__postgresql__uuid__test_invalid_uuid_dont_modify_before_type_cast ... ok
+test adapters__postgresql__uuid__test_id_has_a_default ... ok
+test adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil ... ok
+test adapters__postgresql__uuid__test_id_is_uuid ... ok
+test adapters__postgresql__uuid__test_treat_blank_uuid_as_nil ... ok
+test adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid ... ok
+test adapters__postgresql__uuid__test_treat_invalid_uuid_as_nil ... ok
+test adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty ... ok
+test adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_with_delegate_cache ... ok
+test adapters__postgresql__uuid__test_uuid_formats ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s
+
+     Running tests/hp_sqlite_adapter.rs (target/debug/deps/hp_sqlite_adapter-b4d25ec25c959d2f)
+
+running 24 tests
+test adapters__sqlite3__sqlite3_adapter__test_add_column_with_not_null ... ok
+test adapters__sqlite3__sqlite3_adapter__test_add_column_with_custom_primary_key ... ok
+test adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_referenced_table_altered ... ok
+test adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table ... ok
+test adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_primary_keys ... ok
+test adapters__sqlite3__sqlite3_adapter__test_alter_table_with_multiple_cascade_fks_preserves_all_data ... ok
+test adapters__sqlite3__sqlite3_adapter__test_copy_table_with_existing_records_have_custom_primary_key ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_insert ... ok
+test adapters__sqlite3__sqlite3_adapter__test_auto_increment_preserved_on_table_changes ... ok
+test adapters__sqlite3__sqlite3_adapter__test_custom_primary_key_in_create_table ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_with_returning_disabled ... ok
+test adapters__sqlite3__sqlite3_adapter__test_custom_primary_key_in_change_table ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_quote ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_disabled ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_no_binds ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals ... ok
+test adapters__sqlite3__sqlite3_adapter__test_execute ... ok
+test adapters__sqlite3__sqlite3_adapter__test_exec_query_with_binds ... ok
+test adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned ... ok
+test adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it ... ok
+test adapters__sqlite3__sqlite3_adapter__test_transaction ... ok
+test adapters__sqlite3__sqlite3_adapter__test_select_rows ... ok
+test adapters__sqlite3__sqlite3_adapter__test_remove_column_preserves_index_options ... ok
+test adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_preserves_referencing_data ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/hp_sqlite_live_rebuild.rs (target/debug/deps/hp_sqlite_live_rebuild-5ea27c710b9aefd9)
+
+running 5 tests
+test plan_stays_offline ... ok
+test generated_column_is_unsupported ... ok
+test executed_table_is_adopted_live ... ok
+test raw_table_change_null_and_default ... ok
+test raw_table_remove_column_keeps_everything ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/ht_features.rs (target/debug/deps/ht_features-f69cf07be4e19af6)
+
+running 4 tests
+test the_orders_of_a_through_chain ... ok
+test a_scope_that_unscopes_reads_past_the_default_scope ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/hy_required.rs (target/debug/deps/hy_required-0088955e6843ff19)
+
+running 11 tests
+test a_parent_attached_in_the_same_graph_exists_by_the_time_the_child_is_checked ... ok
+test a_missing_parent_is_must_exist ... ok
+test a_composite_foreign_key_is_looked_up_by_every_column ... ok
+test a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_same ... ok
+test morph_to_required_false_checks_nothing ... ok
+test a_polymorphic_target_attached_in_the_same_graph_exists_when_the_tag_is_checked ... ok
+test a_polymorphic_target_must_exist_in_the_table_its_type_names ... ok
+test always_looks_the_unchanged_parent_up_too ... ok
+test validate_with_asks_only_after_a_key_change ... ok
+test the_relation_scope_narrows_the_parent ... ok
+test the_parent_is_looked_up_only_when_the_key_is_new_or_changed ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+     Running tests/i1_features.rs (target/debug/deps/i1_features-5af81605b4bc173c)
+
+running 4 tests
+test introspection ... ok
+test declaring_inverse_of_changes_no_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/i3_features.rs (target/debug/deps/i3_features-da6ad16cb24620d3)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/ij_features.rs (target/debug/deps/ij_features-10ac6356c063b879)
+
+running 6 tests
+test a_relation_joined_twice_is_one_join ... ok
+test a_relation_joined_under_an_alias_is_found_again_by_its_condition ... ok
+test an_inner_join_over_a_left_join_of_the_same_relation_makes_it_inner ... ok
+test a_scoped_relation_under_an_alias_names_the_alias ... ok
+test a_target_the_query_already_joined_is_read_under_an_alias ... ok
+test sqlite_then_postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/in_adapter_batch.rs (target/debug/deps/in_adapter_batch-4fe839bb94943a63)
+
+running 3 tests
+test table_alias ... ok
+test reassigning_nan_and_infinity_is_not_a_change ... ok
+test text_and_binary_limits ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/in_allow_retry.rs (target/debug/deps/in_allow_retry-079c0502b167cef1)
+
+running 1 test
+test reads_allow_retry_writes_do_not ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/in_array_elements.rs (target/debug/deps/in_array_elements-450d96fe3a2ee69e)
+
+running 3 tests
+test sqlite_has_no_arrays ... ok
+test postgres_nullable_elements ... ok
+test postgres_round_trip ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/in_array_multidim.rs (target/debug/deps/in_array_multidim-6113ea71e43aeded)
+
+running 2 tests
+test sqlite_has_no_arrays ... ok
+test postgres_two_dimensional ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/in_attr_uuid_array.rs (target/debug/deps/in_attr_uuid_array-0798a9b249a9719e)
+
+running 4 tests
+test array_literal_parser ... ok
+test array_attr_casts_elements ... ok
+test uuid_blank_or_invalid_is_nil ... ok
+test uuid_formats_postgres_accepts_all_cast_to_one_value ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/in_columns_for_distinct.rs (target/debug/deps/in_columns_for_distinct-0a24e110a1ec2770)
+
+running 2 tests
+test rails_cases ... ok
+test runs_on_both_dialects ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/in_distinct_on.rs (target/debug/deps/in_distinct_on-c14c37a9148ee35f)
+
+running 2 tests
+test sqlite_is_unsupported ... ok
+test postgres_distinct_on ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/in_joinable.rs (target/debug/deps/in_joinable-efa5deb8a2c961bb)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/in_json_array.rs (target/debug/deps/in_json_array-bf3372209113842a)
+
+running 1 test
+test json_array_round_trips_on_postgres ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/in_lenient_json.rs (target/debug/deps/in_lenient_json-8657147382487f62)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/in_native_enum.rs (target/debug/deps/in_native_enum-3705639aa14fb44b)
+
+running 3 tests
+test sqlite_stores_text ... ok
+test postgres_native_enum ... ok
+test postgres_native_enum_arrays ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/in_pg_infinity.rs (target/debug/deps/in_pg_infinity-420d96843d870dcd)
+
+running 2 tests
+test string_casts ... ok
+test postgres_datetime_infinity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/in_pg_money.rs (target/debug/deps/in_pg_money-63fcddd08004ae6c)
+
+running 3 tests
+test money_cast_is_linear ... ok
+test money_type_cast ... ok
+test postgres_money_values_and_string_update ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/in_pg_network_serial.rs (target/debug/deps/in_pg_network_serial-99805ccd0c77e4b7)
+
+running 2 tests
+test postgres_network_dirty_tracking ... ok
+test postgres_serial_with_long_table_name ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/in_pg_opclass.rs (target/debug/deps/in_pg_opclass-05f0c0599a77cd94)
+
+running 2 tests
+test sqlite_ignores_opclass ... ok
+test postgres_index_opclass_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/in_quoting.rs (target/debug/deps/in_quoting-8f21a143f692efd0)
+
+running 4 tests
+test wide_integers ... ok
+test quoting_surface ... ok
+test sqlite_literals_are_valid_sql ... ok
+test postgres_literals_are_valid_sql ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/in_raw_from.rs (target/debug/deps/in_raw_from-6da39a14b1d2d558)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/in_raw_statements.rs (target/debug/deps/in_raw_statements-71ac311715382c5b)
+
+running 2 tests
+test sqlite_exec_query_and_insert ... ok
+test postgres_exec_query_and_insert ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/instrument.rs (target/debug/deps/instrument-e0aa959250a26f7b)
+
+running 5 tests
+test hooks_from_connect_options_see_the_first_statement ... ok
+test hooks_run_in_order_and_with_no_hook_nothing_is_recorded ... ok
+test the_guide_example_runs ... ok
+test to_sql_with_binds_renders_both_dialects ... ok
+test every_statement_reaches_the_hook ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/integrity_sqlite.rs (target/debug/deps/integrity_sqlite-9eb88b5f3b919235)
+
+running 2 tests
+test disabled_block_allows_orphans_and_restores_enforcement ... ok
+test all_foreign_keys_valid_reports_orphans ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/inverse_related_find.rs (target/debug/deps/inverse_related_find-59f351c761b8ca93)
+
+running 1 test
+test find_through_related_sets_the_inverse ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/join_derived_agg.rs (target/debug/deps/join_derived_agg-c8e2d999a7e9e49e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/js_features.rs (target/debug/deps/js_features-9c96c97e4c023434)
+
+running 5 tests
+test scope_joins_follow_an_aliased_link ... ok
+test scope_join_sql ... ok
+test sqlite ... ok
+test a_write_along_a_scope_join_is_refused ... ok
+test postgres ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/json_text.rs (target/debug/deps/json_text-1a95c99aee7e6ab9)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/k1_features.rs (target/debug/deps/k1_features-207c1aa8d6d12310)
+
+running 6 tests
+test owner_only_relations_refuse_join_and_exists ... ok
+test a_scope_join_over_the_source_table_is_aliased ... ok
+test join_scope_sql ... ok
+test limit_and_owner_scope_sql ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/kpi12_agg.rs (target/debug/deps/kpi12_agg-920164dd23fe2b79)
+
+running 7 tests
+test agg_pool_size_1 ... ok
+test agg_savepoint_d1 ... ok
+test agg_savepoint_d5 ... ok
+test agg_savepoint_d2 ... ok
+test agg_rt_current_thread ... ok
+test agg_tx ... ok
+test agg_pool ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/kpi12_apps.rs (target/debug/deps/kpi12_apps-e006a2819b9986ef)
+
+running 10 tests
+test app_analytics ... ok
+test app_booking has been running for over 60 seconds
+test app_cms has been running for over 60 seconds
+test app_commerce has been running for over 60 seconds
+test app_commerce ... FAILED
+test app_jobs has been running for over 60 seconds
+test app_ledger has been running for over 60 seconds
+test app_booking ... ok
+test app_cms ... FAILED
+test app_legacy has been running for over 60 seconds
+test app_messaging has been running for over 60 seconds
+test app_jobs ... ok
+test app_ledger ... ok
+test app_saas has been running for over 60 seconds
+test app_legacy ... ok
+test app_social has been running for over 60 seconds
+test app_messaging ... ok
+test app_saas ... ok
+test app_social ... ok
+
+failures:
+
+---- app_commerce stdout ----
+
+thread 'app_commerce' (22842) panicked at loco-orm/tests/kpi12_apps.rs:29:5:
+commerce Some("postgres://orm:orm@localhost/orm_test"): ok   01
+ok   02
+ok   03
+ok   04
+ok   05
+ok   06
+ok   07
+ok   08
+ok   09
+ok   10
+ok   11
+ok   12
+ok   13
+ok   14
+ok   15
+ok   16
+ok   17
+ok   18
+ok   19
+ok   20
+ok   21
+ok   22
+ok   23
+ok   24
+ok   25
+ok   26
+ok   27
+ok   28
+ok   29
+ok   30
+ok   31
+ok   32
+ok   33
+ok   34
+ok   35
+ok   36
+ok   37
+ok   38
+DIFF 39
+  loco: {"allocations":[{"quantity":3,"sku":"STICKER-1","warehouse":"EWR"}],"discount_total":"0.00","lines":[{"discount_amount":"0.00","line_total":"0.00","quantity":3,"sku":"STICKER-1","tax_amount":"0.00","unit_price":"0.00"}],"number":"#4037","shipping_total":"0.00","status":"pending","subtotal":"0.00","tax_total":"0.00","total":"0.00"}
+  ar:   {"allocations":[{"quantity":3,"sku":"STICKER-1","warehouse":"EWR"}],"discount_total":"0.00","lines":[{"discount_amount":"0.00","line_total":"0.00","quantity":3,"sku":"STICKER-1","tax_amount":"0.00","unit_price":"0.00"}],"number":"#4044","shipping_total":"0.00","status":"pending","subtotal":"0.00","tax_total":"0.00","total":"0.00"}
+DIFF 40
+  loco: [{"allocations":[{"quantity":1,"sku":"YACHT-1","warehouse":"LAX"}],"discount_total":"0.00","lines":[{"discount_amount":"0.00","line_total":"9999999999.99","quantity":1,"sku":"YACHT-1","tax_amount":"0.00","unit_price":"9999999999.99"}],"number":"#4038","shipping_total":"0.00","status":"pending","subtotal":"9999999999.99","tax_total":"0.00","total":"9999999999.99"},{"error":"out_of_range"}]
+  ar:   [{"allocations":[{"quantity":1,"sku":"YACHT-1","warehouse":"LAX"}],"discount_total":"0.00","lines":[{"discount_amount":"0.00","line_total":"9999999999.99","quantity":1,"sku":"YACHT-1","tax_amount":"0.00","unit_price":"9999999999.99"}],"number":"#4045","shipping_total":"0.00","status":"pending","subtotal":"9999999999.99","tax_total":"0.00","total":"9999999999.99"},{"error":"out_of_range"}]
+ok   41
+ok   42
+ok   43
+ok   44
+ok   45
+commerce: 45 steps, 2 differences
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- app_cms stdout ----
+
+thread 'app_cms' (22841) panicked at loco-orm/tests/kpi12_apps.rs:29:5:
+cms Some("postgres://orm:orm@localhost/orm_test"): ok   cms.01
+ok   cms.02
+ok   cms.03
+ok   cms.04
+ok   cms.05
+ok   cms.06
+ok   cms.07
+ok   cms.08
+ok   cms.09
+ok   cms.10
+ok   cms.11
+ok   cms.12
+ok   cms.13
+ok   cms.14
+ok   cms.15
+ok   cms.16
+ok   cms.17
+ok   cms.18
+ok   cms.19
+ok   cms.20
+ok   cms.21
+ok   cms.22
+ok   cms.23
+ok   cms.24
+ok   cms.25
+ok   cms.26
+ok   cms.27
+ok   cms.28
+ok   cms.29
+ok   cms.30
+ok   cms.31
+ok   cms.32
+ok   cms.33
+ok   cms.34
+ok   cms.35
+ok   cms.36
+ok   cms.37
+ok   cms.38
+ok   cms.39
+ok   cms.40
+ok   cms.41
+ok   cms.42
+ok   cms.43
+ok   cms.44
+ok   cms.45
+DIFF table tags
+  row 211
+  loco: [1206, 1, 'sp-1', 'sp-1', 0, '2024-10-27 01:30:00+00:00', '2024-10-27 01:30:00+00:00']
+  ar:   [1212, 1, 'sp-1', 'sp-1', 0, '2024-10-27 01:30:00+00:00', '2024-10-27 01:30:00+00:00']
+cms: 45 steps, 1 differences
+
+
+
+failures:
+    app_cms
+    app_commerce
+
+test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1277.59s
+
+error: test failed, to rerun pass `-p loco-orm --test kpi12_apps`

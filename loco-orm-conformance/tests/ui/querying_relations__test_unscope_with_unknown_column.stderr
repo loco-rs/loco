@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `unknown_column` found for struct `Comment` in the current scope
+  --> tests/ui/querying_relations__test_unscope_with_unknown_column.rs:16:27
+   |
+ 9 | pub struct Comment {
+   | ------------------ associated function or constant `unknown_column` not found for this struct
+...
+16 |         .unscope(Comment::unknown_column)
+   |                           ^^^^^^^^^^^^^^ associated function or constant not found in `Comment`

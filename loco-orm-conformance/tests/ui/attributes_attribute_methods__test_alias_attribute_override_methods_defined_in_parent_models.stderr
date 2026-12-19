@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `subclass` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_override_methods_defined_in_parent_models.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `subclass` not found for this struct
+...
+13 |     Topic::subclass();
+   |            ^^^^^^^^ associated function or constant not found in `Topic`

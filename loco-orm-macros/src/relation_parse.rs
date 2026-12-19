@@ -1,0 +1,712 @@
+//! Relation attributes (`#[belongs_to]`, `#[has_many]`, ..): `RelationDecl` and `parse_relation`.
+
+use crate::*;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum RelationKind {
+    BelongsTo,
+    HasMany,
+    HasOne,
+    /// `has_and_belongs_to_many` over a join table with no model (D101).
+    Habtm,
+}
+
+/// The names of `(a, b, ..)`: two to four plain identifiers.
+pub(crate) fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
+    let mut names = Vec::new();
+    for item in &tuple.elems {
+        match item {
+            Expr::Path(path) if path.path.get_ident().is_some() => {
+                names.extend(path.path.get_ident().cloned());
+            }
+            other => return Err(Error::new(other.span(), "expected a field name")),
+        }
+    }
+    if !(2..=4).contains(&names.len()) {
+        return Err(Error::new(
+            tuple.span(),
+            "a composite link names two to four fields: `(shop_id, order_id)`",
+        ));
+    }
+    Ok(names)
+}
+
+/// The key a `belongs_to` over a composite foreign key reads from the record `recv`:
+/// `Some(CompositeKey((a, b)))`, `None` when a field is NULL.
+pub(crate) fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: &Tokens) -> Tokens {
+    let fields = relation
+        .foreign_key
+        .iter()
+        .chain(&relation.foreign_key_rest);
+    let parts = fields.map(|f| quote!(#p::KeyField::key_option(&#recv.#f)?));
+    quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))())
+}
+
+pub(crate) struct RelationDecl {
+    pub(crate) kind: RelationKind,
+    pub(crate) name: Ident,
+    pub(crate) target: Type,
+    pub(crate) foreign_key: Option<Ident>,
+    /// The further fields of `foreign_key = (a, b)` (D206): the composite link's columns after
+    /// the first, in key order.
+    pub(crate) foreign_key_rest: Vec<Ident>,
+    /// `primary_key = col`: the column the link compares on the other side (D170): a target
+    /// column of a `belongs_to`, an own column of a `has_one`/`has_many`.
+    pub(crate) primary_key: Option<Ident>,
+    /// The further fields of `primary_key = (a, b)` (D206).
+    pub(crate) primary_key_rest: Vec<Ident>,
+    /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
+    pub(crate) touch: bool,
+    /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too (D219).
+    pub(crate) touch_column: Option<Ident>,
+    /// `deprecated`: using the association is reported (D131).
+    pub(crate) deprecated: bool,
+    /// `disable_joins` (DJ, D231): a `through` read one statement per link, no JOIN.
+    pub(crate) disable_joins: bool,
+    /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
+    pub(crate) readonly: bool,
+    /// `strict_loading` (Rails `has_many :x, strict_loading: true`): the rows it loads are strict (D1345).
+    pub(crate) strict_loading: bool,
+    /// `strict_loading = false` (Rails `strict_loading: false`): the relation reads lazily on a strict row (D2807).
+    pub(crate) strict_loading_off: bool,
+    /// `through = relation`: a relation of this model that leads to the join model (§5.1).
+    pub(crate) through: Option<Ident>,
+    /// `source = relation`: the join model's relation that reaches the target.
+    pub(crate) source: Option<Ident>,
+    /// `source_type = Model`: the model a polymorphic `source` is read as.
+    pub(crate) source_type: Option<Type>,
+    /// `as = field`: the target's `#[polymorphic]` field that points back here (§5.5).
+    pub(crate) morph_as: Option<Ident>,
+    /// `as = field, foreign_type = col`: the field's kind column, checked at compile time (D223).
+    pub(crate) morph_type: Option<Ident>,
+    /// `as = field, foreign_key = col`: the field's key column, checked at compile time (D223).
+    pub(crate) morph_key: Option<Ident>,
+    /// `inverse_of = relation`: the target's relation that points back here (D110).
+    pub(crate) inverse_of: Option<Ident>,
+    /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
+    pub(crate) dependent: Option<Ident>,
+    /// `ensuring_owner_was = path` (with `dependent = destroy_async`): the key it was written with and the
+    /// predicate the job asks of the owner (when it still exists) before it destroys the children.
+    pub(crate) ensuring_owner_was: Option<(Ident, syn::Path)>,
+    /// `autosave` / `autosave = false` (D114).
+    pub(crate) autosave: Option<bool>,
+    /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
+    pub(crate) validate: Option<bool>,
+    /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`, D1850).
+    pub(crate) presence: bool,
+    /// `required` on a `has_one` (Rails `has_one :x, required: true`): a new owner with none attached
+    /// is `must exist`.
+    pub(crate) required_one: bool,
+    /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
+    /// a save checks the parent exists; `always` also when the key did not change.
+    pub(crate) required: Option<bool>,
+    /// `optional` on a `belongs_to` (D1971): the injected foreign key is `Option<Id<Parent>>`.
+    pub(crate) optional: bool,
+    /// `default = path` on a `belongs_to` (D403, Rails `belongs_to :x, default: -> { .. }`): an
+    /// async fn that names the parent when the key is NULL before validation.
+    pub(crate) default: Option<syn::Path>,
+    /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
+    /// `valid_with(Relation.holding(..))`.
+    pub(crate) size: Option<(Option<Expr>, Option<Expr>)>,
+    /// `before_add` / `after_add` / `before_remove` / `after_remove = f`: a typed
+    /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes (D209).
+    pub(crate) callbacks: Vec<(&'static str, Expr)>,
+    /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
+    pub(crate) nested: Option<NestedDecl>,
+    /// `counter_cache = field`: the parent's count column (§6.6).
+    pub(crate) counter_cache: Option<Ident>,
+    /// `counter_cache(active = false)`: the column is named but not read or kept by the
+    /// association (Rails `counter_cache: { active: false }`, D223).
+    pub(crate) counter_inactive: bool,
+    /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
+    /// applied wherever the relation is read (D101).
+    pub(crate) scope: Option<Expr>,
+    /// `scope_with = |q, owner| ..`: a scope that reads the owner, `fn(Query<Target>, &Source)
+    /// -> Query<Target>` (Rails `->(owner) { .. }`, K1). Applied by `record.related(..)` only.
+    pub(crate) scope_with: Option<Expr>,
+    /// `scope_on = |q: Query<Link>| ..` on a `through` relation: a scope on the intermediate link
+    /// that reaches `Link` (Rails `where(posts: { .. })` in the through relation's own scope).
+    /// A `Link` that no hop of the relation reaches panics the first time the relation is read.
+    pub(crate) scope_on: Option<Expr>,
+    /// `join_table = "name"`: the table of a `has_and_belongs_to_many`.
+    pub(crate) join_table: Option<syn::LitStr>,
+    /// `foreign_key = ".."`: the join table's column for this model (habtm).
+    pub(crate) habtm_self: Option<syn::LitStr>,
+    /// `association_foreign_key = ".."`: the join table's column for the target (habtm).
+    pub(crate) habtm_other: Option<syn::LitStr>,
+}
+
+#[derive(Default)]
+pub(crate) struct NestedDecl {
+    pub(crate) allow_destroy: bool,
+    pub(crate) update_only: bool,
+    pub(crate) index_errors: bool,
+    pub(crate) limit: Option<Expr>,
+    /// `limit_fn = path`: a `fn() -> usize` (Rails' `limit: -> { .. }`).
+    pub(crate) limit_fn: Option<Expr>,
+    /// `limit_of = path`: a `fn(&Owner) -> usize` (Rails' `limit: :method`, called on the owner).
+    pub(crate) limit_of: Option<Expr>,
+    /// `reject_if_of = path`: a `fn(Option<&Owner>, &Params) -> bool` (`None`: the owner is a new record) (Rails' `reject_if: :method`).
+    pub(crate) reject_of: Option<Expr>,
+    /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
+    pub(crate) reject: Option<NestedReject>,
+}
+
+pub(crate) enum NestedReject {
+    AllBlank,
+    Empty,
+    With(Expr),
+}
+
+pub(crate) struct RelationBody {
+    pub(crate) name: Ident,
+    pub(crate) target: Type,
+    pub(crate) options: Vec<(Ident, Expr)>,
+}
+
+impl Parse for RelationBody {
+    fn parse(input: ParseStream<'_>) -> Result<Self> {
+        let name: Ident = input.parse()?;
+        input.parse::<Token![:]>()?;
+        let target: Type = input.parse()?;
+        let mut options = Vec::new();
+        while input.peek(Token![,]) {
+            input.parse::<Token![,]>()?;
+            if input.is_empty() {
+                break;
+            }
+            let key = Ident::parse_any(input)?;
+            // A bare flag (`touch`) is `touch = true`.
+            let value: Expr = if input.peek(Token![=]) {
+                input.parse::<Token![=]>()?;
+                input.parse()?
+            } else if input.peek(syn::token::Paren) {
+                let inner;
+                let paren = syn::parenthesized!(inner in input);
+                Expr::Tuple(syn::ExprTuple {
+                    attrs: Vec::new(),
+                    paren_token: paren,
+                    elems: Punctuated::<Expr, Token![,]>::parse_terminated(&inner)?,
+                })
+            } else {
+                syn::parse_quote!(true)
+            };
+            options.push((key, value));
+        }
+        Ok(Self {
+            name,
+            target,
+            options,
+        })
+    }
+}
+
+pub(crate) fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
+    match value {
+        Expr::Path(path) if path.path.get_ident().is_some() => Ok(path
+            .path
+            .get_ident()
+            .cloned()
+            .unwrap_or_else(|| key.clone())),
+        other => Err(Error::new(
+            other.span(),
+            format!("`{key}` takes a name: write `{key} = name`"),
+        )),
+    }
+}
+
+pub(crate) fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
+    let body: RelationBody = attr.parse_args()?;
+    let mut decl = RelationDecl {
+        kind,
+        name: body.name,
+        target: body.target,
+        foreign_key: None,
+        foreign_key_rest: Vec::new(),
+        primary_key: None,
+        primary_key_rest: Vec::new(),
+        touch: false,
+        touch_column: None,
+        deprecated: false,
+        disable_joins: false,
+        readonly: false,
+        strict_loading: false,
+        strict_loading_off: false,
+        through: None,
+        source: None,
+        source_type: None,
+        morph_as: None,
+        morph_type: None,
+        morph_key: None,
+        inverse_of: None,
+        dependent: None,
+        ensuring_owner_was: None,
+        autosave: None,
+        validate: None,
+        presence: false,
+        required_one: false,
+        required: None,
+        optional: false,
+        default: None,
+        size: None,
+        callbacks: Vec::new(),
+        nested: None,
+        counter_cache: None,
+        counter_inactive: false,
+        scope: None,
+        scope_with: None,
+        scope_on: None,
+        join_table: None,
+        habtm_self: None,
+        habtm_other: None,
+    };
+    let has = !matches!(kind, RelationKind::BelongsTo | RelationKind::Habtm);
+    for (key, value) in body.options {
+        let name = key.to_string();
+        let literal = |value: &Expr| match value {
+            Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(text),
+                ..
+            }) => Ok(text.clone()),
+            other => Err(Error::new(other.span(), "expected a string literal")),
+        };
+        match name.as_str() {
+            "join_table" if kind == RelationKind::Habtm => decl.join_table = Some(literal(&value)?),
+            "foreign_key" if kind == RelationKind::Habtm => {
+                decl.habtm_self = Some(literal(&value)?)
+            }
+            "association_foreign_key" if kind == RelationKind::Habtm => {
+                decl.habtm_other = Some(literal(&value)?);
+            }
+            "disable_joins" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.disable_joins = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`disable_joins` is a flag: write `disable_joins`",
+                    ))
+                }
+            },
+            "default" if kind == RelationKind::BelongsTo => match value {
+                Expr::Path(path) => decl.default = Some(path.path.clone()),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`default` names an async fn: `default = path::to::fn`",
+                    ))
+                }
+            },
+            "optional" if kind == RelationKind::BelongsTo => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.optional = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`optional` is a flag: write `optional`"))
+                }
+            },
+            "required" if kind == RelationKind::HasOne => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required_one = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`required` is a flag: write `required`"))
+                }
+            },
+            "required" if kind == RelationKind::BelongsTo => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.required = flag.value.then_some(false),
+                Expr::Path(path) if path.path.is_ident("always") => decl.required = Some(true),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`required` is a flag, or `required = always` to check the parent when the key did not change",
+                    ))
+                }
+            },
+            "strict_loading" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => {
+                    decl.strict_loading = flag.value;
+                    decl.strict_loading_off = !flag.value;
+                }
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`strict_loading` is a flag: write `strict_loading`, or `strict_loading = false`",
+                    ))
+                }
+            },
+            "readonly" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.readonly = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`readonly` is a flag: write `readonly`"))
+                }
+            },
+            "deprecated" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.deprecated = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`deprecated` is a flag: write `deprecated`",
+                    ))
+                }
+            },
+            // Rails raises `ConfigurationError` when a `has_many` / `has_one` names
+            // `query_constraints:` (D240): the same rows are `foreign_key = (a, b)`.
+            "query_constraints" if matches!(kind, RelationKind::HasMany | RelationKind::HasOne) => {
+                let shape = if kind == RelationKind::HasMany { "has_many" } else { "has_one" };
+                return Err(Error::new(
+                    key.span(),
+                    format!(
+                        "Setting `query_constraints:` option on `{shape} :{}` is not allowed. To get the same behavior, use the `foreign_key` option instead.",
+                        decl.name
+                    ),
+                ));
+            }
+            "touch" if kind == RelationKind::HasMany => {
+                return Err(Error::new(
+                    key.span(),
+                    "`touch` is for a singular relation: `belongs_to` or `has_one` (Rails allows it only there)",
+                ));
+            }
+            "touch" if kind != RelationKind::Habtm => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.touch = flag.value,
+                Expr::Path(path) if kind == RelationKind::BelongsTo && path.path.get_ident().is_some() => {
+                    decl.touch = true;
+                    decl.touch_column = path.path.get_ident().cloned();
+                }
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`touch` is a flag, or on a `belongs_to` the name of a timestamp column of the parent: `touch = happy_at`",
+                    ))
+                }
+            },
+            "foreign_key" => match value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    decl.foreign_key = path.path.get_ident().cloned();
+                }
+                Expr::Tuple(tuple) => {
+                    let names = ident_tuple(&tuple)?;
+                    decl.foreign_key = names.first().cloned();
+                    decl.foreign_key_rest = names[1..].to_vec();
+                }
+                other => {
+                    return Err(Error::new(other.span(), "expected a field name"));
+                }
+            },
+            "primary_key" if kind != RelationKind::Habtm => match value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    decl.primary_key = path.path.get_ident().cloned();
+                }
+                Expr::Tuple(tuple) => {
+                    let names = ident_tuple(&tuple)?;
+                    decl.primary_key = names.first().cloned();
+                    decl.primary_key_rest = names[1..].to_vec();
+                }
+                other => return Err(Error::new(other.span(), "expected a field name")),
+            },
+            "scope" => decl.scope = Some(value),
+            "scope_with" => decl.scope_with = Some(value),
+            "scope_on" => decl.scope_on = Some(value),
+            "through" if has => decl.through = Some(option_ident(&key, value)?),
+            "source" if has => decl.source = Some(option_ident(&key, value)?),
+            "source_type" if has => match value {
+                Expr::Path(path) => {
+                    decl.source_type = Some(Type::Path(syn::TypePath {
+                        qself: path.qself,
+                        path: path.path,
+                    }));
+                }
+                other => return Err(Error::new(other.span(), "expected a model type")),
+            },
+            "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
+            "foreign_type" if has => decl.morph_type = Some(option_ident(&key, value)?),
+            "dependent" if has || kind == RelationKind::BelongsTo => {
+                let how = option_ident(&key, value)?;
+                if kind == RelationKind::BelongsTo && !["delete", "delete_all"].contains(&how.to_string().as_str()) {
+                    return Err(Error::new(
+                        how.span(),
+                        "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
+                    ));
+                }
+                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception", "destroy_async"]
+                    .contains(&how.to_string().as_str())
+                {
+                    return Err(Error::new(
+                        how.span(),
+                        "`dependent` is `delete` (each row through its own delete), `delete_all` \
+                         (one DELETE), `nullify`, `restrict`, `restrict_with_error`, `restrict_with_exception` or `destroy_async`",
+                    ));
+                }
+                decl.dependent = Some(how);
+            }
+            "ensuring_owner_was" if has => match value {
+                Expr::Path(path) => decl.ensuring_owner_was = Some((key.clone(), path.path)),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`ensuring_owner_was` is the path of a function taking the owner and answering a bool (`loco_orm::destroyed`)",
+                    ))
+                }
+            },
+            "autosave" | "validate" | "presence" => {
+                let flag = match &value {
+                    Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Bool(flag),
+                        ..
+                    }) => flag.value,
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            format!("`{name}` is a flag: write `{name}` or `{name} = false`"),
+                        ))
+                    }
+                };
+                if name == "autosave" {
+                    decl.autosave = Some(flag);
+                } else if name == "presence" {
+                    decl.presence = flag;
+                } else {
+                    decl.validate = Some(flag);
+                }
+            }
+            "size" => {
+                let Expr::Tuple(args) = &value else {
+                    return Err(Error::new(
+                        value.span(),
+                        "write `size(min = n)`, `size(max = n)` or `size(min = n, max = m)`",
+                    ));
+                };
+                let (mut min, mut max) = (None, None);
+                for arg in &args.elems {
+                    match arg {
+                        Expr::Assign(assign) => match &*assign.left {
+                            Expr::Path(left) if left.path.is_ident("min") => {
+                                min = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("max") => {
+                                max = Some((*assign.right).clone());
+                            }
+                            other => {
+                                return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                        }
+                    }
+                }
+                decl.size = Some((min, max));
+            }
+            "nested" => {
+                let bare =
+                    matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
+                let elems = match &value {
+                    Expr::Tuple(args) => args.elems.clone(),
+                    _ if bare => Punctuated::new(),
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "write `nested` or `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`",
+                        ));
+                    }
+                };
+                let mut nested = NestedDecl::default();
+                for arg in &elems {
+                    match arg {
+                        Expr::Path(path) if path.path.is_ident("allow_destroy") => nested.allow_destroy = true,
+                        Expr::Path(path) if path.path.is_ident("update_only") => nested.update_only = true,
+                        Expr::Path(path) if path.path.is_ident("index_errors") => nested.index_errors = true,
+                        Expr::Path(path) if path.path.is_ident("reject_all_blank") => {
+                            nested.reject = Some(NestedReject::AllBlank);
+                        }
+                        Expr::Path(path) if path.path.is_ident("reject_empty") => {
+                            nested.reject = Some(NestedReject::Empty);
+                        }
+                        Expr::Assign(assign) => match &*assign.left {
+                            Expr::Path(left) if left.path.is_ident("limit") => {
+                                nested.limit = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("reject_if") => {
+                                nested.reject = Some(NestedReject::With((*assign.right).clone()));
+                            }
+                            Expr::Path(left) if left.path.is_ident("limit_fn") => {
+                                nested.limit_fn = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("limit_of") => {
+                                nested.limit_of = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("reject_if_of") => {
+                                nested.reject_of = Some((*assign.right).clone());
+                            }
+                            other => {
+                                return Err(Error::new(
+                                    other.span(),
+                                    "`nested` takes `limit = n`, `limit_fn = path`, `limit_of = path`, `reject_if = path` and `reject_if_of = path`",
+                                ))
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(
+                                other.span(),
+                                "`nested` options: allow_destroy, update_only, index_errors, reject_all_blank, limit = n, reject_if = path",
+                            ))
+                        }
+                    }
+                }
+                if nested.update_only && matches!(decl.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                    return Err(Error::new(
+                        key.span(),
+                        "`update_only` is for a `has_one` or `belongs_to`: a collection has no single record to update",
+                    ));
+                }
+                if decl.autosave.is_none() {
+                    decl.autosave = Some(true);
+                }
+                decl.nested = Some(nested);
+            }
+            "before_add" | "after_add" | "before_remove" | "after_remove"
+                if matches!(kind, RelationKind::HasMany | RelationKind::Habtm) =>
+            {
+                let which = match name.as_str() {
+                    "before_add" => "BEFORE_ADD",
+                    "after_add" => "AFTER_ADD",
+                    "before_remove" => "BEFORE_REMOVE",
+                    _ => "AFTER_REMOVE",
+                };
+                decl.callbacks.push((which, value));
+            }
+            "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
+                // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
+                // `<assoc>_count` column (HB, D218)
+                // the hash form: `counter_cache(column = books_total, active = false)`
+                if let (Expr::Tuple(args), RelationKind::HasMany) = (&value, kind) {
+                    let mut column = format_ident!("{}_count", decl.name.unraw());
+                    for arg in &args.elems {
+                        match arg {
+                            Expr::Assign(assign) => match (&*assign.left, &*assign.right) {
+                                (Expr::Path(left), right) if left.path.is_ident("column") => {
+                                    column = option_ident(&key, right.clone())?;
+                                }
+                                (
+                                    Expr::Path(left),
+                                    Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(flag), .. }),
+                                ) if left.path.is_ident("active") => decl.counter_inactive = !flag.value,
+                                (other, _) => {
+                                    return Err(Error::new(
+                                        other.span(),
+                                        "`counter_cache(..)` takes `column = col` and `active = bool`",
+                                    ))
+                                }
+                            },
+                            other => {
+                                return Err(Error::new(
+                                    other.span(),
+                                    "`counter_cache(..)` takes `column = col` and `active = bool`",
+                                ))
+                            }
+                        }
+                    }
+                    decl.counter_cache = Some(column);
+                    continue;
+                }
+                decl.counter_cache = Some(match (&value, kind) {
+                    (
+                        Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Bool(flag),
+                            ..
+                        }),
+                        RelationKind::HasMany,
+                    ) if flag.value => format_ident!("{}_count", decl.name.unraw()),
+                    _ => option_ident(&key, value)?,
+                });
+            }
+            "inverse_of" | "inverse" => {
+                decl.inverse_of = Some(option_ident(&key, value)?);
+            }
+            "polymorphic" => {
+                return Err(Error::new(
+                    key.span(),
+                    "a polymorphic reference is a field: write `#[polymorphic(A, B)]` on it (§5.5)",
+                ));
+            }
+            "query_constraints" => {
+                // Rails raises `ConfigurationError` from `Reflection.create` (D235).
+                return Err(Error::new(
+                    key.span(),
+                    "setting `query_constraints` on a relation is not allowed. \
+                     To get the same behavior, use `foreign_key = (a, b)` instead",
+                ));
+            }
+            _ => {
+                return Err(Error::new(
+                    key.span(),
+                    format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+                ));
+            }
+        }
+    }
+    if let Some((key, _)) = &decl.ensuring_owner_was
+        && decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async")
+    {
+        return Err(Error::new(
+            key.span(),
+            format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+        ));
+    }
+    if decl.through.is_some() {
+        for (set, what) in [
+            (decl.foreign_key.is_some(), "foreign_key"),
+            (decl.morph_as.is_some(), "as"),
+        ] {
+            if set {
+                return Err(Error::new(
+                    decl.name.span(),
+                    format!("`{what}` does not combine with `through`: put it on the relation `through` names"),
+                ));
+            }
+        }
+    } else if decl.source.is_some() || decl.source_type.is_some() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`source` and `source_type` go with `through`",
+        ));
+    }
+    if decl.disable_joins && decl.through.is_none() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`disable_joins` goes with `through`: a plain relation has no join to disable",
+        ));
+    }
+    if decl.morph_as.is_some() {
+        // `as` names the polymorphic field, which fixes both columns; `foreign_type` and
+        // `foreign_key` here only state them (Rails spells them out on both sides), and a
+        // mismatch with the field is a compile error (D223).
+        decl.morph_key = decl.foreign_key.take();
+    } else if decl.morph_type.is_some() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`foreign_type` goes with `as`: it names the kind column of the polymorphic field",
+        ));
+    }
+    Ok(decl)
+}

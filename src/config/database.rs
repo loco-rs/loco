@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Database configuration
 ///
-/// Configures the [SeaORM](https://www.sea-ql.org/SeaORM/) connection and pool, as well as Loco's additional DB
+/// Configures the loco-orm connection and pool, as well as Loco's additional DB
 /// management utils such as `auto_migrate`, `truncate` and `recreate`.
 ///
 /// Example (development):
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 /// # config/development.yaml
 /// database:
 ///   uri: {{ get_env(name="DATABASE_URL", default="...") }}
+///   # replica_uri: {{ get_env(name="DATABASE_REPLICA_URL", default="...") }}
 ///   enable_logging: true
 ///   connect_timeout: 500
 ///   idle_timeout: 500
@@ -26,6 +27,12 @@ pub struct Database {
     /// * Postgres: `postgres://root:12341234@localhost:5432/myapp_development`
     /// * Sqlite: `sqlite://db.sqlite?mode=rwc`
     pub uri: String,
+
+    /// A read replica (same dialect as `uri`), with a pool of its own: reads through
+    /// `db.replica()` or `db.connected_to(Role::Reading)` go there, like Rails'
+    /// `connects_to database: { reading: .. }`. Leave it out and reads go to `uri`.
+    #[serde(default)]
+    pub replica_uri: Option<String>,
 
     /// Enable `SQLx` statement logging
     pub enable_logging: bool,
@@ -127,5 +134,18 @@ mod tests {
         assert_eq!(cfg.pragmas["synchronous"], "FULL");
         assert_eq!(cfg.pragmas["cache_size"], "-20000");
         assert!(SqliteConfig::default().pragmas.is_empty());
+    }
+
+    const BASE: &str = "uri: \"sqlite::memory:\"\nenable_logging: false\nmin_connections: 1\n\
+                        max_connections: 1\nconnect_timeout: 500\nidle_timeout: 500\n";
+
+    #[test]
+    fn replica_uri_parses_from_yaml_and_defaults_to_none() {
+        let cfg: Database = serde_yaml::from_str(BASE).unwrap();
+        assert_eq!(cfg.replica_uri, None);
+        let cfg: Database =
+            serde_yaml::from_str(&format!("{BASE}replica_uri: postgres://r@replica/app\n"))
+                .unwrap();
+        assert_eq!(cfg.replica_uri.as_deref(), Some("postgres://r@replica/app"));
     }
 }

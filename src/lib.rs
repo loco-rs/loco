@@ -8,6 +8,9 @@
 #![doc = include_str!("../README.md")]
 
 pub use self::errors::Error;
+/// `#[derive(HttpError)]`: implements [`errors::HttpError`] from
+/// `#[http(status = 409, code = "...")]` attributes.
+pub use loco_macros::HttpError;
 
 mod banner;
 pub mod bgworker;
@@ -19,13 +22,15 @@ pub mod prelude;
 pub mod data;
 pub mod doctor;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod db;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod model;
-#[cfg(feature = "with-db")]
-pub mod schema;
-#[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]
+/// loco-orm, Loco's ORM, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
+#[cfg(loco_db)]
+pub use loco_orm as orm;
+// Read only by the SQLite queue worker.
+#[cfg(feature = "sqlite")]
 pub(crate) mod sqlite_pragmas;
 mod tera;
 
@@ -35,6 +40,7 @@ pub mod boot;
 pub mod cache;
 #[cfg(feature = "cli")]
 pub mod cli;
+pub mod clock;
 pub mod config;
 pub mod controller;
 mod env_vars;
@@ -48,18 +54,18 @@ pub mod net;
 #[cfg(feature = "notifications")]
 pub mod notifications;
 pub mod scheduler;
+mod spawn;
+pub use spawn::spawn;
 pub mod task;
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub mod testing;
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub use axum_test::TestServer;
 pub mod storage;
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub mod tests_cfg;
 pub mod validation;
 pub use validator;
-#[cfg(feature = "with-db")]
-pub mod cargo_config;
 
 /// Application results options list
 pub type Result<T, E = Error> = std::result::Result<T, E>;

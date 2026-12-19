@@ -1,0 +1,20 @@
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... FAILED
+test result: FAILED. 789 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.54s
+error: test failed, to rerun pass `-p loco-orm-conformance --test migrations`
+test joins_xc::relations__test_find_all_with_join ... FAILED
+test relations_r5::relations__test_typecasting_where_with_array ... FAILED
+test relations_xp::relations__test_finding_with_subquery ... FAILED
+test relations_xp::relations__test_finding_with_subquery_with_binds ... FAILED
+test result: FAILED. 1533 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 221.13s
+error: test failed, to rerun pass `-p loco-orm-conformance --test querying`
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... FAILED
+test result: FAILED. 789 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 92.49s
+error: test failed, to rerun pass `-p loco-orm-conformance --test migrations`
+test tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs ... mismatch
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 511.90s
+error: test failed, to rerun pass `-p loco-orm-conformance --test ui`
+test loco-orm/src/../docs/guide/connections-and-schema.md - guide_connections_and_schema (line 1671) - compile ... FAILED
+test loco-orm/src/../docs/guide/fixtures.md - guide_fixtures (line 259) - compile ... FAILED
+test result: FAILED. 0 passed; 2 failed; 6 ignored; 0 measured; 0 filtered out; finished in 0.03s
+thread 'postgres' (5462) has overflowed its stack
+error: test failed, to rerun pass `-p loco-orm --test b7e_features`

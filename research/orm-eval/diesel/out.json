@@ -1,0 +1,131 @@
+{
+  "count": {
+    "alice@x.test": 3,
+    "bob@x.test": 1
+  },
+  "delete": 3,
+  "eager": {
+    "posts_with_user": [
+      {
+        "email": "alice@x.test",
+        "title": "A1-edited"
+      },
+      {
+        "email": "alice@x.test",
+        "title": "A2"
+      },
+      {
+        "email": "alice@x.test",
+        "title": "A3"
+      },
+      {
+        "email": "bob@x.test",
+        "title": "B1"
+      }
+    ],
+    "users_with_posts": [
+      {
+        "email": "alice@x.test",
+        "posts": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "posts": [
+          "B1"
+        ]
+      }
+    ]
+  },
+  "eager_statement_count": 3,
+  "filter": [
+    "B1",
+    "A2"
+  ],
+  "find": {
+    "by_email": "bob@x.test",
+    "by_pk": "alice@x.test"
+  },
+  "migrate": [
+    "20260101000000"
+  ],
+  "paginate": {
+    "titles": [
+      "A3",
+      "B1"
+    ],
+    "total": 4
+  },
+  "seed": {
+    "posts": 4,
+    "users": 2
+  },
+  "sql": {
+    "count": [
+      "SELECT `users`.`email`, count(`posts`.`id`) FROM (`users` LEFT OUTER JOIN `posts` ON (`posts`.`user_id` = `users`.`id`)) GROUP BY `users`.`id` ORDER BY `users`.`id` -- binds: []"
+    ],
+    "delete": [
+      "DELETE FROM `posts` WHERE (`posts`.`title` = ?) -- binds: [\"B1\"]",
+      "SELECT COUNT(*) FROM `posts` -- binds: []"
+    ],
+    "eager": [
+      "SELECT `users`.`id`, `users`.`email`, `users`.`name`, `users`.`created_at` FROM `users` ORDER BY `users`.`id` -- binds: []",
+      "SELECT `posts`.`id`, `posts`.`user_id`, `posts`.`title`, `posts`.`body`, `posts`.`votes`, `posts`.`published_at`, `posts`.`created_at`, `posts`.`updated_at` FROM `posts` WHERE (`posts`.`user_id` IN (?, ?)) ORDER BY `posts`.`title` -- binds: [1, 2]",
+      "SELECT `posts`.`id`, `posts`.`user_id`, `posts`.`title`, `posts`.`body`, `posts`.`votes`, `posts`.`published_at`, `posts`.`created_at`, `posts`.`updated_at`, `users`.`id`, `users`.`email`, `users`.`name`, `users`.`created_at` FROM (`posts` INNER JOIN `users` ON (`posts`.`user_id` = `users`.`id`)) ORDER BY `posts`.`id` -- binds: []"
+    ],
+    "filter": [
+      "SELECT `posts`.`title` FROM `posts` WHERE ((`posts`.`votes` > ?) AND (`posts`.`published_at` IS NOT NULL)) ORDER BY `posts`.`published_at` DESC LIMIT ? -- binds: [10, 10]"
+    ],
+    "find": [
+      "SELECT `users`.`id`, `users`.`email`, `users`.`name`, `users`.`created_at` FROM `users` WHERE (`users`.`id` = ?) LIMIT ? -- binds: [1, 1]",
+      "SELECT `users`.`id`, `users`.`email`, `users`.`name`, `users`.`created_at` FROM `users` WHERE (`users`.`email` = ?) LIMIT ? -- binds: [\"bob@x.test\", 1]"
+    ],
+    "migrate": [
+      "CREATE TABLE IF NOT EXISTS __diesel_schema_migrations (\n       version VARCHAR(50) PRIMARY KEY NOT NULL,\n       run_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP\n);\n -- binds: []",
+      "SELECT `__diesel_schema_migrations`.`version` FROM `__diesel_schema_migrations` ORDER BY `__diesel_schema_migrations`.`version` DESC -- binds: []",
+      "BEGIN",
+      "CREATE TABLE users (\n  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,\n  email TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL,\n  created_at TIMESTAMP NOT NULL\n);\nCREATE TABLE posts (\n  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,\n  user_id BIGINT NOT NULL REFERENCES users(id),\n  title TEXT NOT NULL,\n  body TEXT,\n  votes BIGINT NOT NULL DEFAULT 0,\n  published_at TIMESTAMP,\n  created_at TIMESTAMP NOT NULL,\n  updated_at TIMESTAMP NOT NULL\n);\nCREATE INDEX posts_user_id ON posts(user_id);\n",
+      "INSERT INTO `__diesel_schema_migrations` (`version`) VALUES (?) -- binds: [MigrationVersion(\"20260101000000\")]",
+      "COMMIT"
+    ],
+    "paginate": [
+      "SELECT `posts`.`title` FROM `posts` ORDER BY `posts`.`id` LIMIT ? OFFSET ? -- binds: [2, 2]",
+      "SELECT COUNT(*) FROM `posts` -- binds: []"
+    ],
+    "seed": [
+      "INSERT INTO `users` (`email`, `name`, `created_at`) VALUES (?, ?, ?) RETURNING `id`, `email`, `name`, `created_at` -- binds: [\"alice@x.test\", \"Alice\", 2026-01-01T00:00:00]",
+      "INSERT INTO `users` (`email`, `name`, `created_at`) VALUES (?, ?, ?) RETURNING `id`, `email`, `name`, `created_at` -- binds: [\"bob@x.test\", \"Bob\", 2026-01-01T00:00:00]",
+      "BEGIN",
+      "INSERT INTO `posts` (`user_id`, `title`, `body`, `votes`, `published_at`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?, ?) -- binds: [1, \"A1\", \"b\", 5, 2026-01-01T00:00:00, 2026-01-01T00:00:00, 2026-01-01T00:00:00]",
+      "INSERT INTO `posts` (`user_id`, `title`, `votes`, `published_at`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?) -- binds: [1, \"A2\", 20, 2026-02-01T00:00:00, 2026-01-01T00:00:00, 2026-01-01T00:00:00]",
+      "INSERT INTO `posts` (`user_id`, `title`, `body`, `votes`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?) -- binds: [1, \"A3\", \"b\", 30, 2026-01-01T00:00:00, 2026-01-01T00:00:00]",
+      "INSERT INTO `posts` (`user_id`, `title`, `votes`, `published_at`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?) -- binds: [2, \"B1\", 15, 2026-03-01T00:00:00, 2026-01-01T00:00:00, 2026-01-01T00:00:00]",
+      "COMMIT"
+    ],
+    "txn": [
+      "BEGIN",
+      "INSERT INTO `users` (`email`, `name`, `created_at`) VALUES (?, ?, ?) RETURNING `id`, `email`, `name`, `created_at` -- binds: [\"carol@x.test\", \"Carol\", 2026-01-01T00:00:00]",
+      "INSERT INTO `posts` (`user_id`, `title`, `votes`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?) -- binds: [3, \"C1\", 0, 2026-01-01T00:00:00, 2026-01-01T00:00:00]",
+      "ROLLBACK",
+      "SELECT COUNT(*) FROM `users` WHERE (`users`.`email` = ?) -- binds: [\"carol@x.test\"]",
+      "SELECT COUNT(*) FROM `posts` WHERE (`posts`.`title` = ?) -- binds: [\"C1\"]"
+    ],
+    "update": [
+      "SELECT `posts`.`id`, `posts`.`user_id`, `posts`.`title`, `posts`.`body`, `posts`.`votes`, `posts`.`published_at`, `posts`.`created_at`, `posts`.`updated_at` FROM `posts` WHERE (`posts`.`title` = ?) LIMIT ? -- binds: [\"A1\", 1]",
+      "UPDATE `posts` SET `user_id` = ?, `title` = ?, `body` = ?, `votes` = ?, `published_at` = ?, `created_at` = ?, `updated_at` = ? WHERE (`posts`.`id` = ?) -- binds: [1, \"A1-edited\", \"b\", 5, 2026-01-01T00:00:00, 2026-01-01T00:00:00, 2026-01-01T00:00:00, 1]",
+      "SELECT `posts`.`id`, `posts`.`user_id`, `posts`.`title`, `posts`.`body`, `posts`.`votes`, `posts`.`published_at`, `posts`.`created_at`, `posts`.`updated_at` FROM `posts` WHERE (`posts`.`id` = ?) -- binds: [1]"
+    ],
+    "update_targeted_debug_query": [
+      "UPDATE `posts` SET `title` = ? WHERE (`posts`.`id` = ?) -- binds: [\"A1-edited\", 1]"
+    ]
+  },
+  "txn": {
+    "c1_rows": 0,
+    "carol_rows": 0,
+    "error": "boom"
+  },
+  "update": "A1-edited"
+}

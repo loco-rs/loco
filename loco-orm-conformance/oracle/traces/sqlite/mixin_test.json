@@ -1,0 +1,469 @@
+{
+  "file": "test/cases/mixin_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/mixin_test.rb::TouchTest#test_create",
+      "class": "TouchTest",
+      "name": "test_create",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"mixins\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Mixin Create",
+              "binds": [
+                "2026-12-08 04:38:00",
+                "2026-12-08 04:38:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/mixin_test.rb::TouchTest#test_create_turned_off",
+      "class": "TouchTest",
+      "name": "test_create_turned_off",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"mixins\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Mixin Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/mixin_test.rb::TouchTest#test_many_updates",
+      "class": "TouchTest",
+      "name": "test_many_updates",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"mixins\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Mixin Create",
+              "binds": [
+                "2026-12-08 04:38:00",
+                "2026-12-08 04:38:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:43:00.000000Z",
+          "value": "2026-12-08T04:43:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"mixins\" SET \"updated_at\" = ?, \"lft\" = ? WHERE \"mixins\".\"id\" = ?",
+              "name": "Mixin Update",
+              "binds": [
+                "2026-12-08 04:43:00",
+                null,
+                4011
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/mixin_test.rb::TouchTest#test_update",
+      "class": "TouchTest",
+      "name": "test_update",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"mixins\";\nINSERT INTO \"mixins\" (\"id\", \"parent_id\", \"pos\", \"created_at\", \"updated_at\", \"lft\", \"rgt\", \"root_id\", \"type\") VALUES (3001, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3002, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3003, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3004, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3005, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3006, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3007, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3008, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3009, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (3010, NULL, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', NULL, NULL, NULL, NULL), (4001, 0, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 1, 20, 42, 'NestedSetWithStringScope'), (4002, 4001, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 2, 7, 42, 'NestedSetWithStringScope'), (4003, 4002, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 3, 4, 42, 'NestedSetWithStringScope'), (4004, 4002, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 5, 6, 42, 'NestedSetWithStringScope'), (4005, 4001, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 14, 13, 42, 'NestedSetWithStringScope'), (4006, 4005, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 9, 10, 42, 'NestedSetWithStringScope'), (4007, 4005, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 11, 12, 42, 'NestedSetWithStringScope'), (4008, 4001, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 8, 19, 42, 'NestedSetWithStringScope'), (4009, 4008, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 15, 16, 42, 'NestedSetWithStringScope'), (4010, 4008, NULL, '2026-12-08 04:38:00.040508', '2026-12-08 04:38:00.040508', 17, 18, 42, 'NestedSetWithStringScope')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"mixins\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Mixin Create",
+              "binds": [
+                "2026-12-08 04:38:00",
+                "2026-12-08 04:38:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-08T04:38:00.000000Z",
+          "value": "2026-12-08T04:38:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

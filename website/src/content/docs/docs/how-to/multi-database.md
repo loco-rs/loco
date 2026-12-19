@@ -71,24 +71,33 @@ async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
 
 ## Look connections up by name
 
-`MultiDbInitializer` layers a `loco_rs::db::MultiDb` (a thin `HashMap<String, DatabaseConnection>` wrapper) as an axum `Extension`:
+`MultiDbInitializer` layers a `loco_rs::db::MultiDb` (a thin `HashMap<String, Db>` wrapper; `Db` is loco-orm's connection pool, the same type as `ctx.db`) as an axum `Extension`:
 
 ```rust
-use sea_orm::EntityTrait;
-use axum::{response::IntoResponse, Extension};
-use loco_rs::db::MultiDb;
+use axum::Extension;
+use loco_rs::{db::MultiDb, prelude::*};
 
-pub async fn list(
-    State(ctx): State<AppContext>,
-    Extension(multi_db): Extension<MultiDb>,
-) -> Result<impl IntoResponse> {
+use crate::{dtos::reports::ReportDto, models::reports::Report};
+
+pub async fn list(Extension(multi_db): Extension<MultiDb>) -> Result<Response> {
     let third_db = multi_db.get("third_db")?;
-    let res = Entity::find().all(third_db).await;
-    format::json(res)
+    let reports = Report::query().all().on(third_db).await?;
+    format::json(reports.into_iter().map(ReportDto::from).collect::<Vec<_>>())
 }
 ```
 
+A query or write names no database by default (see [how a query finds its database](/docs/explanation/finding-the-database)); `.on(..)` before the `.await` runs it on whichever `&Db` you hand it, so the same model works against any of your connections.
+
 `multi_db.get(name)` returns an error if that key isn't configured — no silent `None`/panic.
+
+## Reads from a replica, shards and migrations
+
+A `Db` is one database, and a query names it with `.on(&db)` when it is not the app's own (see [How a query finds its database](/docs/explanation/finding-the-database)), so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
+
+- **Read replicas.** `ConnectOptions::replica_url(..)` adds a replica pool to a `Db`; `db.replica()` is an executor that reads from it and does not compile for writes or row locks. Choose per call whether a read may be stale: `Post::count().on(&db.replica())` against `Post::count().on(&db)`. The `multi_db` initializer above opens plain `Db` values from config and has no replica key, so a `Db` with a replica is one you connect yourself.
+- **Sharding.** A shard is a `Db`: pick it with an ordinary value, such as `shards[tenant.shard]`.
+- **Migrations for a second database.** A `Db` never migrates on its own; apply a separate `migrations!` list with `Migrator::new(&analytics, analytics_migrations).up()`.
+- **Joins across databases.** A relation lives in one database. Load one side, then filter the other with `in_list(ids)`.
 
 ## Result
 
@@ -100,7 +109,7 @@ pub async fn list(
 
 - Config: former `initializers.extra_db: { ... }` becomes `initializers.multi_db: { <name>: { ... } }` — pick a name for your connection and nest the same keys under it.
 - Registration: swap `Box::new(loco_rs::initializers::extra_db::ExtraDbInitializer)` for `Box::new(loco_rs::initializers::multi_db::MultiDbInitializer)`.
-- Handlers: change `Extension(db): Extension<DatabaseConnection>` to `Extension(multi_db): Extension<MultiDb>`, then look up the connection with `let db = multi_db.get("<name>")?;`.
+- Handlers: change `Extension(db): Extension<Db>` to `Extension(multi_db): Extension<MultiDb>`, then look up the connection with `let db = multi_db.get("<name>")?;`.
 
 ## Next
 

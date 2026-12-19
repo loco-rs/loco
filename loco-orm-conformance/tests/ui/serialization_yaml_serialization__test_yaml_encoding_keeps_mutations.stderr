@@ -1,0 +1,8 @@
+error[E0599]: no method named `parent_id_was` found for struct `Topic` in the current scope
+  --> tests/ui/serialization_yaml_serialization__test_yaml_encoding_keeps_mutations.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `parent_id_was` not found for this struct
+...
+13 |     let _ = topic.parent_id_was();
+   |                   ^^^^^^^^^^^^^ method not found in `Topic`

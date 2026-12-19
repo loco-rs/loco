@@ -1,0 +1,469 @@
+{
+  "file": "test/cases/adapters/postgresql/numbers_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/numbers_test.rb::PostgresqlNumberTest#test_data_type",
+      "class": "PostgresqlNumberTest",
+      "name": "test_data_type",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "float"
+          },
+          "value": {
+            "__sym": "float"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_numbers\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_numbers\" (\"id\" bigserial primary key, \"single\" REAL, \"double\" DOUBLE PRECISION)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "float"
+          },
+          "value": {
+            "__sym": "float"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/numbers_test.rb::PostgresqlNumberTest#test_reassigning_infinity_does_not_mark_record_as_changed",
+      "class": "PostgresqlNumberTest",
+      "name": "test_reassigning_infinity_does_not_mark_record_as_changed",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_numbers\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_numbers\" (\"id\" bigserial primary key, \"single\" REAL, \"double\" DOUBLE PRECISION)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_numbers\" (\"single\", \"double\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                },
+                {
+                  "__float": "-Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_numbers\".* FROM \"postgresql_numbers\" WHERE \"postgresql_numbers\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/numbers_test.rb::PostgresqlNumberTest#test_reassigning_nan_does_not_mark_record_as_changed",
+      "class": "PostgresqlNumberTest",
+      "name": "test_reassigning_nan_does_not_mark_record_as_changed",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_numbers\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_numbers\" (\"id\" bigserial primary key, \"single\" REAL, \"double\" DOUBLE PRECISION)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_numbers\" (\"single\", \"double\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Create",
+              "binds": [
+                {
+                  "__float": "NaN"
+                },
+                {
+                  "__float": "NaN"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_numbers\".* FROM \"postgresql_numbers\" WHERE \"postgresql_numbers\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/numbers_test.rb::PostgresqlNumberTest#test_update",
+      "class": "PostgresqlNumberTest",
+      "name": "test_update",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 789.012,
+          "value": 789.012,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_numbers\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_numbers\" (\"id\" bigserial primary key, \"single\" REAL, \"double\" DOUBLE PRECISION)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_numbers\" (\"single\", \"double\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Create",
+              "binds": [
+                123.456,
+                123456.789
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_numbers\" SET \"single\" = $1, \"double\" = $2 WHERE \"postgresql_numbers\".\"id\" = $3",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Update",
+              "binds": [
+                789.012,
+                789012.345,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_numbers\".* FROM \"postgresql_numbers\" WHERE \"postgresql_numbers\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 789012.345,
+          "value": 789012.345,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/numbers_test.rb::PostgresqlNumberTest#test_values",
+      "class": "PostgresqlNumberTest",
+      "name": "test_values",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123.456,
+          "value": 123.456,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_numbers\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_numbers\" (\"id\" bigserial primary key, \"single\" REAL, \"double\" DOUBLE PRECISION)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO postgresql_numbers (id, single, double) VALUES (1, 123.456, 123456.789)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO postgresql_numbers (id, single, double) VALUES (2, '-Infinity', 'Infinity')",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO postgresql_numbers (id, single, double) VALUES (3, 123.456, 'NaN')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"postgresql_numbers\".* FROM \"postgresql_numbers\" WHERE \"postgresql_numbers\".\"id\" IN ($1, $2, $3)",
+              "name": "PostgresqlNumberTest::PostgresqlNumber Load",
+              "binds": [
+                1,
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123456.789,
+          "value": 123456.789,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "-Infinity"
+          },
+          "value": {
+            "__float": "-Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "nan?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

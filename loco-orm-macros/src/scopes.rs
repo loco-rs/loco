@@ -1,0 +1,287 @@
+//! `#[scopes]` on an `impl Model` block and `#[scope]` on its query functions (Rails `scope
+//! :published, -> { .. }`): each scope becomes a model static (`Post::published()`) and a method
+//! of one extension trait on the query type (`Post::published().recent()`).
+//!
+//! The output is kept small on purpose: the scope body stays where it was written (a hidden
+//! associated function, so `Self` is still the model), and each scope adds two one-line
+//! forwarders and one trait method. No generic impls are emitted.
+
+use proc_macro2::{Span, TokenStream as Tokens};
+use quote::{format_ident, quote};
+use syn::parse::Parser;
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::{
+    Error, FnArg, Ident, ImplItem, ImplItemFn, ItemImpl, Meta, Pat, PatType, Result, Token, Type,
+    Visibility,
+};
+
+/// `#[scopes]` / `#[scopes(crate = loco_rs::orm)]`.
+pub(crate) fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let mut krate = None;
+    let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(args)?;
+    for meta in metas {
+        match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                krate = Some(crate::args::crate_path(&pair.value)?);
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "unknown `#[scopes]` option; expected `crate = path`",
+                ))
+            }
+        }
+    }
+    let krate = krate.map_or_else(|| quote!(::loco_orm), |path| quote!(#path));
+
+    let mut block: ItemImpl = syn::parse2(input)?;
+    if block.trait_.is_some() {
+        return Err(Error::new(
+            block.span(),
+            "`#[scopes]` goes on an inherent `impl Model` block",
+        ));
+    }
+    let model = &block.self_ty;
+    let Type::Path(model_path) = &**model else {
+        return Err(Error::new(
+            model.span(),
+            "`#[scopes]` needs a named model type",
+        ));
+    };
+    let Some(model_name) = model_path.path.segments.last().map(|s| &s.ident) else {
+        return Err(Error::new(
+            model.span(),
+            "`#[scopes]` needs a named model type",
+        ));
+    };
+    let trait_name = format_ident!("{}Scopes", model_name);
+
+    let mut statics = Vec::new();
+    let mut decls = Vec::new();
+    let mut defs = Vec::new();
+    let mut query_ty: Option<Tokens> = None;
+    let mut trait_vis = Visibility::Inherited;
+
+    for item in &mut block.items {
+        let ImplItem::Fn(func) = item else { continue };
+        let before = func.attrs.len();
+        func.attrs.retain(|a| !a.path().is_ident("scope"));
+        if func.attrs.len() == before {
+            continue;
+        }
+        let parts = scope_parts(func)?;
+        let query = unself(&parts.query, model);
+        match &query_ty {
+            None => query_ty = Some(query.clone()),
+            Some(seen) if seen.to_string() != query.to_string() => {
+                return Err(Error::new(
+                    parts.query.span(),
+                    format!(
+                        "every `#[scope]` of one `#[scopes]` block takes the same query type \
+                         (`{seen}` here); put scopes over another query type in their own block"
+                    ),
+                ));
+            }
+            Some(_) => {}
+        }
+        if matches!(trait_vis, Visibility::Inherited) {
+            trait_vis = func.vis.clone();
+        }
+
+        let name = func.sig.ident.clone();
+        let hidden = format_ident!("__scope_{}", name);
+        let vis = func.vis.clone();
+        let (generics, where_clause) = (&func.sig.generics, &func.sig.generics.where_clause);
+        let output = &func.sig.output;
+        let (t_generics, t_where, t_output) = (
+            unself(generics, model),
+            unself(where_clause, model),
+            unself(output, model),
+        );
+        let docs: Vec<_> = func
+            .attrs
+            .iter()
+            .filter(|a| a.path().is_ident("doc"))
+            .cloned()
+            .collect();
+        let names = &parts.arg_names;
+        let tys = &parts.arg_types;
+        let t_tys: Vec<_> = tys.iter().map(|t| unself(t, model)).collect();
+
+        statics.push(quote! {
+            #(#docs)*
+            #[must_use]
+            #[allow(dead_code)]
+            #vis fn #name #generics (#(#names: #tys),*) #output #where_clause {
+                Self::#hidden(<Self as #krate::Model>::query(), #(#names),*)
+            }
+        });
+        decls.push(quote! {
+            #(#docs)*
+            #[must_use]
+            fn #name #t_generics (self, #(#names: #t_tys),*) #t_output #t_where;
+        });
+        defs.push(quote! {
+            fn #name #t_generics (self, #(#names: #t_tys),*) #t_output #t_where {
+                <#model>::#hidden(self, #(#names),*)
+            }
+        });
+        func.sig.ident = hidden;
+        func.vis = Visibility::Inherited;
+        func.attrs.retain(|a| !a.path().is_ident("doc"));
+        func.attrs.push(syn::parse_quote!(#[doc(hidden)]));
+    }
+
+    let Some(query_ty) = query_ty else {
+        return Err(Error::new(
+            block.span(),
+            "`#[scopes]` found no `#[scope]` function in this block",
+        ));
+    };
+    let doc = format!(
+        "The `#[scope]` functions of [`{model_name}`] as methods of its query, so scopes chain: \
+         `{model_name}::a().b()`."
+    );
+    Ok(quote! {
+        #block
+        impl #model { #(#statics)* }
+        #[doc = #doc]
+        #[allow(dead_code)]
+        #trait_vis trait #trait_name { #(#decls)* }
+        impl #trait_name for #query_ty { #(#defs)* }
+    })
+}
+
+struct ScopeParts {
+    query: Type,
+    arg_names: Vec<Ident>,
+    arg_types: Vec<Type>,
+}
+
+fn scope_parts(func: &ImplItemFn) -> Result<ScopeParts> {
+    let sig = &func.sig;
+    if let Some(token) = &sig.asyncness {
+        return Err(Error::new(
+            token.span(),
+            "a `#[scope]` builds a query; it cannot be `async`",
+        ));
+    }
+    let mut inputs = sig.inputs.iter();
+    let query = match inputs.next() {
+        Some(FnArg::Typed(PatType { ty, .. })) => (**ty).clone(),
+        Some(FnArg::Receiver(r)) => {
+            return Err(Error::new(
+                r.span(),
+                "a `#[scope]` takes the query as its first argument, not `self`: \
+                 `fn published(q: Query<Post>) -> Query<Post>`",
+            ))
+        }
+        None => {
+            return Err(Error::new(
+                sig.span(),
+                "a `#[scope]` takes the query as its first argument: \
+                 `fn published(q: Query<Post>) -> Query<Post>`",
+            ))
+        }
+    };
+    let mut arg_names = Vec::new();
+    let mut arg_types = Vec::new();
+    for (i, arg) in inputs.enumerate() {
+        let FnArg::Typed(PatType { pat, ty, .. }) = arg else {
+            return Err(Error::new(arg.span(), "unexpected receiver"));
+        };
+        let name = match &**pat {
+            Pat::Ident(p) if p.by_ref.is_none() && p.subpat.is_none() => p.ident.clone(),
+            _ => Ident::new(&format!("__arg{i}"), Span::call_site()),
+        };
+        arg_names.push(name);
+        arg_types.push((**ty).clone());
+    }
+    Ok(ScopeParts {
+        query,
+        arg_names,
+        arg_types,
+    })
+}
+
+/// `tokens` with every `Self` replaced by the model type: the trait's `Self` is the query.
+fn unself(tokens: &impl quote::ToTokens, model: &Type) -> Tokens {
+    use proc_macro2::{Group, TokenTree};
+    fn walk(stream: Tokens, model: &Type) -> Tokens {
+        stream
+            .into_iter()
+            .flat_map(|tree| match tree {
+                TokenTree::Ident(ident) if ident == "Self" => quote!(#model).into_iter().collect(),
+                TokenTree::Group(group) => {
+                    let mut out = Group::new(group.delimiter(), walk(group.stream(), model));
+                    out.set_span(group.span());
+                    vec![TokenTree::Group(out)]
+                }
+                other => vec![other],
+            })
+            .collect()
+    }
+    walk(quote!(#tokens), model)
+}
+
+/// `#[scope]` outside a `#[scopes]` block.
+pub(crate) fn lone(item: Tokens) -> Tokens {
+    let span = item.span();
+    let err = Error::new(
+        span,
+        "`#[scope]` needs `#[scopes]` on the enclosing `impl Model` block",
+    )
+    .to_compile_error();
+    quote!(#err #item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{expand, lone};
+    use quote::quote;
+
+    fn error(input: proc_macro2::TokenStream) -> String {
+        expand(quote!(), input).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn scopes_expand_to_a_static_and_a_trait_method() {
+        let out = expand(
+            quote!(crate = loco_rs::orm),
+            quote!(impl Post {
+                #[scope]
+                pub fn recent(q: Query<Self>, n: u64) -> Query<Self> { q.limit(n) }
+            }),
+        )
+        .unwrap()
+        .to_string();
+        assert!(out.contains("fn __scope_recent"), "{out}");
+        assert!(out.contains("pub trait PostScopes"), "{out}");
+        assert!(out.contains("impl PostScopes for Query < Post >"), "{out}");
+        assert!(
+            out.contains("< Self as loco_rs :: orm :: Model > :: query ()"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn misuse_is_a_compile_error() {
+        assert!(error(quote!(impl Post { fn f() {} })).contains("found no `#[scope]`"));
+        assert!(error(quote!(impl Post { #[scope] fn f(&self) {} })).contains("not `self`"));
+        assert!(
+            error(quote!(impl Post { #[scope] async fn f(q: Q) -> Q { q } }))
+                .contains("cannot be `async`")
+        );
+        assert!(error(quote!(impl Post {
+            #[scope] fn a(q: Query<Post>) -> Query<Post> { q }
+            #[scope] fn b(q: Query<Tag>) -> Query<Tag> { q }
+        }))
+        .contains("same query type"));
+        assert!(lone(quote!(
+            fn f() {}
+        ))
+        .to_string()
+        .contains("needs `#[scopes]`"));
+    }
+}

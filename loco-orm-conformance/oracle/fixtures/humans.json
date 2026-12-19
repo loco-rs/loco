@@ -1,0 +1,42 @@
+{
+  "set": "humans",
+  "model_class": "Human",
+  "table": "humans",
+  "labels": {
+    "gordon": 970345986,
+    "steve": 380377255
+  },
+  "tables": [
+    {
+      "table": "humans",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 380377255,
+          "name": "Steve"
+        },
+        {
+          "id": 970345986,
+          "name": "Gordon"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+ok   C01
+ok   C02
+ok   C03
+ok   C04
+ok   C05
+ok   C06
+ok   C07
+ok   C08
+ok   C09
+ok   C10
+DIFF C11
+  loco: {"log":[],"v":{"new":[false,["init:new","bv","bv:create","bv:both","squish"]],"stored":[true,["bv","bv:update","bv:both","squish"]]}}
+  ar:   {"log":[],"v":{"new":[true,["init:new","bv","bv:create","bv:both","squish"]],"stored":[true,["bv","bv:update","bv:both","squish"]]}}
+ok   C12
+ok   C13
+ok   C14
+ok   C15
+ok   C16
+ok   C17
+ok   C18
+ok   C19
+ok   C20
+ok   C21
+callbackscope: 21 steps, 1 differences

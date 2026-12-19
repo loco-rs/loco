@@ -1,0 +1,55 @@
+{
+  "set": "subscriptions",
+  "model_class": "Subscription",
+  "table": "subscriptions",
+  "labels": {
+    "alterself_awdr": 3,
+    "webster_awdr": 1,
+    "webster_rfr": 2
+  },
+  "tables": [
+    {
+      "table": "subscriptions",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "subscriber_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "book_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "subscriber_id": "webster132",
+          "book_id": 1
+        },
+        {
+          "id": 2,
+          "subscriber_id": "webster132",
+          "book_id": 2
+        },
+        {
+          "id": 3,
+          "subscriber_id": "alterself",
+          "book_id": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

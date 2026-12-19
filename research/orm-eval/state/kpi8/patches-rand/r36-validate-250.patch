@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/validate.rs b/loco-orm/src/validate.rs
+index b690cf86f..4eadfa1df 100644
+--- a/loco-orm/src/validate.rs
++++ b/loco-orm/src/validate.rs
+@@ -247,7 +247,7 @@ fn ruby_float_round(x: f64, ndigits: u32) -> f64 {
+     let (_, exponent) = frexp(x);
+     let digits = i32::try_from(ndigits).unwrap_or(i32::MAX);
+     let overflow = digits
+-        >= 17
++        > 17
+             - if exponent > 0 {
+                 exponent / 4
+             } else {

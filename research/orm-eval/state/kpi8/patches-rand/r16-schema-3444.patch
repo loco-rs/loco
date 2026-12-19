@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/schema.rs b/loco-orm/src/migrate/schema.rs
+index c320a671d..66d2d27ad 100644
+--- a/loco-orm/src/migrate/schema.rs
++++ b/loco-orm/src/migrate/schema.rs
+@@ -3441,7 +3441,7 @@ impl Schema {
+     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
+     /// inverse is `disable_extension`.
+     pub fn enable_extension(&mut self, name: &str) {
+-        self.push(extension_op(name, true, false));
++        self.push(extension_op(name, true, true));
+     }
+ 
+     /// `DROP EXTENSION IF EXISTS` (PostgreSQL); the inverse is `enable_extension`. An

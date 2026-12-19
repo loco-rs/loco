@@ -1,0 +1,5 @@
+error[E0063]: missing fields `body`, `published_at`, `title` and 2 other fields in initializer of `NewPost`
+ --> tests/ui/p4_missing_all.rs:5:26
+  |
+5 |     let _ = Post::create(NewPost {}).on(db).await;
+  |                          ^^^^^^^ missing `body`, `published_at`, `title` and 2 other fields

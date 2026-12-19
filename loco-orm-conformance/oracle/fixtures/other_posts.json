@@ -1,0 +1,103 @@
+{
+  "set": "other_posts",
+  "model_class": "Post",
+  "table": "posts",
+  "labels": {
+    "second_welcome": 545907166
+  },
+  "tables": [
+    {
+      "table": "posts",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "body",
+          "sql_type": "TEXT",
+          "null": false
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "legacy_comments_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "taggings_with_delete_all_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "taggings_with_destroy_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "indestructible_tags_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_with_destroy_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tags_with_nullify_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "deleted_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 545907166,
+          "author_id": 1,
+          "title": "Welcome to the another weblog",
+          "body": "It's really nice today",
+          "type": null,
+          "legacy_comments_count": 1,
+          "taggings_with_delete_all_count": 0,
+          "taggings_with_destroy_count": 0,
+          "tags_count": 0,
+          "indestructible_tags_count": 0,
+          "tags_with_destroy_count": 0,
+          "tags_with_nullify_count": 0,
+          "deleted_at": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

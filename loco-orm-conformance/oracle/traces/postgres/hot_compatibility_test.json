@@ -1,0 +1,528 @@
+{
+  "file": "test/cases/hot_compatibility_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_cleans_up_after_prepared_statement_failure_in_a_transaction",
+      "class": "HotCompatibilityTest",
+      "name": "test_cleans_up_after_prepared_statement_failure_in_a_transaction",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hot_compatibilities\" (\"id\" bigserial primary key, \"foo\" character varying, \"bar\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"bar\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f9312aac268> Create",
+              "binds": [
+                "bar"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 61,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PreparedStatementCacheExpired"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PreparedStatementCacheExpired",
+            "message": "ERROR:  cached plan must not change result type\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"hot_compatibilities\" ADD \"baz\" character varying",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 61,
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 31
+    },
+    {
+      "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_cleans_up_after_prepared_statement_failure_in_nested_transactions",
+      "class": "HotCompatibilityTest",
+      "name": "test_cleans_up_after_prepared_statement_failure_in_nested_transactions",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 87,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hot_compatibilities\" (\"id\" bigserial primary key, \"foo\" character varying, \"bar\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"bar\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f93106e8020> Create",
+              "binds": [
+                "bar"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 87,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PreparedStatementCacheExpired"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PreparedStatementCacheExpired",
+            "message": "ERROR:  cached plan must not change result type\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"hot_compatibilities\" ADD \"baz\" character varying",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 87,
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 32
+    },
+    {
+      "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_insert_after_remove_column",
+      "class": "HotCompatibilityTest",
+      "name": "test_insert_after_remove_column",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hot_compatibilities\" (\"id\" bigserial primary key, \"foo\" character varying, \"bar\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f93121c6400> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"hot_compatibilities\" DROP COLUMN \"bar\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"foo\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f93121c6400> Create",
+              "binds": [
+                "foo"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/hot_compatibility_test.rb::HotCompatibilityTest#test_update_after_remove_column",
+      "class": "HotCompatibilityTest",
+      "name": "test_update_after_remove_column",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"hot_compatibilities\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hot_compatibilities\" (\"id\" bigserial primary key, \"foo\" character varying, \"bar\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hot_compatibilities\" (\"foo\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f931217e560> Create",
+              "binds": [
+                "foo"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"hot_compatibilities\" DROP COLUMN \"bar\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hot_compatibilities\" SET \"foo\" = $1 WHERE \"hot_compatibilities\".\"id\" = $2",
+              "name": "#<Class:0x00007f931217e560> Update",
+              "binds": [
+                "bar",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hot_compatibilities\".* FROM \"hot_compatibilities\" WHERE \"hot_compatibilities\".\"id\" = $1 LIMIT $2",
+              "name": "HotCompatibility Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

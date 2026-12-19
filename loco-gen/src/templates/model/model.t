@@ -1,48 +1,64 @@
-{% set mig_ts = ts | date(format="%Y%m%d_%H%M%S") -%}
 {% set plural_snake = name | plural | snake_case -%}
-{% set module_name = "m" ~  mig_ts ~ "_" ~ plural_snake -%}
-{% set model = name | plural | pascal_case -%}
-{% if with_tz %}
-{% set create_table_func = "create_table" %}
-{% else %}
-{% set create_table_func = "create_table_without_timestamps" %}
-{% endif %}
-to: "migration/src/{{module_name}}.rs"
-skip_glob: "migration/src/m????????_??????_{{plural_snake}}.rs"
-message: "Migration for `{{name}}` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`."
+{% set model = name | singular | pascal_case -%}
+to: "src/models/{{plural_snake}}.rs"
+skip_exists: true
+message: "Model `{{model}}` added in `src/models/{{plural_snake}}.rs`."
 injections:
-- into: "migration/src/lib.rs"
-  before: "inject-above"
-  content: "            Box::new({{module_name}}::Migration),"
-- into: "migration/src/lib.rs"
-  before: "pub struct Migrator"
-  content: "mod {{module_name}};"
+- into: "src/models/mod.rs"
+  append: true
+  skip_if: "pub mod {{plural_snake}};"
+  content: "pub mod {{plural_snake}};"
+{% for t in has_many_targets -%}
+- into: "src/models/{{t.module}}.rs"
+  before: "^pub struct {{t.model}} \\{"
+  skip_if: "has_many\\({{plural_snake}}:"
+  content: "#[has_many({{plural_snake}}: crate::models::{{plural_snake}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
+{% endfor -%}
 ---
-use loco_rs::schema::*;
-use sea_orm_migration::prelude::*;
+{%- for r in references | sort(attribute="module") %}{% if r.module != plural_snake %}
+use super::{{r.module}}::{{r.model}};
+{%- endif %}{% endfor %}
+{%- for m in morphs %}{% for t in m.targets %}{% if t.module != plural_snake %}
+use super::{{t.module}}::{{t.model}};
+{%- endif %}{% endfor %}{% endfor %}
+use loco_rs::prelude::*;
+{%- for e in enums %}
 
-#[derive(DeriveMigrationName)]
-pub struct Migration;
+#[db_enum(text, crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+pub enum {{e.enum_name}} {
+    {%- for v in e.enum_variants %}
+    {{v}},
+    {%- endfor %}
+}
+{%- endfor %}
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        {{create_table_func}}(m, "{{plural_snake}}",
-            &[
-            ("id", ColType::PkAuto),
-            {% for column in columns -%}
-            ("{{column[0]}}", ColType::{{column[1]}}),
-            {% endfor -%}
-            ],
-            &[
-            {% for ref in references -%}
-            ("{{ref[0]}}", "{{ref[1]}}"),
-            {% endfor -%}
-            ]
-        ).await
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        drop_table(m, "{{plural_snake}}").await
-    }
+#[model(crate = loco_rs::orm{% if with_tz %}, timestamps{% endif %})]
+#[derive(serde::Deserialize)]
+{%- for r in references %}
+#[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %})]
+{%- endfor %}
+pub struct {{model}} {
+    pub id: Id<{{model}}>,
+    {%- for r in references %}
+    pub {{r.fk}}: {% if r.nullable %}Option<Id<{{r.model}}>>{% else %}Id<{{r.model}}>{% endif %},
+    {%- endfor %}
+    {%- for c in columns %}
+    {%- if c.validate %}
+    {{c.validate}}
+    {%- endif %}
+    {%- if c.default %}
+    #[column(default)]
+    {%- endif %}
+    pub {{c.name}}: {{c.rust_type}},
+    {%- endfor %}
+    {%- for m in morphs %}
+    {%- if m.todo %}
+    // TODO: name the models `{{m.name}}` can belong to, e.g. `#[polymorphic(Post, Article)]`.
+    #[polymorphic()]
+    {%- else %}
+    #[polymorphic({% for t in m.targets %}{{t.model}}{% if not loop.last %}, {% endif %}{% endfor %})]
+    {%- endif %}
+    pub {{m.name}}: {{m.enum_name}},
+    {%- endfor %}
 }

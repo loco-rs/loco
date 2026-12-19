@@ -1,0 +1,62 @@
+error[E0599]: the method `overlaps` exists for struct `loco_orm::col::Col<Post, post::__names::title, 0, 2>`, but its trait bounds were not satisfied
+ --> tests/ui/q_array_op_on_text.rs:5:25
+  |
+5 |     let _ = Post::title.overlaps(["a"]);
+  |                         ^^^^^^^^ method cannot be called due to unsatisfied trait bounds
+  |
+ ::: src/col.rs
+  |
+  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
+  | ---------------------------------------------------- doesn't satisfy 5 bounds
+  |
+  = note: the following trait bounds were not satisfied:
+          `std::string::String: loco_orm::expr::ArrayType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
+          `std::string::String: loco_orm::pg::Geometric`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
+          `std::string::String: loco_orm::pg::MultirangeType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
+          `std::string::String: loco_orm::pg::NetType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
+          `std::string::String: loco_orm::pg::RangeType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`

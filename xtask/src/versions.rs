@@ -21,6 +21,8 @@ use crate::{
 const CRATE_VERSION: (&str, &str) = ("Cargo.toml", r"(?m)^version.*$");
 const LOCO_GEN_VERSION: (&str, &str) = ("loco-gen/Cargo.toml", r"(?m)^version.*$");
 const LOCO_GEN_DEP: (&str, &str) = ("Cargo.toml", r"(?m)^loco-gen [^,]*,");
+const LOCO_MACROS_VERSION: (&str, &str) = ("loco-macros/Cargo.toml", r"(?m)^version.*$");
+const LOCO_MACROS_DEP: (&str, &str) = ("Cargo.toml", r"(?m)^loco-macros [^,]*,");
 // The CLI crate publishes as `loco` and is listed in the runbook this command
 // prints, but it was not in this table until 1.1.0 — so `bump` left it at the
 // previous version while bumping everything around it. `cargo publish` then
@@ -110,6 +112,12 @@ pub fn bump_version(version: &Version) -> Result<()> {
         true,
     )?;
     bump_version_in_file(
+        LOCO_MACROS_VERSION.0,
+        LOCO_MACROS_VERSION.1,
+        &version_replacement,
+        true,
+    )?;
+    bump_version_in_file(
         LOCO_NEW_VERSION.0,
         LOCO_NEW_VERSION.1,
         &version_replacement,
@@ -119,6 +127,13 @@ pub fn bump_version(version: &Version) -> Result<()> {
     // sync new version to subcrates in main Cargo.toml
     let loco_gen_dep = format!(r#"loco-gen = {{ version = "{version}","#);
     bump_version_in_file(LOCO_GEN_DEP.0, LOCO_GEN_DEP.1, &loco_gen_dep, false)?;
+    let loco_macros_dep = format!(r#"loco-macros = {{ version = "{version}","#);
+    bump_version_in_file(
+        LOCO_MACROS_DEP.0,
+        LOCO_MACROS_DEP.1,
+        &loco_macros_dep,
+        false,
+    )?;
 
     // The `loco-rs` requirement stamped into generated apps. It carries only
     // `major.minor` — a compatibility floor, not the exact release.
@@ -137,13 +152,14 @@ pub fn bump_version(version: &Version) -> Result<()> {
         "
     PUBLISHING
 
-    Order matters: `loco-rs` depends on `loco-gen` by version, so loco-gen has
-    to be on the index before loco-rs will resolve. Publishing out of order
-    fails at the second step, not the first.
+    Order matters: `loco-rs` depends on `loco-gen` and `loco-macros` by
+    version, so both have to be on the index before loco-rs will resolve.
+    Publishing out of order fails at the last step, not the first.
 
     = framework =
 
     $ cd loco-gen && cargo publish
+    $ cd loco-macros && cargo publish
     $ cargo publish
 
     = loco 'new' CLI =
@@ -165,7 +181,8 @@ pub fn bump_version(version: &Version) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CRATE_VERSION, LOCO_GEN_DEP, LOCO_GEN_VERSION, LOCO_NEW_VERSION, LOCO_VERSION_CONST,
+        CRATE_VERSION, LOCO_GEN_DEP, LOCO_GEN_VERSION, LOCO_MACROS_DEP, LOCO_MACROS_VERSION,
+        LOCO_NEW_VERSION, LOCO_VERSION_CONST,
     };
 
     /// Each bump pattern must still find its target in the tree.
@@ -185,6 +202,8 @@ mod tests {
             LOCO_GEN_VERSION,
             LOCO_NEW_VERSION,
             LOCO_GEN_DEP,
+            LOCO_MACROS_VERSION,
+            LOCO_MACROS_DEP,
             LOCO_VERSION_CONST,
         ] {
             let content = std::fs::read_to_string(root.join(file))

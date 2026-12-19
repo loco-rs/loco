@@ -1,0 +1,79 @@
+{
+  "set": "sharded_blog_posts",
+  "model_class": "Sharded::BlogPost",
+  "table": "sharded_blog_posts",
+  "labels": {
+    "great_post_blog_one": 357271355,
+    "great_post_blog_two": 1055755181,
+    "second_post_blog_one": 756811794
+  },
+  "tables": [
+    {
+      "table": "sharded_blog_posts",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "parent_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "parent_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "blog_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "revision",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 357271355,
+          "title": "My first post in my Blog1!",
+          "parent_type": null,
+          "parent_id": null,
+          "blog_id": 969142904,
+          "revision": null
+        },
+        {
+          "id": 756811794,
+          "title": "This is my second post in my Blog1!",
+          "parent_type": null,
+          "parent_id": null,
+          "blog_id": 969142904,
+          "revision": null
+        },
+        {
+          "id": 1055755181,
+          "title": "My first post in my Blog2!",
+          "parent_type": null,
+          "parent_id": null,
+          "blog_id": 308674288,
+          "revision": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

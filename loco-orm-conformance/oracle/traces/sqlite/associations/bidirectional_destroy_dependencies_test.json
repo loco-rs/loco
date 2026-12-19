@@ -1,0 +1,392 @@
+{
+  "file": "test/cases/associations/bidirectional_destroy_dependencies_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/bidirectional_destroy_dependencies_test.rb::BidirectionalDestroyDependenciesTest#test_bidirectional_dependence_when_destroying_item_with_belongs_to_association",
+      "class": "BidirectionalDestroyDependenciesTest",
+      "name": "test_bidirectional_dependence_when_destroying_item_with_belongs_to_association",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Content",
+            "attributes": {
+              "id": 1,
+              "title": "How to use Rails",
+              "book_id": null,
+              "book_destroy_async_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"content\";\nDELETE FROM \"content_positions\";\nINSERT INTO \"content\" (\"id\", \"title\", \"book_id\", \"book_destroy_async_id\") VALUES (1, 'How to use Rails', NULL, NULL);\nINSERT INTO \"content_positions\" (\"id\", \"content_id\") VALUES (1, 1)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"content_positions\".* FROM \"content_positions\" WHERE \"content_positions\".\"id\" = ? LIMIT ?",
+              "name": "ContentPosition Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"id\" = ? LIMIT ?",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"content_positions\" WHERE \"content_positions\".\"id\" = ?",
+              "name": "ContentPosition Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"content\" WHERE \"content\".\"id\" = ?",
+              "name": "Content Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/associations/bidirectional_destroy_dependencies_test.rb::BidirectionalDestroyDependenciesTest#test_bidirectional_dependence_when_destroying_item_with_has_one_association",
+      "class": "BidirectionalDestroyDependenciesTest",
+      "name": "test_bidirectional_dependence_when_destroying_item_with_has_one_association",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "ContentPosition",
+            "attributes": {
+              "id": 1,
+              "content_id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"id\" = ? LIMIT ?",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content_positions\".* FROM \"content_positions\" WHERE \"content_positions\".\"content_id\" = ? LIMIT ?",
+              "name": "ContentPosition Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"content_positions\" WHERE \"content_positions\".\"id\" = ?",
+              "name": "ContentPosition Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"content\" WHERE \"content\".\"id\" = ?",
+              "name": "Content Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/bidirectional_destroy_dependencies_test.rb::BidirectionalDestroyDependenciesTest#test_bidirectional_dependence_when_destroying_item_with_has_one_association_fails_first_time",
+      "class": "BidirectionalDestroyDependenciesTest",
+      "name": "test_bidirectional_dependence_when_destroying_item_with_has_one_association_fails_first_time",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"id\" = ? LIMIT ?",
+              "name": "ContentWhichRequiresTwoDestroyCalls Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"content_positions\".* FROM \"content_positions\" WHERE \"content_positions\".\"content_id\" = ? LIMIT ?",
+              "name": "ContentPosition Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"content_positions\" WHERE \"content_positions\".\"id\" = ?",
+              "name": "ContentPosition Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"content\".* FROM \"content\" WHERE \"content\".\"id\" = ? LIMIT ?",
+              "name": "Content Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"content\" WHERE \"content\".\"id\" = ?",
+              "name": "Content Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"content\" WHERE \"content\".\"id\" = ?",
+              "name": "ContentWhichRequiresTwoDestroyCalls Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

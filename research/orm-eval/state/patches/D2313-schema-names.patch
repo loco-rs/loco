@@ -1,0 +1,117 @@
+diff --git a/loco-orm/src/migrate/catalog.rs b/loco-orm/src/migrate/catalog.rs
+index 81e561bc5..fadeb0009 100644
+--- a/loco-orm/src/migrate/catalog.rs
++++ b/loco-orm/src/migrate/catalog.rs
+@@ -823,6 +823,25 @@ impl Catalog {
+ 
+     /// What the migrations know of `table`; `None` when they did not create it or
+     /// `execute()` changed it, and then nothing can be said about what it holds.
++    /// An `add_foreign_key` that restores a removed one: if this catalog (the state before the
++    /// removal) holds the same foreign key under a name other than the derived one, the add
++    /// takes that name.
++    pub(super) fn restored_foreign_key(&self, fk: &ForeignKeyDef) -> Option<DdlOp> {
++        let derived = super::schema::fk_name(&fk.table, &fk.columns);
++        if fk.name != derived {
++            return None;
++        }
++        let held = self
++            .replayed(&fk.table)?
++            .def
++            .foreign_keys
++            .iter()
++            .find(|f| same_foreign_key(f, fk) && f.name != fk.name)?;
++        let mut restored = fk.clone();
++        restored.name = held.name.clone();
++        Some(DdlOp::AddForeignKey(restored))
++    }
++
+     fn replayed(&self, table: &str) -> Option<&Table> {
+         self.tables.get(table).filter(|t| !t.tainted)
+     }
+diff --git a/loco-orm/src/migrate/mod.rs b/loco-orm/src/migrate/mod.rs
+index e539a4f3f..cac173ca9 100644
+--- a/loco-orm/src/migrate/mod.rs
++++ b/loco-orm/src/migrate/mod.rs
+@@ -475,10 +475,15 @@ struct Planned {
+ }
+ 
+ /// Resolve and render one migration's operations against the catalog.
++///
++/// `before` is the catalog from before the migration when it is run down: a foreign key a
++/// `remove_foreign_key` took out is restored under the name it had (Rails' revert re-adds the
++/// constraint it found), not the name its columns derive today.
+ fn plan_entry(
+     entry: &Entry,
+     ops: &[Op],
+     catalog: &mut catalog::Catalog,
++    before: Option<&catalog::Catalog>,
+     dialect: Dialect,
+ ) -> Result<Vec<Planned>> {
+     let mut out = Vec::with_capacity(ops.len());
+@@ -497,6 +502,14 @@ fn plan_entry(
+                 data.push((statements.len(), found.clone()));
+                 continue;
+             }
++            let restored;
++            let step = match (step, before) {
++                (DdlOp::AddForeignKey(fk), Some(before)) => {
++                    restored = before.restored_foreign_key(fk);
++                    restored.as_ref().unwrap_or(step)
++                }
++                _ => step,
++            };
+             let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
+                 Error::Configuration(message) => Error::Configuration(format!(
+                     "migration {} {}: {message}",
+diff --git a/loco-orm/src/migrate/runner.rs b/loco-orm/src/migrate/runner.rs
+index 6dd88b52f..1aaa55f4d 100644
+--- a/loco-orm/src/migrate/runner.rs
++++ b/loco-orm/src/migrate/runner.rs
+@@ -954,7 +954,14 @@ impl<'a> Migrator<'a> {
+                 header.push_str(" (outside a transaction)");
+             }
+             out.push(header);
+-            for planned in plan_entry(entry, &ops, &mut catalog, dialect)? {
++            let before = if direction == Direction::Down {
++                self.migrations
++                    .catalog_before(entry.version, false, dialect)
++                    .ok()
++            } else {
++                None
++            };
++            for planned in plan_entry(entry, &ops, &mut catalog, before.as_ref(), dialect)? {
+                 let total = planned.statements.len();
+                 let steps = |at: usize, last: bool| {
+                     planned
+@@ -1098,7 +1105,14 @@ impl<'a> Migrator<'a> {
+                 }
+             }
+         }
+-        let planned = plan_entry(entry, &ops, &mut catalog, dialect)?;
++        let before = if direction == Direction::Down {
++            self.migrations
++                .catalog_before(entry.version, false, dialect)
++                .ok()
++        } else {
++            None
++        };
++        let planned = plan_entry(entry, &ops, &mut catalog, before.as_ref(), dialect)?;
+         let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
+         let started = Instant::now();
+         self.emit(&Event::MigrationStarted {
+diff --git a/loco-orm/tests/st_schema_names.rs b/loco-orm/tests/st_schema_names.rs
+index 26af94586..d88e69180 100644
+--- a/loco-orm/tests/st_schema_names.rs
++++ b/loco-orm/tests/st_schema_names.rs
+@@ -32,7 +32,10 @@ impl Change for M2 {
+         .from(|c| {
+             c.integer();
+             c.default(5);
+-        });
++        })
++        // PostgreSQL has no automatic text to integer cast, and Rails sends no `USING` unless one is
++        // given (D2201): the revert says how.
++        .using_back("CAST(n AS integer)");
+     }
+ }
+ 

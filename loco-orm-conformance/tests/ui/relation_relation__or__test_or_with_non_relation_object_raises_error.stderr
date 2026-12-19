@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/relation_relation__or__test_or_with_non_relation_object_raises_error.rs:21:65
+   |
+21 |     Post::filter(Post::id.in_list([Id::new(1), Id::new(2)])).or(Post::title.eq("Rails"))
+   |                                                              -- ^^^^^^^^^^^^^^^^^^^^^^^ expected `Query<Post, _, _>`, found `Cond<Post>`
+   |                                                              |
+   |                                                              arguments to this method are incorrect
+   |
+   = note: expected struct `loco_orm::Query<Post, _, _>`
+              found struct `Cond<Post>`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query/merge.rs
+   |
+   |     pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
+   |            ^^

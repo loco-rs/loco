@@ -1,0 +1,16 @@
+error[E0277]: `.set` takes a settable column of `Ship` and a value for it
+  --> tests/ui/rr_readonly_attribute.rs:12:23
+   |
+12 |     ship.change().set(Ship::name, "changed name").update().on(db).await?;
+   |                   --- ^^^^^^^^^^ not a settable column of `Ship`, or not a value of its type
+   |                   |
+   |                   required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::write::ChangeKey<Ship, _, _>` is not implemented for `loco_orm::col::Col<Ship, __names::name, 0, 1>`
+   = note: the key and the lock version have no setter, nor has a `#[column(readonly)]` column
+note: required by a bound in `ShipChangeset::<T>::set`
+  --> tests/ui/rr_readonly_attribute.rs:4:1
+   |
+ 4 | #[model(table_name = "rr_ships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ShipChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
