@@ -16,10 +16,11 @@ loco_orm_conformance::ser_model!(PostgresqlOid);
 /// `PostgresqlDataTypeTest#setup`: `INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)`.
 async fn first_oid(tx: &loco_orm::Transaction<'_>) -> PostgresqlOid {
     raw::execute("INSERT INTO postgresql_oids (id, obj_id) VALUES (1, 1234)")
-        .run(tx)
+        .run()
+        .on(tx)
         .await
         .unwrap();
-    PostgresqlOid::find(1, tx).await.unwrap()
+    PostgresqlOid::find(1).on(tx).await.unwrap()
 }
 
 #[tokio::test]
@@ -43,10 +44,11 @@ async fn adapters__postgresql__datatype__test_update_oid() {
     let saved = first
         .change()
         .set(PostgresqlOid::obj_id, Oid(2_147_483_648))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check("L61", &saved.is_ok());
-    let reloaded = PostgresqlOid::find(1, &tx).await.unwrap();
+    let reloaded = PostgresqlOid::find(1).on(&tx).await.unwrap();
     check("L62", &reloaded);
     check("L63", &i64::from(reloaded.obj_id.0));
 }

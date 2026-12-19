@@ -87,7 +87,10 @@ fn sym(o: Out) -> Sym {
 
 /// `topics(:fifth)`.
 async fn fifth(cx: &Cx) -> Topic {
-    Topic::find(Id::new(topics::FIFTH), cx.db()).await.unwrap()
+    Topic::find(Id::new(topics::FIFTH))
+        .on(cx.db())
+        .await
+        .unwrap()
 }
 
 async fn retitle(topic: &Topic, title: &str, db: &impl Primary) {
@@ -95,7 +98,8 @@ async fn retitle(topic: &Topic, title: &str, db: &impl Primary) {
         .clone()
         .change()
         .set(Topic::title, title.to_owned())
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
 }
@@ -105,12 +109,15 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = Topic::find(Id::new(topics::FIRST))
+        .on(cx.db())
+        .await
+        .unwrap();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             // A transaction call, per se, does not trigger the event.
             check("L18", &started(&log));
-            first.touch(tx).await?;
+            first.touch().on(tx).await?;
             check("L20", &started(&log));
             Ok(())
         })
@@ -126,15 +133,16 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = RrTopic::find(Id::new(topics::FIRST), cx.db())
+    let first = RrTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
-            first.touch(t1).await?;
+            first.touch().on(t1).await?;
             check("L35", &started(&log).len());
             // A plain nested `transaction` joins its parent: the port reuses the parent's handle.
-            first.touch(t1).await?;
+            first.touch().on(t1).await?;
             check("L39", &started(&log).len());
             Ok(())
         })
@@ -151,15 +159,16 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 async fn transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new() {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = RrTopic::find(Id::new(topics::FIRST), cx.db())
+    let first = RrTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
-            first.touch(t1).await?;
+            first.touch().on(t1).await?;
             check("L55", &started(&log).len());
             t1.transaction::<_, _, loco_orm::Error>(async |t2| {
-                first.touch(t2).await?;
+                first.touch().on(t2).await?;
                 check("L59", &started(&log).len());
                 Ok(())
             })
@@ -446,7 +455,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_fires_bef
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.after_commit(move || after.lock().unwrap().push("after_commit"));
-            Topic::query().all(tx).await?;
+            Topic::query().all().on(tx).await?;
             Ok(())
         })
         .await
@@ -473,7 +482,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_fires_bef
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.after_rollback(move || after.lock().unwrap().push("after_rollback"));
-            Topic::query().all(tx).await?;
+            Topic::query().all().on(tx).await?;
             tx.set_rollback_only();
             Ok(())
         })
@@ -498,14 +507,15 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
         "CREATE TABLE z1_fc_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
          REFERENCES z1_fc_parents(id) DEFERRABLE INITIALLY DEFERRED)",
     ] {
-        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
     let log = subscribe(&cx);
     let committed = cx
         .db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             loco_orm::raw::execute("INSERT INTO z1_fc_children (id, parent_id) VALUES (1, 99)")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -525,7 +535,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
     });
     check("L386", &notified);
     for sql in ["DROP TABLE z1_fc_children", "DROP TABLE z1_fc_parents"] {
-        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
 }
 
@@ -556,21 +566,28 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
     // connection's back (SQLite: a `COMMIT`; PostgreSQL: the backend is terminated), so the
     // `ROLLBACK` it sends fails.
     loco_orm::raw::execute("UPDATE topics SET title = 'Ruby on Rails' WHERE id = 5")
-        .run(&conn)
+        .run()
+        .on(&conn)
         .await
         .unwrap();
     match cx.dialect() {
         Dialect::Sqlite => {
-            loco_orm::raw::execute("COMMIT").run(&conn).await.unwrap();
+            loco_orm::raw::execute("COMMIT")
+                .run()
+                .on(&conn)
+                .await
+                .unwrap();
         }
         Dialect::Postgres => {
             let (pid,) = loco_orm::raw::query::<(i32,)>("SELECT pg_backend_pid()")
-                .first(&conn)
+                .first()
+                .on(&conn)
                 .await
                 .unwrap()
                 .unwrap();
             loco_orm::raw::execute(&format!("SELECT pg_terminate_backend({pid})"))
-                .run(cx.db())
+                .run()
+                .on(cx.db())
                 .await
                 .unwrap();
         }

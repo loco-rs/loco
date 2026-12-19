@@ -75,12 +75,12 @@ mod named {
     async fn scoping__named_scoping__test_implements_enumerable() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let all = base().all(&tx).await.unwrap();
+        let all = base().all().on(&tx).await.unwrap();
         check_held("L16", &["refute_empty"], !all.is_empty());
-        let scoped = base().all(&tx).await.unwrap();
+        let scoped = base().all().on(&tx).await.unwrap();
         check("L18", &Rel("Topic", &scoped));
         check("L19", &scoped);
-        check("L20", &base().first(&tx).await.unwrap());
+        check("L20", &base().first().on(&tx).await.unwrap());
         let mapped: Vec<_> = scoped.into_iter().collect();
         check("L21", &mapped);
     }
@@ -90,7 +90,8 @@ mod named {
     async fn scoping__named_scoping__test_any_should_call_proxy_found_if_using_a_block() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = capture(async { base().all(&tx).await.unwrap().iter().any(|_| true) }).await;
+        let (_, sql) =
+            capture(async { base().all().on(&tx).await.unwrap().iter().any(|_| true) }).await;
         check("L248", &sql.statements.len());
     }
 
@@ -101,7 +102,8 @@ mod named {
         let tx = cx.tx().await;
         let (_, sql) = capture(async {
             base()
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await
                 .unwrap()
                 .iter()
@@ -118,7 +120,7 @@ mod named {
     async fn scoping__named_scoping__test_find_all_should_behave_like_select() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let rows = base().all(&tx).await.unwrap();
+        let rows = base().all().on(&tx).await.unwrap();
         let found: Vec<Topic> = rows
             .iter()
             .filter(|t| t.approved == Some(true))

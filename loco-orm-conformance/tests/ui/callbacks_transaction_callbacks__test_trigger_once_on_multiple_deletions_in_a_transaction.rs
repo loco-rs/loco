@@ -11,8 +11,8 @@ pub struct Topic {
 
 async fn twice(topic: Topic, db: &Db) -> Result<()> {
     db.transaction(async |tx| {
-        topic.destroy(tx).await?;
-        topic.destroy(tx).await
+        topic.destroy().on(tx).await?;
+        topic.destroy().on(tx).await
     })
     .await
 }

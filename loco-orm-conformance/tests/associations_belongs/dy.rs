@@ -21,7 +21,8 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
     let eager = Client::query()
         .order(Client::id)
         .eager_load_as::<DyFirmCompany, _, _>(Client::firm_with_basic_id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -31,7 +32,8 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
     let preloaded = Client::query()
         .order(Client::id)
         .includes(Client::firm_with_basic_id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -50,17 +52,18 @@ async fn associations__belongs_to_associations__test_tracking_change_from_persis
     let tx = cx.tx().await;
     let node = DyNode::query()
         .filter(DyNode::id.eq(Id::new(CHILD_ONE_OF_A)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_not_nil node.parent`.
-    let old_parent = DyNode::find(node.parent_id.unwrap(), &tx).await.unwrap();
+    let old_parent = DyNode::find(node.parent_id.unwrap()).on(&tx).await.unwrap();
     check("L1708", &old_parent);
     check(
         "L1709",
         &node.clone().change().association_changed(DyNode::parent),
     );
-    let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+    let untouched = node.clone().change().update_saved().on(&tx).await.unwrap();
     check(
         "L1710",
         &untouched.association_previously_changed(DyNode::parent),
@@ -75,7 +78,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_persis
         "L1714",
         &untouched.association_previously_changed(DyNode::parent),
     );
-    let saved = graph.save_saved(&tx).await.unwrap();
+    let saved = graph.save_saved().on(&tx).await.unwrap();
     check(
         "L1717",
         &(*saved)
@@ -96,7 +99,8 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
     let tx = cx.tx().await;
     let node = DyNode::query()
         .filter(DyNode::id.eq(Id::new(GRANDPARENT)))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     check("L1753", &node.parent_id);
@@ -109,7 +113,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
             .association_changed(DyNode::parent)
             .then_some(true),
     );
-    let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+    let untouched = node.clone().change().update_saved().on(&tx).await.unwrap();
     check(
         "L1755",
         &untouched.association_previously_changed(DyNode::parent),
@@ -124,7 +128,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
         "L1759",
         &untouched.association_previously_changed(DyNode::parent),
     );
-    let saved = graph.save_saved(&tx).await.unwrap();
+    let saved = graph.save_saved().on(&tx).await.unwrap();
     check(
         "L1762",
         &(*saved)
@@ -146,7 +150,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     };
     let cx = Cx::new(&["comments", "authors", "companies"]).await;
     let tx = cx.tx().await;
-    let comment = PyComment::find(Id::new(GREETINGS), &tx).await.unwrap();
+    let comment = PyComment::find(Id::new(GREETINGS)).on(&tx).await.unwrap();
     // `assert_nil comment.author`, `assert_not comment.author_changed?`.
     // `assert_nil comment.author`: nothing is read, so the value is nil.
     check("L1768", &comment.author.is_some().then_some(true));
@@ -160,7 +164,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
         Some(PyCommentAuthor::PyAuthor(Id::new(DAVID))),
     );
     check("L1773", &assigned.morph_changed(PyComment::author));
-    let saved = assigned.update_saved(&tx).await.unwrap();
+    let saved = assigned.update_saved().on(&tx).await.unwrap();
     check(
         "L1776",
         &(*saved).clone().change().morph_changed(PyComment::author),
@@ -174,7 +178,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
         Some(PyCommentAuthor::PyCompany(Id::new(FIRST_FIRM))),
     );
     check("L1782", &moved.morph_changed(PyComment::author));
-    let saved = moved.update_saved(&tx).await.unwrap();
+    let saved = moved.update_saved().on(&tx).await.unwrap();
     check(
         "L1785",
         &(*saved).clone().change().morph_changed(PyComment::author),
@@ -190,13 +194,15 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
     let old_order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let new_order = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 3)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = CrBook::new()
@@ -204,14 +210,15 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
         .set(CrBook::id, 4)
         .set(CrBook::order_id, Some(old_order.id))
         .set(CrBook::shop_id, Some(old_order.shop_id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let book = book.reload(&tx).await.unwrap();
+    let book = book.reload().on(&tx).await.unwrap();
     // `book.order_changed?` and `book.order_previously_changed?` of a record just read.
     let untouched = book.clone().change();
     check("L1795", &untouched.association_changed(CrBook::order));
-    let quiet = untouched.update_saved(&tx).await.unwrap();
+    let quiet = untouched.update_saved().on(&tx).await.unwrap();
     check(
         "L1796",
         &quiet.association_previously_changed(CrBook::order),
@@ -228,7 +235,7 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
         &quiet.association_previously_changed(CrBook::order),
     );
     // `book.save!`.
-    let saved = assigned.update_saved(&tx).await.unwrap();
+    let saved = assigned.update_saved().on(&tx).await.unwrap();
     check(
         "L1804",
         &saved.association_previously_changed(CrBook::order),

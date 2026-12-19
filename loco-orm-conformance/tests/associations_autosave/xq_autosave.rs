@@ -36,7 +36,8 @@ impl Callbacks for XqPirate {
     async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, _op: Op, db: &E) -> Result<()> {
         if self.catchphrase.as_deref() == Some(DESTROY_OH_NOES) {
             loco_orm::raw::execute(&format!("DELETE FROM pirates WHERE id = {}", self.id))
-                .run(db)
+                .run()
+                .on(db)
                 .await?;
             return Err(oh_noes());
         }
@@ -66,7 +67,8 @@ impl Callbacks for XqShip {
     async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, _op: Op, db: &E) -> Result<()> {
         if self.name.as_deref() == Some(DESTROY_OH_NOES) {
             loco_orm::raw::execute(&format!("DELETE FROM ships WHERE id = {}", self.id))
-                .run(db)
+                .run()
+                .on(db)
                 .await?;
             return Err(oh_noes());
         }
@@ -147,7 +149,8 @@ async fn autosave_association__test_autosave_collection_association_callbacks_ge
             XqShip::parts,
             XqShipPart::new().set(XqShipPart::name, "part"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L111", &inserts(&seen, "ship_parts"));
@@ -167,7 +170,8 @@ async fn autosave_association__test_autosave_has_one_association_callbacks_get_c
             XqPirate::ship,
             XqShip::new().set(XqShip::name, "Nights Dirty Lightning"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L131", &inserts(&seen, "ships"));
@@ -184,7 +188,8 @@ async fn autosave_association__test_autosave_belongs_to_association_callbacks_ge
             XqShip::pirate,
             XqPirate::new().set(XqPirate::catchphrase, "Aye"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L146", &inserts(&seen, "pirates"));
@@ -197,13 +202,15 @@ const SHIP: &str = "Nights Dirty Lightning";
 async fn pirate_with_ship(tx: &Transaction<'_>) -> (XqPirate, XqShip) {
     let pirate = XqPirate::new()
         .set(XqPirate::catchphrase, CATCH)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let ship = XqShip::new()
         .set(XqShip::name, SHIP)
         .set(XqShip::pirate_id, pirate.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     (pirate, ship)
@@ -224,12 +231,13 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
             XqPirate::ship,
             Graph::update(ship.clone().change().set(XqShip::name, OH_NOES)),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_held("L1792", &["assert_raises"], is_oh_noes(&outcome));
     let after = (
-        XqPirate::find(pirate.id, &tx).await.unwrap().catchphrase,
-        XqShip::find(ship.id, &tx).await.unwrap().name,
+        XqPirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
+        XqShip::find(ship.id).on(&tx).await.unwrap().name,
     );
     check_passes("L1793", after == before);
 }
@@ -248,12 +256,13 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
             XqShip::pirate,
             Graph::update(pirate.clone().change().set(XqPirate::catchphrase, OH_NOES)),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_held("L1994", &["assert_raises"], is_oh_noes(&outcome));
     let after = (
-        XqPirate::find(pirate.id, &tx).await.unwrap().catchphrase,
-        XqShip::find(ship.id, &tx).await.unwrap().name,
+        XqPirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
+        XqShip::find(ship.id).on(&tx).await.unwrap().name,
     );
     check_passes("L1995", after == before);
 }
@@ -262,7 +271,7 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
 async fn bird_names(birds: &[XqBird], tx: &Transaction<'_>) -> Vec<Option<String>> {
     let mut out = Vec::new();
     for bird in birds {
-        out.push(XqBird::find(bird.id, tx).await.unwrap().name);
+        out.push(XqBird::find(bird.id).on(tx).await.unwrap().name);
     }
     out
 }
@@ -276,7 +285,8 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
     let tx = cx.tx().await;
     let pirate = XqPirate::new()
         .set(XqPirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut birds = Vec::new();
@@ -285,7 +295,8 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
             XqBird::new()
                 .set(XqBird::name, name)
                 .set(XqBird::pirate_id, pirate.id)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -305,10 +316,10 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
                     .set(XqBird::name, "Privateers Greed"),
             ),
         );
-    let outcome = graph.save(&tx).await;
+    let outcome = graph.save().on(&tx).await;
     check_held("L2152", &["assert_raises"], is_oh_noes(&outcome));
     let after = (
-        XqPirate::find(pirate.id, &tx).await.unwrap().catchphrase,
+        XqPirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
         bird_names(&birds, &tx).await,
     );
     check_passes("L2153", after == before);
@@ -364,12 +375,14 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
         XqPirate::ship,
         Graph::update(ship.clone().change().set(XqShip::name, DESTROY_OH_NOES)),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await;
     check_held("L1258", &["assert_raises"], is_oh_noes(&outcome));
     let found = XqShip::query()
         .filter(XqShip::id.eq(ship.id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L1259", &["refute_nil"], found.is_some());
@@ -392,12 +405,14 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
                     .set(XqPirate::catchphrase, DESTROY_OH_NOES),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_held("L1332", &["assert_raises"], is_oh_noes(&outcome));
     let found = XqPirate::query()
         .filter(XqPirate::id.eq(pirate.id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L1333", &["refute_nil"], found.is_some());
@@ -411,7 +426,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let tx = cx.tx().await;
     let pirate = XqPirate::new()
         .set(XqPirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut birds = Vec::new();
@@ -420,7 +436,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
             XqBird::new()
                 .set(XqBird::name, name)
                 .set(XqBird::pirate_id, pirate.id)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -428,7 +445,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let outcome = Graph::of(&pirate)
         .has_many(XqPirate::birds, Destroy(birds[0].clone()))
         .has_many(XqPirate::birds, Destroy(birds[1].clone()))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_held("L1419", &["assert_raises"], is_oh_noes(&outcome));
     let left = loco_orm_conformance::ar::assoc::a2::Bird::query()
@@ -440,7 +458,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
             )),
         )
         .order(loco_orm_conformance::ar::assoc::a2::Bird::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(

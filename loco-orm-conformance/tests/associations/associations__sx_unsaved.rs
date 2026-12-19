@@ -45,7 +45,7 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     .await;
     // Building the read ran nothing: the collection is not loaded (L66).
     check("L66", &built.statements.is_empty());
-    let (size, sql) = capture(subs.clone().count(&tx)).await;
+    let (size, sql) = capture(subs.clone().count().on(&tx)).await;
     check("L68", &sql.statements.len());
     check("L68/0:assert_equal", &size.unwrap());
     // Neither read has an `ORDER BY` in Rails, so the rows are ordered by key here: SQLite's
@@ -53,13 +53,17 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     let rows = Subscription::query()
         .filter(Subscription::subscriber_id.eq("webster132"))
         .order(Subscription::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     // Both reads return the same two rows; each is checked against the recorded relation.
     check("L72#0", &relation("Subscription", &rows));
     check(
         "L72#0",
-        &relation("Subscription", &subs.order(Subscription::id).all(&tx).await),
+        &relation(
+            "Subscription",
+            &subs.order(Subscription::id).all().on(&tx).await,
+        ),
     );
 }
 
@@ -76,12 +80,12 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
     })
     .await;
     check("L77", &built.statements.is_empty());
-    let (size, sql) = capture(essays.clone().count(&tx)).await;
+    let (size, sql) = capture(essays.clone().count().on(&tx)).await;
     check("L79", &sql.statements.len());
     check("L79/0:assert_equal", &size.unwrap());
     check(
         "L83",
-        &relation("Essay", &essays.order(Essay::id).all(&tx).await),
+        &relation("Essay", &essays.order(Essay::id).all().on(&tx).await),
     );
 }
 
@@ -93,7 +97,7 @@ async fn associations__has_many_associations__test_blank_custom_primary_key_on_n
     let tx = cx.tx().await;
     let (essays, built) = capture(async { HmAuthor::new().related(HmAuthor::essays) }).await;
     check("L112", &built.statements.is_empty());
-    let (size, sql) = capture(essays.count(&tx)).await;
+    let (size, sql) = capture(essays.count().on(&tx)).await;
     check("L114", &sql.statements.len());
     check("L114/0:assert_equal", &size.unwrap());
 }
@@ -103,7 +107,7 @@ async fn associations__has_many_associations__test_blank_custom_primary_key_on_n
 async fn associations__has_many_associations__test_belongs_to_with_new_object() {
     let cx = Cx::new(FIRMS).await;
     let tx = cx.tx().await;
-    let (firm, sql) = capture(Client::new().related(Client::firm).first(&tx)).await;
+    let (firm, sql) = capture(Client::new().related(Client::firm).first().on(&tx)).await;
     let _ = sql;
     check("L779", &firm.unwrap().map(|f| f.id));
 }
@@ -155,7 +159,8 @@ async fn associations__has_many_associations__test_included_in_collection_for_ne
     let tx = cx.tx().await;
     let client = Client::new()
         .set(Client::name, "Persisted")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L2062", &client.client_of);
@@ -219,15 +224,17 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
 ) {
     let cx = Cx::new(INVERSE_FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     let interest = Interest::new()
         .set(Interest::human_id, human.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let child = human
         .related(Human::interests)
-        .find(interest.id, &tx)
+        .find(interest.id)
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async { child.human().map(|h| h.id) }).await;
@@ -239,13 +246,14 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
 ) {
     let cx = Cx::new(INVERSE_FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
+    let human = Human::new().create().on(&tx).await.unwrap();
     let mut ids = Vec::new();
     for _ in 0..2 {
         ids.push(
             Interest::new()
                 .set(Interest::human_id, human.id)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap()
                 .id,
@@ -253,7 +261,8 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
     }
     let children = human
         .related(Human::interests)
-        .find_many(ids, &tx)
+        .find_many(ids)
+        .on(&tx)
         .await
         .unwrap();
     for child in &children {
@@ -286,14 +295,16 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
     let tx = cx.tx().await;
     let post = CrPost::query()
         .filter(CrPost::title.eq("So I was thinking"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let authors = post
         .related(CrPost::authors_using_custom_pk)
         .order(loco_orm_conformance::ar::assoc::t4::Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L329", &relation("Author", &authors));
 }
@@ -306,8 +317,8 @@ async fn associations__test_preload_with_unpersisted_records_no_ops() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
     let (found, sql) = capture(async {
-        let with_author = Post::new().related(Post::author).first(&tx).await;
-        let without_author = Post::new().related(Post::author).first(&tx).await;
+        let with_author = Post::new().related(Post::author).first().on(&tx).await;
+        let without_author = Post::new().related(Post::author).first().on(&tx).await;
         (with_author, without_author)
     })
     .await;

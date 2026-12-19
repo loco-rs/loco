@@ -71,7 +71,8 @@ async fn organization(tx: &Transaction<'_>) {
         .limit(5)
         .change()
         .set(XAuthor::organization_id, Some("1".to_owned()))
-        .update_all(tx)
+        .update_all()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -85,10 +86,10 @@ async fn scoping__relation_scoping__test_scoping_applies_to_update_with_all_quer
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     organization(&tx).await;
-    let dev = in_organization().first(&tx).await.unwrap().unwrap();
+    let dev = in_organization().first().on(&tx).await.unwrap().unwrap();
     let plain = in_organization().scoping();
     let _ = plain;
-    let (_, sql) = capture(dev.change().set(XAuthor::name, "Eileen").update(&tx)).await;
+    let (_, sql) = capture(dev.change().set(XAuthor::name, "Eileen").update().on(&tx)).await;
     check_match(
         "L369",
         conditions(statement(&sql, "UPDATE")),
@@ -99,7 +100,8 @@ async fn scoping__relation_scoping__test_scoping_applies_to_update_with_all_quer
         dev.change()
             .set(XAuthor::name, "Not Eileen")
             .within(&all)
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     check_match(
@@ -116,25 +118,27 @@ async fn scoping__relation_scoping__test_scoping_applies_to_delete_with_all_quer
     organization(&tx).await;
     let dev1 = in_organization()
         .order(XAuthor::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let dev2 = in_organization()
         .order(XAuthor::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let plain = in_organization().scoping();
-    let (_, sql) = capture(plain.delete(&dev1, &tx)).await;
+    let (_, sql) = capture(plain.delete(&dev1).on(&tx)).await;
     check_match(
         "L386",
         conditions(statement(&sql, "DELETE")),
         "organization_id",
     );
     let all = in_organization().scoping_all_queries();
-    let (_, sql) = capture(all.delete(&dev2, &tx)).await;
+    let (_, sql) = capture(all.delete(&dev2).on(&tx)).await;
     check_match(
         "L391",
         conditions(statement(&sql, "DELETE")),
@@ -147,16 +151,16 @@ async fn scoping__relation_scoping__test_scoping_applies_to_reload_with_all_quer
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     organization(&tx).await;
-    let dev = in_organization().first(&tx).await.unwrap().unwrap();
+    let dev = in_organization().first().on(&tx).await.unwrap().unwrap();
     let plain = in_organization().scoping();
-    let (_, sql) = capture(plain.reload(&dev, &tx)).await;
+    let (_, sql) = capture(plain.reload(&dev).on(&tx)).await;
     check_match(
         "L402",
         conditions(statement(&sql, "SELECT")),
         "organization_id",
     );
     let all = in_organization().scoping_all_queries();
-    let (_, sql) = capture(all.reload(&dev, &tx)).await;
+    let (_, sql) = capture(all.reload(&dev).on(&tx)).await;
     check_match(
         "L407",
         conditions(statement(&sql, "SELECT")),
@@ -170,14 +174,14 @@ async fn scoping__relation_scoping__test_nested_scoping_applies_with_all_queries
     let tx = cx.tx().await;
     organization(&tx).await;
     let all = in_organization().scoping_all_queries();
-    let (_, sql) = capture(all.all().first(&tx)).await;
+    let (_, sql) = capture(all.all().first().on(&tx)).await;
     check_match(
         "L416",
         conditions(statement(&sql, "SELECT")),
         "organization_id",
     );
     let nested = all.scoping(XAuthor::filter(XAuthor::owned_essay_id.is_null()));
-    let (_, sql) = capture(nested.all().first(&tx)).await;
+    let (_, sql) = capture(nested.all().first().on(&tx)).await;
     check_match(
         "L420",
         conditions(statement(&sql, "SELECT")),
@@ -188,7 +192,7 @@ async fn scoping__relation_scoping__test_nested_scoping_applies_with_all_queries
         conditions(statement(&sql, "SELECT")),
         "owned_essay_id",
     );
-    let (_, sql) = capture(all.all().first(&tx)).await;
+    let (_, sql) = capture(all.all().first().on(&tx)).await;
     check_match(
         "L425",
         conditions(statement(&sql, "SELECT")),
@@ -208,7 +212,7 @@ async fn scoping__relation_scoping__test_raises_error_if_all_queries_is_set_to_f
     let tx = cx.tx().await;
     organization(&tx).await;
     let all = in_organization().scoping_all_queries();
-    let (_, sql) = capture(all.all().first(&tx)).await;
+    let (_, sql) = capture(all.all().first().on(&tx)).await;
     check_match(
         "L435",
         conditions(statement(&sql, "SELECT")),
@@ -229,21 +233,22 @@ async fn scoping__relation_scoping__test_raises_error_if_all_queries_is_set_to_f
 async fn scoping__relation_scoping__test_scoping_applies_to_all_queries_on_has_many_when_set() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = XPost::find(1, &tx).await.unwrap();
+    let welcome = XPost::find(1).on(&tx).await.unwrap();
     welcome
         .related(XPost::comments)
         .change()
         .set(XComment::author_id, Some(1))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let plain = XComment::filter(XComment::author_id.eq(1)).scoping();
-    let (_, sql) = capture(plain.apply(welcome.related(XPost::comments)).all(&tx)).await;
+    let (_, sql) = capture(plain.apply(welcome.related(XPost::comments)).all().on(&tx)).await;
     check_match("L583", conditions(statement(&sql, "SELECT")), "author_id");
     let all = XComment::filter(XComment::author_id.eq(1)).scoping_all_queries();
-    let (_, sql) = capture(all.apply(welcome.related(XPost::comments)).all(&tx)).await;
+    let (_, sql) = capture(all.apply(welcome.related(XPost::comments)).all().on(&tx)).await;
     check_match("L587", conditions(statement(&sql, "SELECT")), "author_id");
-    let (_, sql) = capture(welcome.related(XPost::comments).all(&tx)).await;
+    let (_, sql) = capture(welcome.related(XPost::comments).all().on(&tx)).await;
     check_match("L591", conditions(statement(&sql, "SELECT")), "author_id");
 }
 
@@ -259,7 +264,8 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
     let found = scope
         .all()
         .filter(condition("developers_projects.project_id = 2"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let ids: Vec<i64> = found.iter().map(|d| d.id.into_inner()).collect();
@@ -274,7 +280,8 @@ async fn scoping__relation_scoping__test_reverse_order() {
     let tx = cx.tx().await;
     let ordered = Developer::query()
         .order(raw_expr::<i64>("id DESC"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut expected = ordered.clone();
@@ -282,7 +289,8 @@ async fn scoping__relation_scoping__test_reverse_order() {
     let reversed = Developer::query()
         .order(raw_expr::<i64>("id DESC"))
         .reverse_order()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L42", &["assert_equal"], expected == reversed);
@@ -295,7 +303,8 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
     let mut expected = Developer::query()
         .order(raw_expr::<i64>("id DESC"))
         .order(raw_expr::<String>("name DESC"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     expected.reverse();
@@ -303,7 +312,8 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
         .order(raw_expr::<i64>("id DESC"))
         .order(Developer::name.desc())
         .reverse_order()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L63", &["assert_equal"], expected == reversed);

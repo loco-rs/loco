@@ -83,12 +83,14 @@ async fn adapter__test_indexes() {
         .collect();
     check("L96", &before);
     raw::execute("CREATE INDEX accounts_idx ON accounts (firm_id)")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let indexes = schema.indexes("accounts").await.unwrap();
     raw::execute("DROP INDEX accounts_idx")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let first = indexes.first().unwrap();

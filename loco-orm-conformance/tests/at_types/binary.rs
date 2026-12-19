@@ -11,10 +11,12 @@ async fn binary__test_mixed_encoding() {
     let binary = Binary::new()
         .set(Binary::name, "いただきます！")
         .set(Binary::data, vec![0x80_u8])
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let binary = Binary::find(binary.id, &tx)
+    let binary = Binary::find(binary.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L16", &binary.data);
@@ -34,7 +36,8 @@ async fn binary__test_load_save() {
     let tx = cx.tx().await;
     Binary::query()
         .all_rows()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("delete_all: {e}"));
     for (n, data) in FILES.iter().enumerate() {
@@ -42,12 +45,14 @@ async fn binary__test_load_save() {
         // are both what `create` answers.
         let bin = Binary::new()
             .set(Binary::data, data.to_vec())
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
         check(&format!("L32#{n}"), &bin.data);
         check(&format!("L35#{n}"), &bin.data);
-        let reloaded = Binary::find(bin.id, &tx)
+        let reloaded = Binary::find(bin.id)
+            .on(&tx)
             .await
             .unwrap_or_else(|e| panic!("find: {e}"));
         check(&format!("L37#{n}"), &reloaded.data);
@@ -69,13 +74,15 @@ async fn binary__test_unicode_input_casting() {
     let saved = Binary::new()
         .set(Binary::name, name)
         .set(Binary::data, b"text".to_vec())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // After `save!`, the attribute and its before-type-cast value are both the stored text.
     check("L55", &saved.name);
     check("L56", &saved.name);
-    let found = Binary::find(saved.id, &tx)
+    let found = Binary::find(saved.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L62", &found.name);

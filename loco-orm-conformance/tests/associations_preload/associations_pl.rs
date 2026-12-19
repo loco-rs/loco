@@ -32,25 +32,26 @@ const MISC_BY_MARY: i64 = 9;
 
 /// A post and its author, by key.
 async fn post(id: i64, tx: &impl Primary) -> PlPost {
-    PlPost::find(id, tx).await.unwrap()
+    PlPost::find(id).on(tx).await.unwrap()
 }
 
 async fn author(id: i64, tx: &impl Primary) -> PlAuthor {
-    PlAuthor::find(id, tx).await.unwrap()
+    PlAuthor::find(id).on(tx).await.unwrap()
 }
 
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    let book = PlBook::find(1, &tx).await.unwrap();
+    let book = PlBook::find(1).on(&tx).await.unwrap();
     let welcome = post(WELCOME, &tx).await;
     // One statement reads the authors of a book and of a post.
     let (_, sql) = capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::author)
             .also(Preloader::on(vec![welcome]).includes(PlPost::author))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -70,7 +71,8 @@ async fn associations__test_preload_with_available_records() {
     let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(PlPost::author.available([david]))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -85,18 +87,20 @@ async fn associations__test_preload_with_available_records_sti() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     // `book.essay = EssaySpecial.create!`: the essay is a row of `essays` keyed to the book.
-    let book = PlBook::new().create(&tx).await.unwrap();
+    let book = PlBook::new().create().on(&tx).await.unwrap();
     let essay_special = PlEssay::new()
         .set(PlEssay::type_, "EssaySpecial".to_string())
         .set(PlEssay::book_id, book.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let book = PlBook::find(book.id, &tx).await.unwrap();
+    let book = PlBook::find(book.id).on(&tx).await.unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::essay.available([essay_special.clone()]))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -116,7 +120,8 @@ async fn associations__test_preload_with_only_some_records_available() {
     let (loaded, sql) = capture(async {
         Preloader::on(vec![bob_post, mary_post])
             .includes(PlPost::author.available([bob]))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -132,18 +137,20 @@ async fn associations__test_preload_with_available_records_with_multiple_classes
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     let essay = PlEssay::filter(PlEssay::name.eq("A Modest Proposal"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let general = PlCategory::find(1, &tx).await.unwrap();
+    let general = PlCategory::find(1).on(&tx).await.unwrap();
     let david = author(DAVID, &tx).await;
     // A pool holds rows of two classes: one `available` per relation.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![essay])
             .includes(PlEssay::category.available([general]))
             .includes(PlEssay::author.available([david]))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -168,7 +175,8 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
                     .filter(PlAuthor::name.eq("David"))
                     .available([david]),
             )
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -186,7 +194,8 @@ async fn associations__test_preload_with_available_records_queries_when_collecti
     let (_, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(PlPost::comments)
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -205,7 +214,8 @@ async fn associations__test_preload_with_available_records_queries_when_incomple
     let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(PlPost::author.available([bob]))
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -238,31 +248,43 @@ const JOIN_FIXTURES: &[&str] = &[
 async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     check(
         "L200",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     let first = welcome
         .related(Post::taggings)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(first.id.into_inner()).on(&tx).await.unwrap();
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasManyNullify".to_string())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let post = PlPostMany::find(WELCOME, &tx).await.unwrap();
-    post.destroy(&tx).await.unwrap();
+    let post = PlPostMany::find(WELCOME).on(&tx).await.unwrap();
+    post.destroy().on(&tx).await.unwrap();
     // The taggings stay, with no reference.
-    check("L206", &Tagging::query().count(&tx).await.unwrap());
+    check("L206", &Tagging::query().count().on(&tx).await.unwrap());
     check(
         "L207",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -270,26 +292,34 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
 async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let tagging = welcome.related(Post::tagging).first(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let tagging = welcome
+        .related(Post::tagging)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L223", &tagging.clone().map(crate::common::model_of));
-    let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx)
+    let stored = Tagging::find(tagging.unwrap().id.into_inner())
+        .on(&tx)
         .await
         .unwrap();
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasOneNullify".to_string())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let post = PlPostOne::find(WELCOME, &tx).await.unwrap();
-    post.destroy(&tx).await.unwrap();
-    check("L229", &Tagging::query().count(&tx).await.unwrap());
+    let post = PlPostOne::find(WELCOME).on(&tx).await.unwrap();
+    post.destroy().on(&tx).await.unwrap();
+    check("L229", &Tagging::query().count().on(&tx).await.unwrap());
     check(
         "L231",
         &welcome
             .related(Post::tagging)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(crate::common::model_of),
@@ -302,7 +332,8 @@ const EAGER_FIXTURES: &[&str] = &["sponsors", "members", "clubs", "memberships"]
 /// `sponsors(:moustache_club_sponsor_for_groucho)`.
 async fn groucho_sponsor(tx: &impl Primary) -> PlSponsor {
     PlSponsor::filter(PlSponsor::sponsorable.eq(PlSponsorable::PlMember(Id::new(1))))
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap()
@@ -317,13 +348,15 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
     let sponsor = sponsor
         .change()
         .set(PlSponsor::sponsorable, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (found, sql) = capture(async {
         PlSponsor::query()
             .includes(PlSponsor::sponsorable)
-            .find(sponsor.id, &tx)
+            .find(sponsor.id)
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -342,19 +375,22 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
     let tx = cx.tx().await;
     let sponsor = groucho_sponsor(&tx).await;
     // `sponsor.update!(sponsorable_type: "", sponsorable_id: nil)`: the two columns as they are.
-    PlSponsorRaw::find(sponsor.id.into_inner(), &tx)
+    PlSponsorRaw::find(sponsor.id.into_inner())
+        .on(&tx)
         .await
         .unwrap()
         .change()
         .set(PlSponsorRaw::sponsorable_type, "".to_string())
         .set(PlSponsorRaw::sponsorable_id, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (found, sql) = capture(async {
         PlSponsor::query()
             .includes(PlSponsor::sponsorable)
-            .find(sponsor.id, &tx)
+            .find(sponsor.id)
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -374,13 +410,15 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
     // `Comment.where(author: nil).first` and `where(author: [nil])`: no reference.
     let none = PlComment::filter(PlComment::author.none())
         .order(PlComment::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L66", &none);
     let array = PlComment::filter(PlComment::author.any_of([None::<PlCommentAuthor>]))
         .order(PlComment::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L67", &array);
@@ -390,25 +428,27 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let car = PlCarPoly::new().create(&tx).await.unwrap();
+    let car = PlCarPoly::new().create().on(&tx).await.unwrap();
     let wheel = PlWheel::new()
         .set(PlWheel::wheelable, car.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1452",
-        &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count,
+        &PlCarPoly::find(car.id).on(&tx).await.unwrap().wheels_count,
     );
     wheel
         .change()
         .set(PlWheel::wheelable, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1456",
-        &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count,
+        &PlCarPoly::find(car.id).on(&tx).await.unwrap().wheels_count,
     );
 }
 
@@ -425,20 +465,26 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
     ])
     .await;
     let tx = cx.tx().await;
-    let post = PlPostCounted::find(WELCOME, &tx).await.unwrap();
+    let post = PlPostCounted::find(WELCOME).on(&tx).await.unwrap();
     let before = post.tags_count;
     let tagging = post
         .related(PlPostCounted::taggings)
         .order(PlTagging::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     post.assoc(PlPostCounted::taggings)
-        .delete(&tagging, &tx)
+        .delete(&tagging)
+        .on(&tx)
         .await
         .unwrap();
-    let after = PlPostCounted::find(WELCOME, &tx).await.unwrap().tags_count;
+    let after = PlPostCounted::find(WELCOME)
+        .on(&tx)
+        .await
+        .unwrap()
+        .tags_count;
     // `assert_difference "post.reload.tags_count", -1`: the column is nullable, so the difference is too.
     check("L1452", &before.zip(after).map(|(was, now)| now - was));
 }
@@ -449,28 +495,33 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
     let tx = cx.tx().await;
     let author = PlPerson::new()
         .set(PlPerson::first_name, "Laertis")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let comment = PlComment::filter(PlComment::post_id.eq(Id::<PlPost>::new(WELCOME)))
         .order(PlComment::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let comment = comment
         .change()
         .set(PlComment::author, author.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner(), &tx)
+    let plain = PlCommentPlain::find(comment.id.into_inner())
+        .on(&tx)
         .await
         .unwrap();
     check("L1974", &plain.author_id);
     check("L1975", &plain.author_type);
-    author.destroy(&tx).await.unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner(), &tx)
+    author.destroy().on(&tx).await.unwrap();
+    let plain = PlCommentPlain::find(comment.id.into_inner())
+        .on(&tx)
         .await
         .unwrap();
     check("L1980", &plain.author_id);

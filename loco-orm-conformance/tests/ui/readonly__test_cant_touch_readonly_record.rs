@@ -21,7 +21,7 @@ pub struct Post {
 }
 
 async fn write(db: &Db) {
-    let dev = Developer::find(Id::new(1), db).await.unwrap().readonly();
+    let dev = Developer::find(Id::new(1)).on(db).await.unwrap().readonly();
     let _ = dev.touch(db).await;
 }
 

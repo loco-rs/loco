@@ -17,7 +17,8 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
             Developer::projects,
             Project::new().set(Project::name, "Bounty"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L990", &saved.is_ok());
 }

@@ -23,7 +23,8 @@ async fn relation__or__test_or_with_incompatible_single_value_relations() {
         .distinct()
         .filter(Post::id.eq(Id::new(1)))
         .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L66", &result);
     check("L70", &message(&result));
@@ -37,7 +38,8 @@ async fn relation__or__test_or_with_incompatible_multi_value_relations() {
         .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
         .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order(Post::id.desc()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L74", &result);
     check("L78", &message(&result));
@@ -54,7 +56,8 @@ async fn relation__or__test_or_with_incompatible_unscope() {
         .or(Post::query()
             .order(Post::body.asc())
             .filter(Post::id.eq(Id::new(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L100", &result);
     check("L104", &message(&result));
@@ -69,7 +72,7 @@ async fn relation__or__test_structurally_incompatible_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let from_posts = || Post::query().from_query(Post::query());
-    let result = from_posts().or(from_posts()).all(&tx).await;
+    let result = from_posts().or(from_posts()).all().on(&tx).await;
     check("L168/0:assert", &result.is_ok());
 }
 
@@ -114,7 +117,8 @@ async fn relation__or__test_or_with_relation() {
     let tx = cx.tx().await;
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -127,7 +131,8 @@ async fn relation__or__test_or_identity() {
     let tx = cx.tx().await;
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(1))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -141,7 +146,8 @@ async fn relation__or__test_or_with_null_left() {
     let mut rows = Post::query()
         .none()
         .or(Post::filter(Post::id.eq(id_of(1))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -154,7 +160,8 @@ async fn relation__or__test_or_with_null_right() {
     let tx = cx.tx().await;
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::query().none())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -167,7 +174,8 @@ async fn relation__or__test_or_with_bind_params() {
     let tx = cx.tx().await;
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -181,7 +189,8 @@ async fn relation__or__test_or_with_null_both() {
     let mut rows = Post::query()
         .none()
         .or(Post::query().none())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -194,7 +203,8 @@ async fn relation__or__test_or_without_left_where() {
     let tx = cx.tx().await;
     let mut rows = Post::query()
         .or(Post::filter(Post::id.eq(id_of(1))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -207,7 +217,8 @@ async fn relation__or__test_or_without_right_where() {
     let tx = cx.tx().await;
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::query())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -222,7 +233,8 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
     let rows = partial()
         .filter(Post::id.eq(id_of(1)))
         .or(partial().filter(Post::id.in_list([id_of(2), id_of(3)])))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L61", &rows);
@@ -232,7 +244,8 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
         .or(Post::query()
             .order(Post::body.asc())
             .filter(Post::id.in_list([id_of(2), id_of(3)])))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L62", &rows);
@@ -247,7 +260,8 @@ async fn relation__or__test_or_when_grouping() {
         .having(count().gt(1))
         .or(groups().having(Post::body.starts_with("Such")))
         .select((Post::body, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(loco_orm_conformance::grouped::map);
     check("L110", &counts);
@@ -259,7 +273,8 @@ async fn relation__or__test_or_with_named_scope() {
     let tx = cx.tx().await;
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(containing_the_letter_a())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -272,7 +287,8 @@ async fn relation__or__test_or_inside_named_scope() {
     let tx = cx.tx().await;
     let rows = typographically_interesting()
         .order(Post::id.desc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L120", &Rel("Post", &rows));
@@ -283,11 +299,16 @@ async fn relation__or__test_or_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `p.load` then `p.or(..)`: a loaded relation is a value here; `or` builds a new query.
-    let loaded = Post::filter(Post::id.eq(id_of(1))).load(&tx).await.unwrap();
+    let loaded = Post::filter(Post::id.eq(id_of(1)))
+        .load()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L132", &loaded.loaded());
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -306,7 +327,8 @@ async fn relation__or__test_or_with_references_inequality() {
         .or(Post::query()
             .left_joins(Post::author)
             .filter(Post::title.eq("I don't have any comments")))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
@@ -319,7 +341,7 @@ async fn relation__or__test_or_with_scope_on_association() {
     let tx = cx.tx().await;
     use loco_orm_conformance::ar::assoc::r3::RAuthor;
     // `Author.first`, then `author.top_posts.or(author.other_top_posts)`: the SQL of the relation.
-    let author = RAuthor::query().first(&tx).await.unwrap().unwrap();
+    let author = RAuthor::query().first().on(&tx).await.unwrap().unwrap();
     let both = author
         .related(RAuthor::top_posts)
         .or(author.related(RAuthor::other_top_posts));
@@ -352,7 +374,7 @@ async fn relation__or__test_too_many_or() {
         }
         level = next;
     }
-    let n = level.pop().unwrap().count(&tx).await.unwrap();
+    let n = level.pop().unwrap().count().on(&tx).await.unwrap();
     check("L191", &n);
 }
 
@@ -369,7 +391,8 @@ mod sti {
         let mut rows = Post::query()
             .filter(Post::id.eq(Id::<Post>::new(1)))
             .or(SpecialPost::query().widen::<Post>())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         rows.sort_by_key(|p| p.id.into_inner());
@@ -388,7 +411,8 @@ async fn relation__or__test_or_with_unscope_where() {
         .or(partial()
             .unscope(loco_orm::Clause::Where)
             .filter(Post::id.eq(Id::new(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);
@@ -402,7 +426,8 @@ async fn relation__or__test_or_with_unscope_where_column() {
     let partial = || Post::filter(Post::id.eq(Id::new(1))).filter(Post::id.ne(Id::new(2)));
     let mut rows = partial()
         .or(partial().unscope(Post::id).filter(Post::id.eq(Id::new(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);
@@ -418,7 +443,8 @@ async fn relation__or__test_or_with_unscope_order() {
         .filter(Post::id.eq(Id::new(1)))
         .unscope(loco_orm::Clause::Order)
         .or(Post::filter(Post::id.eq(Id::new(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);
@@ -430,7 +456,8 @@ async fn relation__or__test_or_with_unscope_order() {
             .order(Post::id.asc())
             .filter(Post::id.eq(Id::new(2)))
             .unscope(loco_orm::Clause::Order))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);

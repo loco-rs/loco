@@ -96,12 +96,13 @@ async fn fixtures__test_uses_writing_connection_for_fixtures() {
     // `connects_to database: { writing: :default, reading: :readonly }` under the fixtures' shared pool: reading shares the writing connection.
     let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
     let reading = reg.route(BASE, &Scope::new().role(Role::Reading)).unwrap();
-    Dog::query().first(&reading).await.unwrap();
+    Dog::query().first().on(&reading).await.unwrap();
     // `connected_to(role: :writing) { Dog.create! alias: "Doggo" }` inside the reading block.
     let writing = reg.route(BASE, &Scope::new().role(Role::Writing)).unwrap();
     let dog = Dog::new()
         .set(Dog::alias, Some("Doggo".to_owned()))
-        .create(&writing)
+        .create()
+        .on(&writing)
         .await
         .unwrap();
     check("L1698", &dog);

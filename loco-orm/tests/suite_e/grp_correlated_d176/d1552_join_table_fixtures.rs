@@ -56,7 +56,11 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .join_target_ref(Post::cats, "cat")
         .join_source_ref(Post::cats, "post");
     let tx = db.begin().await?;
-    assert_eq!(fx.load().on(&tx).await?, 2 + 1 + 3, "model rows plus join rows");
+    assert_eq!(
+        fx.load().on(&tx).await?,
+        2 + 1 + 3,
+        "model rows plus join rows"
+    );
     let welcome: Post = fx.get("welcome").on(&tx).await?;
     let cats = welcome.related(Post::cats).all().on(&tx).await?;
     assert_eq!(cats.len(), 1);

@@ -92,11 +92,12 @@ async fn associations__join_model__test_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (found, sql) = capture(async {
-        let david = Author::find(DAVID, &tx).await?;
-        let general = Category::find(GENERAL_CATEGORY, &tx).await?;
+        let david = Author::find(DAVID).on(&tx).await?;
+        let general = Category::find(GENERAL_CATEGORY).on(&tx).await?;
         david
             .related(Author::categories)
-            .contains(general.id, &tx)
+            .contains(general.id)
+            .on(&tx)
             .await
     })
     .await;
@@ -108,12 +109,13 @@ async fn associations__join_model__test_has_many() {
 async fn associations__join_model__test_has_many_distinct_through_join_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mary = Author::find(MARY, &tx).await.unwrap();
+    let mary = Author::find(MARY).on(&tx).await.unwrap();
     check(
         "L41",
         &mary
             .related(Author::categorized_posts)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -121,7 +123,8 @@ async fn associations__join_model__test_has_many_distinct_through_join_model() {
         "L42",
         &mary
             .related(Author::unique_categorized_posts)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -131,16 +134,23 @@ async fn associations__join_model__test_has_many_distinct_through_join_model() {
 async fn associations__join_model__test_has_many_distinct_through_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::find(MARY, &tx).await.unwrap();
+    let author = Author::find(MARY).on(&tx).await.unwrap();
     not_loaded!("L47", author.related(Author::unique_categorized_posts));
-    let (n, sql) = capture(author.related(Author::unique_categorized_posts).count(&tx)).await;
+    let (n, sql) = capture(
+        author
+            .related(Author::unique_categorized_posts)
+            .count()
+            .on(&tx),
+    )
+    .await;
     check("L48", &sql.statements.len());
     same(n.unwrap(), 1);
     let (n, sql) = capture(
         author
             .related(Author::unique_categorized_posts)
             .select(count_distinct(Post::title))
-            .one(&tx),
+            .one()
+            .on(&tx),
     )
     .await;
     check("L49", &sql.statements.len());
@@ -150,7 +160,8 @@ async fn associations__join_model__test_has_many_distinct_through_count() {
             .related(Author::unique_categorized_posts)
             .filter(Post::title.is_null())
             .select(count_distinct(Post::title))
-            .one(&tx),
+            .one()
+            .on(&tx),
     )
     .await;
     check("L50", &sql.statements.len());
@@ -162,12 +173,13 @@ async fn associations__join_model__test_has_many_distinct_through_count() {
 async fn associations__join_model__test_has_many_distinct_through_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mary = Author::find(MARY, &tx).await.unwrap();
+    let mary = Author::find(MARY).on(&tx).await.unwrap();
     check(
         "L55",
         &mary
             .related(Author::unique_categorized_posts)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .len(),
@@ -202,7 +214,7 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     // `posts(:welcome).tags.add_joins_and_select`: `select("tags.*, authors.id as author_id")` and the
     // two raw left joins, `.to_a` (no LIMIT), then `.first`.
     let rows = welcome
@@ -212,7 +224,8 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
              left outer join authors on posts.author_id = authors.id",
         )
         .select_as::<TagWithAuthor>()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let tag = rows.into_iter().next().unwrap();
@@ -225,13 +238,14 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
     check("L59", &tag);
     let tag = welcome
         .related(Post::tags)
         .includes(Tag::tagging)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -242,14 +256,19 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 async fn associations__join_model__test_count_polymorphic_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     check(
         "L66",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L67",
-        &welcome.related(Post::tags).count(&tx).await.unwrap(),
+        &welcome.related(Post::tags).count().on(&tx).await.unwrap(),
     );
 }
 
@@ -257,13 +276,14 @@ async fn associations__join_model__test_count_polymorphic_has_many() {
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
     check("L71", &tag);
     let tag = welcome
         .related(Post::tags)
         .includes(Tag::tagging)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -275,14 +295,15 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     // `funky_tags` is `tags` with `includes: :tagging` on the source.
-    let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
+    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
     check("L78", &tag);
     let tag = welcome
         .related(Post::tags)
         .includes(Tag::tagging)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -294,13 +315,14 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
     check("L85", &tag);
     let tag = welcome
         .related(Post::tags)
         .includes(Tag::tagging)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -313,19 +335,25 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `taggings(:welcome_general).super_tag`
-    let tagging = PostTagging::find(1, &tx).await.unwrap();
+    let tagging = PostTagging::find(1).on(&tx).await.unwrap();
     check(
         "L97",
         &tagging
             .related(PostTagging::super_tag)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     check(
         "L98",
-        &welcome.related(Post::super_tags).first(&tx).await.unwrap(),
+        &welcome
+            .related(Post::super_tags)
+            .first()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -335,19 +363,33 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 async fn associations__join_model__test_create_polymorphic_has_many_with_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let old_count = welcome
+        .related(Post::taggings)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
     let tagging = PostTagging::new()
         .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
         .set(PostTagging::taggable, welcome.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(tagging.id.into_inner())
+        .on(&tx)
+        .await
+        .unwrap();
     check("L159", &stored.taggable_type);
     check(
         "L160",
-        &(welcome.related(Post::taggings).count(&tx).await.unwrap() as i64),
+        &(welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap() as i64),
     );
     same(old_count + 1, 2);
 }
@@ -356,19 +398,33 @@ async fn associations__join_model__test_create_polymorphic_has_many_with_scope()
 async fn associations__join_model__test_create_bang_polymorphic_with_has_many_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let old_count = welcome
+        .related(Post::taggings)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
     let tagging = PostTagging::new()
         .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
         .set(PostTagging::taggable, welcome.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(tagging.id.into_inner())
+        .on(&tx)
+        .await
+        .unwrap();
     check("L166", &stored.taggable_type);
     check(
         "L167",
-        &(welcome.related(Post::taggings).count(&tx).await.unwrap() as i64),
+        &(welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap() as i64),
     );
     same(old_count + 1, 2);
 }
@@ -377,17 +433,21 @@ async fn associations__join_model__test_create_bang_polymorphic_with_has_many_sc
 async fn associations__join_model__test_create_polymorphic_has_one_with_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let old_count = Tagging::query().count(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let old_count = Tagging::query().count().on(&tx).await.unwrap();
     let tagging = PostTagging::new()
         .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
         .set(PostTagging::taggable, welcome.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(tagging.id.into_inner())
+        .on(&tx)
+        .await
+        .unwrap();
     check("L173", &stored.taggable_type);
-    check("L174", &Tagging::query().count(&tx).await.unwrap());
+    check("L174", &Tagging::query().count().on(&tx).await.unwrap());
     same(old_count + 1, 14);
 }
 
@@ -397,33 +457,48 @@ async fn associations__join_model__test_create_polymorphic_has_one_with_scope() 
 async fn associations__join_model__test_delete_polymorphic_has_many_with_delete_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     check(
         "L178",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     let first = welcome
         .related(Post::taggings)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(first.id.into_inner()).on(&tx).await.unwrap();
     stored
         .change()
         .set(
             Tagging::taggable_type,
             "PostWithHasManyDeleteAll".to_string(),
         )
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let post = PostWithHasManyDeleteAll::find(WELCOME, &tx).await.unwrap();
-    post.destroy(&tx).await.unwrap();
-    check("L184", &Tagging::query().count(&tx).await.unwrap());
+    let post = PostWithHasManyDeleteAll::find(WELCOME)
+        .on(&tx)
+        .await
+        .unwrap();
+    post.destroy().on(&tx).await.unwrap();
+    check("L184", &Tagging::query().count().on(&tx).await.unwrap());
     check(
         "L185",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -431,56 +506,76 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_delete_
 async fn associations__join_model__test_delete_polymorphic_has_many_with_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     check(
         "L189",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     let first = welcome
         .related(Post::taggings)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(first.id.into_inner()).on(&tx).await.unwrap();
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasManyDestroy".to_string())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let post = PostWithHasManyDestroy::find(WELCOME, &tx).await.unwrap();
-    post.destroy(&tx).await.unwrap();
-    check("L195", &Tagging::query().count(&tx).await.unwrap());
+    let post = PostWithHasManyDestroy::find(WELCOME).on(&tx).await.unwrap();
+    post.destroy().on(&tx).await.unwrap();
+    check("L195", &Tagging::query().count().on(&tx).await.unwrap());
     check(
         "L196",
-        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+        &welcome
+            .related(Post::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 #[tokio::test]
 async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    let tagging = welcome.related(Post::tagging).first(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let tagging = welcome
+        .related(Post::tagging)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L211", &tagging.clone().map(crate::common::model_of));
-    let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx)
+    let stored = Tagging::find(tagging.unwrap().id.into_inner())
+        .on(&tx)
         .await
         .unwrap();
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasOneDestroy".to_string())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let post = PostWithHasOneDestroy::find(WELCOME, &tx).await.unwrap();
-    post.destroy(&tx).await.unwrap();
-    check("L217", &Tagging::query().count(&tx).await.unwrap());
+    let post = PostWithHasOneDestroy::find(WELCOME).on(&tx).await.unwrap();
+    post.destroy().on(&tx).await.unwrap();
+    check("L217", &Tagging::query().count().on(&tx).await.unwrap());
     check(
         "L219",
         &welcome
             .related(Post::tagging)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(crate::common::model_of),
@@ -498,7 +593,8 @@ async fn associations__join_model__test_has_many_with_piggyback() {
         .select((Author::id, Categorization::post_id))
         .order(Author::id)
         .limit(1)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -515,17 +611,18 @@ async fn associations__join_model__test_has_many_with_piggyback() {
 async fn associations__join_model__test_include_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let with = Post::query()
         .includes(Post::authors)
         .order(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L249", &with.len());
     same(posts.len(), with.len());
     for (post, loaded) in posts.iter().zip(&with) {
-        let n = post.related(Post::authors).count(&tx).await.unwrap();
+        let n = post.related(Post::authors).count().on(&tx).await.unwrap();
         let len = no_queries!("L251", loaded.authors().len());
         check("L251", &len);
         same(n as usize, len);
@@ -536,17 +633,18 @@ async fn associations__join_model__test_include_has_many_through() {
 async fn associations__join_model__test_include_polymorphic_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let with = Post::query()
         .includes(Post::tags)
         .order(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L274", &with.len());
     same(posts.len(), with.len());
     for (post, loaded) in posts.iter().zip(&with) {
-        let n = post.related(Post::tags).count(&tx).await.unwrap();
+        let n = post.related(Post::tags).count().on(&tx).await.unwrap();
         let len = no_queries!("L276", loaded.tags().len());
         check("L276", &len);
         same(n as usize, len);
@@ -557,17 +655,18 @@ async fn associations__join_model__test_include_polymorphic_has_many_through() {
 async fn associations__join_model__test_include_polymorphic_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let with = Post::query()
         .includes(Post::taggings)
         .order(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L283", &with.len());
     same(posts.len(), with.len());
     for (post, loaded) in posts.iter().zip(&with) {
-        let n = post.related(Post::taggings).count(&tx).await.unwrap();
+        let n = post.related(Post::taggings).count().on(&tx).await.unwrap();
         let len = no_queries!("L285", loaded.taggings().len());
         check("L285", &len);
         same(n as usize, len);
@@ -578,17 +677,18 @@ async fn associations__join_model__test_include_polymorphic_has_many() {
 async fn associations__join_model__test_preload_polymorphic_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let with = Post::query()
         .includes(Post::tags)
         .order(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L673", &with.len());
     same(posts.len(), with.len());
     for (post, loaded) in posts.iter().zip(&with) {
-        let n = post.related(Post::tags).count(&tx).await.unwrap();
+        let n = post.related(Post::tags).count().on(&tx).await.unwrap();
         let len = no_queries!("L675", loaded.tags().len());
         check("L675", &len);
         same(n as usize, len);
@@ -599,17 +699,18 @@ async fn associations__join_model__test_preload_polymorphic_has_many_through() {
 async fn associations__join_model__test_preload_polymorphic_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all().on(&tx).await.unwrap();
     let with = Post::query()
         .includes(Post::taggings)
         .order(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L700", &with.len());
     same(posts.len(), with.len());
     for (post, loaded) in posts.iter().zip(&with) {
-        let n = post.related(Post::taggings).count(&tx).await.unwrap();
+        let n = post.related(Post::taggings).count().on(&tx).await.unwrap();
         let len = no_queries!("L702", loaded.taggings().len());
         check("L702", &len);
         same(n as usize, len);
@@ -620,13 +721,14 @@ async fn associations__join_model__test_preload_polymorphic_has_many() {
 async fn associations__join_model__test_has_many_find_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L302",
         &david
             .related(Author::categories)
             .filter(Category::name.eq("General"))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -635,7 +737,8 @@ async fn associations__join_model__test_has_many_find_conditions() {
         &david
             .related(Author::categories)
             .filter(Category::name.eq("Technology"))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -646,11 +749,12 @@ async fn associations__join_model__test_has_many_through_has_many_find_all() {
     use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = k::Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(DAVID).on(&tx).await.unwrap();
     let all = david
         .related(k::Author::comments)
         .order(k::Comment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L393", &all.first());
@@ -661,11 +765,12 @@ async fn associations__join_model__test_has_many_through_has_many_find_all_with_
     use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = k::Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(DAVID).on(&tx).await.unwrap();
     let all = david
         .related(k::Author::funky_comments)
         .order(k::Comment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L397", &all.first());
@@ -676,13 +781,14 @@ async fn associations__join_model__test_has_many_through_has_many_find_first() {
     use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = k::Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L401",
         &david
             .related(k::Author::comments)
             .order(k::Comment::id)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -695,7 +801,8 @@ async fn associations__join_model__test_include_polymorphic_has_one() {
     let post = Post::query()
         .includes(Post::tagging)
         .filter(Post::id.eq(id::<Post>(WELCOME)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -710,7 +817,8 @@ async fn associations__join_model__test_include_polymorphic_has_one_defined_in_a
     let item = Item::query()
         .includes(Item::tagging)
         .filter(Item::id.eq(id::<Item>(DVD)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -724,10 +832,15 @@ async fn associations__join_model__test_include_polymorphic_has_one_defined_in_a
 async fn associations__join_model__test_has_many_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L290",
-        &david.related(Author::categories).all(&tx).await.unwrap(),
+        &david
+            .related(Author::categories)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -735,10 +848,15 @@ async fn associations__join_model__test_has_many_find_all() {
 async fn associations__join_model__test_has_many_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L294",
-        &david.related(Author::categories).first(&tx).await.unwrap(),
+        &david
+            .related(Author::categories)
+            .first()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -746,12 +864,13 @@ async fn associations__join_model__test_has_many_find_first() {
 async fn associations__join_model__test_has_many_with_hash_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L298",
         &david
             .related(Author::categories_like_general)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -762,15 +881,21 @@ async fn associations__join_model__test_has_many_going_through_join_model_with_c
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let thinking = Post::find(THINKING, &tx).await.unwrap();
+    let thinking = Post::find(THINKING).on(&tx).await.unwrap();
     check(
         "L312",
-        &relation("Author", &thinking.related(Post::authors).all(&tx).await),
+        &relation(
+            "Author",
+            &thinking.related(Post::authors).all().on(&tx).await,
+        ),
     );
-    let authorless = Post::find(AUTHORLESS, &tx).await.unwrap();
+    let authorless = Post::find(AUTHORLESS).on(&tx).await.unwrap();
     check(
         "L313",
-        &relation("Author", &authorless.related(Post::authors).all(&tx).await),
+        &relation(
+            "Author",
+            &authorless.related(Post::authors).all().on(&tx).await,
+        ),
     );
 }
 
@@ -781,11 +906,16 @@ async fn associations__join_model__test_has_many_going_through_join_model_with_c
     let tx = cx.tx().await;
     let post = CrPost::query()
         .filter(CrPost::title.eq("So I was thinking"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let authors = post.related(CrPost::authors_using_author_id).all(&tx).await;
+    let authors = post
+        .related(CrPost::authors_using_author_id)
+        .all()
+        .on(&tx)
+        .await;
     check("L317", &relation("Author", &authors));
 }
 
@@ -796,11 +926,16 @@ async fn associations__join_model__test_has_many_going_through_polymorphic_join_
     let tx = cx.tx().await;
     let post = CrPost::query()
         .filter(CrPost::title.eq("eager loading with OR'd conditions"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let tags = post.related(CrPost::tags_using_author_id).all(&tx).await;
+    let tags = post
+        .related(CrPost::tags_using_author_id)
+        .all()
+        .on(&tx)
+        .await;
     check("L321", &relation("Tag", &tags));
 }
 
@@ -811,11 +946,16 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
     let tx = cx.tx().await;
     let post = CrPost::query()
         .filter(CrPost::title.eq("So I was thinking"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let authors = post.related(CrPost::author_using_custom_pk).all(&tx).await;
+    let authors = post
+        .related(CrPost::author_using_custom_pk)
+        .all()
+        .on(&tx)
+        .await;
     check("L325", &relation("Author", &authors));
 }
 
@@ -826,14 +966,16 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
     let tx = cx.tx().await;
     let post = CrPost::query()
         .filter(CrPost::title.eq("So I was thinking"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let authors = post
         .related(CrPost::authors_using_custom_pk)
         .order(T4Author::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L329", &relation("Author", &authors));
 }
@@ -842,21 +984,25 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
 async fn associations__join_model__test_has_many_through_join_model_with_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME, &tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     check(
         "L352",
         &relation(
             "Tagging",
             &welcome
                 .related(Post::invalid_taggings)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await
                 .map(crate::common::models_of),
         ),
     );
     check(
         "L353",
-        &relation("Tag", &welcome.related(Post::invalid_tags).all(&tx).await),
+        &relation(
+            "Tag",
+            &welcome.related(Post::invalid_tags).all().on(&tx).await,
+        ),
     );
 }
 
@@ -864,13 +1010,14 @@ async fn associations__join_model__test_has_many_through_join_model_with_conditi
 async fn associations__join_model__test_has_many_polymorphic_with_source_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let general = Tag::find(GENERAL_TAG, &tx).await.unwrap();
+    let general = Tag::find(GENERAL_TAG).on(&tx).await.unwrap();
     check(
         "L372",
         &general
             .related(Tag::tagged_posts)
             .order(Post::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -880,7 +1027,7 @@ async fn associations__join_model__test_has_many_polymorphic_with_source_type() 
 async fn associations__join_model__test_has_many_polymorphic_associations_merges_through_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let general = Tag::find(GENERAL_TAG, &tx).await.unwrap();
+    let general = Tag::find(GENERAL_TAG).on(&tx).await.unwrap();
     check(
         "L378",
         &relation(
@@ -888,7 +1035,8 @@ async fn associations__join_model__test_has_many_polymorphic_associations_merges
             &general
                 .related(Tag::null_tagged_posts)
                 .order(Post::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -899,7 +1047,8 @@ async fn associations__join_model__test_has_many_polymorphic_associations_merges
             &general
                 .related(Tag::tagged_posts)
                 .order(Post::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -913,7 +1062,8 @@ async fn associations__join_model__test_eager_has_many_polymorphic_with_source_t
         .includes(Tag::tagged_posts)
         .includes(Tag::taggings)
         .filter(Tag::id.eq(id::<Tag>(GENERAL_TAG)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -937,13 +1087,14 @@ async fn associations__join_model__test_has_many_through_has_many_find_by_id() {
     use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = k::Author::find(1, &tx).await.unwrap();
+    let david = k::Author::find(1).on(&tx).await.unwrap();
     check(
         "L410",
         &david
             .related(k::Author::comments)
             .filter(k::Comment::id.eq(Id::new(2)))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -953,13 +1104,14 @@ async fn associations__join_model__test_has_many_through_has_many_find_by_id() {
 async fn associations__join_model__test_has_many_through_polymorphic_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L414",
         &david
             .related(Author::taggings_2)
             .order(PostTagging::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -969,14 +1121,15 @@ async fn associations__join_model__test_has_many_through_polymorphic_has_one() {
 async fn associations__join_model__test_has_many_through_polymorphic_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L418",
         &david
             .related(Author::taggings)
             .distinct()
             .order(PostTagging::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -989,7 +1142,8 @@ async fn associations__join_model__test_include_has_many_through_polymorphic_has
     let author = Author::query()
         .includes(Author::taggings)
         .filter(Author::id.eq(id::<Author>(DAVID)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1013,7 +1167,8 @@ async fn associations__join_model__test_eager_load_has_many_through_has_many_wit
     let post = Post::query()
         .includes(Post::invalid_tags)
         .order(Post::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1027,13 +1182,15 @@ async fn associations__join_model__test_eager_belongs_to_and_has_one_not_singula
     Author::query()
         .includes(Author::author_address)
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let address = AuthorAddress::query()
         .includes(AuthorAddress::author)
         .order(AuthorAddress::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L445", &address.map(|a| AuthorAddress { id: a.id }));
@@ -1045,20 +1202,20 @@ async fn associations__join_model__test_eager_belongs_to_and_has_one_not_singula
 async fn associations__join_model__test_self_referential_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L452",
         &relation(
             "Author",
-            &david.related(Author::favorite_authors).all(&tx).await,
+            &david.related(Author::favorite_authors).all().on(&tx).await,
         ),
     );
-    let mary = Author::find(MARY, &tx).await.unwrap();
+    let mary = Author::find(MARY).on(&tx).await.unwrap();
     check(
         "L453",
         &relation(
             "Author",
-            &mary.related(Author::favorite_authors).all(&tx).await,
+            &mary.related(Author::favorite_authors).all().on(&tx).await,
         ),
     );
 }
@@ -1069,21 +1226,24 @@ async fn associations__join_model__test_add_to_self_referential_has_many_through
     let tx = cx.tx().await;
     let new_author = Author::new()
         .set(Author::name, "Bob")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     AuthorFavorite::new()
         .set(AuthorFavorite::author_id, david.id)
         .set(AuthorFavorite::favorite_author_id, new_author.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L459",
         &david
             .related(Author::favorite_authors)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1096,19 +1256,26 @@ async fn associations__join_model__test_has_many_through_uses_conditions_specifi
     let tx = cx.tx().await;
     let author = Author::query()
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check(
         "L464",
-        &author.related(Author::comments).exists(&tx).await.unwrap(),
+        &author
+            .related(Author::comments)
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L465",
         &!author
             .related(Author::nonexistent_comments)
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1118,11 +1285,12 @@ async fn associations__join_model__test_has_many_through_uses_conditions_specifi
 async fn associations__join_model__test_has_many_through_uses_correct_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let thinking = Post::find(THINKING, &tx).await.unwrap();
+    let thinking = Post::find(THINKING).on(&tx).await.unwrap();
     let tag = thinking
         .related(Post::tags)
         .filter(Tag::name.eq("General"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1140,12 +1308,13 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(async {
-        let v1 = Vertex::find(1, &tx).await.unwrap();
-        let v5 = Vertex::find(5, &tx).await.unwrap();
+        let v1 = Vertex::find(1).on(&tx).await.unwrap();
+        let v5 = Vertex::find(5).on(&tx).await.unwrap();
         Edge::new()
             .set(Edge::source_id, v1.id)
             .set(Edge::sink_id, v5.id)
-            .insert(&tx)
+            .insert()
+            .on(&tx)
             .await
             .unwrap();
     })
@@ -1158,10 +1327,15 @@ async fn associations__join_model__test_has_many_through_collection_size_doesnt_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::find(DAVID, &tx).await.unwrap();
+    let author = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L538",
-        &author.related(Author::comments).count(&tx).await.unwrap(),
+        &author
+            .related(Author::comments)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     not_loaded!("L539", author.related(Author::comments));
 }
@@ -1170,11 +1344,12 @@ async fn associations__join_model__test_has_many_through_collection_size_doesnt_
 async fn associations__join_model__test_has_many_through_sum_uses_calculations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     let sum = david
         .related(Author::comments)
         .select(sum(Comment::post_id.raw()))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap();
     check("L630", &sum);
@@ -1185,11 +1360,12 @@ async fn associations__join_model__test_calculations_on_has_many_through_should_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     let max = david
         .related(Author::categories)
         .select(max(Category::id))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap();
     check("L634", &max);
@@ -1199,12 +1375,13 @@ async fn associations__join_model__test_calculations_on_has_many_through_should_
 async fn associations__join_model__test_distinct_has_many_through_should_retain_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L647",
         &david
             .related(Author::ordered_uniq_comments)
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1212,7 +1389,8 @@ async fn associations__join_model__test_distinct_has_many_through_should_retain_
         "L648",
         &david
             .related(Author::ordered_uniq_comments_desc)
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1227,7 +1405,8 @@ async fn associations__join_model__test_polymorphic_has_many() {
     let post = Post::query()
         .includes(Post::taggings)
         .filter(Post::id.eq(id::<Post>(WELCOME)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1240,7 +1419,8 @@ async fn associations__join_model__test_polymorphic_has_many() {
     let found = post
         .related(Post::taggings)
         .filter(PostTagging::id.eq(id::<PostTagging>(1)))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     same(found, true);
@@ -1253,7 +1433,8 @@ async fn associations__join_model__test_polymorphic_has_one() {
     let tagging = PostTagging::query()
         .includes(PostTagging::taggable)
         .filter(PostTagging::id.eq(id::<PostTagging>(1)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1267,7 +1448,8 @@ async fn associations__join_model__test_polymorphic_belongs_to() {
     let post = Post::query()
         .includes(Post::taggings.includes(PostTagging::taggable))
         .filter(Post::id.eq(id::<Post>(WELCOME)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1295,7 +1477,8 @@ async fn associations__join_model__test_preload_polymorph_many_types() {
             AnyTagging::taggable.is_a::<JRating>(),
         ]))
         .order(AnyTagging::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     no_queries!("L681", {
@@ -1313,7 +1496,8 @@ async fn associations__join_model__test_preload_nil_polymorphic_belongs_to() {
     let tx = cx.tx().await;
     let loaded = Tagging::query()
         .filter(Tagging::taggable_type.is_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L692", &loaded);
@@ -1328,7 +1512,8 @@ async fn associations__join_model__test_has_many_through_include_uses_array_incl
     let david = Author::query()
         .includes(Author::categories)
         .filter(Author::id.eq(id::<Author>(DAVID)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1342,10 +1527,11 @@ async fn associations__join_model__test_has_many_through_include_checks_if_recor
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     let category = david
         .related(Author::categories)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1354,7 +1540,8 @@ async fn associations__join_model__test_has_many_through_include_checks_if_recor
         david
             .related(Author::categories)
             .filter(Category::id.eq(category.id))
-            .exists(&tx),
+            .exists()
+            .on(&tx),
     )
     .await;
     check("L731", &sql.statements.len());
@@ -1367,10 +1554,11 @@ async fn associations__join_model__test_has_many_through_include_returns_false_f
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     let category = Category::new()
         .set(Category::name, "Not Associated")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     not_loaded!("L741", david.related(Author::categories));
@@ -1379,7 +1567,8 @@ async fn associations__join_model__test_has_many_through_include_returns_false_f
         &david
             .related(Author::categories)
             .filter(Category::id.eq(category.id))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -1393,15 +1582,22 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
     let tx = cx.tx().await;
     let aircraft = Aircraft::new()
         .set(Aircraft::name, "Airbus 380")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let engine = Engine::new()
         .set(Engine::car_id, aircraft.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let engines = aircraft.related(Aircraft::engines).all(&tx).await.unwrap();
+    let engines = aircraft
+        .related(Aircraft::engines)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L755", &engines);
     same(engines.len(), 1);
     same(engines[0].id, engine.id);
@@ -1440,8 +1636,8 @@ mod sti {
     async fn associations__join_model__test_has_many_inherited() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let mary = Author::find(Id::new(authors::MARY), &tx).await.unwrap();
-        let (found, sql) = capture(mary.related(Author::categories).all(&tx)).await;
+        let mary = Author::find(Id::new(authors::MARY)).on(&tx).await.unwrap();
+        let (found, sql) = capture(mary.related(Author::categories).all().on(&tx)).await;
         check_relation_sql("L33", &sql);
         let found = found.unwrap();
         if !found.iter().any(|c| c.id == Id::new(categories::STI_TEST)) {
@@ -1453,10 +1649,11 @@ mod sti {
     async fn associations__join_model__test_inherited_has_many() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let sti_test = Category::find(Id::new(categories::STI_TEST), &tx)
+        let sti_test = Category::find(Id::new(categories::STI_TEST))
+            .on(&tx)
             .await
             .unwrap();
-        let (authors_of, sql) = capture(sti_test.related(Category::authors).all(&tx)).await;
+        let (authors_of, sql) = capture(sti_test.related(Category::authors).all().on(&tx)).await;
         check_relation_sql("L37", &sql);
         let authors_of = authors_of.unwrap();
         if !authors_of.iter().any(|a| a.id == Id::new(authors::MARY)) {
@@ -1471,8 +1668,8 @@ mod sti {
     ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let thinking = Post::find(Id::new(2), &tx).await.unwrap();
-        let tag = thinking.related(Post::tags).first(&tx).await.unwrap();
+        let thinking = Post::find(Id::new(2)).on(&tx).await.unwrap();
+        let tag = thinking.related(Post::tags).first().on(&tx).await.unwrap();
         check("L110", &tag);
     }
 
@@ -1481,8 +1678,13 @@ mod sti {
     ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let thinking = Post::find(Id::new(2), &tx).await.unwrap();
-        let tag = thinking.related(Post::funky_tags).first(&tx).await.unwrap();
+        let thinking = Post::find(Id::new(2)).on(&tx).await.unwrap();
+        let tag = thinking
+            .related(Post::funky_tags)
+            .first()
+            .on(&tx)
+            .await
+            .unwrap();
         check("L114", &tag);
     }
 
@@ -1492,13 +1694,14 @@ mod sti {
     async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+        let thinking = SpecialPost::find(Id::new(2)).on(&tx).await.unwrap();
         check("L119", &serde_json::json!({ "__class": SpecialPost::NAME }));
-        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
         let tagging = Tagging::new()
             .set(Tagging::tag_id, misc.id)
             .set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         check("L122", &tagging.ser()["attributes"]["taggable_type"]);
@@ -1508,13 +1711,14 @@ mod sti {
     async fn associations__join_model__test_polymorphic_has_one_create_model_with_inheritance() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
-        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        let thinking = SpecialPost::find(Id::new(2)).on(&tx).await.unwrap();
+        let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
         // `create_tagging(taggable: ..)`: a has_one create is a tagging row of this tag.
         let tagging = Tagging::new()
             .set(Tagging::tag_id, misc.id)
             .set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         check("L127", &tagging.ser()["attributes"]["taggable_type"]);
@@ -1525,8 +1729,12 @@ mod sti {
     async fn associations__join_model__test_has_many_through_has_many_with_sti() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let david = Author::find(Id::new(1), &tx).await.unwrap();
-        let rows = david.related(Author::special_post_comments).all(&tx).await;
+        let david = Author::find(Id::new(1)).on(&tx).await.unwrap();
+        let rows = david
+            .related(Author::special_post_comments)
+            .all()
+            .on(&tx)
+            .await;
         check("L642", &relation("Comment", &rows));
     }
 
@@ -1539,7 +1747,8 @@ mod sti {
             .set(SubStiPost::title, "test")
             .set(SubStiPost::body, "test")
             .set(SubStiPost::author_id, Id::new(1))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let comment = loco_orm_conformance::ar::assoc::t3::Comment::new()
@@ -1548,14 +1757,16 @@ mod sti {
                 Id::new(sub.id.into_inner()),
             )
             .set(loco_orm_conformance::ar::assoc::t3::Comment::body, "test")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let _ = comment;
-        let david = Author::find(Id::new(1), &tx).await.unwrap();
+        let david = Author::find(Id::new(1)).on(&tx).await.unwrap();
         let mut ids: Vec<i64> = david
             .related(Author::sti_post_comments)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .iter()
@@ -1576,21 +1787,23 @@ mod sti {
         let post = SubAbstractStiPost::new()
             .set(SubAbstractStiPost::title, "SubAbstractStiPost")
             .set(SubAbstractStiPost::body, "SubAbstractStiPost body")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await;
         check(
             "L103",
             &serde_json::json!({ "__class": SubAbstractStiPost::NAME }),
         );
         let post = post.unwrap();
-        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
         let tagging = Tagging::new()
             .set(Tagging::tag_id, misc.id)
             .set(
                 Tagging::taggable,
                 TaggingTaggable::SubAbstractStiPost(post.id),
             )
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         check("L106", &tagging.ser()["attributes"]["taggable_type"]);
@@ -1605,16 +1818,18 @@ async fn associations__join_model__test_create_through_has_many_with_piggyback()
     // Rails: `category.authors_with_select.create(name: "Ernie")`. That through-create write path is
     // NOT exercised here: the author and the join row are created by hand (GAPS-PP `partial-select`
     // MS r6 note); what is ported is the read-back through the select with `categorizations.post_id`.
-    let category = Category::find(3, &tx).await.unwrap();
+    let category = Category::find(3).on(&tx).await.unwrap();
     let ernie = Author::new()
         .set(Author::name, "Ernie")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Categorization::new()
         .set(Categorization::category_id, category.id)
         .set(Categorization::author_id, ernie.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Reading it back through the select that carries `categorizations.post_id`.
@@ -1622,7 +1837,8 @@ async fn associations__join_model__test_create_through_has_many_with_piggyback()
         .joins(Author::categorizations)
         .filter(Categorization::category_id.eq(category.id))
         .select((Author::id, Categorization::post_id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let found = ids.iter().find(|(id, _)| *id == ernie.id);
@@ -1641,7 +1857,8 @@ async fn associations__join_model__test_eager_load_has_many_through_has_many() {
         .filter(Author::name.eq("David"))
         .eager_load(Author::comments)
         .order(Comment::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1658,8 +1875,13 @@ async fn associations__join_model__test_has_many_array_methods_called_by_method_
     // loads explicitly (`all`) and the rows are an ordinary `Vec` (D1009, was `na(R02)`).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
-    let mut categories = david.related(Author::categories).all(&tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
+    let mut categories = david
+        .related(Author::categories)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L307", &categories.iter().any(|c| c.name == "General"));
     categories.sort_by_key(|c| c.id);
     check("L308", &categories);
@@ -1670,25 +1892,32 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `saved_post.tags << new_tag`: the tag and its tagging are written by the one call.
-    let saved_post = Post::find(THINKING, &tx).await.unwrap();
+    let saved_post = Post::find(THINKING).on(&tx).await.unwrap();
     let new_tag = saved_post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "new"), &tx)
+        .create(Tag::new().set(Tag::name, "new"))
+        .on(&tx)
         .await
         .unwrap();
     check("L477", &(*new_tag.id.get() > 0));
     check("L478", &(*saved_post.id.get() > 0));
-    let (found, sql) = capture(saved_post.related(Post::tags).contains(new_tag.id, &tx)).await;
+    let (found, sql) = capture(saved_post.related(Post::tags).contains(new_tag.id).on(&tx)).await;
     same(found.unwrap(), true);
     check_sql("L479", &sql);
     check("L481", &(*new_tag.id.get() > 0));
-    let tags = saved_post.related(Post::tags).order(Tag::id).all(&tx).await;
+    let tags = saved_post
+        .related(Post::tags)
+        .order(Tag::id)
+        .all()
+        .on(&tx)
+        .await;
     check("L482", &relation("Tag", &tags));
     // `new_post.tags << saved_tag` on an unsaved post: nothing is written until the save.
-    let general = Tag::find(1, &tx).await.unwrap();
+    let general = Tag::find(1).on(&tx).await.unwrap();
     let before = Post::query()
         .filter(Post::title.eq("Association replacement works!"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L488", &(before == 0));
@@ -1699,16 +1928,28 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
             .set(Post::body, "You best believe it."),
     )
     .through(Post::tags, Graph::of(&general))
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     check("L493", &(*new_post.id.get() > 0));
-    let tags = new_post.related(Post::tags).order(Tag::id).all(&tx).await;
+    let tags = new_post
+        .related(Post::tags)
+        .order(Tag::id)
+        .all()
+        .on(&tx)
+        .await;
     check("L494", &relation("Tag", &tags));
     // `tags.build` / `tags.new`: a new record that no write stored.
-    let stored = Tag::query().count(&tx).await.unwrap();
+    let stored = Tag::query().count().on(&tx).await.unwrap();
     let _shape = Tag::new();
-    check("L496", &(Tag::query().count(&tx).await.unwrap() == stored));
+    check(
+        "L496",
+        &(Tag::query().count().on(&tx).await.unwrap() == stored),
+    );
     let _shape = Tag::new();
-    check("L497", &(Tag::query().count(&tx).await.unwrap() == stored));
+    check(
+        "L497",
+        &(Tag::query().count().on(&tx).await.unwrap() == stored),
+    );
 }

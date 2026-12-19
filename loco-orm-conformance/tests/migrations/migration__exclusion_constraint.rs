@@ -234,13 +234,15 @@ async fn migration__exclusion_constraint__test_added_exclusion_constraint_ensure
     Invoice::new()
         .set(Invoice::start_date, day(2020, 1, 1))
         .set(Invoice::end_date, day(2021, 1, 1))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     let r = Invoice::new()
         .set(Invoice::start_date, day(2020, 12, 31))
         .set(Invoice::end_date, day(2021, 1, 1))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await;
     check_err("L158", &r);
 }
@@ -263,7 +265,8 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
     let invoice = Invoice::new()
         .set(Invoice::start_date, day(2020, 1, 1))
         .set(Invoice::end_date, day(2021, 1, 1))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     // Initially immediate: the overlapping row is refused at once.
@@ -273,7 +276,8 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
             Invoice::new()
                 .set(Invoice::start_date, day(2020, 12, 31))
                 .set(Invoice::end_date, day(2021, 1, 1))
-                .create(tx)
+                .create()
+                .on(tx)
                 .await
                 .map(|_| ())
         })
@@ -285,18 +289,21 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
         .db()
         .transaction(async |tx| {
             loco_orm::raw::execute("SET CONSTRAINTS invoices_date_overlap DEFERRED")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             Invoice::new()
                 .set(Invoice::start_date, day(2020, 12, 31))
                 .set(Invoice::end_date, day(2021, 1, 1))
-                .create(tx)
+                .create()
+                .on(tx)
                 .await?;
             invoice
                 .clone()
                 .change()
                 .set(Invoice::end_date, day(2020, 12, 31))
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?;
             Err(loco_orm::Error::Configuration("Rollback".to_owned()))
         })
@@ -357,20 +364,23 @@ async fn migration__exclusion_constraint__test_exclusion_constraint_violation_on
     Invoice::new()
         .set(Invoice::start_date, day(2020, 1, 1))
         .set(Invoice::end_date, day(2021, 1, 1))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     let invoice = Invoice::new()
         .set(Invoice::start_date, day(2022, 1, 1))
         .set(Invoice::end_date, day(2023, 1, 1))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     let r = invoice
         .change()
         .set(Invoice::start_date, day(2020, 12, 31))
         .set(Invoice::end_date, day(2021, 1, 1))
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await;
     check_err("L207", &r);
 }

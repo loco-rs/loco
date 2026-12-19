@@ -17,7 +17,7 @@ pub struct Topic {
 }
 
 async fn find_by(db: &Db) -> Result<Option<Post>> {
-    Post::query().find_by(db).await
+    Post::query().find_by().on(db).await
 }
 
 fn main() {}

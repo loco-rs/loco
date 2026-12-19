@@ -183,7 +183,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establishing
         )
         .unwrap();
     let first = raw::select_all("SELECT * FROM people LIMIT 1")
-        .run(&routed)
+        .run()
+        .on(&routed)
         .await;
     check_holds("L22", first.is_ok());
     let mut shards: Vec<&str> = reg.shards(BASE).iter().map(|s| s.0).collect();
@@ -246,7 +247,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_retrieves_pr
 /// A row of `shard_connection_test_models`, stored in the database of one shard.
 async fn put(executor: &loco_orm::Routed, table: &str, key: &str) {
     raw::execute(&format!("INSERT INTO {table} (shard_key) VALUES ('{key}')"))
-        .run(executor)
+        .run()
+        .on(executor)
         .await
         .unwrap();
 }
@@ -255,7 +257,8 @@ async fn find(executor: &loco_orm::Routed, table: &str, key: &str) -> Option<Str
     let rows = raw::select_all(&format!(
         "SELECT shard_key FROM {table} WHERE shard_key = '{key}'"
     ))
-    .run(executor)
+    .run()
+    .on(executor)
     .await
     .unwrap();
     rows.rows().first().and_then(|r| match &r[0] {
@@ -287,12 +290,14 @@ async fn connection_adapters__connection_handlers_sharding_db__test_same_shards_
         reg.route(other, &scope).unwrap(),
     );
     raw::execute("CREATE TABLE shard_connection_test_models (shard_key VARCHAR (255))")
-        .run(&a)
+        .run()
+        .on(&a)
         .await
         .unwrap();
     put(&a, "shard_connection_test_models", "test_model_default").await;
     raw::execute("CREATE TABLE shard_connection_test_model_bs (shard_key VARCHAR (255))")
-        .run(&b)
+        .run()
+        .on(&b)
         .await
         .unwrap();
     put(&b, "shard_connection_test_model_bs", "test_model_b_default").await;
@@ -326,7 +331,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_sharding_sep
     let (default, other) = (at(ShardKey::DEFAULT), at(one));
     for shard in [&default, &other] {
         raw::execute("CREATE TABLE shard_connection_test_models (shard_key VARCHAR (255))")
-            .run(shard)
+            .run()
+            .on(shard)
             .await
             .unwrap();
     }
@@ -375,18 +381,20 @@ async fn connection_adapters__connection_handlers_multi_db__test_loading_relatio
         .route(BASE, &Scope::new().role(Role::Named("secondary")))
         .unwrap();
     raw::execute("CREATE TABLE `multi_connection_test_models` (connection_role VARCHAR (255))")
-        .run(&secondary)
+        .run()
+        .on(&secondary)
         .await
         .unwrap();
     raw::execute("INSERT INTO multi_connection_test_models (connection_role) VALUES ('reading')")
-        .run(&secondary)
+        .run()
+        .on(&secondary)
         .await
         .unwrap();
     // The relation is built inside the block and loaded after it: it keeps the secondary connection.
     let rows = raw::select_all(
         "SELECT connection_role FROM multi_connection_test_models WHERE connection_role = 'reading' LIMIT 1",
     )
-    .run(&secondary)
+    .run().on(&secondary)
     .await
     .unwrap();
     let first = rows.rows().first().and_then(|r| match &r[0] {

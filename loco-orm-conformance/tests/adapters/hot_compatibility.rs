@@ -20,20 +20,23 @@ async fn create_table(cx: &Cx) {
         _ => "integer PRIMARY KEY AUTOINCREMENT NOT NULL",
     };
     loco_orm::raw::execute("DROP TABLE IF EXISTS hot_compatibilities")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     loco_orm::raw::execute(&format!(
         "CREATE TABLE hot_compatibilities (id {key}, foo varchar, bar varchar)"
     ))
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
 }
 
 async fn remove_bar(cx: &Cx) {
     loco_orm::raw::execute("ALTER TABLE hot_compatibilities DROP COLUMN bar")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -43,7 +46,7 @@ async fn hot_compatibility__test_insert_after_remove_column() {
     let cx = Cx::isolated(&[]).await;
     create_table(&cx).await;
     // warm the cache
-    HotCompatibility::new().create(cx.db()).await.unwrap();
+    HotCompatibility::new().create().on(cx.db()).await.unwrap();
     // we have 3 columns
     check("L30", &(HotCompatibility::COLUMNS.len() as i64));
     remove_bar(&cx).await;
@@ -52,10 +55,11 @@ async fn hot_compatibility__test_insert_after_remove_column() {
     // but we can create a record so long as we do not reference the removed column
     let record = HotCompatibility::new()
         .set(HotCompatibility::foo, "foo")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = HotCompatibility::find(record.id, cx.db()).await.unwrap();
+    let record = HotCompatibility::find(record.id).on(cx.db()).await.unwrap();
     check("L42", &record.foo);
 }
 
@@ -65,22 +69,24 @@ async fn hot_compatibility__test_update_after_remove_column() {
     create_table(&cx).await;
     let record = HotCompatibility::new()
         .set(HotCompatibility::foo, "foo")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L47", &(HotCompatibility::COLUMNS.len() as i64));
     remove_bar(&cx).await;
     check("L49", &(HotCompatibility::COLUMNS.len() as i64));
-    let record = HotCompatibility::find(record.id, cx.db()).await.unwrap();
+    let record = HotCompatibility::find(record.id).on(cx.db()).await.unwrap();
     check("L52", &record.foo);
     record
         .change()
         .set(HotCompatibility::foo, "bar")
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
     let id = record.id;
-    let record = HotCompatibility::find(id, cx.db()).await.unwrap();
+    let record = HotCompatibility::find(id).on(cx.db()).await.unwrap();
     check("L56", &record.foo);
 }
 
@@ -93,14 +99,15 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
     create_table(&cx).await;
     let record = HotCompatibility::new()
         .set(HotCompatibility::bar, "bar")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let id = record.id;
     // One connection holds the prepared statement (Rails has the one connection of the test).
     let conn = cx.db().acquire().await.unwrap();
     // prepare the reload statement in a transaction
-    conn.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+    conn.transaction(async |tx| HotCompatibility::find(id).on(tx).await.map(|_| ()))
         .await
         .unwrap();
     check_held(
@@ -111,11 +118,12 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
     // add a new column, on another connection
     let ddl = cx.db().acquire().await.unwrap();
     loco_orm::raw::execute("ALTER TABLE hot_compatibilities ADD COLUMN baz varchar")
-        .run(&ddl)
+        .run()
+        .on(&ddl)
         .await
         .unwrap();
     let failed = conn
-        .transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+        .transaction(async |tx| HotCompatibility::find(id).on(tx).await.map(|_| ()))
         .await;
     check_held(
         "L75",
@@ -142,13 +150,14 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
     create_table(&cx).await;
     let record = HotCompatibility::new()
         .set(HotCompatibility::bar, "bar")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let id = record.id;
     // One connection holds the prepared statement (Rails has the one connection of the test).
     let conn = cx.db().acquire().await.unwrap();
-    conn.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+    conn.transaction(async |tx| HotCompatibility::find(id).on(tx).await.map(|_| ()))
         .await
         .unwrap();
     check_held(
@@ -158,13 +167,14 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
     );
     let ddl = cx.db().acquire().await.unwrap();
     loco_orm::raw::execute("ALTER TABLE hot_compatibilities ADD COLUMN baz varchar")
-        .run(&ddl)
+        .run()
+        .on(&ddl)
         .await
         .unwrap();
     let failed: loco_orm::Result<()> = conn
         .transaction(async |tx| {
             tx.transaction(async |tx| {
-                tx.transaction(async |tx| HotCompatibility::find(id, tx).await.map(|_| ()))
+                tx.transaction(async |tx| HotCompatibility::find(id).on(tx).await.map(|_| ()))
                     .await
             })
             .await

@@ -8,7 +8,7 @@ pub struct Topic {
 }
 
 async fn find(db: &Db) -> Result<Topic> {
-    Topic::find("1", db).await
+    Topic::find("1").on(db).await
 }
 
 fn main() {}

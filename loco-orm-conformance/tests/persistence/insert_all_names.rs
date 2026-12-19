@@ -45,7 +45,8 @@ async fn insert_all__test_insert_logs_message_including_model_name() {
         .set(Book::name, "Rework")
         .set(Book::author_id, 1)])
     .insert()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     check_match("L325", &logged(&seen), "Book Insert");
@@ -63,7 +64,8 @@ async fn insert_all__test_insert_logs_message_including_model_name_from_anonymou
         .set(AnonymousBook::name, "Rework")
         .set(AnonymousBook::author_id, 1)])
     .insert()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     check_match("L340", &logged(&seen), "AnonymousBook Insert");
@@ -85,7 +87,8 @@ async fn insert_all__test_insert_all_logs_message_including_model_name() {
             .set(Book::name, "Renote")
             .set(Book::author_id, 1),
     ])
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     check_match("L349", &logged(&seen), "Book Bulk Insert");
@@ -106,7 +109,8 @@ async fn insert_all__test_upsert_logs_message_including_model_name() {
     )
     .on_conflict(Book::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     check_match("L397", &logged(&seen), "Book Upsert");
@@ -130,7 +134,8 @@ async fn insert_all__test_upsert_all_logs_message_including_model_name() {
     ])
     .on_conflict(Book::id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     check_match("L424", &logged(&seen), "Book Bulk Upsert");

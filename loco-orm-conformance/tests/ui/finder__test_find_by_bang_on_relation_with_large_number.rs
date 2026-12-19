@@ -9,7 +9,7 @@ pub struct Post {
 }
 
 async fn f(db: &Db) {
-    let _ = Post::find_by(Post::id.eq(Id::new(9999999999999999999999999999999)), db).await;
+    let _ = Post::find_by(Post::id.eq(Id::new(9999999999999999999999999999999))).on(db).await;
 }
 
 fn main() {}

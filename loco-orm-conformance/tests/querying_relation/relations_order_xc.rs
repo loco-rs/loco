@@ -22,7 +22,8 @@ async fn relations__test_finding_with_cross_table_order_and_limit() {
             raw_expr::<String>(REPLACE),
         ))
         .limit(1)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("tags");
     check("L480", &tags.len());
@@ -36,7 +37,8 @@ async fn relations__test_finding_with_complex_order_and_limit() {
         .eager_load(Tag::taggings)
         .order(raw_expr::<String>(REPLACE))
         .limit(1)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("tags");
     check("L485", &tags.len());
@@ -49,7 +51,8 @@ async fn relations__test_finding_with_complex_order() {
     let tags = Tag::query()
         .eager_load(Tag::taggings)
         .order(raw_expr::<String>(REPLACE))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("tags");
     check("L490", &tags.len());
@@ -103,16 +106,32 @@ async fn relations__test_unscope_with_arel_sql() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let posts = Post::filter(raw_expr::<String>("'Welcome to the weblog'").eq(Post::title));
-    check("L2375", &posts.clone().count(&tx).await.expect("count"));
+    check(
+        "L2375",
+        &posts.clone().count().on(&tx).await.expect("count"),
+    );
     check(
         "L2376",
-        &posts.unscope(Post::title).count(&tx).await.expect("count"),
+        &posts
+            .unscope(Post::title)
+            .count()
+            .on(&tx)
+            .await
+            .expect("count"),
     );
     let posts = Post::filter(raw_expr::<String>("posts.title").eq("Welcome to the weblog"));
-    check("L2380", &posts.clone().count(&tx).await.expect("count"));
+    check(
+        "L2380",
+        &posts.clone().count().on(&tx).await.expect("count"),
+    );
     check(
         "L2381",
-        &posts.unscope(Post::title).count(&tx).await.expect("count"),
+        &posts
+            .unscope(Post::title)
+            .count()
+            .on(&tx)
+            .await
+            .expect("count"),
     );
 }
 
@@ -129,7 +148,7 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
             .order(raw_expr::<i64>("comments.id"))
             .select(Post::type_)
     };
-    let (n, sql, control) = capture_counted(posts().count(&tx)).await;
+    let (n, sql, control) = capture_counted(posts().count().on(&tx)).await;
     check("L1091", &(sql.statements.len() + control));
     check("L1091/0:assert_equal", &n.expect("size"));
     // `posts.load.size` counts records, one per parent: the eager join repeats each parent, so the load reads whole
@@ -139,7 +158,7 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
             .eager_load(Post::comments)
             .order(raw_expr::<i64>("comments.id"))
     };
-    let (rows, sql, control) = capture_counted(loaded().all(&tx)).await;
+    let (rows, sql, control) = capture_counted(loaded().all().on(&tx)).await;
     check("L1092", &(sql.statements.len() + control));
     check("L1092/0:assert_equal", &rows.expect("load").len());
 }
@@ -289,7 +308,8 @@ async fn relations__test_group_with_select_and_includes() {
         .group(Post::author_id)
         .order(Post::author_id)
         .select((Post::author_id, count_of(Post::author_id)))
-        .with_related(Post::author, |(author_id, _)| *author_id, &tx)
+        .with_related(Post::author, |(author_id, _)| *author_id)
+        .on(&tx)
         .await
         .expect("rows");
     let (result, sql, control) = capture_counted(async {

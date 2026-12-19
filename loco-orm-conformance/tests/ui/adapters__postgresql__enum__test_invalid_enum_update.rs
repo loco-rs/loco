@@ -19,7 +19,7 @@ pub struct PostgresqlEnum {
 }
 
 async fn update(record: PostgresqlEnum, db: &Db) -> Result<PostgresqlEnum> {
-    record.change().set(PostgresqlEnum::current_mood, "angry").update(db).await
+    record.change().set(PostgresqlEnum::current_mood, "angry").update().on(db).await
 }
 
 fn main() {}

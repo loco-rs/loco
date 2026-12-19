@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
   --> tests/ui/associations__join_model__test_deleting_junk_from_has_many_through_should_raise_type_mismatch.rs:27:35
    |
-27 |     post.assoc(Post::tags).delete(&Object, db).await
+27 |     post.assoc(Post::tags).delete(&Object).on(db).await
    |                            ------ ^^^^^^^ expected `&Tag`, found `&Object`
    |                            |
    |                            arguments to this method are incorrect

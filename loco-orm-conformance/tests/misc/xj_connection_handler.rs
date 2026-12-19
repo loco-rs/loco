@@ -106,7 +106,9 @@ async fn connection_adapters__standalone_connection__test_async_fallback() {
     let mut loading = Post::query()
         .select(Post::id)
         .limit(0)
-        .load_async(&conn)
+        .load_async()
+        .on(&conn)
+        .await
         .unwrap();
     check_held("L29", &["assert_instance_of"], !loading.is_background());
     let rows = loading.get().await.map(Vec::len).unwrap_or(usize::MAX);

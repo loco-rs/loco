@@ -53,7 +53,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_to_sql() {
 async fn relation__test_relation_with_annotation_includes_comment_in_sql() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(post_one().annotate("foo").first(&tx)).await;
+    let (found, sql) = capture(post_one().annotate("foo").first().on(&tx)).await;
     queries_match("L352", 2, &sql, r"/\* foo \*/");
     check(
         "L352/0:assert",
@@ -65,7 +65,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_sql() {
 async fn relation__test_relation_with_annotation_chains_sql_comments() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(post_one().annotate("foo").annotate("bar").first(&tx)).await;
+    let (found, sql) = capture(post_one().annotate("foo").annotate("bar").first().on(&tx)).await;
     queries_match("L359", 2, &sql, r"/\* foo \*/ /\* bar \*/");
     check(
         "L359/0:assert",
@@ -87,7 +87,7 @@ async fn relation__test_relation_with_annotation_filters_sql_comment_delimiters(
 async fn relation__test_relation_with_annotation_includes_comment_in_count_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
-    let (count, sql) = capture(Post::query().annotate("foo").count(&tx)).await;
+    let (count, sql) = capture(Post::query().annotate("foo").count().on(&tx)).await;
     queries_match("L372", 3, &sql, r"/\* foo \*/");
     check(
         "L372/0:assert_equal",
@@ -105,7 +105,8 @@ async fn relation__test_relation_with_annotation_includes_comment_in_update_all_
             .annotate("foo")
             .change()
             .set(Post::title, "Same title")
-            .update_all(&tx),
+            .update_all()
+            .on(&tx),
     )
     .await;
     queries_match("L380", 3, &sql, r"/\* foo \*/");
@@ -119,7 +120,14 @@ async fn relation__test_relation_with_annotation_includes_comment_in_update_all_
 async fn relation__test_relation_with_annotation_includes_comment_in_delete_all_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
-    let (deleted, sql) = capture(Post::query().all_rows().annotate("foo").delete_all(&tx)).await;
+    let (deleted, sql) = capture(
+        Post::query()
+            .all_rows()
+            .annotate("foo")
+            .delete_all()
+            .on(&tx),
+    )
+    .await;
     queries_match("L388", 3, &sql, r"/\* foo \*/");
     check(
         "L388/0:assert_equal",
@@ -131,7 +139,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_delete_all_
 async fn relation__test_relation_without_annotation_does_not_include_an_empty_comment() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(post_one().first(&tx)).await;
+    let (_, sql) = capture(post_one().first().on(&tx)).await;
     check("L398", &!sql.statements.is_empty());
     check("L399", &!sql.statements.iter().any(|s| s.contains("/*")));
 }
@@ -183,13 +191,15 @@ async fn scoping__named_scoping__test_scope_with_annotation() {
         Topic::query()
             .annotate("from-scope")
             .order(Topic::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let scoped = scoped.unwrap_or_else(|e| panic!("scoped: {e}"));
     let _plain = Topic::query()
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
     queries_match("L624", 3, &sql, r"/\* from-scope \*/");
@@ -211,7 +221,8 @@ async fn book(db: &Db, name: &str, author_id: Option<i64>) -> Book {
     if let Some(author_id) = author_id {
         book = book.set(Book::author_id, author_id);
     }
-    book.create(db)
+    book.create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("create book: {e}"))
 }
@@ -224,12 +235,14 @@ async fn statement_cache__test_statement_cache() {
     book(db, "my other book", None).await;
     let cache = StatementCache::<Book, (String,)>::new(|(name,)| Book::filter(Book::name.eq(name)));
     let found = cache
-        .execute(("my book".to_owned(),), db)
+        .execute(("my book".to_owned(),))
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L26", &found[0].name);
     let found = cache
-        .execute(("my other book".to_owned(),), db)
+        .execute(("my other book".to_owned(),))
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L28", &found[0].name);
@@ -244,12 +257,14 @@ async fn statement_cache__test_statement_cache_id() {
     let cache =
         StatementCache::<Book, (Id<Book, i32>,)>::new(|(id,)| Book::filter(Book::id.eq(id)));
     let found = cache
-        .execute((first.id,), db)
+        .execute((first.id,))
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L40", &found[0].name);
     let found = cache
-        .execute((second.id,), db)
+        .execute((second.id,))
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L42", &found[0].name);
@@ -261,11 +276,13 @@ async fn statement_cache__test_find_or_create_by() {
     let db = cx.db();
     book(db, "my book", None).await;
     let a = Book::query()
-        .find_or_create_by(Book::name.eq("my book"), Book::new(), db)
+        .find_or_create_by(Book::name.eq("my book"), Book::new())
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let b = Book::query()
-        .find_or_create_by(Book::name.eq("my other book"), Book::new(), db)
+        .find_or_create_by(Book::name.eq("my other book"), Book::new())
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L51", &a.0.name);
@@ -281,7 +298,8 @@ async fn statement_cache__test_statement_cache_with_simple_statement() {
     });
     book(db, "my book", Some(4)).await;
     let books = cache
-        .execute((), db)
+        .execute(())
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L63", &books[0].name);
@@ -299,23 +317,27 @@ async fn statement_cache__test_statement_cache_with_complex_statement() {
     });
     let salty = QlLiquid::new()
         .set(QlLiquid::name, "salty")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let molecule = QlMolecule::new()
         .set(QlMolecule::liquid_id, *salty.id.get() as i32)
         .set(QlMolecule::name, "dioxane")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     QlElectron::new()
         .set(QlElectron::molecule_id, *molecule.id.get() as i32)
         .set(QlElectron::name, "lepton")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let liquids = cache
-        .execute((), db)
+        .execute(())
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     check("L76", &liquids[0].name);
@@ -327,11 +349,13 @@ async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
     let tx = cx.tx().await;
     NumericData::new()
         .set(NumericData::temperature, 1.5)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let found = NumericData::filter(NumericData::temperature.eq(1.5))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L81", &found);
 }
@@ -349,7 +373,8 @@ fn run_day() -> loco_orm::Timestamp {
 async fn mi_book(db: &Transaction<'_>, name: &str) -> MiBook {
     MiBook::new()
         .set(MiBook::name, name)
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("create book: {e}"))
 }
@@ -364,14 +389,16 @@ async fn statement_cache__test_statement_cache_values_differ() {
         mi_book(&tx, "my book").await;
     }
     let first_books = cache
-        .execute((), &tx)
+        .execute(())
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     for _ in 0..3 {
         mi_book(&tx, "my book").await;
     }
     let additional_books = cache
-        .execute((), &tx)
+        .execute(())
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let ids = |books: &[MiBook]| format!("{:?}", books.iter().map(|b| b.id).collect::<Vec<_>>());
@@ -386,9 +413,13 @@ async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_pre
     let tx = cx.tx().await;
     mi_book(&tx, "my book").await;
     mi_book(&tx, "my other book").await;
-    let book = MiBook::filter(MiBook::name.eq("my book")).take(&tx).await;
+    let book = MiBook::filter(MiBook::name.eq("my book"))
+        .take()
+        .on(&tx)
+        .await;
     let other_book = MiBook::filter(MiBook::name.eq("my other book"))
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await;
     let id = |b: loco_orm::Result<Option<MiBook>>| format!("{:?}", b.unwrap().map(|b| b.id));
     check_random_differs("L112", &id(book), &id(other_book));

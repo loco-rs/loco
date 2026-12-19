@@ -10,7 +10,8 @@ const DEFAULT_DEFINITION: &str =
 
 async fn run(db: &Db, sql: &str) {
     raw::execute(sql)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
@@ -262,7 +263,8 @@ async fn adapters__postgresql__postgresql_adapter__test_invalid_index() {
     run(db, "INSERT INTO ex (number) VALUES (1), (1)").await;
     let error =
         raw::execute(r#"CREATE UNIQUE INDEX CONCURRENTLY "invalid_index" ON "ex" ("number")"#)
-            .run(db)
+            .run()
+            .on(db)
             .await;
     check_err("L474", &error);
     // L478 compares `error.connection_pool` with the pool: a Rust error holds no pool.

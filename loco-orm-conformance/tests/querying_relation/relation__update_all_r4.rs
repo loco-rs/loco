@@ -42,7 +42,8 @@ async fn relation__update_all__test_update_all_with_scope() {
     let tx = cx.tx().await;
     let tag = R4Tag::query()
         .order(R4Tag::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -55,10 +56,11 @@ async fn relation__update_all__test_update_all_with_scope() {
     tagged()
         .change()
         .set(R4Post::title, "rofl")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let posts = tagged().all(&tx).await.unwrap();
+    let posts = tagged().all().on(&tx).await.unwrap();
     check("L41", &n(posts.len() as u64));
     for post in &posts {
         check("L42", &post.title);
@@ -79,20 +81,27 @@ async fn relation__update_all__test_update_all_with_group_by() {
     most_commented(2)
         .change()
         .set(R4Post::title, "ig")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let ids = most_commented(2).select(R4Post::id).all(&tx).await.unwrap();
+    let ids = most_commented(2)
+        .select(R4Post::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L62", &n(ids.len() as u64));
     let mut commented = true;
     let mut renamed = true;
     for id in &ids {
         let comments = R4Comment::filter(R4Comment::post_id.eq(*id))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         commented &= comments >= 2;
-        renamed &= R4Post::find(*id, &tx).await.unwrap().title == "ig";
+        renamed &= R4Post::find(*id).on(&tx).await.unwrap().title == "ig";
     }
     check("L63", &commented);
     check("L64", &renamed);
@@ -103,10 +112,11 @@ async fn relation__update_all__test_update_all_with_group_by() {
         .having(count_of(R4Comment::id).lt(2))
         .select(R4Post::id)
         .order(R4Post::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let post = R4Post::find(ids[0], &tx).await.unwrap();
+    let post = R4Post::find(ids[0]).on(&tx).await.unwrap();
     check("L67", &post.title);
 }
 
@@ -120,7 +130,8 @@ async fn relation__update_all__test_update_all_with_group_by_and_having_without_
             .set(R4Post::title, title)
             .set(R4Post::body, "x")
             .set(R4Post::legacy_comments_count, count)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         posts.push(post);
@@ -131,11 +142,12 @@ async fn relation__update_all__test_update_all_with_group_by_and_having_without_
     let updated = relation
         .change()
         .set(R4Post::title, "updated")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L79", &updated.map(n));
     for (line, post) in [("L81", &posts[0]), ("L82", &posts[1]), ("L83", &posts[2])] {
-        let reloaded = R4Post::find(post.id, &tx).await;
+        let reloaded = R4Post::find(post.id).on(&tx).await;
         check(line, &reloaded.map(|p| p.title));
     }
 }
@@ -161,17 +173,18 @@ async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_u
             .limit(1)
             .offset(1)
     };
-    check("L521", &limited().size(&tx).await.map(n));
-    check("L522", &limited().limit(2).size(&tx).await.map(n));
+    check("L521", &limited().size().on(&tx).await.map(n));
+    check("L522", &limited().limit(2).size().on(&tx).await.map(n));
     let updated = limited()
         .change()
         .set(R4Post::body, "bulk update!")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L523", &updated.map(n));
-    let thinking = R4Post::find(Id::new(2), &tx).await.unwrap();
+    let thinking = R4Post::find(Id::new(2)).on(&tx).await.unwrap();
     check("L524", &thinking.body);
-    let welcome = R4Post::find(Id::new(1), &tx).await.unwrap();
+    let welcome = R4Post::find(Id::new(1)).on(&tx).await.unwrap();
     check("L525", &welcome.body);
 }
 
@@ -182,12 +195,14 @@ async fn relation__update_all__test_update_all_ignores_order_without_limit_from_
     // `author.posts_with_comments_and_categories`: the author's posts, ordered (the `includes` adds no join).
     let posts = || R4Post::filter(R4Post::author_id.eq(Id::new(1))).order(R4Post::id.asc());
     let length = R4Post::filter(R4Post::author_id.eq(Id::new(1)))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     let updated = posts()
         .change()
         .set(R4Post::body, "bulk update!")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     // `assert_equal author.posts_with_comments_and_categories.length, update_all(..)` inside the
     // `assert_nothing_raised` block: the write succeeded and counted each post once.
@@ -205,15 +220,16 @@ async fn relation__update_all__test_dynamic_update_all_with_one_joined_table() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let toys = || Toy::query().joins(Toy::pet).all_rows();
-    check("L119", &toys().count(&tx).await);
+    check("L119", &toys().count().on(&tx).await);
     // `toys.update_all("name = pets.name")`.
     let updated = toys()
         .change()
         .set(Toy::name, joined::<Toy, _>(Pet::name))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L120", &updated.map(n));
-    for toy in toys().order(Toy::toy_id.asc()).all(&tx).await.unwrap() {
+    for toy in toys().order(Toy::toy_id.asc()).all().on(&tx).await.unwrap() {
         check("L123", &toy.name);
     }
 }
@@ -225,14 +241,15 @@ async fn relation__update_all__test_dynamic_update_all_with_one_join_on_the_targ
     let tx = cx.tx().await;
     // `Toy.joins(pet: [:owner])`.
     let toys = || Toy::query().joins(Toy::pet).joins(Pet::owner).all_rows();
-    check("L145", &toys().count(&tx).await);
+    check("L145", &toys().count().on(&tx).await);
     let updated = toys()
         .change()
         .set(Toy::name, joined::<Toy, _>(Owner::name))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L146", &updated.map(n));
-    for toy in toys().order(Toy::toy_id.asc()).all(&tx).await.unwrap() {
+    for toy in toys().order(Toy::toy_id.asc()).all().on(&tx).await.unwrap() {
         check("L149", &toy.name);
     }
 }
@@ -247,17 +264,22 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
             .left_joins(Pet::toys)
             .filter(Toy::name.eq("Bone") | Toy::name.is_null())
     };
-    check("L193", &pets().exists(&tx).await);
+    check("L193", &pets().exists().on(&tx).await);
     // `name: Arel.sql("COALESCE(toys.name, 'Toyless')")`.
     let updated = pets()
         .change()
         .set(Pet::name, joined::<Pet, _>(coalesce(Toy::name, "Toyless")))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L194", &updated.map(n));
-    let missing = Pet::query().filter(!Pet::toys.exists()).first(&tx).await;
+    let missing = Pet::query()
+        .filter(!Pet::toys.exists())
+        .first()
+        .on(&tx)
+        .await;
     check("L195", &missing.map(|p| p.and_then(|p| p.name)));
-    let with_toys = Pet::query().joins(Pet::toys).first(&tx).await;
+    let with_toys = Pet::query().joins(Pet::toys).first().on(&tx).await;
     check("L196", &with_toys.map(|p| p.and_then(|p| p.name)));
 }
 
@@ -270,7 +292,8 @@ async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
     R4PetTreasure::new()
         .set(R4PetTreasure::pet_id, i32::try_from(pet).unwrap())
         .set(R4PetTreasure::treasure_id, Id::new(diamond))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `pet.treasures.left_joins(:ship)`: the pet's treasures through `pets_treasures`.
@@ -281,10 +304,11 @@ async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
     let updated = treasures
         .change()
         .set(R4Treasure::name, "Gold")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L133", &updated.map(n));
-    let gold = R4Treasure::find(Id::new(diamond), &tx).await;
+    let gold = R4Treasure::find(Id::new(diamond)).on(&tx).await;
     check("L134", &gold.map(|t| t.name));
 }
 
@@ -301,14 +325,16 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
     ] {
         let mentor = R4Mentor::new()
             .set(R4Mentor::name, mentor)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         R4Developer::filter(R4Developer::id.eq(Id::new(developer)))
             .change()
             .set(R4Developer::firm_id, Id::new(firm))
             .set(R4Developer::mentor_id, mentor.id)
-            .update_all(&tx)
+            .update_all()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -318,18 +344,20 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
             .joins(R4Developer::mentor)
             .all_rows()
     };
-    check("L175", &developers().count(&tx).await);
+    check("L175", &developers().count().on(&tx).await);
     let updated = developers()
         .change()
         .set(R4Developer::name, joined::<R4Developer, _>(R4Mentor::name))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L176", &updated.map(n));
     // `developers.each` has no ORDER BY, so the engine decides the order: Rails read SQLite in id order
     // and PostgreSQL in heap order after the updates (a different order on each trace). The three
     // names are compared as a set: they are put in the order the recorded dialect gave them.
     let mut names: Vec<Option<String>> = developers()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .into_iter()
@@ -361,13 +389,14 @@ async fn relation__update_all__test_update_all_with_self_left_joins_can_referenc
             .filter(Grandparent::col(R4Comment::id).is_null())
             .filter(R4Comment::parent_id.is_not_null())
     };
-    check("L212", &lvl2().exists(&tx).await);
+    check("L212", &lvl2().exists().on(&tx).await);
     // `body: Arel.sql("COALESCE(parent.body, posts.title)")`.
     let body = joined::<R4Comment, _>(coalesce_of(Parent::col(R4Comment::body), R4Post::title));
     let updated = lvl2()
         .change()
         .set(R4Comment::body, body)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L213", &updated.map(n));
 }
@@ -389,9 +418,9 @@ fn ids() -> [Id<Person>; 3] {
 /// What the three locking rows read after the write: `[now] * 3` and `expected` versions.
 async fn locked_people(line: [&str; 2], tx: &loco_orm::Transaction<'_>) {
     let people = || Person::filter(Person::id.in_list(ids())).order(Person::id.asc());
-    let stamps = people().select(Person::updated_at).all(tx).await;
+    let stamps = people().select(Person::updated_at).all().on(tx).await;
     check(line[0], &stamps);
-    let versions = people().select(Person::lock_version).all(tx).await;
+    let versions = people().select(Person::lock_version).all().on(tx).await;
     check(line[1], &versions);
 }
 
@@ -400,16 +429,17 @@ async fn relation__update_all__test_update_all_cares_about_optimistic_locking() 
     let now = travelled();
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
-    let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
+    let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
     Person::filter(Person::id.in_list(ids()))
         .change()
         .set(Person::updated_at, now.naive_utc())
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     locked_people(["L393", "L394"], &tx).await;
     // `david.touch(time: now)` on a record loaded before the bulk write.
-    check_err("L396", &david.touch(&tx).await);
+    check_err("L396", &david.touch().on(&tx).await);
 }
 
 #[tokio::test]
@@ -417,15 +447,16 @@ async fn relation__update_all__test_update_counters_cares_about_optimistic_locki
     let now = travelled();
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
-    let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
+    let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
     // `people.update_counters(touch: { time: now })`.
     Person::counters(ids())
         .touch_at(now)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     locked_people(["L414", "L415"], &tx).await;
-    check_err("L417", &david.touch(&tx).await);
+    check_err("L417", &david.touch().on(&tx).await);
 }
 
 #[tokio::test]
@@ -433,14 +464,15 @@ async fn relation__update_all__test_touch_all_cares_about_optimistic_locking() {
     let now = travelled();
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
-    let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
+    let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
     Person::filter(Person::id.in_list(ids()))
         .change()
-        .touch_all(Some(now), &tx)
+        .touch_all(Some(now))
+        .on(&tx)
         .await
         .unwrap();
     locked_people(["L435", "L436"], &tx).await;
-    check_err("L438", &david.touch(&tx).await);
+    check_err("L438", &david.touch().on(&tx).await);
 }
 
 #[tokio::test]
@@ -450,19 +482,22 @@ async fn relation__update_all__test_klass_level_update_all() {
     let tx = cx.tx().await;
     let before = Person::query()
         .order(Person::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     Person::query()
         .all_rows()
         .change()
         .set(Person::updated_at, now.naive_utc())
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let after = Person::query()
         .order(Person::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (person, before) in after.iter().zip(&before) {
@@ -483,18 +518,21 @@ async fn relation__update_all__test_klass_level_touch_all() {
     let tx = cx.tx().await;
     let before = Person::query()
         .order(Person::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     Person::query()
         .all_rows()
         .change()
-        .touch_all(Some(now), &tx)
+        .touch_all(Some(now))
+        .on(&tx)
         .await
         .unwrap();
     let after = Person::query()
         .order(Person::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (person, before) in after.iter().zip(&before) {
@@ -515,7 +553,8 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_equal authors(:david).id + 1, authors(:mary).id`: the update below must collide.
-    let mary = Author::find(Id::new(fixtures::authors::MARY), &tx)
+    let mary = Author::find(Id::new(fixtures::authors::MARY))
+        .on(&tx)
         .await
         .unwrap();
     check("L490", mary.id.get());
@@ -533,7 +572,8 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
                 loco_orm::__private::Arith::Add,
                 Id::<Author>::new(1),
             ))
-            .update_all(&tx),
+            .update_all()
+            .on(&tx),
     )
     .await;
     check_match(
@@ -556,7 +596,8 @@ async fn relation__update_all__test_update_all_composite_model_with_join_subquer
         .filter(CrOrderAgreement::signature.eq("def321"))
         .change()
         .set(CrOrder::status, "shipped")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L479", &updated.map(n));
 }
@@ -574,25 +615,27 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
             .left_joins(CrOrder::order_agreements)
             .filter(CrOrderAgreement::order_id.is_null())
     };
-    check("L219", &orders().exists(&tx).await);
+    check("L219", &orders().exists().on(&tx).await);
     let updated = orders()
         .change()
         .set(
             CrOrder::status,
             joined::<CrOrder, _>(coalesce(CrOrderAgreement::signature, "orphan")),
         )
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L220", &updated.map(n));
     let orphans = CrOrder::query()
         .filter(CrOrder::status.eq("orphan"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L221", &orphans);
 }
 
 async fn topic_by(tx: &Transaction<'_>, id: Id<UpdateCallbackTopic>) -> UpdateCallbackTopic {
-    UpdateCallbackTopic::find(id, tx).await.unwrap()
+    UpdateCallbackTopic::find(id).on(tx).await.unwrap()
 }
 
 #[tokio::test]
@@ -601,17 +644,20 @@ async fn relation__update_all__test_update_on_relation() {
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "arel")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let t2 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "activerecord")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     UpdateCallbackTopic::query()
         .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
-        .update(&tx, |c| c.set(UpdateCallbackTopic::title, "adequaterecord"))
+        .update(|c| c.set(UpdateCallbackTopic::title, "adequaterecord"))
+        .on(&tx)
         .await
         .unwrap();
     check("L329", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
@@ -627,20 +673,23 @@ async fn relation__update_all__test_update_with_ids_on_relation() {
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "arel")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let t2 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "activerecord")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // Rails `none.update(ids, attrs)` updates through the class: `none` is not consulted.
     UpdateCallbackTopic::query()
         .none()
-        .update_ids(&tx, [t1.id, t2.id], |_, c| {
+        .update_ids([t1.id, t2.id], |_, c| {
             c.set(UpdateCallbackTopic::title, "adequaterecord")
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L347", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
@@ -656,22 +705,26 @@ async fn relation__update_all__test_update_bang_on_relation() {
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "arel")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let t2 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "activerecord")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let t3 = UpdateCallbackTopic::new()
         .set(UpdateCallbackTopic::title, "ar")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     UpdateCallbackTopic::query()
         .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
-        .update(&tx, |c| c.set(UpdateCallbackTopic::title, "adequaterecord"))
+        .update(|c| c.set(UpdateCallbackTopic::title, "adequaterecord"))
+        .on(&tx)
         .await
         .unwrap();
     check("L370", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
@@ -707,7 +760,8 @@ async fn relation__update_all__test_update_all_with_left_joins_unqualified_set_r
                 "CONCAT(\"status\", 'orphan')",
             )),
         )
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check_err("L229#0", &updated);
     // `assert_raises(.., match: /ambiguous/)`
@@ -729,7 +783,8 @@ async fn relation__update_all__test_update_all_with_left_joins_unqualified_where
         .filter(loco_orm::raw::condition("\"status\" != '123'"))
         .change()
         .set(CrOrder::status, "123")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check_err("L237#0", &updated);
     // `assert_raises(.., match: /ambiguous/)`

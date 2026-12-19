@@ -52,21 +52,25 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Post>("first:\n  title: One\n")?;
     let seeds = Seeds::new(fx);
     let tx = db.begin().await?;
-    seeds.load(&tx).await?;
+    seeds.load().on(&tx).await?;
 
     // The generated accessors return the loaded model.
-    let david = seeds.users("david", &tx).await?;
+    let david = seeds.users("david").on(&tx).await?;
     assert_eq!(david.name, "David");
     assert_eq!(david.id.into_inner(), identify("david"));
-    assert_eq!(seeds.posts("first", &tx).await?.title, "One");
+    assert_eq!(seeds.posts("first").on(&tx).await?.title, "One");
 
     // An unknown label is an error naming it; a label of another table is not found either.
-    let err = seeds.users("nobody", &tx).await.unwrap_err().to_string();
+    let err = seeds.users("nobody").on(&tx).await.unwrap_err().to_string();
     assert!(err.contains("nobody"), "{err}");
-    assert!(seeds.posts("david", &tx).await.is_err());
+    assert!(seeds.posts("david").on(&tx).await.is_err());
 
     // Several, in the order asked, and the whole table.
-    let two: Vec<User> = seeds.fixtures().get_all(&["steve", "david"]).on(&tx).await?;
+    let two: Vec<User> = seeds
+        .fixtures()
+        .get_all(&["steve", "david"])
+        .on(&tx)
+        .await?;
     assert_eq!(
         two.iter().map(|u| u.name.as_str()).collect::<Vec<_>>(),
         ["Steve", "David"]
@@ -80,7 +84,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .run()
         .on(&tx)
         .await?;
-    assert_eq!(seeds.users("david", &tx).await?.name, "Dave");
+    assert_eq!(seeds.users("david").on(&tx).await?.name, "Dave");
     Ok(())
 }
 

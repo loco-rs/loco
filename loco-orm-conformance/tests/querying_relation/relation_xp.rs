@@ -17,11 +17,16 @@ async fn relation__where__test_where_with_table_name() {
     let tx = cx.tx().await;
     let post = Post::query()
         .order(Post::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let found = Post::filter(Post::id.eq(post.id)).first(&tx).await.unwrap();
+    let found = Post::filter(Post::id.eq(post.id))
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L381", &found);
 }
 
@@ -34,7 +39,8 @@ async fn relation__where__test_where_with_blank_conditions() {
     for _ in 0..4 {
         let rows = Edge::filter(condition(""))
             .order(Edge::sink_id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L398", &(rows.len() as i64));
@@ -48,7 +54,8 @@ async fn relation__select__test_select_with_hash_argument_without_aliases() {
     let (title, post_title) = Post::query()
         .order(Post::id.asc())
         .select((Post::title, raw_expr::<String>("title as post_title")))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -75,7 +82,8 @@ async fn aliased_keys(key: &str) {
     let first = RPost::query()
         .joins(RPost::comments)
         .select_as::<FieldAlias>()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let keys: Vec<&str> = if first.is_some() {
@@ -103,7 +111,7 @@ async fn relation__select__test_star_select_with_joins_and_includes() {
     let tx = cx.tx().await;
     // `select("posts.*").joins(:comments).includes(:comments).first.attributes.keys`: every
     // column of posts, which is the model itself.
-    let first = RPost::query().joins(RPost::comments).first(&tx).await;
+    let first = RPost::query().joins(RPost::comments).first().on(&tx).await;
     let keys: Vec<&str> = match first {
         Ok(Some(_)) => <RPost as loco_orm::model::Model>::COLUMNS
             .iter()

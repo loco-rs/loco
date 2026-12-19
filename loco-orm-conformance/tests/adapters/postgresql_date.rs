@@ -24,7 +24,8 @@ fn inf(v: &Infinitable<Date>) -> Value {
 /// `Topic.find_by_sql("SELECT '<text>'::date AS last_read").first.last_read`.
 async fn selected(tx: &Transaction<'_>, text: &str) -> Infinitable<Date> {
     raw::query::<(Infinitable<Date>,)>(&format!("SELECT '{text}'::date AS last_read"))
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap()
         .remove(0)
@@ -55,13 +56,15 @@ async fn adapters__postgresql__date__test_save_infinity_and_beyond() {
     let tx = cx.tx().await;
     let up = PgDateTopic::new()
         .set(PgDateTopic::last_read, Some(Infinitable::Infinity))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L19", &inf(&up.last_read.unwrap()));
     let down = PgDateTopic::new()
         .set(PgDateTopic::last_read, Some(Infinitable::NegInfinity))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L22", &inf(&down.last_read.unwrap()));
@@ -71,10 +74,11 @@ async fn adapters__postgresql__date__test_save_infinity_and_beyond() {
 async fn round_trip(tx: &Transaction<'_>, date: Date) -> Value {
     let t = PgDateTopic::new()
         .set(PgDateTopic::last_read, Some(Infinitable::Finite(date)))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
-    let back = PgDateTopic::find(t.id, tx).await.unwrap();
+    let back = PgDateTopic::find(t.id).on(tx).await.unwrap();
     inf(&back.last_read.unwrap())
 }
 

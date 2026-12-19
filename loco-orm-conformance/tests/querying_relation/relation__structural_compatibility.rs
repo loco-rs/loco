@@ -15,7 +15,8 @@ async fn relation__structural_compatibility__test_compatible_values() {
     let tx = cx.tx().await;
     let compatible = Post::filter(Post::id.eq(Id::new(1)))
         .or(Post::filter(Post::id.eq(Id::new(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .is_ok();
     check("L14", &compatible);
@@ -29,7 +30,8 @@ async fn relation__structural_compatibility__test_incompatible_single_value_rela
         .distinct()
         .filter(Post::id.eq(Id::new(1)))
         .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .is_ok();
     check("L21", &compatible);
@@ -43,7 +45,8 @@ async fn relation__structural_compatibility__test_incompatible_multi_value_relat
         .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
         .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order(Post::id.desc()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .is_ok();
     check("L28", &compatible);
@@ -60,7 +63,8 @@ async fn relation__structural_compatibility__test_incompatible_unscope() {
         .or(Post::query()
             .order(Post::body.asc())
             .filter(Post::id.eq(Id::new(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .is_ok();
     check("L35", &compatible);

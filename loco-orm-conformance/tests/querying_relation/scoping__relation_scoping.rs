@@ -63,7 +63,7 @@ impl Ser for Rel<'_> {
 /// `Developer.order(id desc).reverse_order` (the Arel attribute, the `attr => :desc` hash and the
 /// string spelling are one typed `desc()`; each row below checks its own recorded assertion).
 async fn reversed(key: &str, ordered: Query<Developer>, tx: &Transaction<'_>) {
-    let rows = ordered.reverse_order().all(tx).await.unwrap();
+    let rows = ordered.reverse_order().all().on(tx).await.unwrap();
     check(key, &Rel(&rows));
 }
 
@@ -115,7 +115,7 @@ async fn scoping__relation_scoping__test_scoped_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope: Scoped<Developer> = Developer::filter(Developer::name.eq("David")).scoping();
-    let found = scope.all().find(1_i64, &tx).await;
+    let found = scope.all().find(1_i64).on(&tx).await;
     check("L72", &found.ok().as_ref().map(Dev));
 }
 
@@ -124,7 +124,13 @@ async fn scoping__relation_scoping__test_scoped_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::filter(Developer::salary.eq(100_000)).scoping();
-    let first = scope.all().order(Developer::name).first(&tx).await.unwrap();
+    let first = scope
+        .all()
+        .order(Developer::name)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L79", &first.as_ref().map(Dev));
 }
 
@@ -133,7 +139,7 @@ async fn scoping__relation_scoping__test_scoped_find_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::query().order(Developer::salary).scoping();
-    let last = scope.all().last(&tx).await.unwrap();
+    let last = scope.all().last().on(&tx).await.unwrap();
     check("L87", &last.as_ref().map(Dev));
 }
 
@@ -144,11 +150,11 @@ async fn scoping__relation_scoping__test_scoped_find_last_preserves_scope() {
     let scope = Developer::query().order(Developer::salary).scoping();
     check(
         "L96",
-        &scope.all().last(&tx).await.unwrap().as_ref().map(Dev),
+        &scope.all().last().on(&tx).await.unwrap().as_ref().map(Dev),
     );
     check(
         "L97",
-        &scope.all().first(&tx).await.unwrap().as_ref().map(Dev),
+        &scope.all().first().on(&tx).await.unwrap().as_ref().map(Dev),
     );
 }
 
@@ -160,7 +166,8 @@ async fn scoping__relation_scoping__test_scoped_find_combines_and_sanitizes_cond
     let found = scope
         .all()
         .filter(Developer::name.eq("Jamis"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L103", &found.as_ref().map(Dev));
@@ -171,7 +178,7 @@ async fn scoping__relation_scoping__test_scoped_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::filter(Developer::name.eq("David")).scoping();
-    let all = scope.all().all(&tx).await.unwrap();
+    let all = scope.all().all().on(&tx).await.unwrap();
     check(
         "L123",
         &serde_json::json!({
@@ -190,7 +197,8 @@ async fn scoping__relation_scoping__test_scoped_find_select() {
     let tx = cx.tx().await;
     let developer = Developer::filter(Developer::name.eq("David"))
         .select_partial((Developer::id, Developer::name))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -206,7 +214,8 @@ async fn scoping__relation_scoping__test_scope_select_concatenates() {
     let tx = cx.tx().await;
     let developer = Developer::filter(Developer::name.eq("David"))
         .select_partial((Developer::id, Developer::name, Developer::salary))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -221,13 +230,14 @@ async fn scoping__relation_scoping__test_scoped_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::filter(Developer::name.eq("David")).scoping();
-    check("L147", &scope.all().count(&tx).await.unwrap());
+    check("L147", &scope.all().count().on(&tx).await.unwrap());
     let scope = Developer::filter(Developer::salary.eq(100_000)).scoping();
-    check("L151", &scope.all().count(&tx).await.unwrap());
+    check("L151", &scope.all().count().on(&tx).await.unwrap());
     let like = scope
         .all()
         .filter(Developer::name.like("fixture_1%"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L152", &like);
@@ -251,7 +261,7 @@ async fn scoping__relation_scoping__test_merge_inner_scope_has_priority() {
     let tx = cx.tx().await;
     let outer = Developer::query().limit(5).scoping();
     let inner = outer.scoping(Developer::query().limit(10));
-    check("L464", &inner.all().all(&tx).await.unwrap().len());
+    check("L464", &inner.all().all().on(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
@@ -263,11 +273,12 @@ async fn scoping__relation_scoping__test_replace_options() {
     let jamis = outer
         .unscoped()
         .filter(Developer::name.eq("Jamis"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L472", &jamis.and_then(|d| d.name));
-    let david = outer.all().first(&tx).await.unwrap();
+    let david = outer.all().first().on(&tx).await.unwrap();
     check("L475", &david.and_then(|d| d.name));
 }
 
@@ -278,10 +289,10 @@ async fn scoping__relation_scoping__test_three_level_nested_exclusive_scoped_fin
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::filter(Developer::name.eq("Jamis")).scoping();
-    let first = scope.all().first(&tx).await.unwrap();
+    let first = scope.all().first().on(&tx).await.unwrap();
     check("L481", &first.and_then(|d| d.name));
     // The inner exclusive scopes were never entered; the outer scope is still the same value.
-    let again = scope.all().first(&tx).await.unwrap();
+    let again = scope.all().first().on(&tx).await.unwrap();
     check("L495", &again.and_then(|d| d.name));
 }
 
@@ -297,13 +308,11 @@ async fn scoping__relation_scoping__test_nested_scoped_create() {
         .scoping(Comment::query().create_with(Comment::new().set(Comment::post_id, Id::new(2))));
     let comment = inner
         .all()
-        .create(
-            Comment::new().set(
-                Comment::body,
-                "Hey guys, nested scopes are broken. Please fix!".to_owned(),
-            ),
-            &tx,
-        )
+        .create(Comment::new().set(
+            Comment::body,
+            "Hey guys, nested scopes are broken. Please fix!".to_owned(),
+        ))
+        .on(&tx)
         .await
         .unwrap();
     check("L506", &comment.post_id.get());
@@ -330,10 +339,8 @@ async fn scoping__relation_scoping__test_nested_exclusive_scope_for_create() {
     check("L512", &!starts_with_body);
     let comment = exclusive
         .all()
-        .create(
-            Comment::new().set(Comment::body, "Hey guys".to_owned()),
-            &tx,
-        )
+        .create(Comment::new().set(Comment::body, "Hey guys".to_owned()))
+        .on(&tx)
         .await
         .unwrap();
     check("L517", &comment.post_id.get());
@@ -345,8 +352,13 @@ async fn scoping__relation_scoping__test_nested_exclusive_scope_for_create() {
 /// `what_are_you` of the `L542` / `L547` assertions is a Ruby singleton method with no typed
 /// counterpart; only the counts are ported.
 async fn welcome_comments_count(tx: &Transaction<'_>) -> i64 {
-    let welcome = ZPost::find(Id::new(1), tx).await.unwrap();
-    welcome.related(ZPost::comments).count(tx).await.unwrap()
+    let welcome = ZPost::find(Id::new(1)).on(tx).await.unwrap();
+    welcome
+        .related(ZPost::comments)
+        .count()
+        .on(tx)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -372,8 +384,13 @@ async fn scoping__relation_scoping__test_none_scoping() {
 }
 
 async fn welcome_categories_count(tx: &Transaction<'_>) -> i64 {
-    let welcome = ZPost::find(Id::new(1), tx).await.unwrap();
-    welcome.related(ZPost::categories).count(tx).await.unwrap()
+    let welcome = ZPost::find(Id::new(1)).on(tx).await.unwrap();
+    welcome
+        .related(ZPost::categories)
+        .count()
+        .on(tx)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -404,8 +421,14 @@ async fn scoping__relation_scoping__test_scoped_find_with_annotation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::query().annotate("scoped").scoping();
-    let (developer, sql) =
-        capture(scope.all().filter(Developer::name.eq("David")).first(&tx)).await;
+    let (developer, sql) = capture(
+        scope
+            .all()
+            .filter(Developer::name.eq("David"))
+            .first()
+            .on(&tx),
+    )
+    .await;
     check_match("L159", &sql.statements.join("\n"), r"/\* scoped \*/");
     check("L162", &developer.unwrap().unwrap().name);
 }
@@ -421,7 +444,8 @@ async fn scoping__relation_scoping__test_find_with_annotation_unscoped() {
         scope
             .unscoped()
             .filter(Developer::name.eq("David"))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L173", &!sql.statements.is_empty());
@@ -444,7 +468,8 @@ async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
             .annotate("unscope")
             .filter(Developer::name.eq("David"))
             .unscope(Clause::Annotate)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L188", &!sql.statements.is_empty());
@@ -466,7 +491,8 @@ async fn circular(key: &str, left: bool, tx: &Transaction<'_>) {
             .left_join_alias::<PostsComments, _, _>(Comment::post)
             .order(Post::id.asc())
             .limit(10)
-            .all(tx)
+            .all()
+            .on(tx)
             .await
             .unwrap()
     } else {
@@ -475,7 +501,8 @@ async fn circular(key: &str, left: bool, tx: &Transaction<'_>) {
             .join_alias::<PostsComments, _, _>(Comment::post)
             .order(Post::id.asc())
             .limit(10)
-            .all(tx)
+            .all()
+            .on(tx)
             .await
             .unwrap()
     };
@@ -502,11 +529,12 @@ async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_n
 async fn scoping__relation_scoping__test_forwarding_to_scoped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = ZPost::find(Id::new(1), &tx).await.unwrap();
+    let welcome = ZPost::find(Id::new(1)).on(&tx).await.unwrap();
     check(
         "L535",
         &ZComment::search_by_type("Comment")
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -515,7 +543,8 @@ async fn scoping__relation_scoping__test_forwarding_to_scoped() {
         &welcome
             .related(ZPost::comments)
             .search_by_type("Comment")
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -541,8 +570,8 @@ mod sti {
         ])
         .await;
         let tx = cx.tx().await;
-        check("L333", &Comment::unscoped().find(1, &tx).await);
-        check_err("L334", &SpecialComment::unscoped().find(1, &tx).await);
+        check("L333", &Comment::unscoped().find(1).on(&tx).await);
+        check_err("L334", &SpecialComment::unscoped().find(1).on(&tx).await);
     }
 }
 
@@ -578,10 +607,10 @@ mod ds {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let scope = scoped_dev();
-        let first = scope.all().first(&tx).await.unwrap();
+        let first = scope.all().first().on(&tx).await.unwrap();
         check("L109", &first.map(|d| d.id.into_inner()));
         // `unscoped` leaves both the scoped relation and the default scope.
-        let first = scope.unscoped().first(&tx).await.unwrap();
+        let first = scope.unscoped().first().on(&tx).await.unwrap();
         check("L110", &first.map(|d| d.id.into_inner()));
     }
 
@@ -589,10 +618,10 @@ mod ds {
     async fn scoping__relation_scoping__test_scoped_default_scoped() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let first = scoped_dev().all().first(&tx).await.unwrap();
+        let first = scoped_dev().all().first().on(&tx).await.unwrap();
         check("L116", &first.map(|d| d.id.into_inner()));
         // `default_scoped` is the model's own default scope, whatever the block scopes.
-        let first = BySalary::query().first(&tx).await.unwrap();
+        let first = BySalary::query().first().on(&tx).await.unwrap();
         check("L117", &first.map(|d| d.id.into_inner()));
     }
 
@@ -606,14 +635,17 @@ mod ds {
         let comment = scope
             .scoping()
             .all()
-            .create(
-                Comment::new().set(Comment::body, "Wonderful world".to_owned()),
-                tx,
-            )
+            .create(Comment::new().set(Comment::body, "Wonderful world".to_owned()))
+            .on(tx)
             .await
             .unwrap();
         // `Post.find(1).comments`: the comments of post 1.
-        let (rows, sql) = capture(Comment::filter(Comment::post_id.eq(Id::new(1))).all(tx)).await;
+        let (rows, sql) = capture(
+            Comment::filter(Comment::post_id.eq(Id::new(1)))
+                .all()
+                .on(tx),
+        )
+        .await;
         let rows = rows.unwrap_or_else(|e| panic!("load failed: {e}"));
         let included = rows.iter().any(|c| c.id == comment.id);
         (comment, sql, included)
@@ -714,10 +746,11 @@ mod ds {
         let tx = cx.tx().await;
         // `people(:michael).bad_references`: the association keeps `BadReference`'s default
         // scope (`favorite = false`).
-        let michael = DsPerson::find(Id::new(1), &tx).await.unwrap();
+        let michael = DsPerson::find(Id::new(1)).on(&tx).await.unwrap();
         let mut rows = michael
             .related(DsPerson::bad_references)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         rows.sort_by_key(|r| r.id);
@@ -731,10 +764,11 @@ mod ds {
         let tx = cx.tx().await;
         // `has_many :fixed_bad_references, -> { where favorite: true }`: the association's own
         // condition replaces the default scope's on `favorite`.
-        let michael = DsPerson::find(Id::new(1), &tx).await.unwrap();
+        let michael = DsPerson::find(Id::new(1)).on(&tx).await.unwrap();
         let mut rows = michael
             .related(DsPerson::fixed_bad_references)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         rows.sort_by_key(|r| r.id);
@@ -748,7 +782,8 @@ mod ds {
         let tx = cx.tx().await;
         let michael = DsPerson::filter(DsPerson::id.eq(Id::new(1)))
             .includes(DsPerson::bad_references)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
@@ -760,18 +795,25 @@ mod ds {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let mary = DsAuthor::filter(DsAuthor::name.eq("Mary"))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
-        let first = mary.related(DsAuthor::first_post).first(&tx).await.unwrap();
+        let first = mary
+            .related(DsAuthor::first_post)
+            .first()
+            .on(&tx)
+            .await
+            .unwrap();
         check("L23", &first);
         // `FirstPost.unscoped { author.reload.first_post }`: the association read without the
         // target's default scope (`unscope(column)` takes its `id` condition off the link).
         let post = mary
             .related(DsAuthor::first_post)
             .unscope(FirstPost::id)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check("L27", &post);
@@ -782,13 +824,15 @@ mod ds {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = DsAuthor::filter(DsAuthor::name.eq("David"))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
         let mut ids: Vec<i64> = david
             .related(DsAuthor::special_posts_with_default_scope)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .into_iter()
@@ -800,7 +844,8 @@ mod ds {
         let mut all: Vec<i64> = david
             .related(DsAuthor::special_posts_with_default_scope)
             .unscope(SpecialPostDs::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .into_iter()
@@ -849,7 +894,8 @@ async fn scoping__relation_scoping__test_double_reverse_order_produces_original_
             .order(raw_expr::<String>("name DESC"))
             .reverse_order()
             .reverse_order()
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -869,7 +915,8 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
         .filter(loco_orm::raw::condition(
             "developers_projects.project_id = 2",
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let shown: Vec<Dev<'_>> = found.iter().map(Dev).collect();
@@ -903,7 +950,8 @@ async fn scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_
     // Rails records the rows in key order; the order is stated, not left to the database.
     let rows = Special::unscoped_all()
         .order(Special::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L340", &RelOf("SpecialPostWithDefaultScope", &rows));
@@ -917,7 +965,8 @@ async fn scoping__relation_scoping__test_scoping_with_query_method_works_in_the_
     // Rails records the rows in key order; the order is stated, not left to the database.
     let rows = Special::authorless()
         .order(Special::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L345", &RelOf("SpecialPostWithDefaultScope", &rows));

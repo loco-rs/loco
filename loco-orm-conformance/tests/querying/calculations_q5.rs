@@ -20,7 +20,8 @@ async fn calculations__test_should_get_maximum_of_field_with_include() {
     let tx = cx.tx().await;
     let max = not_summit()
         .select(max(Account::credit_limit))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L148", &max);
     // `assert_async_equal` records the async flag, then the value; the value is the same call.
@@ -33,7 +34,8 @@ async fn calculations__test_should_get_maximum_of_arel_attribute_with_include() 
     let tx = cx.tx().await;
     let max = not_summit()
         .select(max(Account::credit_limit))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L153", &max);
 }
@@ -42,13 +44,15 @@ async fn calculations__test_should_get_maximum_of_arel_attribute_with_include() 
 async fn company_with_contract(tx: &Transaction<'_>) {
     let company = CompanyN::new()
         .set(CompanyN::name, "test")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     ContractN::new()
         .set(ContractN::company_id, company.id)
         .set(ContractN::developer_id, 7)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -64,7 +68,8 @@ async fn calculations__test_maximum_with_not_auto_table_name_prefix_if_column_in
     company_with_contract(&tx).await;
     let max = with_contracts()
         .select(max(ContractN::developer_id))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L868", &max);
 }
@@ -76,7 +81,8 @@ async fn calculations__test_minimum_with_not_auto_table_name_prefix_if_column_in
     company_with_contract(&tx).await;
     let min = with_contracts()
         .select(min(ContractN::developer_id))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L874", &min);
 }
@@ -88,7 +94,8 @@ async fn calculations__test_sum_with_not_auto_table_name_prefix_if_column_includ
     company_with_contract(&tx).await;
     let total = with_contracts()
         .select(sum(ContractN::developer_id))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L880", &total);
 }
@@ -97,16 +104,18 @@ async fn calculations__test_sum_with_not_auto_table_name_prefix_if_column_includ
 async fn calculations__test_pluck_in_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let company = Company::query().first(&tx).await.unwrap().unwrap();
+    let company = Company::query().first().on(&tx).await.unwrap().unwrap();
     Contract::new()
         .set(Contract::company_id, company.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let plucked = company
         .related(Company::contracts)
         .select(Contract::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1003", &plucked);
 }
@@ -119,12 +128,14 @@ async fn calculations__test_should_count_scoped_select() {
         .all_rows()
         .change()
         .set(Account::credit_limit, None::<i32>)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let n = Account::query()
         .select(count_of(Account::credit_limit))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L657", &n);
 }

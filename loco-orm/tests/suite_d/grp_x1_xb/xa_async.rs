@@ -49,7 +49,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
 
         assert_eq!(
             Item::query()
-                .count_async().on(&db).await
+                .count_async()
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -58,7 +60,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .sum_async(Item::views).on(&db).await
+                .sum_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -67,7 +71,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .minimum_async(Item::views).on(&db).await
+                .minimum_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -76,7 +82,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .maximum_async(Item::views).on(&db).await
+                .maximum_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -85,7 +93,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .average_async(Item::views).on(&db).await
+                .average_async(Item::views)
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -94,7 +104,9 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
         assert_eq!(
             Item::query()
-                .ids_async().on(&db).await
+                .ids_async()
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await
@@ -104,7 +116,12 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
 
         // One handle read twice is one statement.
-        let mut h = Item::query().order(Item::id).load_async().on(&db).await;
+        let mut h = Item::query()
+            .order(Item::id)
+            .load_async()
+            .on(&db)
+            .await
+            .unwrap();
         let a = h.get().await.unwrap().len();
         let b = h.get().await.unwrap().len();
         assert_eq!((a, b), (3, 3));
@@ -163,28 +180,43 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
             let is = |e: Error| matches!(e, Error::AsynchronousQueryInsideTransaction);
             assert!(is(Item::query().count_async().on(tx).await.err().unwrap()));
             assert!(is(Item::query().exists_async().on(tx).await.err().unwrap()));
-            assert!(is(Item::query().sum_async(Item::views).on(tx).await.err().unwrap()));
             assert!(is(Item::query()
-                .minimum_async(Item::views).on(tx).await
+                .sum_async(Item::views)
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query()
-                .maximum_async(Item::views).on(tx).await
+                .minimum_async(Item::views)
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query()
-                .average_async(Item::views).on(tx).await
+                .maximum_async(Item::views)
+                .on(tx)
+                .await
+                .err()
+                .unwrap()));
+            assert!(is(Item::query()
+                .average_async(Item::views)
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query().ids_async().on(tx).await.err().unwrap()));
             assert!(is(Item::query()
                 .select(Item::name)
-                .load_async().on(tx).await
+                .load_async()
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert!(is(Item::query()
                 .select(Item::name)
-                .first_async().on(tx).await
+                .first_async()
+                .on(tx)
+                .await
                 .err()
                 .unwrap()));
             assert_eq!(
@@ -192,7 +224,7 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
                 "Asynchronous queries are not allowed inside transactions"
             );
             // `load_async` runs in the foreground.
-            let mut rows = Item::query().load_async().on(tx).await;
+            let mut rows = Item::query().load_async().on(tx).await.unwrap();
             assert_eq!(rows.get().await?.len(), 1);
             Ok::<_, Error>(())
         })
@@ -202,7 +234,9 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
         // Outside a transaction it still starts.
         assert_eq!(
             Item::query()
-                .count_async().on(&db).await
+                .count_async()
+                .on(&db)
+                .await
                 .unwrap()
                 .wait()
                 .await

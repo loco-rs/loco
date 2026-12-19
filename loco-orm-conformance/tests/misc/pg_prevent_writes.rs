@@ -13,32 +13,42 @@ where
     Fut: std::future::Future<Output = ()>,
 {
     raw::execute("DROP TABLE IF EXISTS ex")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE ex (id serial primary key, number integer, data character varying(255))",
     )
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     body().await;
     raw::execute("DROP TABLE IF EXISTS ex")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
 
 async fn insert(db: &Db) {
     raw::execute("INSERT INTO ex (data) VALUES ('138853948594')")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
 
 async fn count(db: &Db, sql: &str) -> i64 {
     let g = db.preventing_writes();
-    raw::select_all(sql).run(&g).await.unwrap().to_a().len() as i64
+    raw::select_all(sql)
+        .run()
+        .on(&g)
+        .await
+        .unwrap()
+        .to_a()
+        .len() as i64
 }
 
 #[tokio::test]
@@ -54,7 +64,8 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_errors_wh
         check_err(
             "L20",
             &raw::execute("INSERT INTO ex (data) VALUES ('138853948594')")
-                .run(&g)
+                .run()
+                .on(&g)
                 .await,
         );
     })
@@ -75,7 +86,8 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_errors_wh
         check_err(
             "L32",
             &raw::execute("UPDATE ex SET data = '9989' WHERE data = '138853948594'")
-                .run(&g)
+                .run()
+                .on(&g)
                 .await,
         );
     })
@@ -96,7 +108,8 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_errors_wh
         check_err(
             "L44",
             &raw::execute("DELETE FROM ex where data = '138853948594'")
-                .run(&g)
+                .run()
+                .on(&g)
                 .await,
         );
     })
@@ -140,7 +153,8 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_er
     let cx = Cx::new(&[]).await;
     let g = cx.db().preventing_writes();
     let rows = raw::select_all("SET standard_conforming_strings = on")
-        .run(&g)
+        .run()
+        .on(&g)
         .await
         .map(|r| r.to_a());
     check("L69", &rows);
@@ -187,7 +201,7 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_er
                     "MOVE cur_ex",
                     "CLOSE cur_ex",
                 ] {
-                    all.push(raw::select_all(sql).run(&g).await?.to_a());
+                    all.push(raw::select_all(sql).run().on(&g).await?.to_a());
                 }
                 Ok(all)
             })

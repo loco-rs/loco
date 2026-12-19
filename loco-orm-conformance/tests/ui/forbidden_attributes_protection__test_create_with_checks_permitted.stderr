@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `HashMap<std::string::String, std::string::String>: loco_orm::write::PartialRow<Person>` is not satisfied
   --> tests/ui/forbidden_attributes_protection__test_create_with_checks_permitted.rs:18:41
    |
-18 |     let _ = Person::query().create_with(params()).create(Person::new(), db).await;
+18 |     let _ = Person::query().create_with(params()).create(Person::new()).on(db).await;
    |                             ----------- ^^^^^^^^ the trait `loco_orm::write::PartialRow<Person>` is not implemented for `HashMap<std::string::String, std::string::String>`
    |                             |
    |                             required by a bound introduced by this call

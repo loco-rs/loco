@@ -115,7 +115,8 @@ async fn a_file_read_by_path_has_its_labels_and_values() -> Result<()> {
         .await?;
     assert_eq!(fx.load().on(&db).await?, 3);
     let mut ids: Vec<i64> = fx
-        .all::<Author, _>().on(&db)
+        .all::<Author>()
+        .on(&db)
         .await?
         .into_iter()
         .map(|a| a.id.into_inner())
@@ -144,13 +145,13 @@ async fn symbol_keys_load_and_an_integer_label_interpolates() -> Result<()> {
         "first:\n  :id: 7\n  :name: Symbol\nsecond:\n  name: label is $LABEL\n12:\n  name: label is $LABEL\n",
     )?;
     assert_eq!(fx.load().on(&db).await?, 3);
-    let first = fx.get::<Author, _>("first").on(&db).await?;
+    let first = fx.get::<Author>("first").on(&db).await?;
     assert_eq!((first.id.into_inner(), first.name.as_str()), (7, "Symbol"));
     assert_eq!(
-        fx.get::<Author, _>("second").on(&db).await?.name,
+        fx.get::<Author>("second").on(&db).await?.name,
         "label is second"
     );
-    assert_eq!(fx.get::<Author, _>("12").on(&db).await?.name, "label is 12");
+    assert_eq!(fx.get::<Author>("12").on(&db).await?.name, "label is 12");
     Ok(())
 }
 
@@ -203,12 +204,13 @@ partial:
         fx.composite_key::<CpkOrder>("partial").unwrap().0,
         (3, ids[1])
     );
-    let row = fx.get_composite::<CpkOrder, _>("given").on(&db).await.unwrap();
+    let row = fx.get_composite::<CpkOrder>("given").on(&db).await.unwrap();
     assert_eq!((row.shop_id, row.id, row.status.as_str()), (7, 9, "b"));
     let row = fx
-        .get_composite::<CpkOrder, _>("partial").on(&db)
+        .get_composite::<CpkOrder>("partial")
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.status, "c");
-    assert!(fx.get_composite::<CpkOrder, _>("nope").on(&db).await.is_err());
+    assert!(fx.get_composite::<CpkOrder>("nope").on(&db).await.is_err());
 }

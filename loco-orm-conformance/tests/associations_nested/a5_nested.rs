@@ -27,7 +27,8 @@ async fn pirate_with_hierarchy(
             NestedPirate::catchphrase,
             "My baby takes tha mornin' train!",
         )
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let (ship, part, trinket) = ship_with_hierarchy_of(Some(&pirate), tx).await;
@@ -42,29 +43,33 @@ async fn ship_with_hierarchy_of(
     let ship = match pirate {
         Some(pirate) => pirate
             .assoc(NestedPirate::ship)
-            .create(new, tx)
+            .create(new)
+            .on(tx)
             .await
             .unwrap(),
-        None => new.create(tx).await.unwrap(),
+        None => new.create().on(tx).await.unwrap(),
     };
     let part = ship
         .assoc(NestedShip::parts)
-        .create(NestedPart::new().set(NestedPart::name, "Mast"), tx)
+        .create(NestedPart::new().set(NestedPart::name, "Mast"))
+        .on(tx)
         .await
         .unwrap();
     let trinket = part
         .assoc(NestedPart::trinkets)
-        .create(
-            NestedTrinket::new().set(NestedTrinket::name, "Necklace"),
-            tx,
-        )
+        .create(NestedTrinket::new().set(NestedTrinket::name, "Necklace"))
+        .on(tx)
         .await
         .unwrap();
     (ship, part, trinket)
 }
 
 async fn trinkets(part: &NestedPart, tx: &Transaction<'_>) -> i64 {
-    part.related(NestedPart::trinkets).count(tx).await.unwrap() as i64
+    part.related(NestedPart::trinkets)
+        .count()
+        .on(tx)
+        .await
+        .unwrap() as i64
 }
 
 // ---- autosave is on whenever nested attributes are accepted ---------------------------------------
@@ -106,12 +111,13 @@ async fn nested_attributes__test_when_great_grandchild_changed_in_memory_saving_
                 ),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1072",
-        &NestedTrinket::find(trinket.id, &tx).await.unwrap().name,
+        &NestedTrinket::find(trinket.id).on(&tx).await.unwrap().name,
     );
 }
 
@@ -133,12 +139,13 @@ async fn nested_attributes__test_when_great_grandchild_changed_via_attributes_sa
                 Graph::of(&part).nested(NestedPart::trinkets, params),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1078",
-        &NestedTrinket::find(trinket.id, &tx).await.unwrap().name,
+        &NestedTrinket::find(trinket.id).on(&tx).await.unwrap().name,
     );
 }
 
@@ -161,7 +168,8 @@ async fn nested_attributes__test_when_great_grandchild_marked_for_destruction_vi
                 Graph::of(&part).nested(NestedPart::trinkets, params),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1083", &(trinkets(&part, &tx).await - before));
@@ -185,7 +193,8 @@ async fn nested_attributes__test_when_great_grandchild_added_via_attributes_savi
                 ),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1088", &(trinkets(&part, &tx).await - before));
@@ -207,12 +216,13 @@ async fn nested_attributes__test_when_grandchild_changed_in_memory_saving_parent
                 Graph::update(trinket.clone().change().set(NestedTrinket::name, "changed")),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1129",
-        &NestedTrinket::find(trinket.id, &tx).await.unwrap().name,
+        &NestedTrinket::find(trinket.id).on(&tx).await.unwrap().name,
     );
 }
 
@@ -231,12 +241,13 @@ async fn nested_attributes__test_when_grandchild_changed_via_attributes_saving_p
             NestedShip::parts,
             Graph::of(&part).nested(NestedPart::trinkets, params),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1135",
-        &NestedTrinket::find(trinket.id, &tx).await.unwrap().name,
+        &NestedTrinket::find(trinket.id).on(&tx).await.unwrap().name,
     );
 }
 
@@ -256,7 +267,8 @@ async fn nested_attributes__test_when_grandchild_marked_for_destruction_via_attr
             NestedShip::parts,
             Graph::of(&part).nested(NestedPart::trinkets, params),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1140", &(trinkets(&part, &tx).await - before));
@@ -277,7 +289,8 @@ async fn nested_attributes__test_when_grandchild_added_via_attributes_saving_par
                 trinket_params(r#"{"name": "created"}"#),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check("L1145", &(trinkets(&part, &tx).await - before));
@@ -303,11 +316,17 @@ async fn nested_attributes__test_should_update_existing_records_with_non_standar
     let tx = cx.tx().await;
     let owner = PetOwner::query()
         .filter(PetOwner::name.eq("ashley"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let pet = |name: &str| OwnedPet::query().filter(OwnedPet::name.eq(name)).first(&tx);
+    let pet = |name: &str| {
+        OwnedPet::query()
+            .filter(OwnedPet::name.eq(name))
+            .first()
+            .on(&tx)
+    };
     let (chew, mochi) = (
         pet("chew").await.unwrap().unwrap(),
         pet("mochi").await.unwrap().unwrap(),
@@ -320,13 +339,15 @@ async fn nested_attributes__test_should_update_existing_records_with_non_standar
     .unwrap();
     Graph::of(&owner)
         .nested(PetOwner::pets, params)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     let names: Vec<_> = owner
         .related(PetOwner::pets)
         .order(OwnedPet::pet_id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .into_iter()
@@ -373,13 +394,15 @@ async fn autosave_association__test_should_update_children_when_association_rede
     let tx = cx.tx().await;
     let agency = Agency::new()
         .set(Agency::name, "Agency")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let project = AgencyProject::new()
         .set(AgencyProject::name, "Initial")
         .set(AgencyProject::firm_id, agency.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let params: AgencyProjectParams = serde_json::from_str(&format!(
@@ -389,12 +412,13 @@ async fn autosave_association__test_should_update_children_when_association_rede
     .unwrap();
     Graph::of(&agency)
         .nested(Agency::projects, params)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L2432",
-        &AgencyProject::find(project.id, &tx).await.unwrap().name,
+        &AgencyProject::find(project.id).on(&tx).await.unwrap().name,
     );
 }
 
@@ -411,13 +435,15 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
     let (pirate, ship, part, trinket) = pirate_with_hierarchy(&tx).await;
     NestedShip::new()
         .set(NestedShip::name, "The Black Rock")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     NestedPart::new()
         .set(NestedPart::name, "Stern")
         .set(NestedPart::ship_id, ship.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = Graph::of(&pirate).has_one(
@@ -443,13 +469,15 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
     let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
     NestedShip::new()
         .set(NestedShip::name, "The Black Rock")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     NestedPart::new()
         .set(NestedPart::name, "Stern")
         .set(NestedPart::ship_id, ship.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = Graph::of(&ship).has_many(
@@ -508,8 +536,8 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_
     );
     let again = graph.targets(NestedShip::parts).len();
     check_held("L1118", &["assert_no_difference"], again == 1);
-    graph.save(&tx).await.unwrap();
-    let ruby = NestedTrinket::find(trinket.id, &tx).await.unwrap().name;
+    graph.save().on(&tx).await.unwrap();
+    let ruby = NestedTrinket::find(trinket.id).on(&tx).await.unwrap().name;
     check("L1121", &ruby);
     check("L1123", &ruby);
 }

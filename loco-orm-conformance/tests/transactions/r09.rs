@@ -26,10 +26,10 @@ async fn rollback_after<T: Send>(
 async fn transactions__test_restore_id_after_rollback() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let before = Topic::query().all(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Topic::new().create(sp).await).await;
+    let before = Topic::query().all().on(&tx).await.unwrap().len();
+    rollback_after(&tx, async |sp| Topic::new().create().on(sp).await).await;
     // `assert_nil topic.id`: no row was kept, so there is no new key to read.
-    let after = Topic::query().all(&tx).await.unwrap();
+    let after = Topic::query().all().on(&tx).await.unwrap();
     check(
         "L1225",
         &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
@@ -40,12 +40,12 @@ async fn transactions__test_restore_id_after_rollback() {
 async fn transactions__test_restore_custom_primary_key_after_rollback() {
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
-    let before = Movy::query().all(&tx).await.unwrap().len();
+    let before = Movy::query().all().on(&tx).await.unwrap().len();
     rollback_after(&tx, async |sp| {
-        Movy::new().set(Movy::name, "foo").create(sp).await
+        Movy::new().set(Movy::name, "foo").create().on(sp).await
     })
     .await;
-    let after = Movy::query().all(&tx).await.unwrap();
+    let after = Movy::query().all().on(&tx).await.unwrap();
     check(
         "L1236",
         &(after.len() > before).then(|| after.last().map(|m| m.movieid)),
@@ -56,10 +56,10 @@ async fn transactions__test_restore_custom_primary_key_after_rollback() {
 async fn transactions__test_rollback_for_freshly_persisted_records() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().create(&tx).await.unwrap();
-    rollback_after(&tx, async |sp| topic.clone().destroy(sp).await).await;
+    let topic = Topic::new().create().on(&tx).await.unwrap();
+    rollback_after(&tx, async |sp| topic.clone().destroy().on(sp).await).await;
     // `assert_predicate topic, :persisted?`: the destroy was rolled back, the row is there.
-    check("L1324", &Topic::find(topic.id, &tx).await.is_ok());
+    check("L1324", &Topic::find(topic.id).on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -146,9 +146,9 @@ async fn transactions__test_transactions_state_from_commit() {
 async fn transactions__test_read_attribute_after_rollback() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let before = Topic::query().all(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Topic::new().create(sp).await).await;
-    let after = Topic::query().all(&tx).await.unwrap();
+    let before = Topic::query().all().on(&tx).await.unwrap().len();
+    rollback_after(&tx, async |sp| Topic::new().create().on(sp).await).await;
+    let after = Topic::query().all().on(&tx).await.unwrap();
     check(
         "L1271",
         &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
@@ -159,12 +159,12 @@ async fn transactions__test_read_attribute_after_rollback() {
 async fn transactions__test_read_attribute_with_custom_primary_key_after_rollback() {
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
-    let before = Movy::query().all(&tx).await.unwrap().len();
+    let before = Movy::query().all().on(&tx).await.unwrap().len();
     rollback_after(&tx, async |sp| {
-        Movy::new().set(Movy::name, "foo").create(sp).await
+        Movy::new().set(Movy::name, "foo").create().on(sp).await
     })
     .await;
-    let after = Movy::query().all(&tx).await.unwrap();
+    let after = Movy::query().all().on(&tx).await.unwrap();
     check(
         "L1282",
         &(after.len() > before).then(|| after.last().map(|m| m.movieid)),

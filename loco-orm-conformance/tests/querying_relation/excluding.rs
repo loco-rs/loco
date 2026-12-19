@@ -18,11 +18,11 @@ fn n(v: impl TryInto<i64>) -> i64 {
 }
 
 async fn post(id: i64, tx: &impl Executor) -> RqPost {
-    RqPost::find(Id::new(id), tx).await.unwrap()
+    RqPost::find(Id::new(id)).on(tx).await.unwrap()
 }
 
 async fn comment(id: i64, tx: &impl Executor) -> RqComment {
-    RqComment::find(Id::new(id), tx).await.unwrap()
+    RqComment::find(Id::new(id)).on(tx).await.unwrap()
 }
 
 #[tokio::test]
@@ -35,16 +35,21 @@ async fn excluding__test_result_set_does_not_include_single_excluded_record() {
     check_relation_sql("L14", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L14/2:refute",
-        &relation().contains(welcome.key(), &tx).await,
+        &relation().contains(welcome.key()).on(&tx).await,
     );
-    let records = relation().order(RqPost::id.asc()).all(&tx).await.unwrap();
+    let records = relation()
+        .order(RqPost::id.asc())
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check_unordered("L15", &records);
     check("L15/2:refute", &records.iter().any(|p| p.id == welcome.id));
     // `Post.without(@post)` is Rails' alias of `excluding`.
     check_relation_sql("L17", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L17/2:refute",
-        &relation().contains(welcome.key(), &tx).await,
+        &relation().contains(welcome.key()).on(&tx).await,
     );
 }
 
@@ -58,12 +63,12 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     check_relation_sql("L22", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L22/2:refute",
-        &relation().contains(welcome.key(), &tx).await,
+        &relation().contains(welcome.key()).on(&tx).await,
     );
     check_relation_sql("L23", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L23/2:refute",
-        &relation().contains(thinking.key(), &tx).await,
+        &relation().contains(thinking.key()).on(&tx).await,
     );
 }
 
@@ -79,7 +84,8 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
         RqPost::query()
             .excluding_query(query)
             .order(RqPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let records = records.unwrap();
@@ -96,14 +102,16 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     let welcome = post(fixtures::posts::WELCOME, &tx).await;
     // `query = Post.where(id: @post).load`: the rows are in hand, excluding them is one statement.
     let loaded = RqPost::filter(RqPost::id.eq(welcome.id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (records, sql) = capture(
         RqPost::query()
             .excluding(&loaded)
             .order(RqPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let records = records.unwrap();
@@ -121,12 +129,16 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     // `Post.excluding(@post, Post.where(id: thinking))`: Rails reads the query's rows (one
     // statement), then excludes both (a second one).
     let (records, sql) = capture(async {
-        let mut skipped = RqPost::filter(RqPost::id.eq(thinking.id)).all(&tx).await?;
+        let mut skipped = RqPost::filter(RqPost::id.eq(thinking.id))
+            .all()
+            .on(&tx)
+            .await?;
         skipped.push(welcome.clone());
         RqPost::query()
             .excluding(&skipped)
             .order(RqPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
     })
     .await;
@@ -149,12 +161,12 @@ async fn excluding__test_result_set_through_association_does_not_include_single_
     check_relation_sql("L61", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L61/2:refute",
-        &relation().contains(greetings.key(), &tx).await,
+        &relation().contains(greetings.key()).on(&tx).await,
     );
     check_relation_sql("L62", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L62/2:assert",
-        &relation().contains(more_greetings.key(), &tx).await,
+        &relation().contains(more_greetings.key()).on(&tx).await,
     );
 }
 
@@ -174,12 +186,12 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     check_relation_sql("L69", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L69/2:refute",
-        &relation().contains(greetings.key(), &tx).await,
+        &relation().contains(greetings.key()).on(&tx).await,
     );
     check_relation_sql("L70", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L70/2:refute",
-        &relation().contains(more_greetings.key(), &tx).await,
+        &relation().contains(more_greetings.key()).on(&tx).await,
     );
 }
 
@@ -193,7 +205,8 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
         RqComment::query()
             .excluding_query(welcome.related(RqPost::comments))
             .order(RqComment::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let records = records.unwrap();
@@ -203,7 +216,8 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     let mine = welcome
         .related(RqPost::comments)
         .order(RqComment::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let intersection: Vec<RqComment> = records
@@ -224,14 +238,16 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     let loaded = welcome
         .related(RqPost::comments)
         .order(RqComment::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (records, sql) = capture(
         RqComment::query()
             .excluding(&loaded)
             .order(RqComment::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let records = records.unwrap();
@@ -251,7 +267,7 @@ async fn excluding__test_does_not_exclude_records_when_no_arguments() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(fixtures::posts::WELCOME, &tx).await;
-    let total = RqPost::query().count(&tx).await.unwrap();
+    let total = RqPost::query().count().on(&tx).await.unwrap();
     // `Post.excluding`, `(nil)`, `([])`, `([nil])`: none excludes anything. Rails prints the
     // empty exclusion as `WHERE 1=1` (L133's relation text); loco-orm sends no `WHERE`, so the
     // relations' SQL is not compared, their rows and counts are.
@@ -267,9 +283,9 @@ async fn excluding__test_does_not_exclude_records_when_no_arguments() {
     for (i, relation) in relations.into_iter().enumerate() {
         check(
             &format!("L133#{i}/2:assert"),
-            &relation.clone().contains(welcome.key(), &tx).await,
+            &relation.clone().contains(welcome.key()).on(&tx).await,
         );
-        check(&format!("L134#{i}"), &relation.count(&tx).await);
+        check(&format!("L134#{i}"), &relation.count().on(&tx).await);
     }
     check("L134#0", &total);
 }
@@ -279,10 +295,12 @@ async fn excluding__test_result_set_does_not_include_excluded_records_for_a_comp
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let excluded = CpkBook::find((550_090_038, 342_015_473), &tx)
+    let excluded = CpkBook::find((550_090_038, 342_015_473))
+        .on(&tx)
         .await
         .unwrap();
-    let other = CpkBook::find((550_090_038, 385_957_113), &tx)
+    let other = CpkBook::find((550_090_038, 385_957_113))
+        .on(&tx)
         .await
         .unwrap();
     let relation =
@@ -290,12 +308,12 @@ async fn excluding__test_result_set_does_not_include_excluded_records_for_a_comp
     check_relation_sql("L117", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L117/2:refute",
-        &relation().contains(excluded.key(), &tx).await,
+        &relation().contains(excluded.key()).on(&tx).await,
     );
     check_relation_sql("L118", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L118/2:assert",
-        &relation().contains(other.key(), &tx).await,
+        &relation().contains(other.key()).on(&tx).await,
     );
 }
 
@@ -304,25 +322,27 @@ async fn excluding__test_result_set_does_not_include_excluded_records_from_a_que
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let excluded = CpkBook::find((550_090_038, 342_015_473), &tx)
+    let excluded = CpkBook::find((550_090_038, 342_015_473))
+        .on(&tx)
         .await
         .unwrap();
-    let other = CpkBook::find((550_090_038, 385_957_113), &tx)
+    let other = CpkBook::find((550_090_038, 385_957_113))
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::Book.where(id: excluded.id)`: on a composite key Rails reads the query's keys, then
     // writes `NOT (author_id = ? AND id = ?)`: the same two steps here.
     let query = CpkBook::query().filter_keys([excluded.key()]);
-    let keys = query.all(&tx).await.unwrap();
+    let keys = query.all().on(&tx).await.unwrap();
     let relation = || CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding(&keys);
     check_relation_sql("L127", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L127/2:refute",
-        &relation().contains(excluded.key(), &tx).await,
+        &relation().contains(excluded.key()).on(&tx).await,
     );
     check_relation_sql("L128", &Sql::of(&relation(), cx.db().dialect()));
     check(
         "L128/2:assert",
-        &relation().contains(other.key(), &tx).await,
+        &relation().contains(other.key()).on(&tx).await,
     );
 }

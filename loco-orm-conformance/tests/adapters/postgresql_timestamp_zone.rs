@@ -45,18 +45,20 @@ async fn setup() -> Mig {
     raw::execute(&format!(
         "CREATE TABLE postgresql_timestamp_with_zones (id serial primary key, time {column})"
     ))
-    .run(m.db())
+    .run()
+    .on(m.db())
     .await
     .unwrap();
     raw::execute("INSERT INTO postgresql_timestamp_with_zones (id, time) VALUES (1, '2010-01-01 10:00:00-1')")
-        .run(m.db())
+        .run().on(m.db())
         .await
         .unwrap();
     m
 }
 
 async fn find_time(m: &Mig) -> Option<Timestamp> {
-    PostgresqlTimestampWithZone::find(1, m.db())
+    PostgresqlTimestampWithZone::find(1)
+        .on(m.db())
         .await
         .unwrap()
         .time
@@ -66,7 +68,7 @@ async fn find_time(m: &Mig) -> Option<Timestamp> {
 async fn aware_check(m: &Mig, l_value: &str, l_class: &str) {
     let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
     with_zone(pacific, async {
-        let row = AwareStamp::find(1, m.db()).await.unwrap();
+        let row = AwareStamp::find(1).on(m.db()).await.unwrap();
         let time = row.time.unwrap().0;
         check(l_value, &time.utc());
         check(l_class, &time_with_zone_class(&time));
@@ -95,7 +97,8 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_withou
     let m = setup().await;
     // A non-UTC session time zone changes nothing in the value read.
     raw::execute("SET time zone 'America/Jamaica'")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let time = find_time(&m).await;

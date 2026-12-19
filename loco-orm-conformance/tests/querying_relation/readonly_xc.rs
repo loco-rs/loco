@@ -47,13 +47,20 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     for join in ["  ", ", projects"] {
-        for d in Developer::query().joins_sql(join).all(&tx).await.unwrap() {
+        for d in Developer::query()
+            .joins_sql(join)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap()
+        {
             check(if join == "  " { "L90" } else { "L93" }, &d.is_readonly());
         }
         let rows = Developer::query()
             .joins_sql(join)
             .readonly()
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         for d in rows {
@@ -73,16 +80,22 @@ async fn readonly__test_readonly_scoping() {
         ("L136", Post::query().joins_sql(", developers")),
     ];
     for (key, scope) in scopes {
-        let plain = scope.clone().find(1_i64, &tx).await.unwrap();
+        let plain = scope.clone().find(1_i64).on(&tx).await.unwrap();
         check(key, &!plain.is_readonly());
-        let readonly = scope.clone().readonly().find(1_i64, &tx).await.unwrap();
+        let readonly = scope.clone().readonly().find(1_i64).on(&tx).await.unwrap();
         check(
             &key.replace("L124", "L125")
                 .replace("L130", "L131")
                 .replace("L136", "L137"),
             &readonly.is_readonly(),
         );
-        let writable = scope.readonly().writable().find(1_i64, &tx).await.unwrap();
+        let writable = scope
+            .readonly()
+            .writable()
+            .find(1_i64)
+            .on(&tx)
+            .await
+            .unwrap();
         check(
             &key.replace("L124", "L126")
                 .replace("L130", "L132")
@@ -92,13 +105,17 @@ async fn readonly__test_readonly_scoping() {
     }
     // `Post.readonly(true).scoping`: the scope itself is readonly.
     let scope = Post::query().readonly();
-    check("L142", &scope.find(1_i64, &tx).await.unwrap().is_readonly());
-    let again = Post::query().readonly().find(1_i64, &tx).await.unwrap();
+    check(
+        "L142",
+        &scope.find(1_i64).on(&tx).await.unwrap().is_readonly(),
+    );
+    let again = Post::query().readonly().find(1_i64).on(&tx).await.unwrap();
     check("L143", &again.is_readonly());
     let writable = Post::query()
         .readonly()
         .writable()
-        .find(1_i64, &tx)
+        .find(1_i64)
+        .on(&tx)
         .await
         .unwrap();
     check("L144", &!writable.is_readonly());

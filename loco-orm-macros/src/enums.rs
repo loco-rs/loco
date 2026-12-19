@@ -249,7 +249,7 @@ pub(crate) fn enum_methods(
                 {
                     <#model as #krate::__private::Record>::change(self)
                         .set(#model::#column, #enum_name::#variant)
-                        .update(db)
+                        .__in_update(db)
                         .await
                 }
             });
@@ -257,6 +257,7 @@ pub(crate) fn enum_methods(
     }
     let warnings_fn = syn::Ident::new(&format!("{}_enum_warnings", column.unraw()), column.span());
     Ok(quote! {
+        #[#krate::terminals(crate = #krate)]
         impl #model {
             #(#items)*
             /// What Rails logs when the enum's values clash with the generated negative scopes.

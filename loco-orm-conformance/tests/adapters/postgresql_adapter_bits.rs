@@ -30,7 +30,8 @@ async fn adapters__postgresql__bind_parameter__test_where_with_string_for_string
     );
     // `relation.count`: the same value as a bind.
     let n = Post::filter(Post::title.eq("Welcome to the weblog"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L46", &n);
@@ -46,7 +47,8 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
     // `exec_query("SELECT $1::integer", "SQL", [42], prepare: false).rows`
     let rows = raw::query::<(i32,)>("SELECT $1::integer")
         .bind(42_i32)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -104,7 +106,7 @@ async fn adapters__postgresql__postgresql_adapter__test_only_check_for_insensiti
         "CREATE DOMAIN example_type AS integer",
         "CREATE TABLE ex(id SERIAL PRIMARY KEY, number example_type)",
     ] {
-        raw::execute(s).run(cx.db()).await.unwrap();
+        raw::execute(s).run().on(cx.db()).await.unwrap();
     }
     // `case_insensitive_comparison(attribute, "foo")` twice: Rails asks the database once
     // whether the domain's base type is text, then remembers. A comparison here is typed

@@ -9,13 +9,15 @@ use std::time::Duration;
 /// Rails `remote_disconnect`: end the server backend of `conn` from another connection.
 async fn remote_disconnect(db: &loco_orm::Db, conn: &loco_orm::Connection) {
     let pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one(conn)
+        .one()
+        .on(conn)
         .await
         .unwrap()
         .0;
     raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
         .bind(pid)
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -75,15 +77,20 @@ async fn adapter__test_reconnect_restores_after_remote_disconnection() {
 /// `show geqo` (`@connection.query("show geqo").first.first`).
 async fn geqo(conn: &loco_orm::Connection) -> String {
     raw::query::<(String,)>("SHOW geqo")
-        .one(conn)
+        .one()
+        .on(conn)
         .await
         .unwrap()
         .0
 }
 
 async fn set_geqo_off(conn: &loco_orm::Connection) {
-    raw::execute("ROLLBACK").run(conn).await.unwrap();
-    raw::execute("SET geqo TO off").run(conn).await.unwrap();
+    raw::execute("ROLLBACK").run().on(conn).await.unwrap();
+    raw::execute("SET geqo TO off")
+        .run()
+        .on(conn)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -108,7 +115,7 @@ async fn adapters__postgresql__connection__test_reset_with_transaction() {
     let conn = cx.db().acquire().await.unwrap();
     set_geqo_off(&conn).await;
     check("L83", &geqo(&conn).await);
-    raw::execute("BEGIN").run(&conn).await.unwrap();
+    raw::execute("BEGIN").run().on(&conn).await.unwrap();
     conn.reset().await.unwrap();
     check("L90", &geqo(&conn).await);
 }
@@ -127,7 +134,8 @@ async fn search_path_db() -> loco_orm::Db {
 
 async fn search_path(conn: &loco_orm::Connection) -> String {
     raw::query::<(String,)>("SHOW search_path")
-        .one(conn)
+        .one()
+        .on(conn)
         .await
         .unwrap()
         .0
@@ -171,7 +179,7 @@ async fn adapters__postgresql__postgresql_adapter__test_translate_no_connection_
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
     remote_disconnect(db, &conn).await;
-    let r = raw::execute("SELECT 1").run(&conn).await;
+    let r = raw::execute("SELECT 1").run().on(&conn).await;
     loco_orm_conformance::oracle::check_err("L599", &r);
 }
 
@@ -208,7 +216,8 @@ async fn backend_pid(conn: &loco_orm::Connection) -> Option<i32> {
     }
     Some(
         raw::query::<(i32,)>("SELECT pg_backend_pid()")
-            .one(conn)
+            .one()
+            .on(conn)
             .await
             .unwrap()
             .0,
@@ -251,7 +260,8 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
     let cx = Cx::isolated(&["products"]).await;
     let conn = cx.db().acquire().await.unwrap();
     raw::query::<(i64,)>("SELECT count(*) FROM products")
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap();
     let first = backend_pid(&conn).await;
@@ -259,7 +269,8 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
     // `assert_nil @connection.instance_variable_get(:@raw_connection)`: nothing is connected.
     check("L23", &conn.is_active().await.then_some(true));
     raw::query::<(i64,)>("SELECT count(*) FROM products")
-        .one(&conn)
+        .one()
+        .on(&conn)
         .await
         .unwrap();
     let second = backend_pid(&conn).await;
@@ -277,7 +288,11 @@ async fn connection_adapters__standalone_connection__test_can_query() {
     }
     let _cx = Cx::isolated(&[]).await;
     let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
-    let rows = raw::query::<(i32,)>("SELECT 1").all(&db).await.unwrap();
+    let rows = raw::query::<(i32,)>("SELECT 1")
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     check(
         "L18",
         &rows.into_iter().map(|r| vec![r.0]).collect::<Vec<_>>(),
@@ -403,7 +418,7 @@ async fn hammer(conn: std::sync::Arc<loco_orm::Connection>, with_query: bool) {
                 for _ in 0..25 {
                     match round {
                         0 => {
-                            raw::query::<(i32,)>("SELECT 1").one(&*conn).await.ok();
+                            raw::query::<(i32,)>("SELECT 1").one().on(&*conn).await.ok();
                         }
                         1 => {
                             conn.verify().await.unwrap();
@@ -450,7 +465,8 @@ async fn adapter__test_verify_is_synchronized() {
 
 async fn posts_count(conn: &loco_orm::Connection) -> loco_orm::Result<i64> {
     raw::query::<(i64,)>("SELECT count(*) FROM posts")
-        .one(conn)
+        .one()
+        .on(conn)
         .await
         .map(|r| r.0)
 }
@@ -579,7 +595,7 @@ async fn adapter__test_active_transaction_is_restored_after_remote_disconnection
         remote_disconnect(db, c).await;
         // Regular queries are not retryable: a direct verify is what restores the transaction.
         c.verify().await?;
-        raw::execute("DELETE FROM posts").run(c).await?;
+        raw::execute("DELETE FROM posts").run().on(c).await?;
         check("L833", &posts_count(c).await?);
         // `raise ActiveRecord::Rollback`
         c.rollback_transaction().await
@@ -601,7 +617,7 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     let r = conn
         .transaction(async |c| {
             invocations += 1;
-            raw::execute("DELETE FROM posts").run(c).await?;
+            raw::execute("DELETE FROM posts").run().on(c).await?;
             remote_disconnect(db, c).await;
             posts_count(c).await
         })
@@ -641,7 +657,8 @@ async fn connection_adapters__standalone_connection__test_database_version_with_
         // The block's value is the server's own version number, which depends on the server the trace was
         // recorded on; what the call must do is answer with the number the server reports.
         let reported = raw::select_all("SHOW server_version_num")
-            .run(cx.db())
+            .run()
+            .on(cx.db())
             .await
             .ok()
             .and_then(|r| match r.rows().first().and_then(|row| row.first()) {
@@ -747,7 +764,7 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
     // The next attempt connects, and the query runs on it.
     let remaining_before = failures.lock().unwrap().len();
     while conn.reconnect().await.is_err() {}
-    let again = raw::select_all("SELECT 1").run(&conn).await;
+    let again = raw::select_all("SELECT 1").run().on(&conn).await;
     check("L926", &again.ok().map(|r| rows_of_ints(&r)));
     let _ = remaining_before;
     check(
@@ -788,7 +805,7 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
         .is_err();
     loco_orm_conformance::oracle::check_held("L943", &["assert_raises"], timed_out);
     conn.reconnect().await.unwrap();
-    let again = raw::select_all("SELECT 1").run(&conn).await;
+    let again = raw::select_all("SELECT 1").run().on(&conn).await;
     check("L949", &again.ok().map(|r| rows_of_ints(&r)));
     check(
         "L950",

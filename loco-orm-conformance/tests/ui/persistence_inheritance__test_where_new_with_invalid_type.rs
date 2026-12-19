@@ -25,7 +25,7 @@ pub struct Company {
 }
 
 async fn run(db: &Db) -> Result<Company> {
-    Company::new().set(Company::type_, WhichCompany::NoSuchKind).create(db).await
+    Company::new().set(Company::type_, WhichCompany::NoSuchKind).create().on(db).await
 }
 
 fn main() {}

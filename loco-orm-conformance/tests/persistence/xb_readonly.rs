@@ -23,14 +23,20 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.joins("  ").each { |d| assert_not d.readonly? }`
-    let rows = Developer::query().joins_sql("  ").all(&tx).await.unwrap();
+    let rows = Developer::query()
+        .joins_sql("  ")
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     for (at, d) in rows.iter().enumerate() {
         check(&format!("L90#{at}"), &d.readonly_p());
     }
     let rows = Developer::query()
         .joins_sql("  ")
         .readonly()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (at, d) in rows.iter().enumerate() {
@@ -39,7 +45,8 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     // `Developer.joins(", projects")`
     let rows = Developer::query()
         .joins_sql(", projects")
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (at, d) in rows.iter().enumerate() {
@@ -48,7 +55,8 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     let rows = Developer::query()
         .joins_sql(", projects")
         .readonly()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (at, d) in rows.iter().enumerate() {
@@ -63,12 +71,16 @@ async fn readonly__test_readonly_scoping() {
     let id = || Id::<Post>::new(1);
     // `Post.where("1=1").scoping { .. }`: the scope is the query; `Post.find` is `scope.find`.
     let base = || Post::query();
-    check("L124", &!base().find(id(), &tx).await.unwrap().readonly_p());
+    check(
+        "L124",
+        &!base().find(id()).on(&tx).await.unwrap().readonly_p(),
+    );
     check(
         "L125",
         &base()
             .readonly()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -78,7 +90,8 @@ async fn readonly__test_readonly_scoping() {
         &!base()
             .readonly()
             .writable()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -87,13 +100,14 @@ async fn readonly__test_readonly_scoping() {
     let blank = || Post::query().joins_sql("   ");
     check(
         "L130",
-        &!blank().find(id(), &tx).await.unwrap().readonly_p(),
+        &!blank().find(id()).on(&tx).await.unwrap().readonly_p(),
     );
     check(
         "L131",
         &blank()
             .readonly()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -103,7 +117,8 @@ async fn readonly__test_readonly_scoping() {
         &!blank()
             .readonly()
             .writable()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -112,13 +127,14 @@ async fn readonly__test_readonly_scoping() {
     let cross = || Post::query().joins_sql(", developers");
     check(
         "L136",
-        &!cross().find(id(), &tx).await.unwrap().readonly_p(),
+        &!cross().find(id()).on(&tx).await.unwrap().readonly_p(),
     );
     check(
         "L137",
         &cross()
             .readonly()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -128,7 +144,8 @@ async fn readonly__test_readonly_scoping() {
         &!cross()
             .readonly()
             .writable()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -138,7 +155,8 @@ async fn readonly__test_readonly_scoping() {
         "L142",
         &base()
             .readonly()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -147,7 +165,8 @@ async fn readonly__test_readonly_scoping() {
         "L143",
         &base()
             .readonly()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -157,7 +176,8 @@ async fn readonly__test_readonly_scoping() {
         &!base()
             .readonly()
             .writable()
-            .find(id(), &tx)
+            .find(id())
+            .on(&tx)
             .await
             .unwrap()
             .readonly_p(),
@@ -175,12 +195,14 @@ async fn persistence__test_returns_object_even_if_validations_failed() {
     // the run, and the rows come back as they were found.
     let all = ValidDeveloper::query()
         .order(ValidDeveloper::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let tried = ValidDeveloper::query()
         .order(ValidDeveloper::id)
-        .try_update(&tx, |c| c.set(ValidDeveloper::salary, Some(1_000_000)))
+        .try_update(|c| c.set(ValidDeveloper::salary, Some(1_000_000)))
+        .on(&tx)
         .await
         .unwrap();
     let returned: Vec<ValidDeveloper> = tried.iter().map(|(d, _)| d.clone()).collect();
@@ -203,11 +225,12 @@ async fn secure_token__test_generating_token_on_initialize_is_skipped_if_column_
     let tx = cx.tx().await;
     // `model.create!`, then `model.select(:id).last` must not raise: a read that leaves the
     // token column out does not try to generate one.
-    RrInitUser::new().create(&tx).await.unwrap();
+    RrInitUser::new().create().on(&tx).await.unwrap();
     let last = RrInitUser::query()
         .select(RrInitUser::id)
         .order(RrInitUser::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     loco_orm_conformance::oracle::check_held(
         "L57",
@@ -266,31 +289,36 @@ async fn touch_later__test_touching_through_nested_attributes_without_before_com
     .await;
     let tx = cx.tx().await;
     let time = loco_orm::Timestamp::from_timestamp(run - 25 * 86_400, 0).unwrap_or_default();
-    let owner = MiOwner::find(Id::<MiOwner>::new(1), &tx)
+    let owner = MiOwner::find(Id::<MiOwner>::new(1))
+        .on(&tx)
         .await
         .unwrap()
-        .touch_at(time, &tx)
+        .touch_at(time)
+        .on(&tx)
         .await
         .unwrap();
-    let stamped_at = MiOwner::find(owner.owner_id, &tx)
+    let stamped_at = MiOwner::find(owner.owner_id)
+        .on(&tx)
         .await
         .unwrap()
         .updated_at
         .unwrap();
     check_instants("L136", Instants::Equal, stamped_at, time.naive_utc());
-    let pet = MiPet::find(Id::<MiPet>::new(1), &tx).await.unwrap();
+    let pet = MiPet::find(Id::<MiPet>::new(1)).on(&tx).await.unwrap();
     tx.transaction(async |sp| {
         OwnerGraph::of(&owner)
             .has_many(
                 MiOwner::pets,
                 OwnerGraph::update(pet.change().set(MiPet::name, "Alfred").no_touch()),
             )
-            .save(sp)
+            .save()
+            .on(sp)
             .await
     })
     .await
     .unwrap();
-    let after = MiOwner::find(owner.owner_id, &tx)
+    let after = MiOwner::find(owner.owner_id)
+        .on(&tx)
         .await
         .unwrap()
         .updated_at

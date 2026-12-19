@@ -1,7 +1,7 @@
 error[E0271]: type mismatch resolving `<Col<Developer, legacy_updated_at, 0, 1> as Column>::Model == Topic`
   --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:21:25
    |
-21 |         .cache_key_with(Developer::legacy_updated_at, db)
+21 |         .cache_key_with(Developer::legacy_updated_at).on(db)
    |          -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Topic`, found `Developer`
    |          |
    |          required by a bound introduced by this call
@@ -15,16 +15,16 @@ note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with
    |             C: Column<Model = M>,
    |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
 ...
-   |     collection_cache_api!();
-   |     ----------------------- in this macro invocation
+   | collection_cache_api!([M: Model, S: Sync, L: Sync] Query<M, S, L>);
+   | ------------------------------------------------------------------ in this macro invocation
    = note: this error originates in the macro `collection_cache_api` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0271]: type mismatch resolving `<Col<Developer, legacy_updated_at, 0, 1> as Column>::Model == Topic`
   --> tests/ui/misc_collection_cache_key__test_cache_key_with_unknown_timestamp_column.rs:20:5
    |
 20 | /     Topic::query()
-21 | |         .cache_key_with(Developer::legacy_updated_at, db)
-   | |_________________________________________________________^ expected `Topic`, found `Developer`
+21 | |         .cache_key_with(Developer::legacy_updated_at).on(db)
+   | |____________________________________________________________^ expected `Topic`, found `Developer`
    |
 note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
   --> $WORKSPACE/loco-orm/src/integration.rs
@@ -35,8 +35,8 @@ note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with
    |             C: Column<Model = M>,
    |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
 ...
-   |     collection_cache_api!();
-   |     ----------------------- in this macro invocation
+   | collection_cache_api!([M: Model, S: Sync, L: Sync] Query<M, S, L>);
+   | ------------------------------------------------------------------ in this macro invocation
    = note: this error originates in the macro `collection_cache_api` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0271]: type mismatch resolving `<Col<Developer, legacy_updated_at, 0, 1> as Column>::Model == Topic`
@@ -54,6 +54,6 @@ note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with
    |             C: Column<Model = M>,
    |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
 ...
-   |     collection_cache_api!();
-   |     ----------------------- in this macro invocation
+   | collection_cache_api!([M: Model, S: Sync, L: Sync] Query<M, S, L>);
+   | ------------------------------------------------------------------ in this macro invocation
    = note: this error originates in the macro `collection_cache_api` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -11,7 +11,7 @@ pub struct Topic {
 
 async fn find(db: &Db) -> Result<Vec<Topic>> {
     let thirty_minutes = std::time::Duration::from_secs(30 * 60);
-    Topic::query().filter(Topic::title.eq(thirty_minutes)).all(db).await
+    Topic::query().filter(Topic::title.eq(thirty_minutes)).all().on(db).await
 }
 
 fn main() {}

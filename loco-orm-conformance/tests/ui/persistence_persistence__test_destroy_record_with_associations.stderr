@@ -3,9 +3,9 @@ error[E0382]: borrow of moved value: `client`
    |
 12 | async fn after(client: Client, db: &Db) -> Result<()> {
    |                ------ move occurs because `client` has type `Client`, which does not implement the `Copy` trait
-13 |     client.destroy(db).await?;
-   |            ----------- `client` moved due to this method call
-14 |     client.change().set(Client::name, Some("something else".to_owned())).update(db).await?;
+13 |     client.destroy().on(db).await?;
+   |            --------- `client` moved due to this method call
+14 |     client.change().set(Client::name, Some("something else".to_owned())).update().on(db).await?;
    |     ^^^^^^ value borrowed here after move
    |
 note: `destroy` takes ownership of the receiver `self`, which moves `client`
@@ -15,5 +15,5 @@ note: `destroy` takes ownership of the receiver `self`, which moves `client`
    |                   ^^^^
 help: you can `clone` the value and consume it, but this might not be your desired behavior
    |
-13 |     client.clone().destroy(db).await?;
+13 |     client.clone().destroy().on(db).await?;
    |           ++++++++

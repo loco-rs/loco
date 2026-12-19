@@ -20,8 +20,13 @@ async fn relation__update_all__test_update_all_with_left_joins() {
             .left_joins(Pet::toys)
             .filter(Toy::name.eq("Bone"))
     };
-    check("L186", &pets().exists(&tx).await);
-    let updated = pets().change().set(Pet::name, "Bob").update_all(&tx).await;
+    check("L186", &pets().exists().on(&tx).await);
+    let updated = pets()
+        .change()
+        .set(Pet::name, "Bob")
+        .update_all()
+        .on(&tx)
+        .await;
     check("L187", &updated.map(|n| i64::try_from(n).unwrap()));
 }
 
@@ -34,8 +39,13 @@ async fn relation__update_all__test_update_all_with_includes() {
             .left_joins(Pet::toys)
             .filter(Toy::name.eq("Bone"))
     };
-    check("L246", &pets().exists(&tx).await);
-    let updated = pets().change().set(Pet::name, "Bob").update_all(&tx).await;
+    check("L246", &pets().exists().on(&tx).await);
+    let updated = pets()
+        .change()
+        .set(Pet::name, "Bob")
+        .update_all()
+        .on(&tx)
+        .await;
     check("L247", &updated.map(|n| i64::try_from(n).unwrap()));
 }
 
@@ -49,8 +59,8 @@ async fn relation__update_all__test_update_all_with_joins_and_limit() {
             .filter(Toy::name.eq("Bone"))
             .limit(2)
     };
-    check("L89", &pets().exists(&tx).await);
-    let (updated, sql) = capture(pets().change().set(Pet::name, "Bob").update_all(&tx)).await;
+    check("L89", &pets().exists().on(&tx).await);
+    let (updated, sql) = capture(pets().change().set(Pet::name, "Bob").update_all().on(&tx)).await;
     check("L91", &updated.map(|n| i64::try_from(n).unwrap()));
     // `assert_match /SELECT "pets"."pet_id"/, sqls.last`: the key subselect.
     check_match(
@@ -71,11 +81,12 @@ async fn relation__update_all__test_update_all_with_joins_and_limit_and_order() 
             .order(Comment::id.asc())
             .limit(1)
     };
-    check("L252", &comments().count(&tx).await);
+    check("L252", &comments().count().on(&tx).await);
     let updated = comments()
         .change()
         .set(Comment::post_id, Id::new(2))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L253", &updated);
 }
@@ -91,11 +102,12 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
             .order(Comment::id.asc())
             .offset(1)
     };
-    check("L260", &comments().count(&tx).await);
+    check("L260", &comments().count().on(&tx).await);
     let updated = comments()
         .change()
         .set(Comment::post_id, Id::new(2))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L261", &updated);
 }
@@ -104,17 +116,18 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
 async fn relation__update_all__test_update_counters_with_joins() {
     let cx = Cx::new(PETS).await;
     let tx = cx.tx().await;
-    let parrot = Pet::find(Id::new(1), &tx).await.unwrap();
+    let parrot = Pet::find(Id::new(1)).on(&tx).await.unwrap();
     check("L267", &parrot.integer_);
     Pet::query()
         .joins(Pet::toys)
         .filter(Toy::name.eq("Bone"))
         .change()
         .set(Pet::integer_, coalesce(Pet::integer_, 0) + 1)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let after = Pet::find(Id::new(1), &tx).await.unwrap();
+    let after = Pet::find(Id::new(1)).on(&tx).await.unwrap();
     check("L271", &after.integer_);
 }
 
@@ -131,27 +144,30 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
                 "(toys.name = 'Bone' OR toys.name IS NULL)",
             ))
     };
-    check("L203", &pets().exists(&tx).await.unwrap());
+    check("L203", &pets().exists().on(&tx).await.unwrap());
     let updated = pets()
         .change()
         .set(
             Pet::name,
             loco_orm::sql::raw_expr::<String>("COALESCE(toys.name, 'Toyless')"),
         )
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     check("L204", &i64::try_from(updated).unwrap());
     let toyless = Pet::query()
         .filter(Pet::toys.missing())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L205", &toyless.name);
     let first = Pet::query()
         .joins(Pet::toys)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

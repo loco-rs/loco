@@ -113,11 +113,13 @@ async fn adapters__postgresql__network__test_network_types() {
             PostgresqlNetworkAddress::mac_address,
             Some(mac("01:23:45:67:89:0a")),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let a = PostgresqlNetworkAddress::query()
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -138,10 +140,14 @@ async fn adapters__postgresql__network__test_network_types() {
             PostgresqlNetworkAddress::mac_address,
             Some(mac("bc:de:f0:12:34:56")),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap();
-    let a = PostgresqlNetworkAddress::find(a.id, m.db()).await.unwrap();
+    let a = PostgresqlNetworkAddress::find(a.id)
+        .on(m.db())
+        .await
+        .unwrap();
     check("L69", &ip(a.cidr_address.unwrap().addr));
     check("L70", &ip(a.inet_address.unwrap().addr));
     check("L71", &a.mac_address.unwrap().to_string());
@@ -166,10 +172,12 @@ async fn adapters__postgresql__network__test_invalid_network_address() {
     let saved = PostgresqlNetworkAddress::new()
         .set(PostgresqlNetworkAddress::cidr_address, None)
         .set(PostgresqlNetworkAddress::inet_address, None)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
-    let back = PostgresqlNetworkAddress::find(saved.id, m.db())
+    let back = PostgresqlNetworkAddress::find(saved.id)
+        .on(m.db())
         .await
         .unwrap();
     check("L84", &back.cidr_address.map(|c| c.to_string()));
@@ -187,7 +195,8 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
             PostgresqlNetworkAddress::cidr_address,
             Some(cidr("192.168.1.0/24")),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check(
@@ -235,7 +244,8 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
             PostgresqlNetworkAddress::mac_address,
             Some(mac("Ab:Cd:Ef:01:02:03")),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let swapped = model.mac_address.unwrap().to_string().to_uppercase();

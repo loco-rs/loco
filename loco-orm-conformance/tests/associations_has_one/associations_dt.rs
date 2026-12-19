@@ -17,10 +17,11 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
 ) {
     let cx = Cx::at(&[], touch_time()).await;
     let tx = cx.tx().await;
-    let car = DtCar::new().create(&tx).await.unwrap();
+    let car = DtCar::new().create().on(&tx).await.unwrap();
     let wheel = DtWheel::new()
         .set(DtWheel::wheelable, car.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The create touched the car at the clock's instant; put the stamp back so the update's touch
@@ -29,16 +30,18 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     DtCar::filter(DtCar::id.eq(car.id))
         .change()
         .set(DtCar::wheels_owned_at, Some(stale))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     wheel
         .change()
         .set(DtWheel::wheelable, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let car = car.reload(&tx).await.unwrap();
+    let car = car.reload().on(&tx).await.unwrap();
     check_instants(
         "L1468",
         Instants::Equal,
@@ -62,7 +65,8 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
             .includes(AgSponsor::sponsorable)
             .includes(AgSponsor::thing)
             .filter(AgSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .unwrap()
             .unwrap()
@@ -85,11 +89,15 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     check("L1416", &sponsorable);
     check("L1417", &thing);
     // `sponsor.thing = other`: the alias writes the pair `sponsorable` reads
-    let other = AhMember::find(members::SOME_OTHER_GUY, &tx).await.unwrap();
+    let other = AhMember::find(members::SOME_OTHER_GUY)
+        .on(&tx)
+        .await
+        .unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
         .set(AgSponsor::thing, AgThing::AhMember(other.id))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let sponsor = load(&tx).await;

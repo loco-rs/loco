@@ -10,7 +10,7 @@ pub struct Topic {
 }
 
 async fn find(tx: &Transaction<'_>) -> Result<Topic> {
-    Topic::find("123456 OR id > 0", tx).await
+    Topic::find("123456 OR id > 0").on(tx).await
 }
 
 fn main() {}

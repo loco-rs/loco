@@ -20,22 +20,30 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
         EncPost::new()
             .set(EncPost::title, Encrypted::new("The Starfleet is here!"))
             .set(EncPost::body, Encrypted::new("take cover!"))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
-    let raw = PostDisk::find(Id::new(*post.id.get()), &tx).await.unwrap();
+    let raw = PostDisk::find(Id::new(*post.id.get()))
+        .on(&tx)
+        .await
+        .unwrap();
     check("L11#0", &post.title.0);
     check("L11#1", &raw.title);
     // It will encrypt on saving.
     let post = post
         .change()
         .set(EncPost::title, Encrypted::new("Other title"))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let raw = PostDisk::find(Id::new(*post.id.get()), &tx).await.unwrap();
+    let raw = PostDisk::find(Id::new(*post.id.get()))
+        .on(&tx)
+        .await
+        .unwrap();
     for round in 0..2 {
         let base = 4 * round;
         check_held(
@@ -51,7 +59,7 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
         check(&format!("L15#{}", base + 2), &dec_title(&raw.title));
         check(
             &format!("L15#{}", base + 3),
-            &EncPost::find(post.id, &tx).await.unwrap().title.0,
+            &EncPost::find(post.id).on(&tx).await.unwrap().title.0,
         );
     }
 }
@@ -65,13 +73,14 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
         EncPost::new()
             .set(EncPost::title, Encrypted::new("The Starfleet is here!"))
             .set(EncPost::body, Encrypted::new("take cover!"))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
     // Reading the attribute of a strict model over the same row decrypts it: the clear text is refused.
-    let read = StrictPost::find(Id::new(*post.id.get()), &tx).await;
+    let read = StrictPost::find(Id::new(*post.id.get())).on(&tx).await;
     let got = matches!(read, Err(loco_orm::error::Error::Decode { .. })).then_some("decryption");
     check_raised("L23", "ActiveRecord::Encryption::Errors::Decryption", got);
 }
@@ -98,15 +107,23 @@ fn aeb(line: &str, occ: usize, clear: &[u8], stored: &[u8], read: &[u8]) {
 async fn binary_book(tx: &Transaction<'_>, clear: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
     let book = LogoBook::new()
         .set(LogoBook::logo, Some(EncryptedBinary::new(clear)))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
-    let stored = LogoDisk::find(Id::new(*book.id.get()), tx)
+    let stored = LogoDisk::find(Id::new(*book.id.get()))
+        .on(tx)
         .await
         .unwrap()
         .logo
         .unwrap();
-    let read = LogoBook::find(book.id, tx).await.unwrap().logo.unwrap().0;
+    let read = LogoBook::find(book.id)
+        .on(tx)
+        .await
+        .unwrap()
+        .logo
+        .unwrap()
+        .0;
     (stored, read)
 }
 
@@ -162,8 +179,8 @@ async fn thread_encrypting_and_decrypting(
         let clear = format!("Article {index} (thread {label})");
         let stored = raw_title(tx, &post).await;
         let decrypted = Encrypted::<Plain>::decrypt_text(&stored).unwrap();
-        let post = post.decrypt(tx).await.unwrap();
-        let after_value = EncPost::find(post.id, tx).await.unwrap().title.0;
+        let post = post.decrypt().on(tx).await.unwrap();
+        let after_value = EncPost::find(post.id).on(tx).await.unwrap().title.0;
         let after_stored = raw_title(tx, &post).await;
         seen.push(Seen {
             clear,
@@ -177,7 +194,8 @@ async fn thread_encrypting_and_decrypting(
 }
 
 async fn raw_title(tx: &Transaction<'_>, post: &EncPost) -> String {
-    PostDisk::find(Id::new(*post.id.get()), tx)
+    PostDisk::find(Id::new(*post.id.get()))
+        .on(tx)
         .await
         .unwrap()
         .title
@@ -204,10 +222,10 @@ async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_
                     )
             })
             .collect();
-        EncPost::insert_all(rows).run(tx).await.unwrap();
+        EncPost::insert_all(rows).run().on(tx).await.unwrap();
     }
     // The ten newest posts belong to the last thread; each thread reads its own ten by its position.
-    let all = EncPost::query().last_n(30, tx).await.unwrap();
+    let all = EncPost::query().last_n(30).on(tx).await.unwrap();
     let mut by_thread: Vec<Vec<EncPost>> = (0..3).map(|_| Vec::new()).collect();
     for (at, post) in all.into_iter().enumerate() {
         by_thread[at / 10].push(post);

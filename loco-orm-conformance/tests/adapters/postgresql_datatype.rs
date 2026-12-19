@@ -28,7 +28,7 @@ async fn with_row() -> Mig {
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
     raw::execute("INSERT INTO postgresql_times (id, time_interval, scaled_time_interval) VALUES (1, '1 year 2 days ago', '3 weeks ago')")
-        .run(m.db())
+        .run().on(m.db())
         .await
         .unwrap();
     m
@@ -44,7 +44,10 @@ async fn adapters__postgresql__datatype__test_time_values() {
         return;
     }
     let m = with_row().await;
-    let first = PostgresqlTimeRow::find(Id::new(1), m.db()).await.unwrap();
+    let first = PostgresqlTimeRow::find(Id::new(1))
+        .on(m.db())
+        .await
+        .unwrap();
     check("L43", &first.time_interval.map(|i| i.iso8601()));
     check("L44", &duration(&first.scaled_time_interval));
 }
@@ -55,7 +58,10 @@ async fn adapters__postgresql__datatype__test_update_large_time_in_seconds() {
         return;
     }
     let m = with_row().await;
-    let first = PostgresqlTimeRow::find(Id::new(1), m.db()).await.unwrap();
+    let first = PostgresqlTimeRow::find(Id::new(1))
+        .on(m.db())
+        .await
+        .unwrap();
     // `70.years.to_f` seconds is the interval Rails reads back as `70.years`
     let saved = first
         .change()
@@ -63,10 +69,14 @@ async fn adapters__postgresql__datatype__test_update_large_time_in_seconds() {
             PostgresqlTimeRow::scaled_time_interval,
             Some(PgInterval::years(70)),
         )
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await;
     check("L49", &saved.is_ok());
-    let back = PostgresqlTimeRow::find(Id::new(1), m.db()).await.unwrap();
+    let back = PostgresqlTimeRow::find(Id::new(1))
+        .on(m.db())
+        .await
+        .unwrap();
     check("L51", &duration(&back.scaled_time_interval));
 }
 

@@ -28,12 +28,14 @@ async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded(
         Account::query()
             .group(Account::id)
             .select((Account::id, count()))
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     check("L62", &counts().await.map(grouped::map));
     // `accounts.load` then `accounts.count`: a grouped count is a read of its own either way.
     let loaded = loco_orm_conformance::ar::Account::query()
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L66", &["assert_predicate"], loaded.size() == 6);
@@ -72,13 +74,14 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
                     LongSqlite::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
                     LongSqlite::credit_limit,
                 )
-                .update_all(&tx)
+                .update_all()
+                .on(&tx)
                 .await
                 .unwrap();
             LongSqlite::query()
                 .group(LongSqlite::firm_id)
                 .select((LongSqlite::firm_id, sum(LongSqlite::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))
-                .all(&tx)
+                .all().on(&tx)
                 .await
                 .unwrap()
         }
@@ -90,13 +93,14 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
                     LongPostgres::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
                     LongPostgres::credit_limit,
                 )
-                .update_all(&tx)
+                .update_all()
+                .on(&tx)
                 .await
                 .unwrap();
             LongPostgres::query()
                 .group(LongPostgres::firm_id)
                 .select((LongPostgres::firm_id, sum(LongPostgres::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))
-                .all(&tx)
+                .all().on(&tx)
                 .await
                 .unwrap()
         }
@@ -128,11 +132,12 @@ async fn calculations__test_pluck_loaded_relation_sql_fragment() {
     let _companies = Company::query()
         .order(Company::name.asc())
         .limit(3)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     // A SQL fragment cannot be read from the loaded rows: one statement.
-    let (names, sql) = capture(distinct_names!().all(&tx)).await;
+    let (names, sql) = capture(distinct_names!().all().on(&tx)).await;
     let names = names.unwrap();
     let want = ["37signals", "Apex", "Ex Nihilo"];
     let held = names.iter().map(|n| n.as_deref().unwrap_or("")).eq(want);
@@ -146,10 +151,11 @@ async fn calculations__test_pick_loaded_relation_sql_fragment() {
     let _companies = Company::query()
         .order(Company::name.asc())
         .limit(3)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
-    let (name, sql) = capture(distinct_names!().first(&tx)).await;
+    let (name, sql) = capture(distinct_names!().first().on(&tx)).await;
     let held = name.unwrap().flatten().as_deref() == Some("37signals");
     check("L1463", &counted(&sql, held));
 }
@@ -163,7 +169,8 @@ async fn calculations__test_count_on_invalid_columns_raises() {
     // which the database refuses.
     let counted = loco_orm_conformance::ar::Account::query()
         .select(raw_expr::<String>("credit_limit, firm_name"))
-        .count_values(&tx)
+        .count_values()
+        .on(&tx)
         .await;
     check_err("L365", &counted);
     let sql = counted

@@ -151,7 +151,12 @@ impl Terminal {
                 GenericParam::Type(t) if t.ident != ty => t.bounds.iter().any(|b| mentions(b, &ty)),
                 _ => false,
             });
-        let exec = |n: &String| matches!(n.as_str(), "Executor" | "Primary" | "Writes" | "Suits" | "Lockable");
+        let exec = |n: &String| {
+            matches!(
+                n.as_str(),
+                "Executor" | "Primary" | "Writes" | "Suits" | "Lockable"
+            )
+        };
         let known = names.iter().all(|n| exec(n) || n == "Send" || n == "Sync");
         if elsewhere || !known || !names.iter().any(exec) || !is_result(&output) {
             return None;

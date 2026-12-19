@@ -15,7 +15,8 @@ async fn batches__test_each_should_return_an_enumerator_if_no_block_is_present()
         Post::query()
             .batch_size(100_000)
             .in_batches()
-            .each_record(&tx, async |_| Ok(())),
+            .each_record(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -31,7 +32,8 @@ async fn batches__test_each_enumerator_should_execute_one_query_per_batch() {
         Post::query()
             .batch_size(1)
             .in_batches()
-            .each_record(&tx, async |_| Ok(())),
+            .each_record(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -46,7 +48,7 @@ async fn batches__test_find_in_batches_should_return_an_enumerator() {
         capture(async { Post::query().batch_size(1).in_batches().load(true) }).await;
     check("L280/1:assert_equal", &sql.statements.len());
     // `enum.first(4)`: Enumerable#first ignores the block, so four batches and four statements.
-    let (read, sql) = capture(batches.first_n(4, &tx)).await;
+    let (read, sql) = capture(batches.first_n(4).on(&tx)).await;
     read.unwrap();
     check("L283/1:assert_equal", &sql.statements.len());
 }
@@ -57,7 +59,7 @@ async fn batches__test_in_batches_should_return_an_enumerator() {
     let tx = cx.tx().await;
     let (batches, sql) = capture(async { Post::query().batch_size(1).in_batches() }).await;
     check("L786/1:assert_equal", &sql.statements.len());
-    let (read, sql) = capture(batches.first_n(4, &tx)).await;
+    let (read, sql) = capture(batches.first_n(4).on(&tx)).await;
     read.unwrap();
     check("L789/1:assert_equal", &sql.statements.len());
 }

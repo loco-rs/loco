@@ -14,7 +14,8 @@ async fn null_relation__test_null_relation_used_with_constraints() {
     let tx = cx.tx().await;
     let post = Post::query()
         .order(Post::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -22,7 +23,8 @@ async fn null_relation__test_null_relation_used_with_constraints() {
     let (n, sql) = capture(
         Comment::filter(Comment::post_id.eq(post.id))
             .merge_none(&Post::query().none())
-            .count(&tx),
+            .count()
+            .on(&tx),
     )
     .await;
     n.unwrap();
@@ -38,9 +40,9 @@ async fn null_relation__test_none() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         (
-            Developer::query().none().all(&tx).await,
+            Developer::query().none().all().on(&tx).await,
             // `Developer.all.none`
-            Developer::query().none().all(&tx).await,
+            Developer::query().none().all().on(&tx).await,
         )
     })
     .await;
@@ -62,7 +64,8 @@ async fn null_relation__test_none_chainable() {
         Developer::query()
             .none()
             .filter(Developer::name.eq("David"))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L23", &(sql.statements.len() + rows.unwrap().len()));
@@ -76,24 +79,28 @@ async fn null_relation__test_none_chained_to_methods_firing_queries_straight_to_
         let plucked = Developer::query()
             .none()
             .select((Developer::id, Developer::name))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
-        let deleted = Developer::query().none().delete_all(&tx).await;
+        let deleted = Developer::query().none().delete_all().on(&tx).await;
         let updated = Developer::query()
             .none()
             .change()
             .set(Developer::name, "David")
-            .update_all(&tx)
+            .update_all()
+            .on(&tx)
             .await;
         // `Developer.none.delete(1)`
         let deleted_one = Developer::query()
             .none()
             .filter_keys([Id::<Developer>::new(1)])
-            .delete_all(&tx)
+            .delete_all()
+            .on(&tx)
             .await;
         let exists = Developer::query()
             .none()
-            .contains(Id::<Developer>::new(1), &tx)
+            .contains(Id::<Developer>::new(1))
+            .on(&tx)
             .await;
         (plucked, deleted, updated, deleted_one, exists)
     })
@@ -114,13 +121,13 @@ async fn null_relation__test_null_relation_content_size_methods() {
     let none = || Developer::query().none();
     let (out, sql) = capture(async {
         (
-            none().size(&tx).await,
-            none().count(&tx).await,
-            none().is_empty(&tx).await,
-            none().has_none(&tx).await,
-            none().exists(&tx).await,
-            none().exactly_one(&tx).await,
-            none().many(&tx).await,
+            none().size().on(&tx).await,
+            none().count().on(&tx).await,
+            none().is_empty().on(&tx).await,
+            none().has_none().on(&tx).await,
+            none().exists().on(&tx).await,
+            none().exactly_one().on(&tx).await,
+            none().many().on(&tx).await,
         )
     })
     .await;
@@ -142,12 +149,13 @@ async fn null_relation__test_null_relation_method() {
     let tx = cx.tx().await;
     let (out, sql) = capture(async {
         (
-            Comment::query().none().count(&tx).await,
+            Comment::query().none().count().on(&tx).await,
             Comment::query()
                 .none()
                 .group(Comment::post_id)
                 .select((Comment::post_id, count()))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         )
     })
@@ -170,13 +178,15 @@ async fn null_relation__test_null_relation_method_2() {
         (
             RawComment::query()
                 .none()
-                .average(RawComment::post_id, &tx)
+                .average(RawComment::post_id)
+                .on(&tx)
                 .await,
             RawComment::query()
                 .none()
                 .group(RawComment::post_id)
                 .select((RawComment::post_id, avg(RawComment::post_id)))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         )
     })
@@ -191,12 +201,13 @@ async fn null_relation__test_null_relation_method_2() {
 async fn null_relation__test_null_relation_in_where_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let total = Comment::query().count(&tx).await.unwrap();
+    let total = Comment::query().count().on(&tx).await.unwrap();
     check("L114", &total);
     // Rails sends the subquery (`IN (SELECT .. WHERE (1=0))`); loco-orm sees the `none` and
     // sends nothing, so the statement is not compared: the count is.
     let n = Comment::filter(Comment::post_id.in_query(Post::query().none().select(Post::id)))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L115", &n.unwrap());
 }
@@ -213,7 +224,12 @@ async fn null_relation__test_async_query_on_null_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
-        let mut loading = Developer::query().none().load_async(&tx);
+        let mut loading = Developer::query()
+            .none()
+            .load_async()
+            .on(&tx)
+            .await
+            .unwrap();
         loading.get().await.cloned()
     })
     .await;
@@ -233,12 +249,13 @@ async fn null_relation__test_null_relation_method_async() {
     let tx = cx.tx().await;
     let (out, sql) = capture(async {
         (
-            Comment::query().none().count(&tx).await,
+            Comment::query().none().count().on(&tx).await,
             Comment::query()
                 .none()
                 .group(Comment::post_id)
                 .select((Comment::post_id, count()))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         )
     })
@@ -259,13 +276,15 @@ async fn null_relation__test_null_relation_method_async_2() {
         (
             RawComment::query()
                 .none()
-                .average(RawComment::post_id, &tx)
+                .average(RawComment::post_id)
+                .on(&tx)
                 .await,
             RawComment::query()
                 .none()
                 .group(RawComment::post_id)
                 .select((RawComment::post_id, avg(RawComment::post_id)))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         )
     })

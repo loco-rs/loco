@@ -27,7 +27,9 @@ async fn then_maps_chains_and_skips_on_error() {
             .unwrap();
     }
     let total = LtNote::query()
-        .sum_async(LtNote::n).on(&db).await
+        .sum_async(LtNote::n)
+        .on(&db)
+        .await
         .unwrap()
         .then(|s| s.unwrap_or(0) * 10)
         .then(|s| s + 1);
@@ -40,10 +42,15 @@ async fn then_maps_chains_and_skips_on_error() {
         .await
         .unwrap();
     let ran = std::sync::atomic::AtomicBool::new(false);
-    let failed = LtNote::query().count_async().on(&db).await.unwrap().then(|n| {
-        ran.store(true, std::sync::atomic::Ordering::SeqCst);
-        n
-    });
+    let failed = LtNote::query()
+        .count_async()
+        .on(&db)
+        .await
+        .unwrap()
+        .then(|n| {
+            ran.store(true, std::sync::atomic::Ordering::SeqCst);
+            n
+        });
     assert!(failed.wait().await.is_err());
     assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
 }

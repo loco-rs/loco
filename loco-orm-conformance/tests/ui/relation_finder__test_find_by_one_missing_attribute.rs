@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn find(db: &Db) -> Result<Option<Topic>> {
-    Topic::find_by(Topic::undertitle.eq("The First Topic!"), db).await
+    Topic::find_by(Topic::undertitle.eq("The First Topic!")).on(db).await
 }
 
 fn main() {}

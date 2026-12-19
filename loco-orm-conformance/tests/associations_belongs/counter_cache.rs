@@ -50,7 +50,8 @@ async fn first_orders(n: u64, tx: &Transaction<'_>) -> Vec<CkOrder> {
     CkOrder::query()
         .order(CkOrder::shop_id.asc())
         .order(CkOrder::id.asc())
-        .first_n(n, tx)
+        .first_n(n)
+        .on(tx)
         .await
         .unwrap()
 }
@@ -58,7 +59,8 @@ async fn first_orders(n: u64, tx: &Transaction<'_>) -> Vec<CkOrder> {
 /// `order.reload.books_count`.
 async fn books(order: &CkOrder, tx: &Transaction<'_>) -> i64 {
     i64::from(
-        CkOrder::find(order.key(), tx)
+        CkOrder::find(order.key())
+            .on(tx)
             .await
             .unwrap()
             .books_count
@@ -69,7 +71,8 @@ async fn books(order: &CkOrder, tx: &Transaction<'_>) -> i64 {
 /// `Topic.find(id).reload.replies_count`.
 async fn replies(id: i64, tx: &Transaction<'_>) -> i64 {
     i64::from(
-        Topic::find(topic_id(id), tx)
+        Topic::find(topic_id(id))
+            .on(tx)
             .await
             .unwrap()
             .replies_count
@@ -79,7 +82,8 @@ async fn replies(id: i64, tx: &Transaction<'_>) -> i64 {
 
 async fn unique_replies(id: i64, tx: &Transaction<'_>) -> i64 {
     i64::from(
-        Topic::find(topic_id(id), tx)
+        Topic::find(topic_id(id))
+            .on(tx)
             .await
             .unwrap()
             .unique_replies_count
@@ -96,16 +100,17 @@ async fn backdate(tx: &Transaction<'_>) -> (NaiveDateTime, NaiveDateTime) {
         .change()
         .set(Topic::updated_at, then)
         .set(Topic::written_on, then)
-        .update_all(tx)
+        .update_all()
+        .on(tx)
         .await
         .unwrap();
-    let topic = Topic::find(topic_id(1), tx).await.unwrap();
+    let topic = Topic::find(topic_id(1)).on(tx).await.unwrap();
     (topic.updated_at.unwrap(), topic.written_on.unwrap())
 }
 
 /// The `assert_operator previous, :<, record.reload.attr` of `assert_touching`.
 async fn touched(before: (NaiveDateTime, NaiveDateTime), written_on: bool, tx: &Transaction<'_>) {
-    let topic = Topic::find(topic_id(1), tx).await.unwrap();
+    let topic = Topic::find(topic_id(1)).on(tx).await.unwrap();
     check_instants(
         "L522",
         Instants::Before,
@@ -129,7 +134,8 @@ async fn counter_cache__test_increment_counter() {
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L42", &(replies(1, &tx).await - before));
@@ -142,7 +148,8 @@ async fn counter_cache__test_increment_counter_by_specific_amount() {
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 2)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L48", &(replies(1, &tx).await - before));
@@ -156,7 +163,8 @@ async fn counter_cache__test_increment_counter_for_cpk_model() {
     let before = books(&order, &tx).await;
     CkOrder::counters([order.key()])
         .add(CkOrder::books_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L55", &(books(&order, &tx).await - before));
@@ -170,7 +178,8 @@ async fn counter_cache__test_increment_counter_for_multiple_cpk_model_records() 
     let before = (books(&orders[0], &tx).await, books(&orders[1], &tx).await);
     CkOrder::counters([orders[0].key(), orders[1].key()])
         .add(CkOrder::books_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let after = (books(&orders[0], &tx).await, books(&orders[1], &tx).await);
@@ -185,7 +194,8 @@ async fn counter_cache__test_decrement_counter_for_cpk_model() {
     let before = books(&order, &tx).await;
     CkOrder::counters([order.key()])
         .add(CkOrder::books_count, -1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L81", &(books(&order, &tx).await - before));
@@ -200,7 +210,8 @@ async fn counter_cache__test_reset_counters_for_cpk_model() {
     let order = CrOrder::query()
         .order(CrOrder::shop_id)
         .order(CrOrder::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -208,16 +219,18 @@ async fn counter_cache__test_reset_counters_for_cpk_model() {
     // Throw the count off by one, then reset it from the `has_many :books` over `(shop_id, order_id)`.
     CrOrder::counters([order.key()])
         .add(CrOrder::books_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let off = books_of(&order.reload(&tx).await.unwrap());
+    let off = books_of(&order.reload().on(&tx).await.unwrap());
     CrOrder::counters([order.key()])
         .reset(CrOrder::books)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let after = books_of(&order.reload(&tx).await.unwrap());
+    let after = books_of(&order.reload().on(&tx).await.unwrap());
     check("L198", &(after - off));
 }
 
@@ -230,7 +243,8 @@ async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
     let order = CrOrder::query()
         .order(CrOrder::shop_id)
         .order(CrOrder::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -238,18 +252,20 @@ async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
     check("L205", &(books_of(&order) > 0));
     CrOrder::counters([order.key()])
         .add(CrOrder::books_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let off = books_of(&order.reload(&tx).await.unwrap());
+    let off = books_of(&order.reload().on(&tx).await.unwrap());
     let strings: Vec<String> = vec![order.shop_id.to_string(), order.id.to_string()];
     let parsed: (_, _) = (strings[0].parse().unwrap(), strings[1].parse().unwrap());
     CrOrder::counters([parsed])
         .reset(CrOrder::books)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let after = books_of(&order.reload(&tx).await.unwrap());
+    let after = books_of(&order.reload().on(&tx).await.unwrap());
     check("L210", &(after - off));
 }
 
@@ -261,7 +277,8 @@ async fn counter_cache__test_update_counter_for_decrement_for_cpk_model() {
     let before = books(&order, &tx).await;
     CkOrder::counters([order.key()])
         .add(CkOrder::books_count, -3)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L247", &(books(&order, &tx).await - before));
@@ -274,7 +291,8 @@ async fn counter_cache__test_decrement_counter() {
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L68", &(replies(1, &tx).await - before));
@@ -287,7 +305,8 @@ async fn counter_cache__test_decrement_counter_by_specific_amount() {
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -2)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L74", &(replies(1, &tx).await - before));
@@ -300,13 +319,15 @@ async fn counter_cache__test_reset_counters() {
     // throw the count off by 1
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L91", &(replies(1, &tx).await - before));
@@ -319,13 +340,15 @@ async fn counter_cache__test_reset_counters_by_counter_name() {
     // `:replies_count` names the counter of `has_many :replies`: the relation is the typed name.
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L101", &(replies(1, &tx).await - before));
@@ -337,13 +360,15 @@ async fn counter_cache__test_reset_counters_for_multiple_records() {
     let tx = cx.tx().await;
     Topic::counters([topic_id(1), topic_id(2)])
         .add(Topic::replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let before = (replies(1, &tx).await, replies(2, &tx).await);
     Topic::counters([topic_id(1), topic_id(2)])
         .reset(Topic::replies)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -362,13 +387,15 @@ async fn counter_cache__test_reset_multiple_counters() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .add(Topic::unique_replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let before = (replies(1, &tx).await, unique_replies(1, &tx).await);
     Topic::counters([topic_id(1)])
         .reset((Topic::replies, Topic::unique_replies))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -390,16 +417,19 @@ async fn counter_cache__test_reset_counters_with_modularized_and_camelized_class
     let tx = cx.tx().await;
     let special = SpecialTopic::new()
         .set(SpecialTopic::title, "Special")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     SpecialTopic::counters([special.id])
         .add(SpecialTopic::replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let count = |tx| async move {
-        SpecialTopic::find(special.id, tx)
+        SpecialTopic::find(special.id)
+            .on(tx)
             .await
             .unwrap()
             .replies_count
@@ -408,7 +438,8 @@ async fn counter_cache__test_reset_counters_with_modularized_and_camelized_class
     let before = count(&tx).await;
     SpecialTopic::counters([special.id])
         .reset(SpecialTopic::special_replies)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L143", &i64::from(count(&tx).await - before));
@@ -424,19 +455,21 @@ async fn counter_cache__test_reset_counter_with_belongs_to_which_has_class_name(
     let honda: Id<CdCar> = Id::new(loco_orm_conformance::fixtures::cars::HONDA);
     CdCar::counters([honda])
         .reset(CdCar::engines)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let car = CdCar::find(honda, &tx).await.unwrap();
-    let engines = car.related(CdCar::engines).count(&tx).await.unwrap();
+    let car = CdCar::find(honda).on(&tx).await.unwrap();
+    let engines = car.related(CdCar::engines).count().on(&tx).await.unwrap();
     check("L150", &(car.engines_count.map(i64::from) == Some(engines)));
     CdCar::counters([honda])
         .reset(CdCar::wheels)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let car = CdCar::find(honda, &tx).await.unwrap();
-    let wheels = car.related(CdCar::wheels).count(&tx).await.unwrap();
+    let car = CdCar::find(honda).on(&tx).await.unwrap();
+    let wheels = car.related(CdCar::wheels).count().on(&tx).await.unwrap();
     check("L153", &(i64::from(car.wheels_count) == wheels));
 }
 
@@ -446,7 +479,7 @@ async fn counter_cache__test_reset_the_right_counter_if_two_have_the_same_class_
     let tx = cx.tx().await;
     let david: Id<DogLover> = Id::new(1);
     let count = async |tx: &_, trained: bool| -> i64 {
-        let row = DogLover::find(david, tx).await.unwrap();
+        let row = DogLover::find(david).on(tx).await.unwrap();
         i64::from(
             if trained {
                 row.trained_dogs_count
@@ -458,25 +491,29 @@ async fn counter_cache__test_reset_the_right_counter_if_two_have_the_same_class_
     };
     DogLover::counters([david])
         .add(DogLover::bred_dogs_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     DogLover::counters([david])
         .add(DogLover::trained_dogs_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let before = count(&tx, false).await;
     DogLover::counters([david])
         .reset(DogLover::bred_dogs)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L164", &(count(&tx, false).await - before));
     let before = count(&tx, true).await;
     DogLover::counters([david])
         .reset(DogLover::trained_dogs)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L167", &(count(&tx, true).await - before));
@@ -488,13 +525,15 @@ async fn counter_cache__test_reset_counter_skips_query_for_correct_counter() {
     let tx = cx.tx().await;
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(
         Topic::counters([topic_id(1)])
             .reset(Topic::replies)
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     check("L177", &(i64::try_from(sql.statements.len()).unwrap()));
@@ -506,14 +545,16 @@ async fn counter_cache__test_reset_counter_performs_query_for_correct_counter_wi
     let tx = cx.tx().await;
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(
         Topic::counters([topic_id(1)])
             .reset(Topic::replies)
             .touch()
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     check("L187", &(i64::try_from(sql.statements.len()).unwrap()));
@@ -524,22 +565,25 @@ async fn counter_cache__test_update_counter_with_initial_null_value() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let general: Id<Category> = Id::new(1);
-    let category = Category::find(general, &tx).await.unwrap();
+    let category = Category::find(general).on(&tx).await.unwrap();
     let n = category
         .related(Category::categorizations)
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L218", &n);
     check("L219", &category.categorizations_count);
     Category::counters([general])
         .add(Category::categorizations_count, n)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L222",
-        &Category::find(general, &tx)
+        &Category::find(general)
+            .on(&tx)
             .await
             .unwrap()
             .categorizations_count,
@@ -553,7 +597,8 @@ async fn counter_cache__test_update_counter_for_decrement() {
     let before = replies(1, &tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -3)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L226", &(replies(1, &tx).await - before));
@@ -566,7 +611,8 @@ async fn counter_cache__test_update_counters_of_multiple_records() {
     let before = (replies(1, &tx).await, replies(2, &tx).await);
     Topic::counters([topic_id(1), topic_id(2)])
         .add(Topic::replies_count, 2)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -586,7 +632,8 @@ async fn counter_cache__test_update_multiple_counters() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 2)
         .add(Topic::unique_replies_count, 2)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -602,15 +649,17 @@ async fn counter_cache__test_update_multiple_counters() {
 async fn counter_cache__test_update_other_counters_on_parent_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = DogLover::find(Id::new(1), &tx).await.unwrap();
+    let david = DogLover::find(Id::new(1)).on(&tx).await.unwrap();
     let joanna: Id<DogLover> = Id::new(2);
-    let before = DogLover::find(joanna, &tx)
+    let before = DogLover::find(joanna)
+        .on(&tx)
         .await
         .unwrap()
         .dogs_count
         .unwrap_or(0);
-    david.destroy(&tx).await.unwrap();
-    let after = DogLover::find(joanna, &tx)
+    david.destroy().on(&tx).await.unwrap();
+    let after = DogLover::find(joanna)
+        .on(&tx)
         .await
         .unwrap()
         .dogs_count
@@ -624,7 +673,8 @@ async fn counter_cache__test_reset_the_right_counter_if_two_have_the_same_foreig
     let tx = cx.tx().await;
     let done = Person::counters([Id::<Person>::new(1)])
         .reset(Person::friends_too)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check("L263", &done.is_ok());
 }
@@ -636,17 +686,20 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
     let webster = "webster132".to_owned();
     Subscriber::counters([webster.clone()])
         .reset(Subscriber::books)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     Subscriber::counters([webster.clone()])
         .add(Subscriber::books_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let count = async |tx: &_| {
         i64::from(
-            Subscriber::find(webster.clone(), tx)
+            Subscriber::find(webster.clone())
+                .on(tx)
                 .await
                 .unwrap()
                 .books_count,
@@ -655,7 +708,8 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
     let before = count(&tx).await;
     Subscriber::counters([webster.clone()])
         .reset(Subscriber::books)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L273", &(count(&tx).await - before));
@@ -673,21 +727,23 @@ async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_data
     let tx = cx.tx().await;
     let car = CdCar::new()
         .set(CdCar::engines_count, Some(0))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for _ in 0..2 {
         CdEngine::new()
             .set(CdEngine::car_id, Some(car.id))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
     check(
         "L299",
-        &CdCar::find(car.id, &tx).await.unwrap().engines_count,
+        &CdCar::find(car.id).on(&tx).await.unwrap().engines_count,
     );
-    check("L300", &car.reload(&tx).await.unwrap().engines_count);
+    check("L300", &car.reload().on(&tx).await.unwrap().engines_count);
 }
 
 /// `Car.new(engines_count: nil)`: the count column starts NULL and the first engine makes it 1.
@@ -697,21 +753,23 @@ async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_defau
     let tx = cx.tx().await;
     let car = CdCar::new()
         .set(CdCar::engines_count, None)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for _ in 0..2 {
         CdEngine::new()
             .set(CdEngine::car_id, Some(car.id))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
     check(
         "L308",
-        &CdCar::find(car.id, &tx).await.unwrap().engines_count,
+        &CdCar::find(car.id).on(&tx).await.unwrap().engines_count,
     );
-    check("L309", &car.reload(&tx).await.unwrap().engines_count);
+    check("L309", &car.reload().on(&tx).await.unwrap().engines_count);
 }
 
 /// `aircraft.wheels << Wheel.create!` and `aircraft.wheels.first.destroy`: a polymorphic child
@@ -720,10 +778,11 @@ async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_defau
 async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let aircraft = CdAircraft::new().create(&tx).await.unwrap();
+    let aircraft = CdAircraft::new().create().on(&tx).await.unwrap();
     let wheels = async |tx: &Transaction<'_>| -> i64 {
         i64::from(
-            CdAircraft::find(aircraft.id, tx)
+            CdAircraft::find(aircraft.id)
+                .on(tx)
                 .await
                 .unwrap()
                 .wheels_count,
@@ -732,7 +791,8 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     let before = wheels(&tx).await;
     CdWheel::new()
         .set(CdWheel::wheelable, CdWheelWheelable::from(aircraft.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L315", &(wheels(&tx).await - before));
@@ -740,12 +800,14 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     aircraft
         .related(CdAircraft::wheels)
         .order(CdWheel::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap()
         .into_model()
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .unwrap();
     check("L319", &(wheels(&tx).await - before));
@@ -756,18 +818,22 @@ async fn counter_cache__test_removing_association_updates_counter() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael: Id<Person> = Id::new(1);
-    let before = Person::find(michael, &tx)
+    let before = Person::find(michael)
+        .on(&tx)
         .await
         .unwrap()
         .cars_count
         .unwrap_or(0);
-    Car::find(Id::new(1), &tx)
+    Car::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap()
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .unwrap();
-    let after = Person::find(michael, &tx)
+    let after = Person::find(michael)
+        .on(&tx)
         .await
         .unwrap()
         .cars_count
@@ -782,14 +848,16 @@ async fn counter_cache__test_update_counters_doesn_t_touch_timestamps_by_default
     let (updated, _) = backdate(&tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check_instants(
         "L339",
         Instants::Equal,
         updated,
-        Topic::find(topic_id(1), &tx)
+        Topic::find(topic_id(1))
+            .on(&tx)
             .await
             .unwrap()
             .updated_at
@@ -805,14 +873,16 @@ async fn counter_cache__test_update_counters_doesn_t_touch_timestamps_with_touch
     let (updated, _) = backdate(&tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check_instants(
         "L348",
         Instants::Equal,
         updated,
-        Topic::find(topic_id(1), &tx)
+        Topic::find(topic_id(1))
+            .on(&tx)
             .await
             .unwrap()
             .updated_at
@@ -828,7 +898,8 @@ async fn counter_cache__test_update_counters_with_touch_true() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, false, &tx).await;
@@ -842,7 +913,8 @@ async fn counter_cache__test_update_counters_with_touch_written_on() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -856,7 +928,8 @@ async fn counter_cache__test_update_counters_with_touch_i_updated_at_written_on(
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -871,7 +944,8 @@ async fn counter_cache__test_update_multiple_counters_with_touch_true() {
         .add(Topic::replies_count, 2)
         .add(Topic::unique_replies_count, 2)
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, false, &tx).await;
@@ -886,7 +960,8 @@ async fn counter_cache__test_update_multiple_counters_with_touch_written_on() {
         .add(Topic::replies_count, 2)
         .add(Topic::unique_replies_count, 2)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -901,7 +976,8 @@ async fn counter_cache__test_update_multiple_counters_with_touch_i_updated_at_wr
         .add(Topic::replies_count, 2)
         .add(Topic::unique_replies_count, 2)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -915,7 +991,8 @@ async fn counter_cache__test_reset_counters_with_touch_true() {
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, false, &tx).await;
@@ -929,7 +1006,8 @@ async fn counter_cache__test_reset_counters_with_touch_written_on() {
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -943,7 +1021,8 @@ async fn counter_cache__test_reset_counters_with_touch_i_updated_at_written_on()
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -957,13 +1036,15 @@ async fn counter_cache__test_reset_multiple_counters_with_touch_true() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .add(Topic::unique_replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     Topic::counters([topic_id(1)])
         .reset((Topic::replies, Topic::unique_replies))
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, false, &tx).await;
@@ -977,13 +1058,15 @@ async fn counter_cache__test_reset_multiple_counters_with_touch_written_on() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .add(Topic::unique_replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     Topic::counters([topic_id(1)])
         .reset((Topic::replies, Topic::unique_replies))
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -997,13 +1080,15 @@ async fn counter_cache__test_reset_multiple_counters_with_touch_i_updated_at_wri
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .add(Topic::unique_replies_count, 1)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     Topic::counters([topic_id(1)])
         .reset((Topic::replies, Topic::unique_replies))
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -1017,7 +1102,8 @@ async fn counter_cache__test_increment_counters_with_touch_true() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, false, &tx).await;
@@ -1031,7 +1117,8 @@ async fn counter_cache__test_increment_counters_with_touch_written_on() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -1045,7 +1132,8 @@ async fn counter_cache__test_increment_counters_with_touch_i_updated_at_written_
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -1059,7 +1147,8 @@ async fn counter_cache__test_decrement_counters_with_touch_true() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, false, &tx).await;
@@ -1073,7 +1162,8 @@ async fn counter_cache__test_decrement_counters_with_touch_written_on() {
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -1087,7 +1177,8 @@ async fn counter_cache__test_decrement_counters_with_touch_i_updated_at_written_
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
         .touch_columns(Topic::written_on)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     touched(before, true, &tx).await;
@@ -1102,7 +1193,8 @@ async fn counter_cache__test_update_counters_of_multiple_records_with_touch_true
     Topic::counters([topic_id(1), topic_id(2)])
         .add(Topic::replies_count, 2)
         .touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -1136,25 +1228,29 @@ async fn counter_cache__test_counter_cache_column() {
 async fn counter_cache__test_inactive_counter_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = CdCar::new().create(&tx).await.unwrap();
+    let car = CdCar::new().create().on(&tx).await.unwrap();
     for _ in 0..2 {
         CdBulb::new()
             .set(CdBulb::car_id, Some(car.id))
             .set(CdBulb::name, "defaulty")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
-    check("L482", &CdCar::find(car.id, &tx).await.unwrap().bulbs_count);
-    let car = car.reload(&tx).await.unwrap();
+    check(
+        "L482",
+        &CdCar::find(car.id).on(&tx).await.unwrap().bulbs_count,
+    );
+    let car = car.reload().on(&tx).await.unwrap();
     let bulbs = || car.related(CdCar::bulbs);
     let (out, sql) = capture(async {
         (
-            bulbs().size(&tx).await,
-            bulbs().count(&tx).await,
-            bulbs().is_empty(&tx).await,
-            bulbs().exists(&tx).await,
-            bulbs().has_none(&tx).await,
+            bulbs().size().on(&tx).await,
+            bulbs().count().on(&tx).await,
+            bulbs().is_empty().on(&tx).await,
+            bulbs().exists().on(&tx).await,
+            bulbs().has_none().on(&tx).await,
         )
     })
     .await;
@@ -1177,15 +1273,16 @@ async fn counter_cache__test_active_counter_cache() {
     let saved = Graph::create(Car::new())
         .has_many(Car::tires, Tire::new())
         .has_many(Car::tires, Tire::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let car = Car::find(saved.id, &tx).await.unwrap();
+    let car = Car::find(saved.id).on(&tx).await.unwrap();
     check("L499", &car.custom_tires_count);
-    let (size, sql) = capture(async { car.assoc(Car::tires).size(&tx).await }).await;
+    let (size, sql) = capture(async { car.assoc(Car::tires).size().on(&tx).await }).await;
     check("L502", &sql.statements.len());
     check("L502/0:assert_equal", &size.unwrap());
-    let (count, sql) = capture(async { car.related(Car::tires).count(&tx).await }).await;
+    let (count, sql) = capture(async { car.related(Car::tires).count().on(&tx).await }).await;
     check("L509", &sql.statements.len());
     check("L509/0:assert_equal", &count.unwrap());
 }

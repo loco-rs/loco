@@ -18,7 +18,7 @@ pub struct Developer {
 
 async fn key(db: &Db) -> Result<String> {
     Topic::query()
-        .cache_key_with(Developer::legacy_updated_at, db)
+        .cache_key_with(Developer::legacy_updated_at).on(db)
         .await
 }
 

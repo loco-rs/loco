@@ -5,7 +5,6 @@
 //! buffer while [`capture`] runs. The captured text carries placeholders where Rails
 //! may inline literals; the binds say what each placeholder stood for.
 
-use std::future::Future;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use loco_orm::{StatementEvent, Value};
@@ -221,14 +220,14 @@ pub fn record(event: &StatementEvent<'_>) {
 }
 
 /// Run `fut` and return its output together with the statements it sent.
-pub async fn capture<F: Future>(fut: F) -> (F::Output, Sql) {
+pub async fn capture<F: IntoFuture>(fut: F) -> (F::Output, Sql) {
     let (out, sql, _) = capture_counted(fut).await;
     (out, sql)
 }
 
 /// [`capture`], plus how many transaction-control statements (`SAVEPOINT`, `RELEASE`, ..) the
 /// hook saw. `sql.statements.len() + control` is what Rails' `assert_queries_count` counts.
-pub async fn capture_counted<F: Future>(fut: F) -> (F::Output, Sql, usize) {
+pub async fn capture_counted<F: IntoFuture>(fut: F) -> (F::Output, Sql, usize) {
     retry().0.clear();
     *buffer() = Some((Vec::new(), Vec::new(), 0));
     let out = fut.await;

@@ -23,7 +23,8 @@ async fn calculations__test_should_group_by_summed_field_with_conditions_and_hav
         .group(Account::firm_id)
         .having(sum(Account::credit_limit).gt(60))
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L523", &at!(c, "1"));
@@ -38,7 +39,8 @@ async fn calculations__test_should_group_by_fields_with_table_alias() {
     let c = Account::query()
         .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L532", &at!(c, "1"));
@@ -59,7 +61,8 @@ async fn calculations__test_should_group_by_summed_field_having_condition_from_s
         .group(Account::firm_id)
         .having(min(Account::credit_limit).gt(50))
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L483", &at!(c, "1"));
@@ -72,7 +75,7 @@ async fn calculations__test_should_sum_expression() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let doubled = arithmetic(Account::credit_limit, Arith::Mul, 2);
-    let total = Account::query().select(sum(doubled)).one(&tx).await;
+    let total = Account::query().select(sum(doubled)).one().on(&tx).await;
     check("L796", &total);
 }
 
@@ -84,7 +87,8 @@ async fn calculations__test_sum_expression_returns_zero_when_no_records_to_sum()
     let doubled = arithmetic(Account::credit_limit, Arith::Mul, 2);
     let total = Account::filter(Account::id.in_list(Vec::<Id<Account>>::new()))
         .select(sum(doubled))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .map(|s| s.unwrap_or_default());
     check("L800", &total);
@@ -95,7 +99,7 @@ async fn calculations__test_should_count_manual_select_with_count_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let q = Account::query().select(Account::firm_id).distinct();
-    check("L673", &q.count(&tx).await);
+    check("L673", &q.count().on(&tx).await);
 }
 
 #[tokio::test]
@@ -103,7 +107,7 @@ async fn calculations__test_should_count_with_manual_distinct_select_and_distinc
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let q = Account::query().select(Account::firm_id).distinct();
-    check("L677", &q.count_values(&tx).await);
+    check("L677", &q.count_values().on(&tx).await);
 }
 
 #[tokio::test]
@@ -113,7 +117,8 @@ async fn calculations__test_should_count_manual_select_with_group_with_count_all
     let actual = Account::query()
         .group(Account::firm_id)
         .select((Account::firm_id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L683", &actual);
@@ -126,7 +131,8 @@ async fn calculations__test_pluck_with_qualified_column_name() {
     let ids = Topic::query()
         .order(Topic::id)
         .select(Topic::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1016", &ids);
 }
@@ -139,7 +145,8 @@ async fn calculations__test_should_order_by_grouped_field() {
         .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
         .order(Account::firm_id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|r| r.into_iter().filter_map(|(k, _)| k).collect::<Vec<_>>());
     check("L284", &rows);
@@ -155,7 +162,8 @@ async fn calculations__test_should_order_by_calculation() {
             .select((Account::firm_id, sum(Account::credit_limit)))
             .order(sum(Account::credit_limit).desc())
             .order(Account::firm_id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     let values = rows()
         .await
@@ -174,7 +182,8 @@ async fn calculations__test_pluck_with_selection_clause() {
     let mut distinct = Account::query()
         .select(Account::credit_limit)
         .distinct()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     if let Ok(v) = distinct.as_mut() {
         v.sort();
@@ -184,7 +193,8 @@ async fn calculations__test_pluck_with_selection_clause() {
     check("L1038", &distinct);
     let total = Account::query()
         .select(sum_distinct(Account::credit_limit))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1039", &total);
 }
@@ -197,7 +207,8 @@ async fn calculations__test_pluck_with_hash_argument() {
         .order(Topic::id)
         .limit(3)
         .select((Topic::id, Topic::title))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     for l in ["L1048", "L1049", "L1050", "L1051"] {
         check(l, &rows);
@@ -211,7 +222,8 @@ async fn calculations__test_pluck_with_multiple_columns_and_selection_clause() {
     let rows = Account::query()
         .order(Account::id)
         .select((Account::id, Account::credit_limit))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1284", &rows);
 }
@@ -223,7 +235,8 @@ async fn calculations__test_pluck_with_line_endings() {
     let rows = Account::query()
         .order(Account::id)
         .select((Account::id, Account::credit_limit))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1289", &rows);
 }
@@ -238,7 +251,8 @@ async fn calculations__test_pluck_functions_with_alias() {
             coalesce(Topic::id, Id::<Topic>::new(0)),
             coalesce(Topic::title, "untitled"),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1334", &rows);
 }
@@ -253,7 +267,8 @@ async fn calculations__test_pluck_functions_without_alias() {
             coalesce(Topic::id, Id::<Topic>::new(0)),
             coalesce(Topic::title, "untitled"),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1353", &rows);
 }
@@ -269,7 +284,8 @@ async fn calculations__test_should_group_by_multiple_fields_having_functions() {
             coalesce_of(Topic::type_, Topic::title),
             count(),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|rows| grouped::map(rows.into_iter().map(|(a, t, n)| ((a, t), n))));
     check(
@@ -287,7 +303,8 @@ async fn grouped_by_upper_type(lines: [&str; 4]) {
     let c = Company::query()
         .group(upper(Company::type_))
         .select((upper(Company::type_), count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check(lines[0], &at!(c, "nil"));
@@ -317,7 +334,8 @@ async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
         .distinct()
         .order(count().desc())
         .limit(1)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L445", &c.ok());
@@ -332,7 +350,8 @@ async fn calculations__test_should_group_by_summed_field_through_association_and
         .group(Company::name)
         .having(sum(Company::id.raw()).gt(7))
         .select((Company::name, sum(Company::id.raw())))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L633", &at!(c, "Leetsoft"));
@@ -346,7 +365,8 @@ async fn calculations__test_should_count_manual_select_with_include() {
     let n = Account::query()
         .select(Account::id)
         .distinct()
-        .count_values(&tx)
+        .count_values()
+        .on(&tx)
         .await;
     check("L669", &n);
 }
@@ -359,7 +379,8 @@ async fn calculations__test_group_by_with_quoted_count_and_order_by_alias() {
         .group(Post::type_)
         .select((Post::type_, count_of(Post::id)))
         .order(count_of(Post::id).asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(grouped::map);
     check("L1260", &c.ok());

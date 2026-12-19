@@ -12,7 +12,7 @@ pub struct Person {
 }
 
 async fn create(db: &Db) -> Result<Person> {
-    Person::new().set(Person::first_name, "anika").set(Person::lock_version, None).create(db).await
+    Person::new().set(Person::first_name, "anika").set(Person::lock_version, None).create().on(db).await
 }
 
 fn main() {}

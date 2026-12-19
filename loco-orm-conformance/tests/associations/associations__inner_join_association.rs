@@ -56,7 +56,8 @@ async fn associations__inner_join_association__test_construct_finder_sql_applies
             .joins(Author::thinking_posts)
             .join_alias::<WelcomePostsAuthors, _, _>(Author::welcome_posts)
             .order(Author::id)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L25", &david.unwrap());
@@ -147,7 +148,8 @@ async fn associations__inner_join_association__test_join_association_conditions_
         "L121",
         &Author::query()
             .joins(Author::welcome_posts_with_one_comment)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -155,7 +157,8 @@ async fn associations__inner_join_association__test_join_association_conditions_
         "L122",
         &Author::query()
             .joins(Author::welcome_posts_with_comments)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -170,7 +173,7 @@ async fn associations__inner_join_association__test_join_conditions_allow_nil_as
     let authors = Author::query()
         .eager_load(Author::essays)
         .filter(loco_orm_conformance::ar::ij::Essay::id.is_null());
-    check("L127", &authors.count(&tx).await.unwrap());
+    check("L127", &authors.count().on(&tx).await.unwrap());
 }
 
 /// `Post::CategoryPost.joins(:group).where("group.id": categories(:technology))`: `group` is a
@@ -183,7 +186,8 @@ async fn associations__inner_join_association__test_join_with_reserved_word() {
         CategoryPost::query()
             .join_alias::<Group, _, _>(CategoryPost::group)
             .filter(Group::col(Category::id).eq(Id::<Category>::new(2)))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L131", &relation("Post::CategoryPost", &rows));
@@ -195,11 +199,16 @@ async fn associations__inner_join_association__test_join_with_reserved_word() {
 async fn associations__inner_join_association__test_count_honors_implicit_inner_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().order(Author::id).all(&tx).await.unwrap();
+    let authors = Author::query()
+        .order(Author::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     for author in &authors {
-        author.related(Author::posts).count(&tx).await.unwrap();
+        author.related(Author::posts).count().on(&tx).await.unwrap();
     }
-    let (count, sql) = capture(Author::query().joins(Author::posts).count(&tx)).await;
+    let (count, sql) = capture(Author::query().joins(Author::posts).count().on(&tx)).await;
     check("L161", &count.unwrap());
     check_sql_tail("L161", &sql);
 }
@@ -209,15 +218,21 @@ async fn associations__inner_join_association__test_count_honors_implicit_inner_
 async fn associations__inner_join_association__test_calculate_honors_implicit_inner_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().order(Author::id).all(&tx).await.unwrap();
+    let authors = Author::query()
+        .order(Author::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     for author in &authors {
-        author.related(Author::posts).count(&tx).await.unwrap();
+        author.related(Author::posts).count().on(&tx).await.unwrap();
     }
     let (count, sql) = capture(
         Author::query()
             .joins(Author::posts)
             .select(count_of(Author::id))
-            .one(&tx),
+            .one()
+            .on(&tx),
     )
     .await;
     check("L166", &count.unwrap());
@@ -231,9 +246,14 @@ async fn associations__inner_join_association__test_calculate_honors_implicit_in
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().order(Author::id).all(&tx).await.unwrap();
+    let authors = Author::query()
+        .order(Author::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     for author in &authors {
-        author.related(Author::posts).all(&tx).await.unwrap();
+        author.related(Author::posts).all().on(&tx).await.unwrap();
     }
     // Rails' `LIKE 'Welcome%'` is raw SQL; the typed prefix test is another text, so only the
     // value is compared.
@@ -241,7 +261,8 @@ async fn associations__inner_join_association__test_calculate_honors_implicit_in
         .joins(Author::posts)
         .filter(Post::title.starts_with("Welcome"))
         .select(count_distinct(Author::id))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L172", &count.unwrap());
 }
@@ -261,7 +282,8 @@ async fn associations__inner_join_association__test_find_with_sti_join() {
         ($inner:literal, $kind:expr) => {{
             let found = scope()
                 .filter(SpecialComment::type_.eq($kind))
-                .exists(&tx)
+                .exists()
+                .on(&tx)
                 .await;
             // Rails writes the STI type test last in the `ON`, after the key; the order differs.
             check($inner, &!found.unwrap());
@@ -278,15 +300,21 @@ async fn associations__inner_join_association__test_find_with_sti_join() {
 async fn associations__inner_join_association__test_find_with_conditions_on_reflection() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(Id::<Post>::new(1), &tx).await.unwrap();
-    let has_comments = welcome.related(Post::comments).exists(&tx).await.unwrap();
+    let welcome = Post::find(Id::<Post>::new(1)).on(&tx).await.unwrap();
+    let has_comments = welcome
+        .related(Post::comments)
+        .exists()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L185/1:refute", &!has_comments);
     // Rails' `(comments.id < 0)` is raw SQL after the key; the typed filter is bound, so only the
     // value is compared.
     let found = Post::query()
         .joins(Post::nonexistent_comments)
         .filter(Post::id.eq(Id::<Post>::new(1)))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await;
     check("L186/1:assert", &!found.unwrap());
 }
@@ -297,16 +325,23 @@ async fn associations__inner_join_association__test_find_with_conditions_on_refl
 async fn associations__inner_join_association__test_find_with_conditions_on_through_reflection() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = TaggedPost::find(Id::<TaggedPost>::new(1), &tx)
+    let welcome = TaggedPost::find(Id::<TaggedPost>::new(1))
+        .on(&tx)
         .await
         .unwrap();
-    let has_tags = welcome.related(TaggedPost::tags).exists(&tx).await.unwrap();
+    let has_tags = welcome
+        .related(TaggedPost::tags)
+        .exists()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L190/1:refute", &!has_tags);
     // Rails writes the relation's `name = 'Misc'` before the key in the `ON`; the order differs.
     let found = TaggedPost::query()
         .joins(TaggedPost::misc_tags)
         .filter(TaggedPost::id.eq(Id::<TaggedPost>::new(1)))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await;
     check("L191/1:assert", &!found.unwrap());
 }
@@ -321,13 +356,15 @@ async fn associations__inner_join_association__test_joins_a_belongs_to_associati
         .joins(ShComment::blog_post)
         .filter(ShBlogPost::title.eq("My first post in my Blog1!"))
         .order(ShComment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // `comments` is the fixture accessor with no names: every `Comment` fixture.
     let comments = SComment::query()
         .order(SComment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L225", &comments);
@@ -344,7 +381,8 @@ async fn associations__inner_join_association__test_joins_a_has_many_association
         .joins(ShBlogPost::comments)
         .filter(ShComment::body.eq("Your first blog post is great!"))
         .order(ShBlogPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L234", &blog_posts);
@@ -361,7 +399,8 @@ async fn associations__inner_join_association__test_inner_joins_includes_all_nes
         Friendship::query()
             .joins(Friendship::friend_favorite_reference_job)
             .joins(Friendship::follower_favorite_reference_job)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -391,8 +430,8 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
         );
     // `expected = people(:susan)` is a read of its own, before the query.
     let (rows, sql) = capture(async {
-        Person::find(Id::<Person>::new(3), &tx).await.unwrap();
-        q.all(&tx).await
+        Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();
+        q.all().on(&tx).await
     })
     .await;
     let _ = rows.unwrap();
@@ -410,8 +449,8 @@ async fn associations__inner_join_association__test_deduplicate_joins() {
         .joins(Author::author_address)
         .filter(Post::type_.eq("SpecialPost"));
     let (rows, sql) = capture(async {
-        Author::find(Id::<Author>::new(1), &tx).await.unwrap();
-        q.all(&tx).await
+        Author::find(Id::<Author>::new(1)).on(&tx).await.unwrap();
+        q.all().on(&tx).await
     })
     .await;
     check("L84", &relation("Author", &rows));
@@ -431,7 +470,7 @@ async fn associations__inner_join_association__test_eager_load_with_arel_joins()
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         )
         .distinct();
-    let (n, sql) = capture(q.count(&tx)).await;
+    let (n, sql) = capture(q.count().on(&tx)).await;
     check("L101", &n.unwrap());
     check_sql("L101", &sql);
 }
@@ -451,7 +490,8 @@ async fn associations__inner_join_association__test_user_supplied_joins_order_sh
             AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         )
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L74", &relation("Person", &people));
 }
@@ -469,7 +509,8 @@ async fn associations__inner_join_association__test_eager_load_with_string_joins
             AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         )
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L92", &count);
@@ -486,8 +527,8 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
         .join_alias::<AgentsPeople2, _, _>(Person::agents)
         .joins_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
     let (rows, sql) = capture(async {
-        Person::find(Id::<Person>::new(3), &tx).await.unwrap();
-        q.all(&tx).await
+        Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();
+        q.all().on(&tx).await
     })
     .await;
     let _ = rows.unwrap();
@@ -498,7 +539,12 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
 // A row is `Readonly<T>` only when the query says `readonly`; a join does not make it so.
 
 async fn joined_authors(db: &impl Executor) -> Vec<Author> {
-    Author::query().joins(Author::posts).all(db).await.unwrap()
+    Author::query()
+        .joins(Author::posts)
+        .all()
+        .on(db)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]

@@ -26,14 +26,16 @@ pub struct ForeignProfessorWithPk {
 
 async fn exec(db: &Db, sql: &str) {
     raw::execute(sql)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
 
 async fn text(db: &Db, sql: &str) -> String {
     raw::query::<(String,)>(sql)
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
         .0
@@ -56,7 +58,8 @@ async fn setup() -> (Mig, i32) {
     .await;
     // `Professor.create(name: "Nicola")`; the sequence is not reset between runs.
     let id = raw::query::<(i32,)>("INSERT INTO professors (name) VALUES ('Nicola') RETURNING id")
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"))
         .0;
@@ -198,7 +201,7 @@ async fn adapters__postgresql__foreign_table__test_attributes() {
         return;
     }
     let (m, id) = setup().await;
-    let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
+    let professor = ForeignProfessorWithPk::find(id).on(m.db()).await.unwrap();
     check(
         "L81",
         &serde_json::json!({ "id": professor.id, "name": professor.name }),
@@ -232,10 +235,15 @@ async fn adapters__postgresql__foreign_table__test_insert_record() {
     ForeignProfessorWithPk::new()
         .set(ForeignProfessorWithPk::id, 100)
         .set(ForeignProfessorWithPk::name, "Leonardo")
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
-    let professor = ForeignProfessorWithPk::last(m.db()).await.unwrap().unwrap();
+    let professor = ForeignProfessorWithPk::last()
+        .on(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L93", &professor.name);
     teardown(&m).await;
 }
@@ -246,14 +254,15 @@ async fn adapters__postgresql__foreign_table__test_update_record() {
         return;
     }
     let (m, id) = setup().await;
-    let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
+    let professor = ForeignProfessorWithPk::find(id).on(m.db()).await.unwrap();
     let saved = professor
         .change()
         .set(ForeignProfessorWithPk::name, "Albert")
-        .update(m.db())
+        .update()
+        .on(m.db())
         .await
         .unwrap();
-    check("L101", &saved.reload(m.db()).await.unwrap().name);
+    check("L101", &saved.reload().on(m.db()).await.unwrap().name);
     teardown(&m).await;
 }
 
@@ -263,10 +272,10 @@ async fn adapters__postgresql__foreign_table__test_delete_record() {
         return;
     }
     let (m, id) = setup().await;
-    let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
-    let before = ForeignProfessor::count(m.db()).await.unwrap();
-    professor.destroy(m.db()).await.unwrap();
-    let after = ForeignProfessor::count(m.db()).await.unwrap();
+    let professor = ForeignProfessorWithPk::find(id).on(m.db()).await.unwrap();
+    let before = ForeignProfessor::count().on(m.db()).await.unwrap();
+    professor.destroy().on(m.db()).await.unwrap();
+    let after = ForeignProfessor::count().on(m.db()).await.unwrap();
     // `assert_difference("ForeignProfessor.count", -1)`: the difference (volatile in the trace).
     // The first inner assertion: the count changed at all.
     check("L106/0:assert", &(after != before));

@@ -72,7 +72,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // In the caller's transaction: nothing fires until that commits.
     let tx = db.begin().await?;
-    fx.load_in(&tx).await?;
+    fx.load_atomic().on(&tx).await?;
     assert_eq!(fired.load(Ordering::SeqCst), 1, "not before the commit");
     tx.commit().await?;
     assert_eq!(fired.load(Ordering::SeqCst), 2);
@@ -81,7 +81,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // A rolled-back caller transaction fires nothing and keeps nothing.
     let tx = db.begin().await?;
-    fx.load_in(&tx).await?;
+    fx.load_atomic().on(&tx).await?;
     tx.rollback().await?;
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0);
@@ -92,7 +92,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<User>("a:\n  name: A\n")?
         .table::<Post>("p:\n  user_id: 999\n  title: T\n")?
         .after_commit(hook);
-    assert!(bad.load_atomic().on(db).await.is_err(), "dangling foreign key");
+    assert!(
+        bad.load_atomic().on(db).await.is_err(),
+        "dangling foreign key"
+    );
     assert_eq!(fired.load(Ordering::SeqCst), 2);
     assert_eq!(count(db).await?, 0, "rolled back");
     Ok(())

@@ -100,33 +100,35 @@ use loco_orm_conformance::ar::assoc::n1::{
 async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let hotel = Hotel::new().create(&tx).await.unwrap();
+    let hotel = Hotel::new().create().on(&tx).await.unwrap();
     let department = Department::new()
         .set(Department::hotel_id, hotel.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `department.chefs.create!(employable: CakeDesigner.create!)`, then a `DrinkDesigner`.
-    let cake = CakeDesigner::new().create(&tx).await.unwrap();
-    let drink = DrinkDesigner::new().create(&tx).await.unwrap();
+    let cake = CakeDesigner::new().create().on(&tx).await.unwrap();
+    let drink = DrinkDesigner::new().create().on(&tx).await.unwrap();
     for employable in [Employable::from(cake.id), Employable::from(drink.id)] {
         Chef::new()
             .set(Chef::employable, employable)
             .set(Chef::department_id, department.id)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
     // `size` reads the records, `count` counts them in the database.
     let cakes = || hotel.related(Hotel::cake_designers);
-    check("L379", &cakes().all(&tx).await.unwrap().len());
-    check("L380", &cakes().count(&tx).await);
+    check("L379", &cakes().all().on(&tx).await.unwrap().len());
+    check("L380", &cakes().count().on(&tx).await);
     let drinks = || hotel.related(Hotel::drink_designers);
-    check("L381", &drinks().all(&tx).await.unwrap().len());
-    check("L382", &drinks().count(&tx).await);
+    check("L381", &drinks().all().on(&tx).await.unwrap().len());
+    check("L382", &drinks().count().on(&tx).await);
     let chefs = || hotel.related(Hotel::chefs);
-    check("L383", &chefs().all(&tx).await.unwrap().len());
-    check("L384", &chefs().count(&tx).await);
+    check("L383", &chefs().all().on(&tx).await.unwrap().len());
+    check("L384", &chefs().count().on(&tx).await);
 }
 
 #[tokio::test]
@@ -135,34 +137,38 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
     use loco_orm_conformance::ar::assoc::n1::Recipe;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let hotel = Hotel::new().create(&tx).await.unwrap();
+    let hotel = Hotel::new().create().on(&tx).await.unwrap();
     let department = Department::new()
         .set(Department::hotel_id, hotel.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let drink = DrinkDesigner::new().create(&tx).await.unwrap();
+    let drink = DrinkDesigner::new().create().on(&tx).await.unwrap();
     let chef = Chef::new()
         .set(Chef::employable, Employable::from(drink.id))
         .set(Chef::department_id, department.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Recipe::new()
         .set(Recipe::chef_id, chef.id)
         .set(Recipe::hotel_id, hotel.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The polymorphic `employable` scope of `drink_designers` is read first; the `recipes`
     // chain must not carry its `employable_type` condition.
-    let hotel = hotel.reload(&tx).await.unwrap();
+    let hotel = hotel.reload().on(&tx).await.unwrap();
     hotel
         .related(Hotel::drink_designers)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(hotel.related(Hotel::recipes).all(&tx)).await;
+    let (_, sql) = capture(hotel.related(Hotel::recipes).all().on(&tx)).await;
     // Rails compares two `capture_sql` lists; the recorded list is the SQL of the loaded `recipes`.
     check_relation_sql("L431", &sql);
 }
@@ -171,26 +177,29 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
 async fn reflection__test_includes_accepts_symbols() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let hotel = Hotel::new().create(&tx).await.unwrap();
+    let hotel = Hotel::new().create().on(&tx).await.unwrap();
     let department = Department::new()
         .set(Department::hotel_id, hotel.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Chef::new()
         .set(
             Chef::employable,
-            Employable::from(CakeDesigner::new().create(&tx).await.unwrap().id),
+            Employable::from(CakeDesigner::new().create().on(&tx).await.unwrap().id),
         )
         .set(Chef::department_id, department.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Hotel.includes([departments: :chefs]).first.chefs` against `department.chefs`.
     let included = Hotel::query()
         .includes(Hotel::departments.includes(Department::chefs))
         .order(Hotel::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -201,7 +210,8 @@ async fn reflection__test_includes_accepts_symbols() {
         .collect();
     let direct: Vec<i64> = department
         .related(Department::chefs)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
@@ -244,18 +254,20 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     use loco_orm_conformance::ar::dt::{DtHotel, DtMocktail};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let hotel = DtHotel::new().create(&tx).await.unwrap();
-    let designer = DtMocktail::new().create(&tx).await.unwrap();
+    let hotel = DtHotel::new().create().on(&tx).await.unwrap();
+    let designer = DtMocktail::new().create().on(&tx).await.unwrap();
     hotel
         .assoc(DtHotel::mocktail_designers)
-        .push(&designer, &tx)
+        .push(&designer)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L391",
         &hotel
             .related(DtHotel::mocktail_designers)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -263,28 +275,41 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         "L392",
         &hotel
             .related(DtHotel::mocktail_designers)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L393",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
+        &hotel
+            .related(DtHotel::chef_lists)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L394",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
+        &hotel
+            .related(DtHotel::chef_lists)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     hotel
         .assoc(DtHotel::mocktail_designers)
-        .replace(&[], &tx)
+        .replace(&[])
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L398",
         &hotel
             .related(DtHotel::mocktail_designers)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -292,17 +317,28 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         "L399",
         &hotel
             .related(DtHotel::mocktail_designers)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L400",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
+        &hotel
+            .related(DtHotel::chef_lists)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L401",
-        &hotel.related(DtHotel::chef_lists).count(&tx).await.unwrap(),
+        &hotel
+            .related(DtHotel::chef_lists)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -315,41 +351,47 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     let tx = cx.tx().await;
     let author = DtAuthor::new()
         .set(DtAuthor::name, "John Doe")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let hardback = DtHardback::new().create(&tx).await.unwrap();
+    let hardback = DtHardback::new().create().on(&tx).await.unwrap();
     author
         .assoc(DtAuthor::best_hardbacks)
-        .push(&hardback, &tx)
+        .push(&hardback)
+        .on(&tx)
         .await
         .unwrap();
     let held = author
         .related(DtAuthor::best_hardbacks)
         .order(DtHardback::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L409", &relation("BestHardback", &held));
-    let author = author.reload(&tx).await.unwrap();
+    let author = author.reload().on(&tx).await.unwrap();
     let held = author
         .related(DtAuthor::best_hardbacks)
         .order(DtHardback::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L410", &relation("BestHardback", &held));
     author
         .assoc(DtAuthor::best_hardbacks)
-        .replace(&[], &tx)
+        .replace(&[])
+        .on(&tx)
         .await
         .unwrap();
     let held = author
         .related(DtAuthor::best_hardbacks)
         .order(DtHardback::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L414", &relation("BestHardback", &held));
-    let author = author.reload(&tx).await.unwrap();
-    let (_, sql) = capture(author.related(DtAuthor::best_hardbacks).all(&tx)).await;
+    let author = author.reload().on(&tx).await.unwrap();
+    let (_, sql) = capture(author.related(DtAuthor::best_hardbacks).all().on(&tx)).await;
     check_relation_sql("L415", &sql);
 }
 

@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn select(db: &Db) -> Result<Option<String>> {
-    Post::query().select("UPPER(title)").first(db).await
+    Post::query().select("UPPER(title)").first().on(db).await
 }
 
 fn main() {}

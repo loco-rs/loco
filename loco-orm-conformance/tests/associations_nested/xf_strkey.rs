@@ -10,7 +10,7 @@ async fn tables(cx: &Cx) {
         "CREATE TABLE xf_s_parents (code varchar(255) PRIMARY KEY, name varchar(255))",
         "CREATE TABLE xf_s_kids (code varchar(255) PRIMARY KEY, name varchar(255), parent_code varchar(255))",
     ] {
-        raw::execute(ddl).run(cx.db()).await.unwrap();
+        raw::execute(ddl).run().on(cx.db()).await.unwrap();
     }
 }
 
@@ -21,14 +21,16 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
     tables(&cx).await;
     let parent = XfSParent::new()
         .set(XfSParent::code, "P1".to_owned())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let kid = XfSKid::new()
         .set(XfSKid::code, "ABC1X".to_owned())
         .set(XfSKid::name, "Nights Dirty Lightning")
         .set(XfSKid::parent_code, parent.code.clone())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     // `@ship.stub(:id, "ABC1X") { @pirate.ship_attributes = { id: @ship.id, name: .. } }`
@@ -36,10 +38,11 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
         serde_json::from_str(r#"{"id": "ABC1X", "name": "Davy Jones Gold Dagger"}"#).unwrap();
     Graph::of(&parent)
         .nested(XfSParent::kid, params)
-        .save(cx.db())
+        .save()
+        .on(cx.db())
         .await
         .unwrap();
-    let current = XfSKid::find(kid.code.clone(), cx.db()).await.unwrap();
+    let current = XfSKid::find(kid.code.clone()).on(cx.db()).await.unwrap();
     check("L331", &current.name);
 }
 
@@ -51,14 +54,16 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
     let parent = XfSParent::new()
         .set(XfSParent::code, "ABC1X".to_owned())
         .set(XfSParent::name, "Aye")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let kid = XfSKid::new()
         .set(XfSKid::code, "K1".to_owned())
         .set(XfSKid::name, "Nights Dirty Lightning")
         .set(XfSKid::parent_code, parent.code.clone())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     // `@pirate.stub(:id, "ABC1X") { @ship.pirate_attributes = { id: @pirate.id, catchphrase: "Arr" } }`
@@ -66,10 +71,14 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
         serde_json::from_str(r#"{"id": "ABC1X", "name": "Arr"}"#).unwrap();
     Graph::of(&kid)
         .nested(XfSKid::parent, params)
-        .save(cx.db())
+        .save()
+        .on(cx.db())
         .await
         .unwrap();
-    let current = XfSParent::find(parent.code.clone(), cx.db()).await.unwrap();
+    let current = XfSParent::find(parent.code.clone())
+        .on(cx.db())
+        .await
+        .unwrap();
     check("L532", &current.name);
 }
 
@@ -80,7 +89,8 @@ async fn nested_attributes__test_should_take_a_hash_with_composite_id_keys_and_a
     tables(&cx).await;
     let parent = XfSParent::new()
         .set(XfSParent::code, "P1".to_owned())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     for (code, name) in [
@@ -91,7 +101,8 @@ async fn nested_attributes__test_should_take_a_hash_with_composite_id_keys_and_a
             .set(XfSKid::code, code.to_owned())
             .set(XfSKid::name, name)
             .set(XfSKid::parent_code, parent.code.clone())
-            .create(cx.db())
+            .create()
+            .on(cx.db())
             .await
             .unwrap();
     }
@@ -102,12 +113,19 @@ async fn nested_attributes__test_should_take_a_hash_with_composite_id_keys_and_a
     .unwrap();
     Graph::of(&parent)
         .nested(XfSParent::kids, params)
-        .save(cx.db())
+        .save()
+        .on(cx.db())
         .await
         .unwrap();
     let mut names = Vec::new();
     for code in ["ABC1X", "ABC2X"] {
-        names.push(XfSKid::find(code.to_owned(), cx.db()).await.unwrap().name);
+        names.push(
+            XfSKid::find(code.to_owned())
+                .on(cx.db())
+                .await
+                .unwrap()
+                .name,
+        );
     }
     check("L733", &names);
 }

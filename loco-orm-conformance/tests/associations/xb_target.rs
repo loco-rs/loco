@@ -22,7 +22,8 @@ const FIXTURES: &[&str] = &[
 async fn blarpy(tx: &Transaction<'_>) -> EgMember {
     EgMember::query()
         .filter(EgMember::name.eq("Blarpy Winkup"))
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap()
@@ -34,7 +35,8 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
     let tx = cx.tx().await;
     let david = Author::query()
         .filter(Author::name.eq("David"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -43,7 +45,8 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
         "L689",
         &thinking
             .clone()
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .iter()
@@ -56,12 +59,12 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
             Post::new()
                 .set(Post::title, "Something else entirely")
                 .set(Post::body, "Does not matter."),
-            &tx,
         )
+        .on(&tx)
         .await
         .ok();
-    check("L693", &thinking.clone().count(&tx).await.unwrap());
-    check("L694", &thinking.all(&tx).await.unwrap().len());
+    check("L693", &thinking.clone().count().on(&tx).await.unwrap());
+    check("L694", &thinking.all().on(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
@@ -74,21 +77,23 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records_w
     check_held(
         "L699",
         &["assert_empty"],
-        favorites().all(&tx).await.unwrap().is_empty(),
+        favorites().all().on(&tx).await.unwrap().is_empty(),
     );
     // `member.favorite_memberships.create!` is a favorite; `update!(favorite: false)` is not.
     let membership = member
         .assoc(EgMember::favorite_memberships)
-        .create(Membership::new(), &tx)
+        .create(Membership::new())
+        .on(&tx)
         .await
         .unwrap();
     membership
         .change()
         .set(Membership::favorite, false)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    check("L704", &favorites().all(&tx).await.unwrap());
+    check("L704", &favorites().all().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -99,25 +104,27 @@ async fn associations__test_target_merging_recognizes_updated_in_memory_records(
     let membership = Membership::new()
         .set(Membership::member_id, Some(Id::new(member.id.into_inner())))
         .set(Membership::favorite, false)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let favorites = || member.related(EgMember::favorite_memberships);
     check_held(
         "L711",
         &["assert_empty"],
-        favorites().all(&tx).await.unwrap().is_empty(),
+        favorites().all().on(&tx).await.unwrap().is_empty(),
     );
     membership
         .change()
         .set(Membership::favorite, true)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
         "L715",
         &["refute_empty"],
-        !favorites().all(&tx).await.unwrap().is_empty(),
+        !favorites().all().on(&tx).await.unwrap().is_empty(),
     );
 }
 
@@ -131,22 +138,24 @@ async fn associations__test_size_differentiates_between_new_and_persisted_in_mem
     check_held(
         "L720",
         &["assert_empty"],
-        favorites().all(&tx).await.unwrap().is_empty(),
+        favorites().all().on(&tx).await.unwrap().is_empty(),
     );
     let membership = member
         .assoc(EgMember::favorite_memberships)
-        .create(Membership::new(), &tx)
+        .create(Membership::new())
+        .on(&tx)
         .await
         .unwrap();
     membership
         .change()
         .set(Membership::favorite, false)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // The size is asked twice (loaded and not loaded in Rails): each is a count.
-    check("L728", &favorites().count(&tx).await.unwrap());
-    check("L729", &favorites().count(&tx).await.unwrap());
+    check("L728", &favorites().count().on(&tx).await.unwrap());
+    check("L729", &favorites().count().on(&tx).await.unwrap());
 }
 
 // ---- built records that a load keeps (Graph::load_target, unit XB, sprint) ------------------------------
@@ -169,17 +178,19 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
     let tx = cx.tx().await;
     let ship = Ship::new()
         .set(Ship::name, "The good ship Dollypop")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = ship
         .related(Ship::plain_parts)
-        .create(ShipPart::new().set(ShipPart::name, "Mast"), &tx)
+        .create(ShipPart::new().set(ShipPart::name, "Mast"))
+        .on(&tx)
         .await
         .unwrap();
     // `part.mark_for_destruction`, then `ship.parts[0]` loads the target: the mark is kept.
     let held = Graph::of(&ship).has_many(Ship::plain_parts, Destroy(part));
-    let loaded = held.load_target(Ship::plain_parts, &tx).await.unwrap();
+    let loaded = held.load_target(Ship::plain_parts).on(&tx).await.unwrap();
     check(
         "L77/0:assert",
         &loaded.stored.first().is_some_and(|(_, marked)| *marked),
@@ -193,7 +204,7 @@ async fn associations__test_preload_keeps_built_has_many_records_no_ops() {
     // `post = Post.new; comment = post.comments.build`, then a preload: nothing is read.
     let ((stored, built), sql, control) = capture_counted(async {
         let post = Graph::create(FPost::new()).has_many(FPost::comments, FComment::new());
-        let loaded = post.load_target(FPost::comments, &tx).await.unwrap();
+        let loaded = post.load_target(FPost::comments).on(&tx).await.unwrap();
         (loaded.stored.len(), loaded.built.len())
     })
     .await;
@@ -210,7 +221,7 @@ async fn associations__test_preload_keeps_built_has_many_records_with_composite_
     let tx = cx.tx().await;
     let ((stored, built), sql, control) = capture_counted(async {
         let order = Graph::create(KqOrder::new()).has_many(KqOrder::books, KqBook::new());
-        let loaded = order.load_target(KqOrder::books, &tx).await.unwrap();
+        let loaded = order.load_target(KqOrder::books).on(&tx).await.unwrap();
         (loaded.stored.len(), loaded.built.len())
     })
     .await;
@@ -227,7 +238,8 @@ async fn associations__test_preload_keeps_built_has_many_records_after_query() {
     let tx = cx.tx().await;
     let post = FPost::query()
         .filter(FPost::title.eq("Welcome to the weblog"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -235,7 +247,7 @@ async fn associations__test_preload_keeps_built_has_many_records_after_query() {
     // target holds the stored rows and the built record.
     let ((stored, built), sql, control) = capture_counted(async {
         let held = Graph::of(&post).has_many(FPost::comments, FComment::new());
-        let loaded = held.load_target(FPost::comments, &tx).await.unwrap();
+        let loaded = held.load_target(FPost::comments).on(&tx).await.unwrap();
         (loaded.stored.len(), loaded.built.len())
     })
     .await;
@@ -252,7 +264,8 @@ async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
     let tx = cx.tx().await;
     let (built, sql, control) = capture_counted(async {
         let post = Graph::create(FPost::new()).belongs_to(FPost::author, FAuthor::new());
-        post.load_target(FPost::author, &tx)
+        post.load_target(FPost::author)
+            .on(&tx)
             .await
             .unwrap()
             .built
@@ -270,12 +283,13 @@ async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
 async fn associations__test_preload_keeps_built_belongs_to_records_after_query() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = FPost::find(Id::new(1), &tx).await.unwrap();
+    let post = FPost::find(Id::new(1)).on(&tx).await.unwrap();
     // `post = posts(:welcome); author = post.build_author`: the relation is loaded as built, so a
     // preload reads nothing.
     let (built, sql, control) = capture_counted(async {
         let held = Graph::of(&post).belongs_to(FPost::author, FAuthor::new());
-        held.load_target(FPost::author, &tx)
+        held.load_target(FPost::author)
+            .on(&tx)
             .await
             .unwrap()
             .built
@@ -297,12 +311,18 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
         let with = Graph::create(KqBook::new()).belongs_to(KqBook::order, KqOrder::new());
         let without = Graph::create(KqBook::new());
         (
-            with.load_target(KqBook::order, &tx)
+            with.load_target(KqBook::order)
+                .on(&tx)
                 .await
                 .unwrap()
                 .built
                 .len(),
-            without.load_target(KqBook::order, &tx).await.unwrap().len(),
+            without
+                .load_target(KqBook::order)
+                .on(&tx)
+                .await
+                .unwrap()
+                .len(),
         )
     })
     .await;
@@ -321,10 +341,11 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
 async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
     let cx = Cx::new(&["sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let comment = CkComment::query().first(&tx).await.unwrap().unwrap();
+    let comment = CkComment::query().first().on(&tx).await.unwrap().unwrap();
     let parent = comment
         .related(CkComment::blog_post)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     // `comment.blog_post` loaded it; a preload over it reads nothing.
@@ -332,7 +353,8 @@ async fn associations__test_preload_loaded_belongs_to_association_with_composite
         match &parent {
             Some(parent) => {
                 let held = Graph::of(&comment).belongs_to(CkComment::blog_post, Graph::of(parent));
-                held.load_target(CkComment::blog_post, &tx)
+                held.load_target(CkComment::blog_post)
+                    .on(&tx)
                     .await
                     .unwrap()
                     .len()
@@ -355,7 +377,8 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
     // `comment = sharded_comments(:great_comment_blog_post_one)`, `another_blog = sharded_blogs(:sharded_blog_two)`
-    let comment = CkComment::find(Id::new(sharded_comments::GREAT_COMMENT_BLOG_POST_ONE), &tx)
+    let comment = CkComment::find(Id::new(sharded_comments::GREAT_COMMENT_BLOG_POST_ONE))
+        .on(&tx)
         .await
         .unwrap();
     let another = sharded_blogs::SHARDED_BLOG_TWO;

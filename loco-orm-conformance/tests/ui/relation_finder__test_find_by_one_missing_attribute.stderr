@@ -4,11 +4,11 @@ error[E0599]: no associated function or constant named `undertitle` found for st
  7 | pub struct Topic {
    | ---------------- associated function or constant `undertitle` not found for this struct
 ...
-14 |     Topic::find_by(Topic::undertitle.eq("The First Topic!"), db).await
+14 |     Topic::find_by(Topic::undertitle.eq("The First Topic!")).on(db).await
    |                           ^^^^^^^^^^ associated function or constant not found in `Topic`
    |
 help: there is an associated constant `title` with a similar name
    |
-14 -     Topic::find_by(Topic::undertitle.eq("The First Topic!"), db).await
-14 +     Topic::find_by(Topic::title.eq("The First Topic!"), db).await
+14 -     Topic::find_by(Topic::undertitle.eq("The First Topic!")).on(db).await
+14 +     Topic::find_by(Topic::title.eq("The First Topic!")).on(db).await
    |

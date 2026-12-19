@@ -37,7 +37,7 @@ const FIXTURES: &[&str] = &[
 
 /// `Topic.find(1)`.
 async fn first_topic(tx: &Transaction<'_>) -> Result<Topic> {
-    Topic::find(Id::new(topics::FIRST), tx).await
+    Topic::find(Id::new(topics::FIRST)).on(tx).await
 }
 
 /// `Topic#approved?`: a NULL column is not approved.
@@ -53,10 +53,11 @@ async fn persistence__test_create() {
     // the create shape takes the title and `create` is the save.
     let created = Topic::new()
         .set(Topic::title, "New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let reloaded = match created {
-        Ok(topic) => topic.reload(&tx).await.map(|t| t.title),
+        Ok(topic) => topic.reload().on(&tx).await.map(|t| t.title),
         Err(e) => Err(e),
     };
     check("L611", &reloaded);
@@ -69,7 +70,8 @@ async fn persistence__test_save_valid_record() {
     // `assert topic.save!`: `create` returning a row is the `true`.
     let saved = Topic::new()
         .set(Topic::title, "New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .is_ok();
     check("L672", &saved);
@@ -80,8 +82,16 @@ async fn persistence__test_create_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.create([{..}, {..}])` is two creates.
-    let first = Topic::new().set(Topic::title, "first").create(&tx).await;
-    let second = Topic::new().set(Topic::title, "second").create(&tx).await;
+    let first = Topic::new()
+        .set(Topic::title, "first")
+        .create()
+        .on(&tx)
+        .await;
+    let second = Topic::new()
+        .set(Topic::title, "second")
+        .create()
+        .on(&tx)
+        .await;
     let topics: Result<Vec<Topic>> = first.and_then(|a| second.map(|b| vec![a, b]));
     let topics = topics.unwrap();
     check("L728", &topics.len());
@@ -92,13 +102,13 @@ async fn persistence__test_create_many() {
 async fn persistence__test_delete_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (count, sql) = capture(Topic::query().count(&tx)).await;
+    let (count, sql) = capture(Topic::query().count().on(&tx)).await;
     check("L286", &count.map(|n| n > 0));
     check_sql("L286", &sql);
     // `Topic.delete_all` is every row: loco-orm asks to be told so (`all_rows`).
     let (deleted, sql) = capture(async {
-        let _count = Topic::query().count(&tx).await;
-        Topic::query().all_rows().delete_all(&tx).await
+        let _count = Topic::query().count().on(&tx).await;
+        Topic::query().all_rows().delete_all().on(&tx).await
     })
     .await;
     check("L288", &deleted);
@@ -111,9 +121,12 @@ async fn persistence__test_delete_many() {
     let tx = cx.tx().await;
     // `Topic.delete([1, 2])`.
     let ids = [topics::FIRST, topics::SECOND].map(Id::<Topic>::new);
-    let deleted = Topic::filter(Topic::id.in_list(ids)).delete_all(&tx).await;
+    let deleted = Topic::filter(Topic::id.in_list(ids))
+        .delete_all()
+        .on(&tx)
+        .await;
     let remaining = match deleted {
-        Ok(_) => Topic::query().count(&tx).await,
+        Ok(_) => Topic::query().count().on(&tx).await,
         Err(e) => Err(e),
     };
     check("L560", &remaining);
@@ -133,15 +146,16 @@ async fn persistence__test_update_all_with_hash() {
         .change()
         .set(Topic::content, "bulk updated with hash!")
         .set(Topic::last_read, None)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L984", &updated);
     for (line, id) in [("L985", topics::FIRST), ("L986", topics::SECOND)] {
-        let topic = Topic::find(Id::new(id), &tx).await;
+        let topic = Topic::find(Id::new(id)).on(&tx).await;
         check(line, &topic.map(|t| t.content));
     }
     for (line, id) in [("L987", topics::FIRST), ("L988", topics::SECOND)] {
-        let topic = Topic::find(Id::new(id), &tx).await;
+        let topic = Topic::find(Id::new(id)).on(&tx).await;
         check(line, &topic.map(|t| t.last_read));
     }
 }
@@ -150,11 +164,12 @@ async fn persistence__test_update_all_with_hash() {
 /// `SET credit_limit = credit_limit + n` on the row `update` gives back, not
 /// Rails' `COALESCE(.., 0) + n` and a reload, so the statements are not compared.
 async fn bump(tx: &Transaction<'_>, by: i32) -> Result<Account> {
-    let account = Account::find(Id::new(accounts::SIGNALS37), tx).await?;
+    let account = Account::find(Id::new(accounts::SIGNALS37)).on(tx).await?;
     account
         .change()
         .set(Account::credit_limit, Account::credit_limit + by)
-        .update(tx)
+        .update()
+        .on(tx)
         .await
 }
 
@@ -162,7 +177,7 @@ async fn bump(tx: &Transaction<'_>, by: i32) -> Result<Account> {
 async fn persistence__test_increment_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37), &tx).await;
+    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
     check("L292", &account.map(|a| a.credit_limit));
     check("L295", &bump(&tx, 1).await.map(|a| a.credit_limit));
     // `increment(:credit_limit).increment!(:credit_limit)`: two steps, +2.
@@ -174,7 +189,7 @@ async fn persistence__test_increment_attribute() {
 async fn persistence__test_decrement_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37), &tx).await;
+    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
     check("L564", &account.map(|a| a.credit_limit));
     check("L567", &bump(&tx, -1).await.map(|a| a.credit_limit));
     let _ = bump(&tx, -1).await;
@@ -192,7 +207,8 @@ async fn persistence__test_update_columns() {
             t.change()
                 .set(Topic::approved, true)
                 .set(Topic::title, "Sebastian Topic")
-                .update(&tx)
+                .update()
+                .on(&tx)
                 .await
         }
         Err(e) => Err(e),
@@ -200,7 +216,7 @@ async fn persistence__test_update_columns() {
     let topic = topic.unwrap();
     check("L1273", &approved(&topic));
     check("L1274", &topic.title);
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     check("L1276", &approved(&topic));
     check("L1277", &topic.title);
 }
@@ -210,19 +226,25 @@ async fn persistence__test_update_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
-    let topic = topic.change().set(Topic::approved, true).update(&tx).await;
+    let topic = topic
+        .change()
+        .set(Topic::approved, true)
+        .update()
+        .on(&tx)
+        .await;
     let topic = topic.unwrap();
     check("L1160", &approved(&topic));
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     check("L1162", &approved(&topic));
     let topic = topic
         .change()
         .set(Topic::approved, false)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1165", &!approved(&topic));
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     check("L1167", &!approved(&topic));
 }
 
@@ -235,7 +257,8 @@ async fn persistence__test_update_columns_returns_boolean() {
     let updated = topic
         .change()
         .set(Topic::title, "New title")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .is_ok();
     check("L1418", &updated);
@@ -245,9 +268,15 @@ async fn persistence__test_update_columns_returns_boolean() {
 async fn persistence__test_update_column_with_model_having_primary_key_other_than_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let minivan = Minivan::find(minivans::COOL_FIRST.to_owned(), &tx).await;
+    let minivan = Minivan::find(minivans::COOL_FIRST.to_owned()).on(&tx).await;
     let minivan = match minivan {
-        Ok(m) => m.change().set(Minivan::name, "sebavan").update(&tx).await,
+        Ok(m) => {
+            m.change()
+                .set(Minivan::name, "sebavan")
+                .update()
+                .on(&tx)
+                .await
+        }
         Err(e) => Err(e),
     };
     check("L1223", &minivan.map(|m| m.name));
@@ -265,10 +294,11 @@ async fn persistence__test_update() {
         .change()
         .set(Topic::approved, true)
         .set(Topic::title, "The First Topic Updated")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     check("L1436", &approved(&topic));
     check("L1437", &topic.title);
 
@@ -276,10 +306,11 @@ async fn persistence__test_update() {
         .change()
         .set(Topic::approved, false)
         .set(Topic::title, "The First Topic")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     check("L1441", &!approved(&topic));
     check("L1442", &topic.title);
     // Left out: `topic.update(id: 3)` / `update(id: 1234)`. A key column has no
@@ -294,10 +325,11 @@ async fn persistence__test_update_object() {
     let created = Topic::new()
         .set(Topic::title, "Another New Topic")
         .set(Topic::written_on, written_on)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let reloaded = match created {
-        Ok(t) => t.reload(&tx).await,
+        Ok(t) => t.reload().on(&tx).await,
         Err(e) => Err(e),
     };
     let reloaded = reloaded.unwrap();
@@ -305,10 +337,11 @@ async fn persistence__test_update_object() {
     let updated = reloaded
         .change()
         .set(Topic::title, "Updated topic")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let again = updated.reload(&tx).await;
+    let again = updated.reload().on(&tx).await;
     check("L776", &again.map(|t| t.title));
 }
 
@@ -322,10 +355,11 @@ async fn persistence__test_save_null_string_attributes() {
         .change()
         .set(Topic::title, "null")
         .set(Topic::author_name, "null")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     check("L696", &topic.title);
     check("L697", &topic.author_name);
 }
@@ -335,7 +369,7 @@ async fn persistence__test_save_for_record_with_only_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Minimalistic.new.save`: a row with nothing set is `DEFAULT VALUES`.
-    let saved = Minimalistic::new().create(&tx).await.is_ok();
+    let saved = Minimalistic::new().create().on(&tx).await.is_ok();
     check("L710", &saved);
 }
 
@@ -343,7 +377,7 @@ async fn persistence__test_save_for_record_with_only_primary_key() {
 async fn persistence__test_find_raises_record_not_found_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = Topic::find(Id::new(99999), &tx).await;
+    let found = Topic::find(Id::new(99999)).on(&tx).await;
     check_err("L958", &found);
 }
 
@@ -353,8 +387,8 @@ async fn persistence__test_destroy_raises_record_not_found_exception() {
     let tx = cx.tx().await;
     // `Topic.destroy(99999)` finds, then deletes: the class-level verb is `find` +
     // `delete`, and it is `find` that raises.
-    let destroyed = match Topic::find(Id::new(99999), &tx).await {
-        Ok(topic) => topic.destroy(&tx).await,
+    let destroyed = match Topic::find(Id::new(99999)).on(&tx).await {
+        Ok(topic) => topic.destroy().on(&tx).await,
         Err(e) => Err(e),
     };
     check_err("L966", &destroyed);
@@ -367,7 +401,7 @@ async fn persistence__test_class_level_delete_with_invalid_ids() {
     // `Topic.delete(nil)` / `delete([])`: an empty id list is an empty `IN`, which
     // loco-orm sends as a statement; Rails sends none (`assert_no_queries`).
     let none: [Id<Topic>; 0] = [];
-    let (deleted, sql) = capture(Topic::filter(Topic::id.in_list(none)).delete_all(&tx)).await;
+    let (deleted, sql) = capture(Topic::filter(Topic::id.in_list(none)).delete_all().on(&tx)).await;
     check("L1549", &sql.statements.len());
     let _ = deleted;
 }
@@ -417,7 +451,8 @@ async fn persistence__test_populates_non_primary_key_autoincremented_column() {
     // the key; the autoincremented `id` is still filled in by the database.
     let created = Topic::new()
         .set(Topic::title, "title pk topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L39", &created.map(|t| t.id));
 }
@@ -429,10 +464,11 @@ async fn persistence__test_populates_autoincremented_id_pk_regardless_of_its_pos
     let tx = cx.tx().await;
     // Left out: L47 / L48 read the column reflection (`auto_populated?`), which has no
     // loco-orm counterpart. The row's `published_at` default sits before the key.
-    let record = AutoIdTest::new().create(&tx).await.unwrap();
+    let record = AutoIdTest::new().create().on(&tx).await.unwrap();
     let last = AutoIdTest::query()
         .order(AutoIdTest::auto_id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -449,7 +485,7 @@ async fn persistence__test_fills_auto_populated_columns_on_creation() {
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let record = Default::new().create(&tx).await.unwrap();
+    let record = Default::new().create().on(&tx).await.unwrap();
     check("L69", &record.id);
     check("L70", &record.ruby_on_rails);
     check("L73", &record.virtual_stored_number);
@@ -461,7 +497,8 @@ async fn persistence__test_fills_auto_populated_columns_on_creation() {
     check("L83", &record.binary_default_function);
     // `supports_identity_columns?`: a table whose key is `GENERATED BY DEFAULT AS IDENTITY`.
     let identity = loco_orm_conformance::ar::fcp::FcpIdentity::new()
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L91", &Some(identity.id));
@@ -475,7 +512,7 @@ async fn persistence__test_fills_auto_populated_columns_on_creation_2() {
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let record = DefaultRow::new().create(&tx).await.unwrap();
+    let record = DefaultRow::new().create().on(&tx).await.unwrap();
     check("L97", &record.id);
     check("L98", &record.ruby_on_rails);
     // Left out: L101 / L102 (`modified_date*`) record the day Rails ran, which is not a
@@ -491,14 +528,15 @@ async fn persistence__test_fills_auto_populated_columns_on_creation_2() {
 async fn update_many(tx: &Transaction<'_>, ids: &[i64], contents: &[&str]) -> Result<Vec<Topic>> {
     let mut rows = Vec::new();
     for id in ids {
-        rows.push(Topic::find(Id::new(*id), tx).await?);
+        rows.push(Topic::find(Id::new(*id)).on(tx).await?);
     }
     let mut updated = Vec::new();
     for (row, content) in rows.into_iter().zip(contents) {
         updated.push(
             row.change()
                 .set(Topic::content, *content)
-                .update(tx)
+                .update()
+                .on(tx)
                 .await?,
         );
     }
@@ -506,7 +544,8 @@ async fn update_many(tx: &Transaction<'_>, ids: &[i64], contents: &[&str]) -> Re
 }
 
 async fn content_of(tx: &Transaction<'_>, id: i64) -> Result<Option<String>> {
-    Ok(Topic::find(Id::new(id), tx)
+    Ok(Topic::find(Id::new(id))
+        .on(tx)
         .await?
         .content
         .as_deref()
@@ -595,7 +634,12 @@ async fn persistence__test_update_many_with_invalid_id_2() {
 /// `Topic.update(content: "updated")`: every row is loaded and updated one by one.
 async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
     // Rails reads in key order; an unordered read fails the reversed-select run.
-    let topics = Topic::query().order(Topic::id.asc()).all(tx).await.unwrap();
+    let topics = Topic::query()
+        .order(Topic::id.asc())
+        .all()
+        .on(tx)
+        .await
+        .unwrap();
     check(keys[0], &topics.len());
     for topic in &topics {
         check(keys[1], &topic.content.as_deref().map(plain));
@@ -606,7 +650,8 @@ async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
             topic
                 .change()
                 .set(Topic::content, "updated")
-                .update(tx)
+                .update()
+                .on(tx)
                 .await
                 .unwrap(),
         );
@@ -635,11 +680,17 @@ async fn persistence__test_class_level_update_without_ids_2() {
 async fn persistence__test_raises_error_when_validations_failed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = ValidDeveloper::query().first(&tx).await.unwrap().unwrap();
+    let dev = ValidDeveloper::query()
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let updated = dev
         .change()
         .set(ValidDeveloper::salary, 1_000_000)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check_err("L280", &updated);
 }
@@ -651,7 +702,8 @@ async fn persistence__test_save_invalid_record() {
     // `reply.save!` on a `WrongReply` with a title and no content.
     let saved = WrongReply::new()
         .set(WrongReply::title, "New reply")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_err("L677", &saved);
     // `error.message`: Rails' "Validation failed: " and the full messages.
@@ -677,7 +729,8 @@ async fn persistence__test_increment_nil_attribute() {
         Ok(t) => {
             t.change()
                 .set(Topic::parent_id, coalesce(Topic::parent_id, 0) + 1)
-                .update(&tx)
+                .update()
+                .on(&tx)
                 .await
         }
         Err(e) => Err(e),
@@ -689,7 +742,7 @@ async fn persistence__test_increment_nil_attribute() {
 async fn persistence__test_increment_attribute_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37), &tx).await;
+    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
     check("L318", &account.map(|a| a.credit_limit));
     check("L320", &bump(&tx, 5).await.map(|a| a.credit_limit));
     // `increment(:credit_limit, 1).increment!(:credit_limit, 3)`: +1 then +3.
@@ -711,7 +764,7 @@ async fn persistence__test_increment_updates_counter_in_db_using_offset() {
 async fn persistence__test_decrement_attribute_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37), &tx).await;
+    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
     check("L574", &account.map(|a| a.credit_limit));
     check("L576", &bump(&tx, -5).await.map(|a| a.credit_limit));
     let _ = bump(&tx, -1).await;
@@ -721,14 +774,16 @@ async fn persistence__test_decrement_attribute_by() {
 /// `topic.increment!(:replies_count, by, touch: ..)` on a topic whose `updated_at` is
 /// managed: the counts before and after. The `updated_at` comparison is the clock.
 async fn touched_count(tx: &Transaction<'_>, by: i32) -> Result<(Option<i32>, Option<i32>)> {
-    let topic = TouchTopic::find(Id::new(topics::FIRST), tx).await?;
+    let topic = TouchTopic::find(Id::new(topics::FIRST)).on(tx).await?;
     let before = topic.replies_count;
     let after = topic
         .change()
         .set(TouchTopic::replies_count, TouchTopic::replies_count + by)
-        .update(tx)
+        .update()
+        .on(tx)
         .await?
-        .reload(tx)
+        .reload()
+        .on(tx)
         .await?;
     Ok((before, after.replies_count))
 }
@@ -770,12 +825,13 @@ fn company_ids(ids: &[i64]) -> Vec<Id<Company>> {
 async fn persistence__test_destroy_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = Company::query().count(&tx).await.unwrap();
-    let found = Company::find_many(company_ids(&[2, 3]), &tx).await;
+    let before = Company::query().count().on(&tx).await.unwrap();
+    let found = Company::find_many(company_ids(&[2, 3])).on(&tx).await;
     let deleted = Company::filter(Company::id.in_list(company_ids(&[2, 3])))
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
-    let after = Company::query().count(&tx).await.unwrap();
+    let after = Company::query().count().on(&tx).await.unwrap();
     let _ = (found, deleted);
     check("L388", &(after - before));
 }
@@ -785,7 +841,9 @@ async fn persistence__test_destroy_many_with_invalid_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Client.destroy([2, 3, 99999])` finds all of them first, and `find` raises.
-    let missing = Company::find_many(company_ids(&[2, 3, 99999]), &tx).await;
+    let missing = Company::find_many(company_ids(&[2, 3, 99999]))
+        .on(&tx)
+        .await;
     check_err("L398", &missing);
     // L402 re-reads the two clients and compares whole records; Rails' `Client` carries a
     // `metadata` attribute and a string-valued `status` enum that the table does not,
@@ -800,7 +858,8 @@ async fn persistence__test_create_prefetched_pk() {
     let post = PrefetchedPost::new()
         .set(PrefetchedPost::title, "New Message")
         .set(PrefetchedPost::body, "New Body")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L616", &post.map(|p| p.id));
 }
@@ -815,11 +874,12 @@ async fn persistence__test_create_model_with_uuid_pk_populates_id() {
     let tx = cx.tx().await;
     let message = ChatMessage::new()
         .set(ChatMessage::content, "New Message")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L621", &Some(message.id));
-    let reloaded = ChatMessage::find(message.id, &tx).await;
+    let reloaded = ChatMessage::find(message.id).on(&tx).await;
     check("L624", &reloaded.map(|m| m.content));
 }
 
@@ -832,11 +892,12 @@ async fn persistence__test_create_model_with_custom_named_uuid_pk_populates_id()
     let tx = cx.tx().await;
     let message = ChatMessagesCustomPk::new()
         .set(ChatMessagesCustomPk::content, "New Message")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L630", &Some(message.message_id));
-    let reloaded = ChatMessagesCustomPk::find(message.message_id, &tx).await;
+    let reloaded = ChatMessagesCustomPk::find(message.message_id).on(&tx).await;
     check("L633", &reloaded.map(|m| m.content));
 }
 
@@ -848,10 +909,11 @@ async fn persistence__test_save_nil_string_attributes() {
     let saved = topic
         .change()
         .set(Topic::title, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    check("L705", &saved.reload(&tx).await.map(|t| t.title));
+    check("L705", &saved.reload().on(&tx).await.map(|t| t.title));
 }
 
 #[tokio::test]
@@ -860,7 +922,8 @@ async fn persistence__test_save_for_record_with_only_primary_key_that_is_provide
     let tx = cx.tx().await;
     let created = Minimalistic::new()
         .set(Minimalistic::id, Id::new(2))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L714", &created);
 }
@@ -872,7 +935,8 @@ async fn persistence__test_create_through_factory_with_block() {
     let topic = Topic::new()
         .set(Topic::title, "New Topic")
         .set(Topic::author_name, "David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L747", &topic.title);
@@ -888,10 +952,11 @@ async fn persistence__test_create_many_through_factory_with_block() {
         let created = Topic::new()
             .set(Topic::title, title)
             .set(Topic::author_name, "David")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
-        topics.push(Topic::find(created.id, &tx).await.unwrap());
+        topics.push(Topic::find(created.id).on(&tx).await.unwrap());
     }
     check("L755", &topics.len());
     check("L757", &topics[0].title);
@@ -904,10 +969,12 @@ async fn persistence__test_create_many_through_factory_with_block() {
 async fn persistence__test_update_for_record_with_only_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = Minimalistic::find(Id::new(minimalistics::FIRST), &tx).await;
+    let found = Minimalistic::find(Id::new(minimalistics::FIRST))
+        .on(&tx)
+        .await;
     // `minimalistic.save` with nothing changed: an update with no assignments is a no-op.
     let saved = match found {
-        Ok(m) => m.change().update(&tx).await.is_ok(),
+        Ok(m) => m.change().update().on(&tx).await.is_ok(),
         Err(_) => false,
     };
     check("L793", &saved);
@@ -918,8 +985,8 @@ async fn persistence__test_update_raises_record_not_found_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.update(99999, approved: true)` finds, then updates; `find` raises.
-    let updated = match Topic::find(Id::new(99999), &tx).await {
-        Ok(t) => t.change().set(Topic::approved, true).update(&tx).await,
+    let updated = match Topic::find(Id::new(99999)).on(&tx).await {
+        Ok(t) => t.change().set(Topic::approved, true).update().on(&tx).await,
         Err(e) => Err(e),
     };
     check_err("L962", &updated);
@@ -929,9 +996,10 @@ async fn persistence__test_update_raises_record_not_found_exception() {
 async fn persistence__test_delete_doesnt_run_callbacks() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let deleted = first_topic(&tx).await.unwrap().destroy(&tx).await;
+    let deleted = first_topic(&tx).await.unwrap().destroy().on(&tx).await;
     let _ = deleted;
-    let second = Topic::find(Id::new(topics::SECOND), &tx)
+    let second = Topic::find(Id::new(topics::SECOND))
+        .on(&tx)
         .await
         .map(|mut t| {
             t.content = t.content.as_deref().map(plain);
@@ -942,7 +1010,7 @@ async fn persistence__test_delete_doesnt_run_callbacks() {
 
 /// `Topic.find(1).approved?` after an `update_attribute`.
 async fn approved_now(tx: &Transaction<'_>, key: &str, expected: bool) {
-    let topic = Topic::find(Id::new(topics::FIRST), tx).await;
+    let topic = Topic::find(Id::new(topics::FIRST)).on(tx).await;
     // `refute_predicate` records `true` for "not approved".
     check(key, &topic.map(|t| approved(&t) == expected));
 }
@@ -951,34 +1019,40 @@ async fn update_attribute_flow(keys: [&str; 4]) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     approved_now(&tx, keys[0], false).await;
-    let first = HookedTopic::find(Id::new(topics::FIRST), &tx)
+    let first = HookedTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     first
         .change()
         .set(HookedTopic::approved, true)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     approved_now(&tx, keys[1], true).await;
-    let first = HookedTopic::find(Id::new(topics::FIRST), &tx)
+    let first = HookedTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     first
         .change()
         .set(HookedTopic::approved, false)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     approved_now(&tx, keys[2], false).await;
     // `update_attribute(:change_approved_before_save, true)`: the callback approves.
-    let first = HookedTopic::find(Id::new(topics::FIRST), &tx)
+    let first = HookedTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     first
         .change()
         .set(HookedTopic::important, "approve")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     approved_now(&tx, keys[3], true).await;
@@ -1004,11 +1078,12 @@ async fn update_attribute_with_one_updated(keys: [&str; 2]) {
         .unwrap()
         .change()
         .set(Topic::title, "super_title")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(keys[0], &updated.title);
-    check(keys[1], &updated.reload(&tx).await.map(|t| t.title));
+    check(keys[1], &updated.reload().on(&tx).await.map(|t| t.title));
 }
 
 #[tokio::test]
@@ -1028,7 +1103,8 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
     let created = HookedTopic::new()
         .set(HookedTopic::title, "New Topic")
         .set(HookedTopic::author_name, "Not David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `before_update :throw_abort` stops the write.
@@ -1036,10 +1112,11 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
         .clone()
         .change()
         .set(HookedTopic::important, "abort")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check_err("L1150", &aborted);
-    let reloaded = HookedTopic::find(created.id, &tx).await;
+    let reloaded = HookedTopic::find(created.id).on(&tx).await;
     check("L1154", &reloaded.map(|t| t.title));
 }
 
@@ -1051,7 +1128,7 @@ const SECOND_BOOK: (i32, i32) = (550_090_038, 385_957_113);
 
 /// `Cpk::Book.count`.
 async fn books(tx: &impl Executor) -> loco_orm::Result<i64> {
-    CpkBook::query().count(tx).await
+    CpkBook::query().count().on(tx).await
 }
 
 #[tokio::test]
@@ -1060,11 +1137,11 @@ async fn persistence__test_destroy_with_single_composite_primary_key() {
     let tx = cx.tx().await;
     // `book = cpk_books(..)`, then `assert_difference("Cpk::Book.count", -1) { Cpk::Book.destroy(book.id) }`.
     let (done, sql) = capture(async {
-        let book = CpkBook::find(FIRST_BOOK, &tx).await?;
+        let book = CpkBook::find(FIRST_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
         // `Cpk::Book.destroy(id)` reads the row again (the recorded second `SELECT`) before deleting.
-        let destroyed = CpkBook::find(book.key(), &tx).await?;
-        destroyed.clone().destroy(&tx).await?;
+        let destroyed = CpkBook::find(book.key()).on(&tx).await?;
+        destroyed.clone().destroy().on(&tx).await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((destroyed, after - before))
     })
@@ -1081,12 +1158,14 @@ async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
     let tx = cx.tx().await;
     // `Cpk::Book.destroy(books.map(&:id))`: one read of the keys, then one `DELETE` per record.
     let (done, sql) = capture(async {
-        let first = CpkBook::find(FIRST_BOOK, &tx).await?;
-        let second = CpkBook::find(SECOND_BOOK, &tx).await?;
+        let first = CpkBook::find(FIRST_BOOK).on(&tx).await?;
+        let second = CpkBook::find(SECOND_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
-        let destroyed = CpkBook::find_many([first.key(), second.key()], &tx).await?;
+        let destroyed = CpkBook::find_many([first.key(), second.key()])
+            .on(&tx)
+            .await?;
         for book in destroyed.clone() {
-            book.destroy(&tx).await?;
+            book.destroy().on(&tx).await?;
         }
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((destroyed, after - before))
@@ -1105,11 +1184,12 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
     let tx = cx.tx().await;
     // `assert_difference("Cpk::Book.count", -1) { assert_equal 1, Cpk::Book.delete(book.id) }`.
     let (done, sql) = capture(async {
-        let book = CpkBook::find(FIRST_BOOK, &tx).await?;
+        let book = CpkBook::find(FIRST_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
         let deleted = CpkBook::query()
             .filter_keys([book.key()])
-            .delete_all(&tx)
+            .delete_all()
+            .on(&tx)
             .await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((deleted, after - before))
@@ -1127,12 +1207,13 @@ async fn persistence__test_delete_with_multiple_composite_primary_keys() {
     let tx = cx.tx().await;
     // `assert_difference("Cpk::Book.count", -2) { assert_equal 2, Cpk::Book.delete(books.map(&:id)) }`.
     let (done, sql) = capture(async {
-        let first = CpkBook::find(FIRST_BOOK, &tx).await?;
-        let second = CpkBook::find(SECOND_BOOK, &tx).await?;
+        let first = CpkBook::find(FIRST_BOOK).on(&tx).await?;
+        let second = CpkBook::find(SECOND_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
         let deleted = CpkBook::query()
             .filter_keys([first.key(), second.key()])
-            .delete_all(&tx)
+            .delete_all()
+            .on(&tx)
             .await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((deleted, after - before))
@@ -1148,9 +1229,15 @@ async fn persistence__test_delete_with_multiple_composite_primary_keys() {
 async fn persistence__test_update_columns_with_model_having_primary_key_other_than_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let minivan = Minivan::find(minivans::COOL_FIRST.to_owned(), &tx).await;
+    let minivan = Minivan::find(minivans::COOL_FIRST.to_owned()).on(&tx).await;
     let minivan = match minivan {
-        Ok(m) => m.change().set(Minivan::name, "sebavan").update(&tx).await,
+        Ok(m) => {
+            m.change()
+                .set(Minivan::name, "sebavan")
+                .update()
+                .on(&tx)
+                .await
+        }
         Err(e) => Err(e),
     };
     check("L1361", &minivan.map(|m| m.name));
@@ -1160,7 +1247,8 @@ async fn persistence__test_update_columns_with_model_having_primary_key_other_th
 async fn persistence__test_update_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let reply = HookedTopic::find(Id::new(topics::SECOND), &tx)
+    let reply = HookedTopic::find(Id::new(topics::SECOND))
+        .on(&tx)
         .await
         .unwrap();
     check("L1469", &reply.title);
@@ -1169,10 +1257,12 @@ async fn persistence__test_update_2() {
         .change()
         .set(HookedTopic::title, "The Second Topic of the day updated")
         .set(HookedTopic::content, "Have a nice evening")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap()
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap();
     check("L1474", &reply.title);
@@ -1181,10 +1271,12 @@ async fn persistence__test_update_2() {
         .change()
         .set(HookedTopic::title, "The Second Topic of the day")
         .set(HookedTopic::content, "Have a nice day")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap()
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap();
     check("L1479", &reply.title);
@@ -1194,7 +1286,8 @@ async fn persistence__test_update_2() {
         .change()
         .set(HookedTopic::title, None)
         .set(HookedTopic::content, "Have a nice evening")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check_err("L1482", &blank);
 }
@@ -1208,22 +1301,30 @@ async fn persistence__test_reload_via_querycache() {
     check("L1624", &cache.is_enabled());
     let parrot = Parrot::new()
         .set(Parrot::name, "Shane")
-        .create(&cache)
+        .create()
+        .on(&cache)
         .await
         .unwrap();
     // Populate the cache with the SELECT result.
-    let found = Parrot::query().find(parrot.id, &cache).await.unwrap();
+    let found = Parrot::query().find(parrot.id).on(&cache).await.unwrap();
     check("L1629", &found.id);
     check("L1632", &i64::try_from(cache.len()).unwrap_or(-1));
     // The write goes through `uncached`, which still empties the cache, so the read after it
     // is the database's.
     cache
-        .uncached(async |c| found.change().set(Parrot::name, "Mary").update(c).await)
+        .uncached(async |c| {
+            found
+                .change()
+                .set(Parrot::name, "Mary")
+                .update()
+                .on(c)
+                .await
+        })
         .await
         .unwrap();
-    let reloaded = Parrot::query().find(parrot.id, &cache).await.unwrap();
+    let reloaded = Parrot::query().find(parrot.id).on(&cache).await.unwrap();
     check("L1640", &reloaded.name.as_deref());
-    let again = Parrot::query().find(parrot.id, &cache).await.unwrap();
+    let again = Parrot::query().find(parrot.id).on(&cache).await.unwrap();
     check("L1643", &again.name.as_deref());
 }
 
@@ -1235,7 +1336,8 @@ async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not
     let tx = cx.tx().await;
     let topic = Topic::new()
         .set(Topic::title, "Another New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `update_attribute(:title, same)`: the changeset has nothing to write.
@@ -1243,7 +1345,8 @@ async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not
         topic
             .change()
             .set(Topic::title, "Another New Topic")
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -1256,14 +1359,16 @@ async fn persistence__test_update_does_not_run_sql_if_record_has_not_changed() {
     let tx = cx.tx().await;
     let topic = Topic::new()
         .set(Topic::title, "Another New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (saved, sql) = capture(
         topic
             .change()
             .set(Topic::title, "Another New Topic")
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -1306,7 +1411,10 @@ mod sti {
     async fn persistence__test_becomes() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let first = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let first = StiTopic::find(Id::new(topics::FIRST))
+            .on(&tx)
+            .await
+            .unwrap();
         let reply: Result<Reply> = first.becomes_as();
         check("L459", &class(&reply));
         check("L460", &reply.unwrap().title);
@@ -1318,7 +1426,10 @@ mod sti {
         let tx = cx.tx().await;
         // `Reply.define_attribute_methods` / `Reply.serialize(:content)` reset Rails' schema
         // cache; a model here has no mutable schema, so only the reads are ported.
-        let first = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let first = StiTopic::find(Id::new(topics::FIRST))
+            .on(&tx)
+            .await
+            .unwrap();
         let reply: Result<Reply> = first.becomes_as();
         check("L466", &class(&reply));
         check("L467", &reply.unwrap().title);
@@ -1328,15 +1439,20 @@ mod sti {
     async fn persistence__test_duped_becomes_persists_changes_from_the_original() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let original = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let original = StiTopic::find(Id::new(topics::FIRST))
+            .on(&tx)
+            .await
+            .unwrap();
         // `original.dup.becomes(Reply).save!`: the copy is a new Reply row with the
         // original's title.
         let copy = Reply::new()
             .set(Reply::title, original.title.clone().unwrap())
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
-        let found = StiTopic::find(Id::new(copy.id.into_inner()), &tx)
+        let found = StiTopic::find(Id::new(copy.id.into_inner()))
+            .on(&tx)
             .await
             .unwrap();
         check("L499", &found.title);
@@ -1346,7 +1462,10 @@ mod sti {
     async fn persistence__test_becomes_wont_break_mutation_tracking() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let topic = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let topic = StiTopic::find(Id::new(topics::FIRST))
+            .on(&tx)
+            .await
+            .unwrap();
         let reply: Reply = topic.becomes_as().unwrap();
         check("L506", &topic.id.into_inner());
         check("L509", &reply.id.into_inner());
@@ -1360,20 +1479,24 @@ mod sti {
     async fn persistence__test_update_sti_type() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        check("L797", &AnyTopic::find(Id::new(topics::SECOND), &tx).await);
-        let reply = Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+        check(
+            "L797",
+            &AnyTopic::find(Id::new(topics::SECOND)).on(&tx).await,
+        );
+        let reply = Reply::find(Id::new(topics::SECOND)).on(&tx).await.unwrap();
         // `becomes!(Topic)`: the Topic view of the row, its type still "Reply" until saved.
         let topic: StiTopic = reply.becomes().unwrap();
         check("L800", &class(&Ok::<_, Error>(topic.clone())));
         let topic = topic
             .change()
             .set(StiTopic::type_, None)
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
         check(
             "L802",
-            &AnyTopic::find(Id::new(topic.id.into_inner()), &tx).await,
+            &AnyTopic::find(Id::new(topic.id.into_inner())).on(&tx).await,
         );
     }
 
@@ -1381,7 +1504,7 @@ mod sti {
     async fn persistence__test_preserve_original_sti_type() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let reply = Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+        let reply = Reply::find(Id::new(topics::SECOND)).on(&tx).await.unwrap();
         check("L807", &stored(Some(reply.type_)));
         let topic: Result<StiTopic> = reply.becomes();
         check("L810", &stored(Some(reply.type_)));
@@ -1393,20 +1516,27 @@ mod sti {
     async fn persistence__test_update_sti_subclass_type() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        check("L817", &AnyTopic::find(Id::new(topics::FIRST), &tx).await);
-        let first = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        check(
+            "L817",
+            &AnyTopic::find(Id::new(topics::FIRST)).on(&tx).await,
+        );
+        let first = StiTopic::find(Id::new(topics::FIRST))
+            .on(&tx)
+            .await
+            .unwrap();
         let reply: Reply = first.becomes_as().unwrap();
         check("L820", &class(&Ok::<_, Error>(reply.clone())));
         // `reply.save!` writes the changed `type`: the changeset of the row as it was read.
         first
             .change()
             .set(StiTopic::type_, Some(WhichTopic::Reply))
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
         check(
             "L822",
-            &class(&Reply::find(Id::new(reply.id.into_inner()), &tx).await),
+            &class(&Reply::find(Id::new(reply.id.into_inner())).on(&tx).await),
         );
     }
 
@@ -1416,8 +1546,11 @@ mod sti {
         let tx = cx.tx().await;
         // Rails changes the column default of `topics.type` to "Reply" around the test; the
         // reads do not depend on it, so the migration is left out.
-        check("L831", &AnyTopic::find(Id::new(topics::SECOND), &tx).await);
-        let reply = Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+        check(
+            "L831",
+            &AnyTopic::find(Id::new(topics::SECOND)).on(&tx).await,
+        );
+        let reply = Reply::find(Id::new(topics::SECOND)).on(&tx).await.unwrap();
         check("L834", &class(&reply.becomes::<StiTopic>()));
     }
 
@@ -1426,23 +1559,26 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         // `Class.new(Minimalistic) { self.table_name = "aircraft" }` is a model over `aircraft`.
-        let before = Aircraft::query().count(&tx).await.unwrap();
+        let before = Aircraft::query().count().on(&tx).await.unwrap();
         let plane = Aircraft::new()
             .set(Aircraft::name, "Wright Flyer")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         plane
             .change()
             .set(Aircraft::name, "Wright Glider")
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
-        let after = Aircraft::query().count(&tx).await.unwrap();
+        let after = Aircraft::query().count().on(&tx).await.unwrap();
         check("L1582", &(after - before));
         let last = Aircraft::query()
             .order(Aircraft::id.desc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check("L1588", &last.unwrap().name);
@@ -1458,13 +1594,15 @@ mod sti {
         let tx = cx.tx().await;
         let saved = StiCompany::new()
             .set(StiCompany::name, "37signals")
-            .create_saved(&tx)
+            .create_saved()
+            .on(&tx)
             .await
             .unwrap();
         let previously_new = saved.saved_change_to_attribute(StiCompany::id);
         let company = saved.into_record();
         let client: Result<Client> = company.becomes_as();
-        let persisted = StiCompany::find(Id::new(client.unwrap().id.into_inner()), &tx)
+        let persisted = StiCompany::find(Id::new(client.unwrap().id.into_inner()))
+            .on(&tx)
             .await
             .is_ok();
         check("L527", &persisted);
@@ -1486,7 +1624,8 @@ async fn scoped_update_finds_nothing(tx: &Transaction<'_>, keys: [&str; 3]) {
     for id in [1_i64, 2] {
         let one = Topic::filter(Topic::id.is_null())
             .filter(Topic::id.eq(Id::new(id)))
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .required();
         if found.is_none() {
@@ -1495,7 +1634,7 @@ async fn scoped_update_finds_nothing(tx: &Transaction<'_>, keys: [&str; 3]) {
     }
     check_err(keys[0], &found.unwrap());
     for (key, id) in [(keys[1], 1_i64), (keys[2], 2)] {
-        let topic = Topic::find(Id::new(id), tx).await.unwrap();
+        let topic = Topic::find(Id::new(id)).on(tx).await.unwrap();
         check(key, &topic.content.as_deref().map(plain));
     }
 }
@@ -1519,10 +1658,10 @@ async fn persistence__test_delete_isnt_affected_by_scoping() {
     // An instance delete is by key: no relation's conditions reach it.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(1), &tx).await.unwrap();
-    let before = Topic::query().count(&tx).await.unwrap();
-    topic.destroy(&tx).await.unwrap();
-    let after = Topic::query().count(&tx).await.unwrap();
+    let topic = Topic::find(Id::new(1)).on(&tx).await.unwrap();
+    let before = Topic::query().count().on(&tx).await.unwrap();
+    topic.destroy().on(&tx).await.unwrap();
+    let after = Topic::query().count().on(&tx).await.unwrap();
     check("L930", &(after - before));
 }
 
@@ -1533,7 +1672,7 @@ async fn persistence__test_increment_aliased_attribute() {
     // `alias_attribute :available_credit, :credit_limit` is one column with two Rust names.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37), &tx).await;
+    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
     check("L302", &account.map(|a| a.credit_limit));
     check("L305", &bump(&tx, 1).await.map(|a| a.credit_limit));
     let _ = bump(&tx, 1).await;
@@ -1551,7 +1690,8 @@ async fn persistence__test_update_attribute_in_before_validation_respects_callba
     D2Named::new()
         .set(D2Named::title, "New Topic")
         .set(D2Named::author_name, "Not David")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L899", &take_names().len());
@@ -1561,19 +1701,21 @@ async fn rename_through_default_scope(keys: &str) {
     use loco_orm_conformance::ar::assoc::d1::CalledDavid;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = CalledDavid::query().first(&tx).await.unwrap().unwrap();
+    let developer = CalledDavid::query().first().on(&tx).await.unwrap().unwrap();
     // `developer.name = "John"; developer.save!`: the row now falls outside the default scope.
     let developer = developer
         .change()
         .set(CalledDavid::name, "John")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // `update_column(:name, "Will")` / `update_columns(name: "Will")` still finds it by key.
     let updated = developer
         .change()
         .set(CalledDavid::name, "Will")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check(keys, &updated.is_ok());
 }
@@ -1594,7 +1736,8 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
     let tx = cx.tx().await;
     let t = Topic::query()
         .order(Topic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1605,14 +1748,15 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
         .clone()
         .change()
         .set(Topic::title, "super_title")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1398", &pending.attribute(Topic::author_name));
     check("L1399", &written.title);
     check("L1400", &pending.has_changes_to_save());
     check("L1401", &pending.will_save_change_to(Topic::author_name));
-    let reloaded = Topic::find(t.id, &tx).await.unwrap();
+    let reloaded = Topic::find(t.id).on(&tx).await.unwrap();
     check("L1404", &reloaded.author_name);
     check("L1405", &reloaded.title);
 }
@@ -1657,8 +1801,8 @@ async fn delete_returns_the_row_and_removes_it(keys: [&str; 2]) {
     shown.content = shown.content.as_deref().map(plain);
     check(keys[0], &shown);
     let id = topic.id;
-    topic.destroy(&tx).await.unwrap();
-    let found = Topic::find(id, &tx).await;
+    topic.destroy().on(&tx).await.unwrap();
+    let found = Topic::find(id).on(&tx).await;
     check_err(keys[1], &found);
 }
 
@@ -1679,7 +1823,7 @@ async fn persistence__test_destroy_2() {
 
 /// `record.persisted?` / `record.destroyed?`: a value has no flag; the row is the truth.
 async fn row_exists(tx: &Transaction<'_>, id: Id<Developer>) -> bool {
-    Developer::find(id, tx).await.is_ok()
+    Developer::find(id).on(tx).await.is_ok()
 }
 
 #[tokio::test]
@@ -1687,16 +1831,16 @@ async fn persistence__test_destroyed_returns_boolean() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // R09 re-triage (D860): `destroyed?` is "the row is gone" in the typed form.
-    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let developer = Developer::query().first().on(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1489", &!row_exists(&tx, id).await);
-    developer.destroy(&tx).await.unwrap();
+    developer.destroy().on(&tx).await.unwrap();
     check("L1491", &!row_exists(&tx, id).await);
 
-    let developer = Developer::query().last(&tx).await.unwrap().unwrap();
+    let developer = Developer::query().last().on(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1494", &!row_exists(&tx, id).await);
-    developer.destroy(&tx).await.unwrap();
+    developer.destroy().on(&tx).await.unwrap();
     check("L1496", &!row_exists(&tx, id).await);
 }
 
@@ -1707,27 +1851,29 @@ async fn persistence__test_persisted_returns_boolean() {
     // `Developer.new(name: "Jose").persisted?`: a draft has no row.
     let drafts = Developer::query()
         .filter(Developer::name.eq("Jose"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L1501", &(drafts > 0));
     let saved = Developer::new()
         .set(Developer::name, "Jose")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L1503", &row_exists(&tx, saved.id).await);
 
-    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let developer = Developer::query().first().on(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1506", &row_exists(&tx, id).await);
-    developer.destroy(&tx).await.unwrap();
+    developer.destroy().on(&tx).await.unwrap();
     check("L1508", &row_exists(&tx, id).await);
 
-    let developer = Developer::query().last(&tx).await.unwrap().unwrap();
+    let developer = Developer::query().last().on(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1511", &row_exists(&tx, id).await);
-    developer.destroy(&tx).await.unwrap();
+    developer.destroy().on(&tx).await.unwrap();
     check("L1513", &row_exists(&tx, id).await);
 }
 
@@ -1739,10 +1885,11 @@ async fn clean_after_update_column(lines: [&str; 2]) {
     let topic = topic
         .change()
         .set(Topic::content, "--- Have a nice day\n...\n")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     let change = topic.clone().change();
     let changed: Vec<&str> = if change.has_changes_to_save() {
         vec!["content"]
@@ -1750,14 +1897,15 @@ async fn clean_after_update_column(lines: [&str; 2]) {
         vec![]
     };
     check(lines[0], &changed);
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     let topic = topic
         .change()
         .set(Topic::content, "--- You too\n...\n")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let topic = topic.reload(&tx).await.unwrap();
+    let topic = topic.reload().on(&tx).await.unwrap();
     let changed: Vec<&str> = if topic.clone().change().has_changes_to_save() {
         vec!["content"]
     } else {
@@ -1780,10 +1928,14 @@ async fn persistence__test_update_columns_should_not_leave_the_object_dirty() {
 async fn persistence__test_save_with_duping_of_destroyed_object() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = Developer::query().first(&tx).await.unwrap().unwrap();
+    let developer = Developer::query().first().on(&tx).await.unwrap().unwrap();
     let snapshot = developer.clone();
-    developer.destroy(&tx).await.unwrap();
-    let copy = Developer::new_from(&snapshot).create(&tx).await.unwrap();
+    developer.destroy().on(&tx).await.unwrap();
+    let copy = Developer::new_from(&snapshot)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L722", &row_exists(&tx, copy.id).await);
     // `destroyed?` of the copy: it was never deleted, its row exists (L722).
     check("L723", &row_exists(&tx, copy.id).await);
@@ -1800,32 +1952,35 @@ async fn persistence__test_update_all() {
         .all_rows()
         .change()
         .set(Topic::content, "bulk updated!")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L970", &updated);
     for (line, id) in [("L971", topics::FIRST), ("L972", topics::SECOND)] {
-        let topic = Topic::find(Id::new(id), &tx).await;
+        let topic = Topic::find(Id::new(id)).on(&tx).await;
         check(line, &topic.map(|t| t.content));
     }
     let updated = Topic::query()
         .all_rows()
         .change()
         .set(Topic::content, "bulk updated again!")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L974", &updated);
     for (line, id) in [("L975", topics::FIRST), ("L976", topics::SECOND)] {
-        let topic = Topic::find(Id::new(id), &tx).await;
+        let topic = Topic::find(Id::new(id)).on(&tx).await;
         check(line, &topic.map(|t| t.content));
     }
     let updated = Topic::query()
         .all_rows()
         .change()
         .set(Topic::content, None::<String>)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     check("L978", &updated);
-    let topic = Topic::find(Id::new(topics::FIRST), &tx).await;
+    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await;
     check("L979", &topic.map(|t| t.content));
 }
 
@@ -1837,15 +1992,16 @@ async fn persistence__test_update_column_should_not_use_setter_method() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A column write goes straight to the column: there is no setter to double the value.
-    let dev = Developer::find(Id::new(1), &tx).await.unwrap();
+    let dev = Developer::find(Id::new(1)).on(&tx).await.unwrap();
     let dev = dev
         .change()
         .set(Developer::salary, Some(80000))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1194", &dev.salary);
-    let dev = dev.reload(&tx).await.unwrap();
+    let dev = dev.reload().on(&tx).await.unwrap();
     check("L1197", &dev.salary);
 }
 
@@ -1853,15 +2009,16 @@ async fn persistence__test_update_column_should_not_use_setter_method() {
 async fn persistence__test_update_columns_should_not_use_setter_method() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = Developer::find(Id::new(1), &tx).await.unwrap();
+    let dev = Developer::find(Id::new(1)).on(&tx).await.unwrap();
     let dev = dev
         .change()
         .set(Developer::salary, Some(80000))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1332", &dev.salary);
-    let dev = dev.reload(&tx).await.unwrap();
+    let dev = dev.reload().on(&tx).await.unwrap();
     check("L1335", &dev.salary);
 }
 
@@ -1870,7 +2027,8 @@ async fn persistence__test_find_via_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.new; post.id = 1; post.reload`: a key names the row, the row is read; a new record has no counterpart.
-    let post = loco_orm_conformance::models::Post::find(Id::new(1), &tx)
+    let post = loco_orm_conformance::models::Post::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap();
     check("L1617", &post.title);

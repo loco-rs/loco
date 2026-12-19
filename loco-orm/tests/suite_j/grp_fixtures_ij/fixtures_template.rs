@@ -114,7 +114,7 @@ async fn erb_in_fixtures() -> Result<()> {
             .with_template(|_| Ok("1".into()))
             .table::<Dev>("a:\n  name: $LABEL-<%= x %>\n  salary: 1\n")?;
         fx.load().on(&db).await?;
-        assert_eq!(fx.get::<Dev, _>("a").on(&db).await?.name, "a-1");
+        assert_eq!(fx.get::<Dev>("a").on(&db).await?.name, "a-1");
         // control flow and unknown tags are refused
         let none = Fixtures::new().with_template(|_| Ok(String::new()));
         assert!(none
@@ -228,7 +228,7 @@ async fn ignore_labels_are_not_rows() -> Result<()> {
         assert_eq!(fx.labels::<Dev>(), ["david", "mary"]);
         fx.load().on(&db).await?;
         assert_eq!(Dev::count().on(&db).await?, 2);
-        assert_eq!(fx.get::<Dev, _>("mary").on(&db).await?.salary, 2);
+        assert_eq!(fx.get::<Dev>("mary").on(&db).await?.salary, 2);
     }
     Ok(())
 }

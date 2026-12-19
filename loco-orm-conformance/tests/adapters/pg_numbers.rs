@@ -15,7 +15,7 @@ pub struct PostgresqlNumber {
 
 async fn setup(cx: &Cx) {
     raw::execute("CREATE TABLE postgresql_numbers (id bigserial PRIMARY KEY, single real, double double precision)")
-        .run(cx.db())
+        .run().on(cx.db())
         .await
         .unwrap();
 }
@@ -32,11 +32,20 @@ async fn adapters__postgresql__numbers__test_values() {
         "INSERT INTO postgresql_numbers (id, single, double) VALUES (2, '-Infinity', 'Infinity')",
         "INSERT INTO postgresql_numbers (id, single, double) VALUES (3, 123.456, 'NaN')",
     ] {
-        raw::execute(sql).run(cx.db()).await.unwrap();
+        raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
-    let first = PostgresqlNumber::find(Id::new(1), cx.db()).await.unwrap();
-    let second = PostgresqlNumber::find(Id::new(2), cx.db()).await.unwrap();
-    let third = PostgresqlNumber::find(Id::new(3), cx.db()).await.unwrap();
+    let first = PostgresqlNumber::find(Id::new(1))
+        .on(cx.db())
+        .await
+        .unwrap();
+    let second = PostgresqlNumber::find(Id::new(2))
+        .on(cx.db())
+        .await
+        .unwrap();
+    let third = PostgresqlNumber::find(Id::new(3))
+        .on(cx.db())
+        .await
+        .unwrap();
     check("L32", &first.single);
     check("L33", &first.double);
     check("L34", &second.single);
@@ -54,17 +63,22 @@ async fn adapters__postgresql__numbers__test_update() {
     let record = PostgresqlNumber::new()
         .set(PostgresqlNumber::single, 123.456)
         .set(PostgresqlNumber::double, 123_456.789)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     record
         .change()
         .set(PostgresqlNumber::single, 789.012)
         .set(PostgresqlNumber::double, 789_012.345)
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = PostgresqlNumber::find(Id::new(1), cx.db()).await.unwrap();
+    let record = PostgresqlNumber::find(Id::new(1))
+        .on(cx.db())
+        .await
+        .unwrap();
     check("L48", &record.single);
     check("L49", &record.double);
 }
@@ -80,10 +94,11 @@ async fn adapters__postgresql__numbers__test_reassigning_infinity_does_not_mark_
     let record = PostgresqlNumber::new()
         .set(PostgresqlNumber::single, f32::INFINITY)
         .set(PostgresqlNumber::double, f64::NEG_INFINITY)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = PostgresqlNumber::find(record.id, cx.db()).await.unwrap();
+    let record = PostgresqlNumber::find(record.id).on(cx.db()).await.unwrap();
     let same = record
         .change()
         .set(PostgresqlNumber::single, f32::INFINITY)
@@ -101,10 +116,11 @@ async fn adapters__postgresql__numbers__test_reassigning_nan_does_not_mark_recor
     let record = PostgresqlNumber::new()
         .set(PostgresqlNumber::single, f32::NAN)
         .set(PostgresqlNumber::double, f64::NAN)
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = PostgresqlNumber::find(record.id, cx.db()).await.unwrap();
+    let record = PostgresqlNumber::find(record.id).on(cx.db()).await.unwrap();
     let same = record
         .change()
         .set(PostgresqlNumber::single, f32::NAN)

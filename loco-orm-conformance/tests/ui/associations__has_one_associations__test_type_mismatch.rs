@@ -21,7 +21,7 @@ pub struct Project {
 }
 
 async fn assign(firm: Firm, project: Project, db: &Db) -> Result<Account> {
-    firm.assoc(Firm::account).set(&project, db).await
+    firm.assoc(Firm::account).set(&project).on(db).await
 }
 
 fn main() {}

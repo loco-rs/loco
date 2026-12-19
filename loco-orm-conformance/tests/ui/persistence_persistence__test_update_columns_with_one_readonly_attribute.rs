@@ -6,7 +6,7 @@ use loco_orm_conformance::ar::assoc::d2::ReadonlyMinivan;
 use loco_orm_conformance::prelude::*;
 
 async fn write(tx: &Transaction<'_>, minivan: ReadonlyMinivan) {
-    let _ = minivan.change().set(ReadonlyMinivan::name, "My old minivan").set(ReadonlyMinivan::color, "black").update(tx).await;
+    let _ = minivan.change().set(ReadonlyMinivan::name, "My old minivan").set(ReadonlyMinivan::color, "black").update().on(tx).await;
 }
 
 fn main() {}

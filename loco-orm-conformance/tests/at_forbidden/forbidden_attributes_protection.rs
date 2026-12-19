@@ -23,10 +23,11 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
     let made = Person::new()
         .set(Person::first_name, "Guille")
         .set(Person::gender, "m")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let person = Person::find(made.id, &tx).await.unwrap();
+    let person = Person::find(made.id).on(&tx).await.unwrap();
     check("L24", &person.first_name);
     check("L25", &person.gender);
 }
@@ -39,10 +40,11 @@ async fn forbidden_attributes_protection__test_regular_hash_should_still_be_used
     let made = Person::new()
         .set(Person::first_name, "Guille")
         .set(Person::gender, "m")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let person = Person::find(made.id, &tx).await.unwrap();
+    let person = Person::find(made.id).on(&tx).await.unwrap();
     check("L45", &person.first_name);
     check("L46", &person.gender);
 }
@@ -53,10 +55,11 @@ async fn forbidden_attributes_protection__test_create_with_works_with_permitted_
     let tx = cx.tx().await;
     let made = Person::query()
         .create_with(Person::new().set(Person::first_name, "Guille"))
-        .create(Person::new(), &tx)
+        .create(Person::new())
+        .on(&tx)
         .await
         .unwrap();
-    let person = Person::find(made.id, &tx).await.unwrap();
+    let person = Person::find(made.id).on(&tx).await.unwrap();
     check("L66", &person.first_name);
 }
 
@@ -66,10 +69,11 @@ async fn forbidden_attributes_protection__test_create_with_works_with_params_val
     let tx = cx.tx().await;
     let made = Person::query()
         .create_with(Person::new().set(Person::first_name, "Guille"))
-        .create(Person::new(), &tx)
+        .create(Person::new())
+        .on(&tx)
         .await
         .unwrap();
-    let person = Person::find(made.id, &tx).await.unwrap();
+    let person = Person::find(made.id).on(&tx).await.unwrap();
     check("L73", &person.first_name);
 }
 
@@ -79,10 +83,11 @@ async fn forbidden_attributes_protection__test_where_works_with_permitted_params
     let tx = cx.tx().await;
     // `Person.where(first_name: "Guille").create!` takes the condition's value.
     let made = Person::filter(Person::first_name.eq("Guille"))
-        .create(Person::new(), &tx)
+        .create(Person::new())
+        .on(&tx)
         .await
         .unwrap();
-    let person = Person::find(made.id, &tx).await.unwrap();
+    let person = Person::find(made.id).on(&tx).await.unwrap();
     check("L88", &person.first_name);
 }
 
@@ -91,10 +96,11 @@ async fn forbidden_attributes_protection__test_where_works_with_params_values() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let made = Person::filter(Person::first_name.eq("Guille"))
-        .create(Person::new(), &tx)
+        .create(Person::new())
+        .on(&tx)
         .await
         .unwrap();
-    let person = Person::find(made.id, &tx).await.unwrap();
+    let person = Person::find(made.id).on(&tx).await.unwrap();
     check("L95", &person.first_name);
 }
 
@@ -104,13 +110,15 @@ async fn forbidden_attributes_protection__test_where_not_works_with_permitted_pa
     let tx = cx.tx().await;
     Person::new()
         .set(Person::first_name, "Guille")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (rows, sql) = capture(
         Person::filter(Person::first_name.ne("Guille"))
             .order(Person::id)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     // `.select { |p| p.first_name == "Guille" }` over the rows `!=` returned.
@@ -133,11 +141,12 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
         serde_json::from_str(r#"{"name": "The Black Rock"}"#).unwrap();
     let part = Graph::create(ShipPart::new().set(ShipPart::name, "Stern"))
         .nested(ShipPart::ship, ship)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let part = ShipPart::find(part.id, &tx).await.unwrap();
-    let ship: Option<Ship> = part.related(ShipPart::ship).first(&tx).await.unwrap();
+    let part = ShipPart::find(part.id).on(&tx).await.unwrap();
+    let ship: Option<Ship> = part.related(ShipPart::ship).first().on(&tx).await.unwrap();
     check("L116", &part.name);
     check("L117", &ship.map(|s| s.name));
 }
@@ -152,14 +161,16 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
         serde_json::from_str(r#"{"0": {"name": "Necklace"}, "1": {"name": "Spoon"}}"#).unwrap();
     let part = Graph::create(ShipPart::new())
         .nested(ShipPart::trinkets, trinkets)
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let part = ShipPart::find(part.id, &tx).await.unwrap();
+    let part = ShipPart::find(part.id).on(&tx).await.unwrap();
     let kids = part
         .related(ShipPart::trinkets)
         .order(Trinket::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L127", &kids.first().map(|t| t.name.clone()));
@@ -177,10 +188,12 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
     // the row reads back as the `Client` variant of the family (D454 -> D575, STI exists, D455).
     let made = Company::new()
         .set(Company::type_, WhichCompany::Client)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let class = match AnyCompany::from_base(Company::find(made.id, &tx).await.unwrap()).unwrap() {
+    let class = match AnyCompany::from_base(Company::find(made.id).on(&tx).await.unwrap()).unwrap()
+    {
         AnyCompany::Client(_) => "Client",
         _ => "other",
     };

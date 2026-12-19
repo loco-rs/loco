@@ -44,15 +44,20 @@ async fn relations__test_do_not_double_quote_string_id() {
     let (van, sql) = capture(
         Minivan::query()
             .order(Minivan::minivan_id.desc())
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     let van = van.unwrap();
     check("L40", &van);
     check_sql("L40", &sql);
     let van = van.unwrap();
-    let (found, sql) =
-        capture(Minivan::filter(Minivan::minivan_id.eq(van.minivan_id.as_str())).all(&tx)).await;
+    let (found, sql) = capture(
+        Minivan::filter(Minivan::minivan_id.eq(van.minivan_id.as_str()))
+            .all()
+            .on(&tx),
+    )
+    .await;
     check("L41", &found.unwrap().first().map(|v| v.minivan_id.clone()));
     check_sql("L41", &sql);
 }
@@ -64,7 +69,8 @@ async fn relations__test_do_not_double_quote_string_id_with_array() {
     let (van, sql) = capture(
         Minivan::query()
             .order(Minivan::minivan_id.desc())
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     let van = van.unwrap();
@@ -73,7 +79,8 @@ async fn relations__test_do_not_double_quote_string_id_with_array() {
     let van = van.unwrap();
     // Rails sends `= ?` for a one-element array, loco-orm `IN (?)`: the value is the check.
     let found = Minivan::filter(Minivan::minivan_id.in_list([van.minivan_id.clone()]))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L47", &found.into_iter().next());
@@ -85,7 +92,7 @@ async fn relations__test_scoped() {
     let tx = cx.tx().await;
     // `topics.size` on an unloaded relation is a `COUNT(*)`; `assert_kind_of Relation` has no
     // counterpart (the query is typed).
-    let (size, sql) = capture(Topic::query().size(&tx)).await;
+    let (size, sql) = capture(Topic::query().size().on(&tx)).await;
     check("L74", &size.unwrap());
     check_sql("L74", &sql);
 }
@@ -95,11 +102,11 @@ async fn relations__test_to_json() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Bird.all.to_json` and `Bird.all.to_a.to_json` serialise the same rows: the table is empty.
-    let (rows, sql) = capture(Bird::query().all(&tx)).await;
+    let (rows, sql) = capture(Bird::query().all().on(&tx)).await;
     let json = serde_json::Value::Array(rows.unwrap().iter().map(Ser::ser).collect()).to_string();
     check("L78", &json);
     check_sql("L78", &sql);
-    let (rows, sql) = capture(Bird::query().all(&tx)).await;
+    let (rows, sql) = capture(Bird::query().all().on(&tx)).await;
     let json = serde_json::Value::Array(rows.unwrap().iter().map(Ser::ser).collect()).to_string();
     check("L79", &json);
     check_sql("L79", &sql);
@@ -111,7 +118,7 @@ async fn relations__test_scoped_all() {
     let tx = cx.tx().await;
     // `topics.to_a` is the one load; `topics.size` on the array afterwards is plain data
     // (D178): the statement is the checkable part.
-    let (topics, sql) = capture(Topic::query().all(&tx)).await;
+    let (topics, sql) = capture(Topic::query().all().on(&tx)).await;
     check_sql("L94", &sql);
     topics.unwrap();
 }
@@ -121,7 +128,7 @@ async fn relations__test_loaded_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // One load serves `to_a.size` twice (D178: the load is what Rails counts).
-    let (topics, sql) = capture(Topic::query().load(&tx)).await;
+    let (topics, sql) = capture(Topic::query().load().on(&tx)).await;
     check("L104", &sql.statements.len());
     check_sql("L104", &sql);
     topics.unwrap();
@@ -131,16 +138,17 @@ async fn relations__test_loaded_all() {
 async fn relations__test_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (first, sql) = capture(Topic::query().load(&tx)).await;
+    let (first, sql) = capture(Topic::query().load().on(&tx)).await;
     check_sql("L159", &sql);
     first.unwrap();
     let (second, sql) = capture(async {
         Topic::new()
             .set(Topic::title, "fake")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
-        Topic::query().load(&tx).await
+        Topic::query().load().on(&tx).await
     })
     .await;
     check_sql("L168", &sql);
@@ -170,12 +178,13 @@ async fn relations__test_find_all_using_where_twice_should_or_the_relation() {
     let tx = cx.tx().await;
     // `authors(:david)` then the three conditions, which are ANDed (the test's name is stale).
     let (rows, sql) = capture(async {
-        let david = Author::query().find(1, &tx).await.unwrap();
+        let david = Author::query().find(1).on(&tx).await.unwrap();
         Author::query()
             .filter(Author::name.eq(david.name.as_str()))
             .filter(Author::name.eq("Santiago"))
             .filter(Author::id.eq(david.id))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
     })
     .await;
@@ -187,7 +196,7 @@ async fn relations__test_find_all_using_where_twice_should_or_the_relation() {
 async fn relations__test_multi_where_ands_queries() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::query().find(1, &tx).await.unwrap();
+    let david = Author::query().find(1).on(&tx).await.unwrap();
     let query = Author::query()
         .filter(Author::name.eq(david.name.as_str()))
         .filter(Author::name.eq("Santiago"));
@@ -199,12 +208,13 @@ async fn relations__test_find_all_with_multiple_should_use_and() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
-        let david = Author::query().find(1, &tx).await.unwrap();
+        let david = Author::query().find(1).on(&tx).await.unwrap();
         Author::query()
             .filter(Author::name.eq(david.name.as_str()))
             .filter(Author::name.eq("Santiago"))
             .filter(Author::name.eq("tenderlove"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
     })
     .await;
@@ -217,8 +227,8 @@ async fn relations__test_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (last, sql) = capture(async {
-        Author::query().find(3, &tx).await.unwrap();
-        Author::query().order(Author::id.asc()).last(&tx).await
+        Author::query().find(3).on(&tx).await.unwrap();
+        Author::query().order(Author::id.asc()).last().on(&tx).await
     })
     .await;
     check("L1012", &last.unwrap());
@@ -231,12 +241,17 @@ async fn relations__test_find_with_list_of_ar() {
     let tx = cx.tx().await;
     let author = Author::query()
         .order(Author::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     // Rails sends `= ?` for a one-element list, `find_many` an `IN (?)`: the value is the check.
-    let found = Author::query().find_many([author.id], &tx).await.unwrap();
+    let found = Author::query()
+        .find_many([author.id])
+        .on(&tx)
+        .await
+        .unwrap();
     check("L876", &found.first());
 }
 
@@ -252,13 +267,14 @@ fn joined(before: &Sql, block: &Sql) -> Sql {
 async fn relations__test_find_all_using_where_with_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (david, before) = capture(Author::query().find(1, &tx)).await;
+    let (david, before) = capture(Author::query().find(1).on(&tx)).await;
     let david = david.unwrap();
     let (rows, block) = capture(
         Author::filter(
             Author::id.in_query(Author::filter(Author::id.eq(david.id)).select(Author::id)),
         )
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check("L922/0:assert_equal", &rows.unwrap());
@@ -271,7 +287,8 @@ async fn relations__test_find_all_using_where_with_relation() {
             Author::id.in_query(Author::filter(Author::id.eq(david.id)).select(Author::id)),
         )
         .filter(Author::id.eq(david.id))
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check("L927/0:assert_equal", &rows.unwrap());
@@ -282,7 +299,8 @@ async fn relations__test_find_all_using_where_with_relation() {
         Author::filter(
             Author::id.in_query(Author::filter(Author::id.in_list([david.id])).select(Author::id)),
         )
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check("L932/0:assert_equal", &rows.unwrap());
@@ -293,12 +311,13 @@ async fn relations__test_find_all_using_where_with_relation() {
 async fn relations__test_find_all_using_where_with_relation_with_bound_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (david, lookup) = capture(Author::query().find(1, &tx)).await;
+    let (david, lookup) = capture(Author::query().find(1).on(&tx)).await;
     let david = david.unwrap();
     let (posts, own) = capture(
         Post::filter(Post::author_id.eq(*david.id.get()))
             .order(Post::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     posts.unwrap();
@@ -308,7 +327,8 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
             Post::id.in_query(Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id)),
         )
         .order(Post::id.asc())
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check("L942/0:assert_equal", &found.unwrap());
@@ -321,7 +341,8 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
         )
         .filter(Post::author_id.eq(*david.id.get()))
         .order(Post::id.asc())
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check("L947/0:assert_equal", &found.unwrap());
@@ -334,7 +355,8 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
                 Post::filter(Post::author_id.in_list([*david.id.get()])).select(Post::id),
             ))
             .order(Post::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
         )
         .await;
     check("L952/0:assert_equal", &found.unwrap());
@@ -345,7 +367,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
 async fn relations__test_find_all_using_where_with_relation_and_alternate_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (cool_first, before) = capture(Minivan::query().find("m1", &tx)).await;
+    let (cool_first, before) = capture(Minivan::query().find("m1").on(&tx)).await;
     let cool_first = cool_first.unwrap();
     let (rows, block) = capture(
         Minivan::filter(
@@ -354,7 +376,8 @@ async fn relations__test_find_all_using_where_with_relation_and_alternate_primar
                     .select(Minivan::minivan_id),
             ),
         )
-        .all(&tx),
+        .all()
+        .on(&tx),
     )
     .await;
     check("L960/0:assert_equal", &rows.unwrap());
@@ -366,14 +389,17 @@ async fn relations__test_find_all_using_where_with_relation_and_alternate_primar
 async fn relations__test_find_all_using_where_with_relation_does_not_alter_select_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (david, before) = capture(Author::query().find(1, &tx)).await;
+    let (david, before) = capture(Author::query().find(1).on(&tx)).await;
     let david = david.unwrap();
     // `subquery` stays a plain relation: `select(..)` builds a new query, it does not change
     // `subquery` (`subquery.select_values.size`, L991, has no typed counterpart).
     let subquery = Author::filter(Author::id.eq(david.id));
-    let (rows, block) =
-        capture(Author::filter(Author::id.in_query(subquery.clone().select(Author::id))).all(&tx))
-            .await;
+    let (rows, block) = capture(
+        Author::filter(Author::id.in_query(subquery.clone().select(Author::id)))
+            .all()
+            .on(&tx),
+    )
+    .await;
     check("L986/0:assert_equal", &rows.unwrap());
     check("L986", &block.statements.len());
     check_sql("L986", &joined(&before, &block));
@@ -384,14 +410,14 @@ async fn relations__test_finding_with_asc_order_with_string() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(id: "asc")` is the ascending sort.
-    let (topics, sql) = capture(RTopic::query().order(RTopic::id.asc()).all(&tx)).await;
+    let (topics, sql) = capture(RTopic::query().order(RTopic::id.asc()).all().on(&tx)).await;
     let topics = topics.unwrap();
     check("L402", &topics.len());
     check_sql("L402", &sql);
     // `[topics(:first), .., topics(:fifth)]`: the five fixture rows, found one by one.
     let ((), lookups) = capture(async {
         for id in 1..=5 {
-            RTopic::query().find(id, &tx).await.unwrap();
+            RTopic::query().find(id).on(&tx).await.unwrap();
         }
     })
     .await;
@@ -412,7 +438,8 @@ async fn relations__test_finding_with_hash_conditions_on_joined_table() {
             .filter(Company::type_.eq("DependentFirm"))
             .filter(Company::name.eq("RailsCore"))
             .filter(Account::credit_limit.between(55, 60))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let mut firms = firms.unwrap();
@@ -420,7 +447,7 @@ async fn relations__test_finding_with_hash_conditions_on_joined_table() {
     firms.sort_by_key(|f| *f.id.get());
     check_sql("L551", &sql);
     // `companies(:rails_core)`.
-    let (_, sql) = capture(Company::query().find(6, &tx)).await;
+    let (_, sql) = capture(Company::query().find(6).on(&tx)).await;
     check("L552", &firms.into_iter().next().map(DependentFirm));
     check_sql("L552", &sql);
 }
@@ -431,7 +458,7 @@ async fn relations__test_default_reverse_order_on_table_without_primary_key() {
     let tx = cx.tx().await;
     // `Edge` has no key and no implicit order column: nothing to reverse. loco-orm raises at
     // the terminal where Rails raised in `reverse_order`.
-    let r = Edge::query().reverse_order().all(&tx).await;
+    let r = Edge::query().reverse_order().all().on(&tx).await;
     check_err("L371", &r);
     check_match(
         "L374",
@@ -444,13 +471,14 @@ async fn relations__test_default_reverse_order_on_table_without_primary_key() {
 async fn relations__test_select_takes_a_variable_list_of_args() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (david, lookup) = capture(RDeveloper::query().find(1, &tx)).await;
+    let (david, lookup) = capture(RDeveloper::query().find(1).on(&tx)).await;
     let david = david.unwrap();
     let (developer, select) = capture(
         RDeveloper::filter(RDeveloper::id.eq(david.id))
             .select((RDeveloper::name, RDeveloper::salary))
             .order(RDeveloper::id.asc())
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     let (name, salary) = developer.unwrap().unwrap();
@@ -463,18 +491,19 @@ async fn relations__test_select_takes_a_variable_list_of_args() {
 async fn relations__test_count_on_association_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (author, last) = capture(Author::query().order(Author::id.asc()).last(&tx)).await;
+    let (author, last) = capture(Author::query().order(Author::id.asc()).last().on(&tx)).await;
     let author = author.unwrap().unwrap();
-    let (another, first) = capture(Author::query().order(Author::id.asc()).first(&tx)).await;
+    let (another, first) = capture(Author::query().order(Author::id.asc()).first().on(&tx)).await;
     let another = another.unwrap().unwrap();
     let mine = || Post::filter(Post::author_id.eq(*author.id.get()));
     let (size, own) = capture(
         mine()
             .filter(Post::author_id.eq(*author.id.get()))
-            .size(&tx),
+            .size()
+            .on(&tx),
     )
     .await;
-    let (count, counted_posts) = capture(mine().count(&tx)).await;
+    let (count, counted_posts) = capture(mine().count().on(&tx)).await;
     count.unwrap();
     let size = size.unwrap();
     // `assert_equal author.posts.where(..).size, posts.count`: the recorded value is the size.
@@ -484,13 +513,13 @@ async fn relations__test_count_on_association_relation() {
         &joined(&joined(&joined(&last, &first), &own), &counted_posts),
     );
     let other_posts = || mine().filter(Post::author_id.eq(*another.id.get()));
-    let (zero, sql) = capture(other_posts().size(&tx)).await;
+    let (zero, sql) = capture(other_posts().size().on(&tx)).await;
     check("L1063", &zero.unwrap());
     check_sql("L1063", &sql);
     // `assert_empty relation` records the relation's own SQL text.
     check_relation_sql("L1064", &Sql::of(&other_posts(), cx.db().dialect()));
     // The emptiness itself: the `SELECT 1 .. LIMIT 1` Rails sends.
-    let (empty, sql) = capture(other_posts().is_empty(&tx)).await;
+    let (empty, sql) = capture(other_posts().is_empty().on(&tx)).await;
     check_sql("L1064#0", &sql);
     // `assert_empty` asserts `respond_to?(:empty?)` (inner 0), then the verdict (inner 1).
     check("L1064#0/1:assert", &empty.unwrap());
@@ -505,12 +534,12 @@ async fn relations__test_size_with_distinct() {
             .distinct()
             .select((Post::author_id, Post::legacy_comments_count))
     };
-    let (size, sql) = capture(posts().size(&tx)).await;
+    let (size, sql) = capture(posts().size().on(&tx)).await;
     check("L1079/0:assert_equal", &size.unwrap());
     check("L1079", &sql.statements.len());
     check_sql("L1079", &sql);
     // `posts.load.size`: the distinct rows themselves.
-    let (rows, sql) = capture(posts().all(&tx)).await;
+    let (rows, sql) = capture(posts().all().on(&tx)).await;
     check("L1080/0:assert_equal", &rows.unwrap().len());
     check("L1080", &sql.statements.len());
     check_sql("L1080", &sql);
@@ -521,20 +550,20 @@ async fn relations__test_select_with_aggregates() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = || Post::query().select((Post::title, Post::body));
-    let (count, sql) = capture(posts().count(&tx)).await;
+    let (count, sql) = capture(posts().count().on(&tx)).await;
     check("L1018", &count.unwrap());
     check_sql("L1018", &sql);
-    let (size, sql) = capture(posts().size(&tx)).await;
+    let (size, sql) = capture(posts().size().on(&tx)).await;
     check("L1019", &size.unwrap());
     check_sql("L1019", &sql);
-    let (empty, sql) = capture(posts().is_empty(&tx)).await;
+    let (empty, sql) = capture(posts().is_empty().on(&tx)).await;
     check("L1020", &!empty.unwrap());
     check_sql("L1020", &sql);
     // `many?` counts `posts.body AS count_column` in Rails; the value is the check.
     // check_sql("L1021") cannot pass: Rails counts `COUNT(count_column)` over a select that
     // renames `body AS count_column`; loco-orm counts `COUNT(*)` over the select as it is, and
     // no closed equivalence reason covers that.
-    check("L1021", &posts().many(&tx).await.unwrap());
+    check("L1021", &posts().many().on(&tx).await.unwrap());
 }
 
 fn green() -> Query<YBird> {
@@ -551,7 +580,8 @@ async fn relations__test_create_with_block() {
     let sparrow = YBird::new()
         .set(YBird::name, "sparrow")
         .set(YBird::color, "gray")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `persisted?`: the row has a key from the database.
@@ -567,28 +597,34 @@ async fn relations__test_first_or_create_with_block() {
     YBird::new()
         .set(YBird::name, "canary")
         .set(YBird::color, "yellow")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The block asserts that the canary is findable while the parrot is built.
     let found = YBird::query()
-        .find_by(YBird::name.eq("canary"), &tx)
+        .find_by(YBird::name.eq("canary"))
+        .on(&tx)
         .await
         .unwrap();
     check("L1415", &found);
     // `enable_count` makes `after_initialize` read `Bird.count`: the row count before the insert.
-    let total = YBird::query().count(&tx).await.unwrap();
+    let total = YBird::query().count().on(&tx).await.unwrap();
     check("L1417", &total);
     let (parrot, created) = green()
-        .first_or_create_with(|| YBird::new().set(YBird::name, "parrot"), &tx)
+        .first_or_create_with(|| YBird::new().set(YBird::name, "parrot"))
+        .on(&tx)
         .await
         .unwrap();
     check("L1419", &created);
     check("L1420", &parrot.color);
     check("L1421", &parrot.name);
-    let (same, sql) =
-        capture(green().first_or_create_with(|| YBird::new().set(YBird::name, "parakeet"), &tx))
-            .await;
+    let (same, sql) = capture(
+        green()
+            .first_or_create_with(|| YBird::new().set(YBird::name, "parakeet"))
+            .on(&tx),
+    )
+    .await;
     check("L1424", &same.unwrap().0);
     check_sql("L1424", &sql);
 }
@@ -600,25 +636,32 @@ async fn relations__test_first_or_create_bang_with_valid_block() {
     YBird::new()
         .set(YBird::name, "canary")
         .set(YBird::color, "yellow")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = YBird::query()
-        .find_by(YBird::name.eq("canary"), &tx)
+        .find_by(YBird::name.eq("canary"))
+        .on(&tx)
         .await
         .unwrap();
     check("L1463", &found);
-    let total = YBird::query().count(&tx).await.unwrap();
+    let total = YBird::query().count().on(&tx).await.unwrap();
     check("L1465", &total);
     let (parrot, created) = green()
-        .first_or_create(YBird::new().set(YBird::name, "parrot"), &tx)
+        .first_or_create(YBird::new().set(YBird::name, "parrot"))
+        .on(&tx)
         .await
         .unwrap();
     check("L1467", &created);
     check("L1468", &parrot.color);
     check("L1469", &parrot.name);
-    let (same, sql) =
-        capture(green().first_or_create(YBird::new().set(YBird::name, "parakeet"), &tx)).await;
+    let (same, sql) = capture(
+        green()
+            .first_or_create(YBird::new().set(YBird::name, "parakeet"))
+            .on(&tx),
+    )
+    .await;
     check("L1472", &same.unwrap().0);
     check_sql("L1472", &sql);
 }
@@ -629,7 +672,8 @@ async fn relations__test_find_or_create_by_2() {
     let tx = cx.tx().await;
     // `Bird.find_or_create_by!(color: "green")`: no name, so the create is invalid.
     let r = YBird::query()
-        .find_or_create_by(YBird::color.eq("green"), YBird::new(), &tx)
+        .find_or_create_by(YBird::color.eq("green"), YBird::new())
+        .on(&tx)
         .await;
     check_err("L1588", &r);
 }
@@ -639,24 +683,28 @@ async fn relations__test_create_or_find_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none = RSubscriber::query()
-        .find_by(RSubscriber::nick.eq("bob"), &tx)
+        .find_by(RSubscriber::nick.eq("bob"))
+        .on(&tx)
         .await
         .unwrap();
     check("L1592", &none);
     RSubscriber::new()
         .set(RSubscriber::nick, "bob")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // (Rails' INSERT is `RETURNING "nick"`, loco-orm's the whole row: the text is not compared.)
     let (found, _) = RSubscriber::query()
-        .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
+        .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L1596", &found);
     // `refute_equal subscriber, <the cat>`: the recorded value is the new cat.
     let (other, _) = RSubscriber::query()
-        .create_or_find_by(RSubscriber::nick.eq("cat"), RSubscriber::new(), &tx)
+        .create_or_find_by(RSubscriber::nick.eq("cat"), RSubscriber::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L1597", &other);
@@ -668,12 +716,14 @@ async fn relations__test_create_or_find_by_with_polluted_scope() {
     let tx = cx.tx().await;
     RSubscriber::new()
         .set(RSubscriber::nick, "bob")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let scoped = RSubscriber::query().filter(RSubscriber::nick.eq("alice"));
     let (found, _) = scoped
-        .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
+        .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L1605", &found);
@@ -691,7 +741,8 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_where() {
     };
     let by_subquery = RComment::filter(RComment::id.in_query(relation().select(RComment::id)))
         .order(RComment::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L264", &by_subquery);
@@ -705,7 +756,8 @@ async fn relations__test_loading_with_one_association_with_non_preload() {
     let posts = e4::LastPost::query()
         .eager_load(e4::LastPost::last_comment)
         .order(t3::Comment::id.desc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
@@ -723,7 +775,8 @@ async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
             .order(f1::Post::id.asc())
             .includes(f1::Post::comments)
             .includes(f1::Post::taggings)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L662/0:assert", &*post.unwrap().unwrap());
@@ -741,7 +794,8 @@ async fn relations__test_extracted_association() {
             let posts = f1::Post::query()
                 .order(f1::Post::id.asc())
                 .includes(f1::Post::author)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await
                 .unwrap();
             posts
@@ -758,12 +812,19 @@ async fn relations__test_extracted_association() {
     // `Post.all.collect(&:author)`: each post's author read by an explicit statement.
     let posts = f1::Post::query()
         .order(f1::Post::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut each = Vec::new();
     for post in &posts {
-        each.push(post.related(f1::Post::author).first(&tx).await.unwrap());
+        each.push(
+            post.related(f1::Post::author)
+                .first()
+                .on(&tx)
+                .await
+                .unwrap(),
+        );
     }
     check("L672", &each);
 }
@@ -778,7 +839,8 @@ async fn relations__test_select_with_subquery_in_from_uses_original_table_name()
             .joins(RComment::post)
             .select(RComment::id)
             .order(RComment::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         RComment::query()
@@ -786,7 +848,8 @@ async fn relations__test_select_with_subquery_in_from_uses_original_table_name()
             .joins(RComment::post)
             .select(RComment::id)
             .order(RComment::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -805,14 +868,16 @@ async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() 
         RComment::query()
             .joins(RComment::post)
             .order(RComment::id.asc())
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await
             .unwrap();
         RComment::query()
             .from_query(RComment::query())
             .joins(RComment::post)
             .order(RComment::id.asc())
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -834,7 +899,8 @@ async fn relations__test_two_scopes_with_includes_should_not_drop_any_include() 
         .order(NqCar::id)
         .includes(NqCar::engines)
         .includes(NqCar::tires)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -862,7 +928,8 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
     let averages = Query::<MsGroupedComment>::derived(counts())
         .group(MsGroupedComment::type_)
         .select((MsGroupedComment::type_, avg(MsGroupedComment::post_count)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut values: Vec<f64> = averages
@@ -909,7 +976,8 @@ async fn relations__test_finding_with_desc_order_with_string() {
     // `order(id: "desc")` is the descending sort.
     let topics = RTopic::query()
         .order(RTopic::id.desc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L396", &topics.len());
@@ -937,7 +1005,8 @@ async fn relations__test_typecasting_where_with_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ids: Vec<Id<Author>> = Author::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
@@ -950,7 +1019,8 @@ async fn relations__test_typecasting_where_with_array() {
         .map(|slug| Id::new(loco_orm::types::cast::integer(&slug).unwrap()))
         .collect();
     let by_slug = Author::filter(Author::id.in_list(slugs))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L917", &by_slug);

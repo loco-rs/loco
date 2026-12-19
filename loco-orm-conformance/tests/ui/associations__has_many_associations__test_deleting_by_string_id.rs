@@ -15,7 +15,7 @@ pub struct Project {
 }
 
 async fn delete(david: Developer, db: &Db) -> Result<u64> {
-    david.assoc(Developer::projects).delete(&"1", db).await
+    david.assoc(Developer::projects).delete(&"1").on(db).await
 }
 
 fn main() {}

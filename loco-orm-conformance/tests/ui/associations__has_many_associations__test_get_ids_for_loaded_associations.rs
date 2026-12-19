@@ -16,7 +16,7 @@ pub struct Client {
 }
 
 async fn probe(db: &Db) -> Result<()> {
-    let co = Company::query().first(db).await?.unwrap();
+    let co = Company::query().first().on(db).await?.unwrap();
     let _ = co.clients().iter().map(|c| c.id).collect::<Vec<_>>();
     Ok(())
 }

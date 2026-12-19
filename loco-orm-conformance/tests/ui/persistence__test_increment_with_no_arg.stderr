@@ -1,7 +1,7 @@
 error[E0061]: this method takes 2 arguments but 1 argument was supplied
   --> tests/ui/persistence__test_increment_with_no_arg.rs:14:20
    |
-14 |     topic.change().set(Topic::replies_count).update(db).await
+14 |     topic.change().set(Topic::replies_count).update().on(db).await
    |                    ^^^---------------------- argument #2 is missing
    |
 note: method defined here
@@ -12,5 +12,5 @@ note: method defined here
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: provide the argument
    |
-14 |     topic.change().set(Topic::replies_count, /* value */).update(db).await
+14 |     topic.change().set(Topic::replies_count, /* value */).update().on(db).await
    |                                            +++++++++++++

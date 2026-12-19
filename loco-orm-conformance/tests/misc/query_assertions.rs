@@ -8,22 +8,22 @@ use loco_orm_conformance::oracle::{check_failed, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 async fn first(db: &Db) {
-    let _ = Post::query().order(Post::id).first(db).await;
+    let _ = Post::query().order(Post::id).first().on(db).await;
 }
 
 #[tokio::test]
 async fn assertions__query_assertions__test_assert_queries_count() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_queries_count(db, 1, first(db)).await;
-    let (_, two) = check_queries_count(db, Some(2), false, first(db)).await;
+    assert_queries_count(1, first(db)).on(db).await;
+    let (_, two) = check_queries_count(Some(2), false, first(db)).on(db).await;
     check_failed("L16", &two);
     check_match(
         "L19",
         &two.unwrap_err(),
         "1 instead of 2 queries were executed\\. Queries:",
     );
-    let (_, zero) = check_queries_count(db, Some(0), false, first(db)).await;
+    let (_, zero) = check_queries_count(Some(0), false, first(db)).on(db).await;
     check_failed("L21", &zero);
     check_match(
         "L24",
@@ -36,8 +36,8 @@ async fn assertions__query_assertions__test_assert_queries_count() {
 async fn assertions__query_assertions__test_assert_queries_count_any() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_any_queries(db, first(db)).await;
-    let (_, none) = check_queries_count(db, None, false, async {}).await;
+    assert_any_queries(first(db)).on(db).await;
+    let (_, none) = check_queries_count(None, false, async {}).on(db).await;
     check_failed("L30", &none);
 }
 
@@ -45,8 +45,8 @@ async fn assertions__query_assertions__test_assert_queries_count_any() {
 async fn assertions__query_assertions__test_assert_no_queries() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_no_queries(db, async {}).await;
-    let (_, one) = check_queries_count(db, Some(0), false, first(db)).await;
+    assert_no_queries(async {}).on(db).await;
+    let (_, one) = check_queries_count(Some(0), false, first(db)).on(db).await;
     check_failed("L38", &one);
 }
 
@@ -54,16 +54,22 @@ async fn assertions__query_assertions__test_assert_no_queries() {
 async fn assertions__query_assertions__test_assert_queries_match() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_queries_match(db, "LIMIT", Some(1), first(db)).await;
-    assert_queries_match(db, "LIMIT", None, first(db)).await;
-    let (_, two) = check_queries_match(db, "LIMIT", Some(2), false, first(db)).await;
+    assert_queries_match("LIMIT", Some(1), first(db))
+        .on(db)
+        .await;
+    assert_queries_match("LIMIT", None, first(db)).on(db).await;
+    let (_, two) = check_queries_match("LIMIT", Some(2), false, first(db))
+        .on(db)
+        .await;
     check_failed("L47", &two);
     check_match(
         "L50",
         &two.unwrap_err(),
         "1 instead of 2 queries were executed\\.\\nQueries:",
     );
-    let (_, zero) = check_queries_match(db, "LIMIT", Some(0), false, first(db)).await;
+    let (_, zero) = check_queries_match("LIMIT", Some(0), false, first(db))
+        .on(db)
+        .await;
     check_failed("L52", &zero);
     check_match(
         "L55",
@@ -77,16 +83,12 @@ async fn assertions__query_assertions__test_assert_queries_match_with_matcher() 
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
     // Rails' matcher is the bound-parameter text `"posts"."id" = ? LIMIT ?`; loco-orm sends the id as a value.
-    let (_, none) = check_queries_match(
-        db,
-        r#"WHERE "posts"."id" = ? LIMIT ?"#,
-        Some(1),
-        false,
-        async {
-            let _ = Post::filter(Post::id.eq(Id::new(1))).first(db).await;
-        },
-    )
-    .await;
+    let (_, none) =
+        check_queries_match(r#"WHERE "posts"."id" = ? LIMIT ?"#, Some(1), false, async {
+            let _ = Post::filter(Post::id.eq(Id::new(1))).first().on(db).await;
+        })
+        .on(db)
+        .await;
     check_failed("L59", &none);
     check_match(
         "L64",
@@ -99,7 +101,9 @@ async fn assertions__query_assertions__test_assert_queries_match_with_matcher() 
 async fn assertions__query_assertions__test_assert_queries_match_when_there_are_no_queries() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    let (_, none) = check_queries_match(db, "something", None, false, async {}).await;
+    let (_, none) = check_queries_match("something", None, false, async {})
+        .on(db)
+        .await;
     check_failed("L68", &none);
 }
 
@@ -107,8 +111,10 @@ async fn assertions__query_assertions__test_assert_queries_match_when_there_are_
 async fn assertions__query_assertions__test_assert_no_queries_match() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_no_queries_match(db, "something", async {}).await;
-    let (_, some) = check_queries_match(db, "ORDER BY", Some(0), false, first(db)).await;
+    assert_no_queries_match("something", async {}).on(db).await;
+    let (_, some) = check_queries_match("ORDER BY", Some(0), false, first(db))
+        .on(db)
+        .await;
     check_failed("L76", &some);
     check_match(
         "L79",
@@ -121,7 +127,9 @@ async fn assertions__query_assertions__test_assert_no_queries_match() {
 async fn assertions__query_assertions__test_assert_no_queries_match_matcher() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    let (_, some) = check_queries_match(db, "ORDER BY", Some(0), false, first(db)).await;
+    let (_, some) = check_queries_match("ORDER BY", Some(0), false, first(db))
+        .on(db)
+        .await;
     check_failed("L83", &some);
 }
 
@@ -138,7 +146,7 @@ async fn assertions__query_assertions__test_assert_queries_count_include_schema(
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
     columns(db).await; // load columns
-    let (_, none) = check_queries_count(db, None, true, columns(db)).await;
+    let (_, none) = check_queries_count(None, true, columns(db)).on(db).await;
     check_failed("L93", &none);
     db.reset_column_information("posts");
     assert_queries_count_with_schema(db, columns(db)).await;
@@ -151,11 +159,11 @@ async fn assertions__query_assertions__test_assert_no_queries_include_schema() {
     }
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_no_queries(db, async {}).await;
-    let (_, one) = check_queries_count(db, Some(0), false, first(db)).await;
+    assert_no_queries(async {}).on(db).await;
+    let (_, one) = check_queries_count(Some(0), false, first(db)).on(db).await;
     check_failed("L104", &one);
     db.reset_column_information("posts");
-    let (_, schema) = check_queries_count(db, Some(0), true, columns(db)).await;
+    let (_, schema) = check_queries_count(Some(0), true, columns(db)).on(db).await;
     check_failed("L109", &schema);
 }
 
@@ -167,10 +175,14 @@ async fn assertions__query_assertions__test_assert_queries_match_include_schema(
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
     columns(db).await;
-    let (_, none) = check_queries_match(db, "SELECT", None, true, columns(db)).await;
+    let (_, none) = check_queries_match("SELECT", None, true, columns(db))
+        .on(db)
+        .await;
     check_failed("L116", &none);
     db.reset_column_information("posts");
-    let (_, some) = check_queries_match(db, "SELECT", None, true, columns(db)).await;
+    let (_, some) = check_queries_match("SELECT", None, true, columns(db))
+        .on(db)
+        .await;
     some.unwrap();
 }
 
@@ -182,14 +194,18 @@ async fn assertions__query_assertions__test_assert_no_queries_match_include_sche
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
     columns(db).await;
-    let (_, quiet) = check_queries_match(db, "SELECT", Some(0), true, columns(db)).await;
+    let (_, quiet) = check_queries_match("SELECT", Some(0), true, columns(db))
+        .on(db)
+        .await;
     quiet.unwrap();
     db.reset_column_information("posts");
-    let (_, loud) = check_queries_match(db, "SELECT", Some(0), true, columns(db)).await;
+    let (_, loud) = check_queries_match("SELECT", Some(0), true, columns(db))
+        .on(db)
+        .await;
     check_failed("L129", &loud);
 }
 
 async fn assert_queries_count_with_schema(db: &Db, fut: impl std::future::Future<Output = ()>) {
-    let (_, verdict) = check_queries_count(db, None, true, fut).await;
+    let (_, verdict) = check_queries_count(None, true, fut).on(db).await;
     verdict.unwrap();
 }
