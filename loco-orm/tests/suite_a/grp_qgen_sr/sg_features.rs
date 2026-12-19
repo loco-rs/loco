@@ -628,26 +628,26 @@ async fn guide_checks(db: &Db) -> Result<()> {
 #[tokio::test]
 async fn guide_signed_ids() -> Result<()> {
     let (db, _) = open("sqlite::memory:", &SQLITE_DDL).await?;
-    guide_checks(&db).await
+    db.scope(guide_checks(&db)).await
 }
 
 #[tokio::test]
 async fn guide_generated_tokens() -> Result<()> {
     let (db, travel) = open("sqlite::memory:", &SQLITE_DDL).await?;
-    token_checks(&db, &travel).await
+    db.scope(token_checks(&db, &travel)).await
 }
 
 #[tokio::test]
 async fn sqlite_signed_ids() -> Result<()> {
     let (db, travel) = open("sqlite::memory:", &SQLITE_DDL).await?;
-    signed_id_checks(&db, &travel).await?;
-    verifier_config_checks(&db).await
+    db.scope(signed_id_checks(&db, &travel)).await?;
+    db.scope(verifier_config_checks(&db)).await
 }
 
 #[tokio::test]
 async fn sqlite_tokens() -> Result<()> {
     let (db, travel) = open("sqlite::memory:", &SQLITE_DDL).await?;
-    token_checks(&db, &travel).await
+    db.scope(token_checks(&db, &travel)).await
 }
 
 #[tokio::test]
@@ -657,11 +657,11 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let (db, travel) = open(&url, &POSTGRES_DDL).await?;
-    signed_id_checks(&db, &travel).await?;
-    verifier_config_checks(&db).await?;
+    db.scope(signed_id_checks(&db, &travel)).await?;
+    db.scope(verifier_config_checks(&db)).await?;
     let (db, travel) = open(&url, &POSTGRES_DDL).await?;
-    token_checks(&db, &travel).await?;
-    guide_checks(&db).await?;
+    db.scope(token_checks(&db, &travel)).await?;
+    db.scope(guide_checks(&db)).await?;
     for table in ["sg_users", "sg_slugs", "sg_pairs"] {
         raw::execute(&format!("DROP TABLE {table}"))
             .run()

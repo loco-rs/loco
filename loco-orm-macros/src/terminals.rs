@@ -40,13 +40,13 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
             let renaming = block.trait_.is_some();
             let mut items = Vec::new();
             for mut item in block.items.drain(..) {
-                if let ImplItem::Fn(f) = &mut item {
-                    if renaming || matches!(f.vis, Visibility::Public(_)) {
-                        let body = f.sig.asyncness.is_some().then(|| f.block.clone());
-                        let vis = f.vis.clone();
-                        let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
-                        items.extend(wrapper.map(syn::parse2).transpose()?);
-                    }
+                if let ImplItem::Fn(f) = &mut item
+                    && (renaming || matches!(f.vis, Visibility::Public(_)))
+                {
+                    let body = f.sig.asyncness.is_some().then(|| f.block.clone());
+                    let vis = f.vis.clone();
+                    let wrapper = expand(&mut f.attrs, &vis, &mut f.sig, body, !renaming);
+                    items.extend(wrapper.map(syn::parse2).transpose()?);
                 }
                 items.push(item);
             }
