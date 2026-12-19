@@ -1401,6 +1401,7 @@ impl Row {
         self
     }
 
+    #[inline]
     fn inner(&self) -> &RowInner {
         match &self.0 {
             Repr::Owned(inner) => inner,
@@ -1482,6 +1483,7 @@ pub(crate) fn local_instant(naive: NaiveDateTime) -> Timestamp {
 impl Row {
     /// A `timestamp` at `index`. A SQLite row from a `default_timezone(Local)` pool holds local wall time.
     #[doc(hidden)]
+    #[inline]
     pub fn get_timestamp(&self, index: usize) -> Result<Option<Timestamp>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
@@ -1497,6 +1499,7 @@ macro_rules! getters {
         impl Row {
             $(
                 #[doc(hidden)]
+                #[inline]
                 pub fn $name(&self, index: usize) -> Result<Option<$t>> {
                     match self.inner() {
                         #[cfg(feature = "sqlite")]
