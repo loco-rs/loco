@@ -431,6 +431,11 @@ async fn e_lock_timeout() {
                     .lock()
                     .one(holder)
                     .await?;
+                // Contend from a second, explicitly checked-out connection: `.on(db)` inside
+                // the block would join `holder` and never wait.
+                let pool = db;
+                let other = pool.acquire().await?;
+                let db = &other;
                 let timed = |what: &str, out: Result<()>, floor: u64| {
                     let err = out.unwrap_err();
                     assert!(matches!(err, Error::LockTimeout), "{what}: {err:?}");
@@ -493,7 +498,7 @@ async fn e_lock_timeout() {
                 let t = Instant::now();
                 timed(
                     "transaction",
-                    db.transaction_with(
+                    pool.transaction_with(
                         TxOptions::new().lock_timeout(ms(50)),
                         async |tx| -> Result<()> { bump!(tx, held.id) },
                     )
@@ -548,6 +553,11 @@ async fn e_stmt_timeout() {
                     .lock()
                     .one(holder)
                     .await?;
+                // Contend from a second, explicitly checked-out connection: `.on(db)` inside
+                // the block would join `holder` and never wait.
+                let pool = db;
+                let other = pool.acquire().await?;
+                let db = &other;
                 let timed = |what: &str, out: Result<()>| {
                     let err = out.unwrap_err();
                     assert!(
@@ -587,7 +597,7 @@ async fn e_stmt_timeout() {
                 let free = item!(db, "free", 0);
                 timed(
                     "transaction",
-                    db.transaction(async |tx| -> Result<()> {
+                    pool.transaction(async |tx| -> Result<()> {
                         bump!(tx, free.id)?;
                         bump!(tx, held.id)
                     })

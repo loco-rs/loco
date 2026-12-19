@@ -306,10 +306,10 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
                     .run()
                     .on(sp)
                     .await?;
-                // The mistake: the pool, not `sp`.
+                // The mistake: a second pool connection, not `sp`.
                 raw::execute("INSERT INTO kf2_reentry VALUES (9, 9)")
                     .run()
-                    .on(&db)
+                    .on(&db.acquire().await?)
                     .await?;
                 Ok(())
             })
