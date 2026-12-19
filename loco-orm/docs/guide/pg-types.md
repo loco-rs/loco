@@ -1037,8 +1037,8 @@ let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
 `round` is half away from zero (Rails' `:half_up`). `round_mode(expr, digits, mode)` adds
 `HalfDown`, `HalfEven` (banker's), `TowardZero`, `Floor` and `Ceiling`, built in `render/` for both
 dialects and checked against `rust_decimal`'s strategies on SQLite and PostgreSQL. On SQLite a
-decimal is a double, so a tie that is not exact in binary (12.345) is not seen as a tie: keep
-rates and test amounts binary-exact there, or compare on PostgreSQL.
+decimal is a double; the scaled value is taken to nine places, so `19.99` toward zero stays
+`19.99` and `12.345` half-even is a tie, as on PostgreSQL.
 
 **Rate at a date with gaps.** "The newest rate on or before the day" is `row_number()` over
 `(partition by currency order by as_of desc)` in a derived table, filtered to `rn = 1`; a weekend
