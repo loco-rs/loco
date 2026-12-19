@@ -221,8 +221,23 @@ enum Step {
     Dependents,
 }
 
-/// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
-pub struct Chain<M: Model> {
+/// Declares [`Chain`] and its `Default` (every field starts empty) from one list of fields.
+macro_rules! chain {
+    ($($(#[$meta:meta])* $field:ident: $ty:ty,)+) => {
+        /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
+        pub struct Chain<M: Model> {
+            $($(#[$meta])* $field: $ty,)+
+        }
+
+        impl<M: Model> Default for Chain<M> {
+            fn default() -> Self {
+                Self { $($field: Default::default(),)+ }
+            }
+        }
+    };
+}
+
+chain! {
     after_initialize: Vec<Initialized<M>>,
     after_build: Vec<Built<M>>,
     after_find: Vec<Fetched<M>>,
@@ -294,49 +309,6 @@ pub struct NoKids;
 impl<M: Model> Interleaved<M> for NoKids {
     async fn __at<E: Executor>(&mut self, _: &'static str, _: &M, _: &E) -> Result<()> {
         Ok(())
-    }
-}
-
-impl<M: Model> Default for Chain<M> {
-    fn default() -> Self {
-        Self {
-            after_initialize: Vec::new(),
-            after_build: Vec::new(),
-            after_find: Vec::new(),
-            after_find_through: Vec::new(),
-            after_initialize_through: Vec::new(),
-            before_validation: Vec::new(),
-            validate: Vec::new(),
-            after_validation: Vec::new(),
-            before_save: Vec::new(),
-            before_save_kids: Vec::new(),
-            before_create_kids: Vec::new(),
-            around_save: Vec::new(),
-            before_create: Vec::new(),
-            around_create: Vec::new(),
-            after_create: Vec::new(),
-            before_update: Vec::new(),
-            around_update: Vec::new(),
-            after_update: Vec::new(),
-            after_save: Vec::new(),
-            after_touch: Vec::new(),
-            before_destroy: Vec::new(),
-            around_destroy: Vec::new(),
-            after_destroy: Vec::new(),
-            before_commit: Vec::new(),
-            after_commit: Vec::new(),
-            after_rollback: Vec::new(),
-            commit_in_order: None,
-            names: Vec::new(),
-            inherited: Vec::new(),
-            hooks_before_dependents: false,
-            marks_create: Vec::new(),
-            marks_update: Vec::new(),
-            save_order: Vec::new(),
-            create_order: Vec::new(),
-            update_order: Vec::new(),
-            destroy_order: Vec::new(),
-        }
     }
 }
 
