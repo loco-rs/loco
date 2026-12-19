@@ -265,3 +265,157 @@ async fn several_open_pools_name_set_default() {
         assert!(message.contains("set_default"), "{message}");
     }
 }
+
+#[model(table_name = "sj_committed", callbacks)]
+pub struct SjCommitted {
+    pub id: Id<SjCommitted>,
+    pub n: i64,
+}
+
+static BEFORE_COMMIT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+impl Callbacks for SjCommitted {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_commit(|_, _| {
+            BEFORE_COMMIT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        });
+    }
+}
+
+/// A savepoint and the `Current` taken inside it name the same transaction; a `Current` kept
+/// past its block fails the commit before any `before_commit` callback runs.
+async fn blocks_keep_their_identity(db: Db) {
+    raw::execute("CREATE TABLE sj_committed (id BIGINT PRIMARY KEY, n BIGINT NOT NULL)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+
+    db.transaction(async |tx| {
+        tx.transaction(async |sp| {
+            let own = sp.transaction_uuid();
+            assert!(own.is_some());
+            assert_eq!(Current::get()?.transaction_uuid(), own);
+            assert_eq!(sp.transaction_uuid(), own);
+            Ok::<_, Error>(())
+        })
+        .await
+    })
+    .await
+    .unwrap();
+
+    // A nested `db.transaction` under a non-joinable block is a savepoint: its own UUID.
+    db.transaction_with(TxOptions::new().joinable(false), async |outer| {
+        let outer_id = outer.transaction_uuid();
+        db.transaction(async |inner| {
+            let own = inner.transaction_uuid();
+            assert!(own.is_some());
+            assert_ne!(own, outer_id);
+            assert_eq!(Current::get()?.transaction_uuid(), own);
+            Ok::<_, Error>(())
+        })
+        .await
+    })
+    .await
+    .unwrap();
+
+    let mut kept = None;
+    BEFORE_COMMIT.store(0, std::sync::atomic::Ordering::Relaxed);
+    let out: Result<(), Error> = db
+        .transaction(async |_| {
+            SjCommitted::new()
+                .set(SjCommitted::id, Id::new(1))
+                .set(SjCommitted::n, 1)
+                .create()
+                .await?;
+            kept = Some(Current::get()?);
+            Ok(())
+        })
+        .await;
+    assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
+    assert_eq!(BEFORE_COMMIT.load(std::sync::atomic::Ordering::Relaxed), 0);
+    drop(kept);
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM sj_committed")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn blocks_keep_their_identity_sqlite() {
+    let (a, _b, _paths) = sqlite_pair("id").await;
+    blocks_keep_their_identity(a).await;
+}
+
+#[tokio::test]
+async fn blocks_keep_their_identity_pg() {
+    let Some(db) = common::pg("sj_id").await else {
+        return;
+    };
+    blocks_keep_their_identity(db).await;
+}
+
+/// The prelude `transaction` block has a transaction's surface: commit and rollback callbacks,
+/// `set_rollback_only`, nested blocks and `with_lock`, all under the block's write guard.
+async fn prelude_block_has_a_transactions_surface(db: Db) {
+    use loco_orm::{Base, Registry, Scope, ShardKey};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    setup(&db).await;
+    let committed = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&committed);
+    db.scope(async {
+        loco_orm::transaction(async |c| {
+            c.after_commit(move || flag.store(true, Ordering::Relaxed));
+            c.after_rollback(|| panic!("the transaction committed"));
+            log().await?;
+            let _ = c
+                .transaction(async |inner| {
+                    log().await?;
+                    inner.set_rollback_only();
+                    Ok::<_, Error>(())
+                })
+                .await;
+            let item = SjItem::find(Id::new(1)).await?;
+            c.with_lock(&item, TxOptions::default(), async |_, locked: SjItem| {
+                assert_eq!(locked.n, 1);
+                log().await
+            })
+            .await?;
+            Ok::<_, Error>(())
+        })
+        .await
+    })
+    .await
+    .unwrap();
+    assert!(committed.load(Ordering::Relaxed));
+    assert_eq!(logged(&db).await, 2);
+
+    let registry = Registry::new().connect(Base("primary"), ShardKey::DEFAULT, db.clone());
+    let prevented = registry
+        .route(Base("primary"), &Scope::new().preventing_writes(true))
+        .unwrap();
+    let out: Result<(), Error> = prevented
+        .transaction(async |_| {
+            loco_orm::transaction(async |c| c.transaction(async |_| log().await).await).await
+        })
+        .await;
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
+    assert_eq!(logged(&db).await, 2);
+}
+
+#[tokio::test]
+async fn prelude_block_has_a_transactions_surface_sqlite() {
+    let (a, _b, _paths) = sqlite_pair("pb").await;
+    prelude_block_has_a_transactions_surface(a).await;
+}
+
+#[tokio::test]
+async fn prelude_block_has_a_transactions_surface_pg() {
+    let Some(db) = common::pg("sj_pb").await else {
+        return;
+    };
+    prelude_block_has_a_transactions_surface(db).await;
+}
