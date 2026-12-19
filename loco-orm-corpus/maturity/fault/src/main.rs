@@ -122,11 +122,13 @@ impl Scratch {
             });
         let name = format!("mi_fault_{}_0", std::process::id());
         raw::execute(&format!("DROP DATABASE IF EXISTS {name}"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .ok();
         if let Err(e) = raw::execute(&format!("CREATE DATABASE {name}"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
         {
             eprintln!("fault: cannot create {name}: {e}");
@@ -144,7 +146,8 @@ impl Scratch {
             "DROP DATABASE IF EXISTS {} WITH (FORCE)",
             self.name
         ))
-        .run(&self.admin)
+        .run()
+        .on(&self.admin)
         .await
         .ok();
     }

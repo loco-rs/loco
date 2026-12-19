@@ -38,7 +38,11 @@ fn plain(n: usize) -> Migrations {
 }
 
 async fn count(db: &Db, q: &str) -> i64 {
-    raw::query::<(i64,)>(q).one(db).await.map_or(-1, |r| r.0)
+    raw::query::<(i64,)>(q)
+        .one()
+        .on(db)
+        .await
+        .map_or(-1, |r| r.0)
 }
 
 async fn table_exists(db: &Db, d: Dialect, name: &str) -> bool {
@@ -62,7 +66,7 @@ async fn clean(db: &Db) {
     raw::execute(
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
     )
-    .run(db)
+    .run().on(db)
     .await
     .ok();
     for t in [
@@ -76,7 +80,8 @@ async fn clean(db: &Db) {
         "ar_internal_metadata",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }

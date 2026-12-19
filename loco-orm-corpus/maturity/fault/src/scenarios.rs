@@ -33,7 +33,7 @@ fn violation(e: &str) -> Option<&str> {
 }
 
 pub(crate) async fn warm(db: &Db) {
-    raw::query::<(i64,)>("SELECT 1").one(db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1").one().on(db).await.unwrap();
     // Let the pool finish what it does when a connection comes back before a fault is armed.
     tokio::time::sleep(Duration::from_millis(100)).await;
 }
