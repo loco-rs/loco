@@ -27,7 +27,7 @@ const BIND_CHUNK: usize = 10_000;
 /// A bind as a map key, without formatting it: an integer key (every `Id`) is held as itself,
 /// anything else as its `Debug` text. Two binds are the same key exactly when their `Debug` text
 /// is the same, as before; the integer case just skips the `String`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum BindKey {
     /// A `smallint` (0), `integer` (1) or `bigint` (2) key and its value; the width is kept because a
     /// `smallint` 5 and a `bigint` 5 are different binds.
@@ -35,6 +35,18 @@ pub(crate) enum BindKey {
     /// Any other bind (text, uuid, composite part, ...), as its `Debug` text, which tells the type
     /// and the value apart.
     Text(String),
+}
+
+impl std::hash::Hash for BindKey {
+    // One word for an integer key (the width folded into the top bits), so a lookup costs one
+    // hash step; equal keys still hash alike.
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            Self::Int(width, v) => state.write_u64((*v as u64) ^ (u64::from(*width) << 62)),
+            Self::Text(text) => text.hash(state),
+        }
+    }
 }
 
 /// The [`BindKey`] of `bind`.
