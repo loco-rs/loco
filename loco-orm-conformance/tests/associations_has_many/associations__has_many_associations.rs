@@ -255,6 +255,23 @@ async fn associations__has_many_associations__test_find_one_message_on_primary_k
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
     check_err("L805", &clients(&firm).find(0).on(&tx).await);
+    // The error's own fields: the id asked for, the key column, the model, and the message.
+    let err = clients(&firm).find(0).on(&tx).await.unwrap_err();
+    let loco_orm::Error::NotFound {
+        model,
+        lookup: Some(key),
+    } = &err
+    else {
+        panic!("find(0) did not fail with a keyed NotFound: {err:?}");
+    };
+    check("L808", &key.ids[0].parse::<i64>().unwrap());
+    check("L809", &key.columns[0].to_string());
+    check("L810", &model.to_string());
+    check_match(
+        "L811",
+        &err.to_string(),
+        r"^Couldn't find Client with 'id'=0",
+    );
 }
 
 #[tokio::test]

@@ -3319,28 +3319,36 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
 fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec<Vec<usize>>)> {
     let mut parents: Vec<M> = Vec::new();
     let mut groups: Vec<Vec<usize>> = Vec::new();
-    let mut keys: Vec<crate::types::Bind> = Vec::new();
-    let mut slots: Vec<usize> = Vec::new();
+    let mut keys: Vec<(crate::types::Bind, usize)> = Vec::new();
+    // With a single primary-key column, read just that cell and build each parent once, on its
+    // first row (Rails' `parents[parent_key] ||= instantiate`). A keyless parent is its own.
+    let mut pk = M::COLUMNS.iter().enumerate().filter(|(_, c)| c.primary_key);
+    let key_at = match (pk.next(), pk.next()) {
+        (Some((at, _)), None) => Some(lead_len + at),
+        _ => None,
+    };
     for (index, row) in rows.iter().enumerate() {
-        let parent = M::__found(row, lead_len)?;
-        let slot = match parent.__key_bind().map(|(_, bind)| bind) {
-            Some(key) => match keys.iter().position(|k| *k == key) {
-                Some(at) => slots[at],
-                None => {
-                    keys.push(key);
-                    slots.push(parents.len());
-                    parents.push(parent);
-                    groups.push(Vec::new());
-                    parents.len() - 1
-                }
-            },
+        let (key, mut parent) = match key_at.and_then(|at| row.get_key(at).ok()) {
+            Some(key) => (key, None),
             None => {
-                parents.push(parent);
-                groups.push(Vec::new());
-                parents.len() - 1
+                let parent = M::__found(row, lead_len)?;
+                (parent.__key_bind().map(|(_, bind)| bind), Some(parent))
             }
         };
-        groups[slot].push(index);
+        if let Some(key) = &key
+            && let Some((_, slot)) = keys.iter().rev().find(|(k, _)| k == key)
+        {
+            groups[*slot].push(index);
+            continue;
+        }
+        if let Some(key) = key {
+            keys.push((key, parents.len()));
+        }
+        parents.push(match parent.take() {
+            Some(parent) => parent,
+            None => M::__found(row, lead_len)?,
+        });
+        groups.push(vec![index]);
     }
     Ok((parents, groups))
 }

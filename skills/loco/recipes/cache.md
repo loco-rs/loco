@@ -103,7 +103,7 @@ impl Link {
         let key = format!("link:{slug}");
         ctx.cache
             .get_or_insert_with_expiry(&key, Duration::from_secs(300), async {
-                Ok(Self::find_by(Self::slug.eq(slug), &ctx.db).await.required()?)
+                Ok(Self::find_by(Self::slug.eq(slug)).on(&ctx.db).await.required()?)
             })
             .await
     }
