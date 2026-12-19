@@ -168,3 +168,11 @@ open_tx!(
     sqlx::SqliteConnection
 );
 open_tx!("postgres", PgTx, super::PgLease, sqlx::PgConnection);
+
+#[cfg(feature = "sqlite")]
+impl SqliteTx {
+    /// The driver bits of the pool this transaction's connection came from.
+    pub(super) fn marks(&self) -> Option<&std::sync::atomic::AtomicU8> {
+        self.conn.as_ref().map(super::SqliteLease::marks)
+    }
+}

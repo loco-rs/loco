@@ -44,17 +44,17 @@ fn titles(rows: &[Story]) -> Vec<&str> {
 
 /// D01 collation-sensitive order (compared with ActiveRecord on the same dialect): the default
 /// collation, then a forced binary order. Both end in the unique id.
-async fn d01(db: &Db) -> Value {
+async fn d01(_db: &Db) -> Value {
     let default = Story::query()
         .order(Story::title)
         .order(Story::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let binary = Story::query()
         .order(sql::collate(Story::title, Collation::Binary).asc())
         .order(Story::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"default": titles(&default), "binary": titles(&binary)})
@@ -62,16 +62,16 @@ async fn d01(db: &Db) -> Value {
 
 /// D02 case-insensitive order and match. SQLite: `NOCASE`; PostgreSQL has no such collation, so
 /// `lower()` stands in (the same words in the same order, ties by id).
-async fn d02(db: &Db) -> Value {
+async fn d02(_db: &Db) -> Value {
     let (rows, matched) = if pg() {
         let rows = Story::query()
             .order(loco_orm::expr::lower(Story::title))
             .order(Story::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         let n = Story::filter(loco_orm::expr::lower(Story::title).eq("apple prices"))
-            .count(db)
+            .count()
             .await
             .unwrap();
         (rows, n)
@@ -79,11 +79,11 @@ async fn d02(db: &Db) -> Value {
         let rows = Story::query()
             .order(sql::collate(Story::title, Collation::NoCase).asc())
             .order(Story::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         let n = Story::filter(sql::collate(Story::title, Collation::NoCase).eq("apple prices"))
-            .count(db)
+            .count()
             .await
             .unwrap();
         (rows, n)
@@ -92,34 +92,34 @@ async fn d02(db: &Db) -> Value {
 }
 
 /// D03 generated columns: read, never written; they follow the source column.
-async fn d03(db: &Db) -> Value {
+async fn d03(_db: &Db) -> Value {
     let read = |s: &Story| json!([s.title_len, s.headline]);
-    let before = Story::find(3, db).await.unwrap();
+    let before = Story::find(3).await.unwrap();
     let made = Story::new()
         .set(Story::desk_id, 4)
         .set(Story::slug, "gen-new")
         .set(Story::title, "Gén-new")
         .set(Story::body, "b")
         .set(Story::priority, 0)
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let made = Story::find(made.id, db).await.unwrap();
+    let made = Story::find(made.id).await.unwrap();
     Story::filter(Story::id.eq(made.id))
         .change()
         .set(Story::title, "Gén-newer title")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    let after = Story::find(made.id, db).await.unwrap();
+    let after = Story::find(made.id).await.unwrap();
     Story::filter(Story::id.eq(made.id))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     json!({"seed": read(&before), "created": read(&made), "updated": read(&after)})
 }
 
-async fn search(db: &Db, q: &str) -> Value {
+async fn search(_db: &Db, q: &str) -> Value {
     if pg() {
         let doc = to_tsvector("english", Story::title)
             .set_weight(Weight::A)
@@ -130,7 +130,7 @@ async fn search(db: &Db, q: &str) -> Value {
             .select((Story::id, doc.clone().rank(query.clone())))
             .order(doc.rank(query).desc())
             .order(Story::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         json!(rows
@@ -145,7 +145,7 @@ async fn search(db: &Db, q: &str) -> Value {
                 & (Story::title.ilike(LikePattern::new(pat.clone()).escape('\\'))
                     | Story::body.ilike(LikePattern::new(pat).escape('\\')));
         }
-        let rows = Story::filter(cond).order(Story::id).all(db).await.unwrap();
+        let rows = Story::filter(cond).order(Story::id).all().await.unwrap();
         json!(rows.iter().map(|s| json!([s.id])).collect::<Vec<_>>())
     }
 }
@@ -161,14 +161,14 @@ fn label(e: Error) -> String {
 }
 
 /// D05 typed error classes: unique, foreign key, not null, check. Each leaves the tables as they were.
-async fn d05(db: &Db) -> Value {
+async fn d05(_db: &Db) -> Value {
     let unique = Story::new()
         .set(Story::desk_id, 1)
         .set(Story::slug, "eclair")
         .set(Story::title, "dup")
         .set(Story::body, "b")
         .set(Story::priority, 0)
-        .create(db)
+        .create()
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
@@ -178,14 +178,14 @@ async fn d05(db: &Db) -> Value {
         .set(Story::title, "orphan")
         .set(Story::body, "b")
         .set(Story::priority, 0)
-        .create(db)
+        .create()
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
     let not_null = raw::execute(
         "INSERT INTO stories (desk_id, slug, title, body, priority) VALUES (1, 'nn', NULL, 'b', 0)",
     )
-    .run(db)
+    .run()
     .await
     .map(|_| "ok".to_string())
     .unwrap_or_else(label);
@@ -195,11 +195,11 @@ async fn d05(db: &Db) -> Value {
         .set(Story::title, "bad priority")
         .set(Story::body, "b")
         .set(Story::priority, 10)
-        .create(db)
+        .create()
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
-    let n = Story::query().count(db).await.unwrap();
+    let n = Story::query().count().await.unwrap();
     json!({"unique": unique, "fk": fk, "not_null": not_null, "check": check, "stories": n})
 }
 
@@ -214,9 +214,13 @@ async fn d06(db: &Db) -> Value {
         let gate = &gate;
         async move {
             db.transaction(async |tx| {
-                Desk::filter(Desk::id.eq(first)).lock().one(tx).await?;
+                Desk::filter(Desk::id.eq(first)).lock().one().on(tx).await?;
                 gate.wait().await;
-                Desk::filter(Desk::id.eq(second)).lock().one(tx).await?;
+                Desk::filter(Desk::id.eq(second))
+                    .lock()
+                    .one()
+                    .on(tx)
+                    .await?;
                 Ok::<_, Error>(())
             })
             .await
@@ -241,7 +245,7 @@ async fn d07(db: &Db) -> Value {
         .transaction_with(
             TxOptions::new().statement_timeout(Duration::from_millis(150)),
             async |tx| {
-                raw::execute("SELECT pg_sleep(3)").run(tx).await?;
+                raw::execute("SELECT pg_sleep(3)").run().on(tx).await?;
                 Ok(())
             },
         )
@@ -253,13 +257,13 @@ async fn d07(db: &Db) -> Value {
             (label(e), r)
         }
     };
-    let after = Desk::query().count(db).await.unwrap();
+    let after = Desk::query().count().await.unwrap();
     json!({"error": class, "retryable": retryable, "desks_after": after})
 }
 
 /// D08 schema-qualified tables (PostgreSQL): insert, read back, update and delete through models
 /// whose table is `editorial.bylines` / `archive.stories`.
-async fn d08(db: &Db) -> Value {
+async fn d08(_db: &Db) -> Value {
     if !pg() {
         return skipped();
     }
@@ -267,20 +271,20 @@ async fn d08(db: &Db) -> Value {
         Byline::new()
             .set(Byline::story_id, story)
             .set(Byline::name, name)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     Byline::filter(Byline::name.eq("Bo"))
         .change()
         .set(Byline::name, "Bea")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    let rows = Byline::query().order(Byline::id).all(db).await.unwrap();
+    let rows = Byline::query().order(Byline::id).all().await.unwrap();
     let names: Vec<_> = rows.iter().map(|b| json!([b.story_id, b.name])).collect();
     let for_one = Byline::filter(Byline::story_id.eq(1))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"bylines": names, "story_1": for_one})
@@ -296,16 +300,16 @@ async fn d09(db: &Db) -> Value {
         .unwrap()
         .naive_utc();
     let mv = |id: i64| async move {
-        db.transaction(async |tx| {
-            let s = Story::find(id, tx).await?;
+        db.transaction(async |_tx| {
+            let s = Story::find(id).await?;
             Archived::new()
                 .set(Archived::id, s.id)
                 .set(Archived::slug, s.slug.clone())
                 .set(Archived::title, s.title.clone())
                 .set(Archived::archived_at, at)
-                .create(tx)
+                .create()
                 .await?;
-            Story::filter(Story::id.eq(id)).delete_all(tx).await?;
+            Story::filter(Story::id.eq(id)).delete_all().await?;
             Ok::<_, Error>(())
         })
         .await
@@ -315,8 +319,8 @@ async fn d09(db: &Db) -> Value {
     let first = mv(9).await;
     // 9 is gone from public: moving again is not_found, and the archive row stays single.
     let again = mv(9).await;
-    let archived = Archived::query().order(Archived::id).all(db).await.unwrap();
-    let left = Story::query().count(db).await.unwrap();
+    let archived = Archived::query().order(Archived::id).all().await.unwrap();
+    let left = Story::query().count().await.unwrap();
     json!({"first": first, "again": again,
            "archive": archived.iter().map(|a| json!([a.id, a.slug, a.title, a.archived_at.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()])).collect::<Vec<_>>(),
            "public": left})
@@ -324,11 +328,11 @@ async fn d09(db: &Db) -> Value {
 
 /// D10 generated column and constraints survive a bulk write: raise priorities per desk, read
 /// `title_len` back grouped by desk.
-async fn d10(db: &Db) -> Value {
+async fn d10(_db: &Db) -> Value {
     Story::filter(Story::priority.lt(3))
         .change()
         .set(Story::priority, 3)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let rows: Vec<(i64, i64, Option<i64>)> = Story::query()
@@ -339,7 +343,7 @@ async fn d10(db: &Db) -> Value {
             loco_orm::expr::count(),
             loco_orm::expr::sum(Story::title_len),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows

@@ -263,3 +263,6 @@ cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
 ```
+
+`db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
+add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.
