@@ -558,3 +558,12 @@ Provenance of this 5-pass table:
 
 How to read the SQLite columns: loco-orm uses its own direct SQLite driver (`loco-orm-sqlite-ffi`), not sqlx. Its SQLite lead over raw sqlx (about 16x on b1, loco-orm / raw sqlx = 0.06) comes mostly from that driver, not only from the ORM layer. Compare SQLite ratios against SeaORM or raw sqlx as "loco-orm as shipped", not as "ORM overhead". On PostgreSQL loco-orm uses sqlx underneath, so there the ratios are close to 1 and show the ORM layer alone.
 
+
+## PostgreSQL N1-N3 client CPU (dc6148f8, 19 Dec)
+
+Callgrind per-op Ir (base → after), 10 paired wall-clock runs `taskset -c 0`, median of paired ratios after/base:
+
+- N2/N1 int decode: `get_i64`/`get_i32`/`get_i16` and `get_key` read int2/int4/int8 straight from the binary cell (one `binary_cell`, no sqlx `try_get` type check, no uppercase type-name alloc). b2 476,392 → 464,728 Ir (−2.4%), b5 5,470,945 → 5,363,507 (−2.0%). Wall: b2 0.969 (9/10 faster), b5 0.926 (9/10).
+- Bind buffer: `prepare` reserves `PgArguments` for the bind count and size before encoding. b3 29,863 → 29,179 Ir (−2.3%), b4 28,251 → 27,676 (−2.0%). Wall b3 0.976, b4 1.024: inside noise, both server/network-bound.
+- Combined: b2 −2.4%, b3 −2.1%, b4 −1.9%, b5 −2.2% Ir. `binary_cell` itself is at its floor: sqlx `try_get_raw` clones the column type info and offers no borrow-only path.
+- N3 `format_inner` on the PostgreSQL update path is the bench's own seeding `format!`, not ORM SQL building; nothing to cut in `render/`.
