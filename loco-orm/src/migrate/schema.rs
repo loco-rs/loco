@@ -243,107 +243,6 @@ pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
     )
 }
 
-/// Rails' `singularize` of a table name, for `create_join_table` column names (`people` is `person`): the
-/// uncountables and irregulars first, then the singular rules from the last defined to the first
-/// (`ActiveSupport::Inflector`, `activesupport/lib/active_support/inflections.rb`).
-pub(super) fn singular(word: &str) -> String {
-    const UNCOUNTABLE: [&str; 10] = [
-        "equipment",
-        "information",
-        "rice",
-        "money",
-        "species",
-        "series",
-        "fish",
-        "sheep",
-        "jeans",
-        "police",
-    ];
-    const IRREGULAR: [(&str, &str); 6] = [
-        ("people", "person"),
-        ("men", "man"),
-        ("children", "child"),
-        ("sexes", "sex"),
-        ("moves", "move"),
-        ("zombies", "zombie"),
-    ];
-    // (suffix, strip, append), tried in this order: the highest priority rule first.
-    const SUFFIX: [(&str, usize, &str); 29] = [
-        ("database", 0, ""),
-        ("databases", 1, ""),
-        ("quizzes", 3, ""),
-        ("matrices", 3, "ix"),
-        ("vertices", 4, "ex"),
-        ("indices", 4, "ex"),
-        ("oxen", 2, ""),
-        ("aliases", 2, ""),
-        ("statuses", 2, ""),
-        ("octopi", 1, "us"),
-        ("viri", 1, "us"),
-        ("axes", 2, "is"),
-        ("crises", 3, "is"),
-        ("testes", 3, "is"),
-        ("shoes", 1, ""),
-        ("oes", 2, ""),
-        ("buses", 2, ""),
-        ("mice", 4, "ouse"),
-        ("lice", 4, "ouse"),
-        ("xes", 2, ""),
-        ("ches", 2, ""),
-        ("sses", 2, ""),
-        ("shes", 2, ""),
-        ("movies", 1, ""),
-        ("series", 0, ""),
-        ("hives", 1, ""),
-        ("tives", 1, ""),
-        ("lves", 3, "f"),
-        ("rves", 3, "f"),
-    ];
-    let lower = word.to_ascii_lowercase();
-    if UNCOUNTABLE.iter().any(|u| lower.ends_with(u)) {
-        return word.to_owned();
-    }
-    for (plural, single) in IRREGULAR {
-        if let Some(stem) = lower.strip_suffix(plural) {
-            return format!("{}{single}", &word[..stem.len()]);
-        }
-    }
-    for (suffix, strip, append) in SUFFIX {
-        if lower.ends_with(suffix) {
-            return format!("{}{append}", &word[..word.len() - strip]);
-        }
-    }
-    singular_fallback(word, &lower)
-}
-
-/// The low-priority singular rules of [`singular`], tried after the suffix table (`lower` is `word` lowercased).
-fn singular_fallback(word: &str, lower: &str) -> String {
-    // `ies` after a consonant (or `qu`) is `y`; after a vowel it is `ie` (`movies`, handled above)
-    if let Some(stem) = lower.strip_suffix("ies")
-        && (!stem.ends_with(['a', 'e', 'i', 'o', 'u', 'y']) || stem.ends_with("qu"))
-    {
-        return format!("{}y", &word[..stem.len()]);
-    }
-    if let Some(stem) = lower.strip_suffix("ves")
-        && !stem.ends_with('f')
-    {
-        return format!("{}fe", &word[..stem.len()]);
-    }
-    if let Some(stem) = lower.strip_suffix("ta") {
-        return format!("{}tum", &word[..stem.len()]);
-    }
-    if let Some(stem) = lower.strip_suffix("ia") {
-        return format!("{}ium", &word[..stem.len()]);
-    }
-    if lower.ends_with("ss") || lower.ends_with("news") {
-        return word.to_owned();
-    }
-    if lower.ends_with("analyses") || lower.ends_with("diagnoses") || lower.ends_with("bases") {
-        return format!("{}is", &word[..word.len() - 2]);
-    }
-    word.strip_suffix(['s', 'S']).unwrap_or(word).to_owned()
-}
-
 // ---------------------------------------------------------------------------
 // Column builder
 
@@ -1032,7 +931,9 @@ impl ForeignKeyBuilder {
         if self.inferred {
             // PostgreSQL's `foreign_key_column_for` names the column after the table part
             // alone (`Utils.extract_schema_qualified_name(..).identifier`).
-            let stem = singular(&crate::render::ddl::split_table_name(&def.ref_table).1);
+            let stem = loco_inflector::singularize(
+                &crate::render::ddl::split_table_name(&def.ref_table).1,
+            );
             def.columns = def
                 .ref_columns
                 .iter()
@@ -3628,7 +3529,7 @@ pub enum PrimaryKeyPrefix {
 impl PrimaryKeyPrefix {
     /// The key column of `table`.
     fn column(self, table: &str) -> String {
-        let base = singular(table.rsplit('.').next().unwrap_or(table));
+        let base = loco_inflector::singularize(table.rsplit('.').next().unwrap_or(table));
         match self {
             Self::Id => "id".to_owned(),
             Self::TableName => format!("{base}id"),

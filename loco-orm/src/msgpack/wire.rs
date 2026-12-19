@@ -294,9 +294,6 @@ impl RailsYaml {
     }
 
     /// The column values (in column order) a document holds, for a record that is not saved and so is not a model value.
-    ///
-    /// # Errors
-    /// As [`load`](Self::load).
     pub fn load_binds<M: Model>(text: &str) -> Result<Vec<Bind>> {
         let pairs = Self::pairs(text)?;
         M::COLUMNS
@@ -410,9 +407,6 @@ impl MessagePackRecord {
     }
 
     /// [`dump`](Self::dump) under another class name (a record whose class has since been removed).
-    ///
-    /// # Errors
-    /// As [`dump`](Self::dump).
     pub fn dump_as<M: Model>(class: &str, record: &M) -> Result<Vec<u8>> {
         let mut body = Vec::new();
         array_header(&mut body, 3);

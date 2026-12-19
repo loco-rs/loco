@@ -28,13 +28,13 @@ pub fn install(_db: &Db) {}
 /// The ids a query reads, in the order the query gives.
 macro_rules! ids {
     ($q:expr, $db:expr) => {{
-        let v: Vec<i64> = $q.select(Book::id.raw()).all($db).await.unwrap();
+        let v: Vec<i64> = $q.select(Book::id.raw()).all().await.unwrap();
         v
     }};
 }
 
 /// OR01: `nulls_first` and `nulls_last`.
-async fn or01(db: &Db) -> Value {
+async fn or01(_db: &Db) -> Value {
     json!({
         "year_first": ids!(Book::query().order(Book::year.asc().nulls_first()).order(Book::id), db),
         "year_last": ids!(Book::query().order(Book::year.asc().nulls_last()).order(Book::id), db),
@@ -45,7 +45,7 @@ async fn or01(db: &Db) -> Value {
 }
 
 /// OR02: several columns, each with its direction.
-async fn or02(db: &Db) -> Value {
+async fn or02(_db: &Db) -> Value {
     json!({
         "year_desc_title": ids!(Book::query().order(Book::year.desc().nulls_last()).order(Book::title.asc()).order(Book::id), db),
         "mixed": ids!(Book::query().order((Book::label.asc().nulls_first(), Book::title.desc())).order(Book::id), db),
@@ -54,7 +54,7 @@ async fn or02(db: &Db) -> Value {
 }
 
 /// OR03: order by a column of the joined table.
-async fn or03(db: &Db) -> Value {
+async fn or03(_db: &Db) -> Value {
     json!({
         "author_desc": ids!(Book::query().joins(Book::author).order(Author::name.desc()).order(Book::id), db),
         "author_asc": ids!(Book::query().joins(Book::author).order(Author::name.asc()).order(Book::id.desc()), db),
@@ -63,7 +63,7 @@ async fn or03(db: &Db) -> Value {
 }
 
 /// OR04: `in_order_of`, a nil among the values, with and without the filter.
-async fn or04(db: &Db) -> Value {
+async fn or04(_db: &Db) -> Value {
     json!({
         "filtered": ids!(Book::query().in_order_of(Book::label, [Some("old"), None, Some("new")]).order(Book::id), db),
         "unfiltered": ids!(Book::query().in_order_of_unfiltered(Book::label, [Some("old"), None, Some("new")]).order(Book::id), db),
@@ -74,18 +74,18 @@ async fn or04(db: &Db) -> Value {
 }
 
 /// OR05: `reverse_order`.
-async fn or05(db: &Db) -> Value {
+async fn or05(_db: &Db) -> Value {
     let keyless = Log::query()
         .reverse_order()
         .select(Log::name)
-        .all(db)
+        .all()
         .await
         .map_err(|e| matches!(e, loco_orm::Error::IrreversibleOrder { .. }));
     let ordered_keyless: Vec<String> = Log::query()
         .order(Log::name)
         .reverse_order()
         .select(Log::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -99,7 +99,7 @@ async fn or05(db: &Db) -> Value {
 }
 
 /// OR06: order by a function.
-async fn or06(db: &Db) -> Value {
+async fn or06(_db: &Db) -> Value {
     json!({
         "lower": ids!(Book::query().order(lower(Book::title)).order(Book::id), db),
         "plain": ids!(Book::query().order(Book::title).order(Book::id), db),
