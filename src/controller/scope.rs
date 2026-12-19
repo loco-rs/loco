@@ -38,6 +38,12 @@ pub async fn with_routes<F: Future>(routes: RouteTable, future: F) -> F::Output 
     ROUTES.scope(routes, future).await
 }
 
+/// Runs `f` with `routes` as the table `path()` builds URLs from: the
+/// synchronous [`with_routes`].
+pub(crate) fn sync_with_routes<R>(routes: RouteTable, f: impl FnOnce() -> R) -> R {
+    ROUTES.sync_scope(routes, f)
+}
+
 /// The route table of the request being served; `None` outside a request.
 pub fn routes() -> Option<RouteTable> {
     ROUTES.try_with(Clone::clone).ok()
