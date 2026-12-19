@@ -587,29 +587,28 @@ pub trait ArrayItem: SqlType {
     /// Read a whole array whose elements may be NULL (`Vec<Option<Self>>`).
     #[doc(hidden)]
     fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
-        let Some(items) = row.get_array_nullable(index, Self::ELEMENT)? else {
-            return Ok(None);
-        };
-        items
-            .into_iter()
-            .map(|item| match item {
-                None => Ok(None),
-                Some(bind) => Self::from_bind(&bind).map(Some).ok_or_else(|| {
-                    Error::decode(
-                        index,
-                        "array element is not of the column's type".to_owned(),
-                    )
-                }),
-            })
-            .collect::<Result<Vec<_>>>()
-            .map(Some)
+        nullable_array(row, index)
     }
-    /// One element from PostgreSQL's binary format, for a multi-dimensional array; `None`
-    /// where the element type has no such reader.
-    #[doc(hidden)]
-    fn from_binary(_bytes: &[u8]) -> Option<Self> {
-        None
-    }
+}
+
+/// A whole array whose elements may be NULL, read as binds and converted one by one.
+fn nullable_array<T: ArrayItem>(row: &Row, index: usize) -> Result<Option<Vec<Option<T>>>> {
+    let Some(items) = row.get_array_nullable(index, T::ELEMENT)? else {
+        return Ok(None);
+    };
+    items
+        .into_iter()
+        .map(|item| match item {
+            None => Ok(None),
+            Some(bind) => T::from_bind(&bind).map(Some).ok_or_else(|| {
+                Error::decode(
+                    index,
+                    "array element is not of the column's type".to_owned(),
+                )
+            }),
+        })
+        .collect::<Result<Vec<_>>>()
+        .map(Some)
 }
 
 macro_rules! array_item {
@@ -625,9 +624,6 @@ macro_rules! array_item {
                     index: usize,
                 ) -> Result<Option<Vec<Option<Self>>>> {
                     row.$nullable(index)
-                }
-                fn from_binary(bytes: &[u8]) -> Option<Self> {
-                    binary_element::<$t>(bytes)
                 }
             }
         )+
@@ -663,29 +659,6 @@ where
     }
 }
 
-/// One array element in PostgreSQL's binary format, for the types with a fixed or text layout.
-fn binary_element<T: 'static>(bytes: &[u8]) -> Option<T> {
-    use std::any::Any;
-    let boxed: Box<dyn Any> = if std::any::TypeId::of::<T>() == std::any::TypeId::of::<bool>() {
-        Box::new(*bytes.first()? != 0)
-    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i16>() {
-        Box::new(i16::from_be_bytes(bytes.try_into().ok()?))
-    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i32>() {
-        Box::new(i32::from_be_bytes(bytes.try_into().ok()?))
-    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i64>() {
-        Box::new(i64::from_be_bytes(bytes.try_into().ok()?))
-    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<f64>() {
-        Box::new(f64::from_be_bytes(bytes.try_into().ok()?))
-    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<String>() {
-        Box::new(String::from_utf8(bytes.to_vec()).ok()?)
-    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<Uuid>() {
-        Box::new(Uuid::from_slice(bytes).ok()?)
-    } else {
-        return None;
-    };
-    boxed.downcast::<T>().ok().map(|b| *b)
-}
-
 array_item! {
     bool, Bool, get_array_bool, get_array_opt_bool;
     i16, SmallInt, get_array_i16, get_array_opt_i16;
@@ -706,7 +679,7 @@ pub trait BinaryElement: ArrayItem {
     fn from_pg_binary(bytes: &[u8]) -> Option<Self>;
 }
 
-macro_rules! binary_int {
+macro_rules! binary_be {
     ($($t:ty),+) => {$(
         impl BinaryElement for $t {
             fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
@@ -715,13 +688,8 @@ macro_rules! binary_int {
         }
     )+};
 }
-binary_int!(i16, i32, i64);
+binary_be!(i16, i32, i64, f64);
 
-impl BinaryElement for f64 {
-    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
-        Some(Self::from_be_bytes(bytes.try_into().ok()?))
-    }
-}
 impl BinaryElement for bool {
     fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
         <[u8; 1]>::try_from(bytes).ok().map(|[b]| b != 0)
@@ -795,12 +763,7 @@ fn grid<T: BinaryElement>(
 impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
     const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
     fn to_bind(&self) -> Bind {
-        Bind::Array(
-            T::ELEMENT,
-            self.iter()
-                .map(|row| Bind::Array(T::ELEMENT, row.iter().map(SqlType::to_bind).collect()))
-                .collect(),
-        )
+        Bind::Array(T::ELEMENT, self.iter().map(SqlType::to_bind).collect())
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         let Some(bytes) = row.get_raw(index)? else {
@@ -817,13 +780,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Array(_, rows) => rows
-                .iter()
-                .map(|r| match r {
-                    Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
-                    _ => None,
-                })
-                .collect(),
+            Bind::Array(_, rows) => rows.iter().map(Vec::<T>::from_bind).collect(),
             _ => None,
         }
     }
@@ -877,22 +834,7 @@ impl<T: ArrayItem> SqlType for Vec<Option<T>> {
         )
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        let Some(items) = row.get_array_nullable(index, T::ELEMENT)? else {
-            return Ok(None);
-        };
-        items
-            .into_iter()
-            .map(|item| match item {
-                None => Ok(None),
-                Some(bind) => T::from_bind(&bind).map(Some).ok_or_else(|| {
-                    Error::decode(
-                        index,
-                        "array element is not of the column's type".to_owned(),
-                    )
-                }),
-            })
-            .collect::<Result<Vec<_>>>()
-            .map(Some)
+        nullable_array(row, index)
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
@@ -2034,10 +1976,7 @@ pub fn parse_uuid_lenient(text: &str) -> Option<Uuid> {
             return None;
         }
     }
-    if after_hyphen {
-        return None;
-    }
-    if hex.len() != 32 {
+    if after_hyphen || hex.len() != 32 {
         return None;
     }
     Uuid::parse_str(&hex).ok()
@@ -2129,17 +2068,11 @@ pub fn parse_pg_array_literal(text: &str) -> Option<Vec<Option<String>>> {
 
 fn finish_item(cur: &mut String, quoted: &mut bool) -> Option<String> {
     let text = std::mem::take(cur);
-    let was_quoted = std::mem::take(quoted);
-    if was_quoted {
-        Some(text)
-    } else {
-        let t = text.trim().to_owned();
-        if t.eq_ignore_ascii_case("null") {
-            None
-        } else {
-            Some(t)
-        }
+    if std::mem::take(quoted) {
+        return Some(text);
     }
+    let t = text.trim();
+    (!t.eq_ignore_ascii_case("null")).then(|| t.to_owned())
 }
 
 /// `attribute :x, :array of T`: a PostgreSQL array column whose elements are cast by `T`. A string

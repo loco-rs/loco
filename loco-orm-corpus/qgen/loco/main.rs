@@ -239,12 +239,14 @@ macro_rules! tables {
                 }
                 exec!(q, op, db)
             }
+            #[allow(unused_variables)]
             pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
             where E: loco_orm::exec::Transact {
                 let n = super::$model::new();
                 $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
                 Ok(n.create().on(db).await.map_err(|e| e.to_string())?.id.into_inner())
             }
+            #[allow(unused_variables)]
             pub async fn update<E>(w: &Value, db: &E) -> Res<u64>
             where E: loco_orm::exec::Transact {
                 let c = super::$model::filter(filter_of(&w["where"])?).all_rows().change();
