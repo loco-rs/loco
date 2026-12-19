@@ -3002,8 +3002,7 @@ pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Nu
 
 /// `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
 /// does not cover, as one expression both dialects render. The type and nullability are the
-/// argument's. Exact on PostgreSQL `numeric`; on SQLite a double, so a tie that is not exact in
-/// binary is not a tie.
+/// argument's. Exact on PostgreSQL `numeric`; on SQLite a double, taken to nine places once scaled.
 pub fn round_mode<X: IntoExpr>(
     expr: X,
     digits: i32,
