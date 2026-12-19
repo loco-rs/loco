@@ -1669,7 +1669,8 @@ async fn m42(_db: &Db) -> Value {
         let db = small.clone();
         async move {
             barrier.wait().await;
-            m16(&db).await
+            // m16's queries run on the executor in scope: the pool of one.
+            db.scope_with(|| m16(&db)).await
         }
     })
     .await;

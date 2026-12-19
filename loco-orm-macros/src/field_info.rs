@@ -424,13 +424,10 @@ pub(crate) fn parse_validate(
         if let Meta::NameValue(pair) = meta {
             let negate = pair.path.is_ident("unless");
             if pair.path.is_ident("when") || negate {
-                let Expr::Path(path) = &pair.value else {
-                    return Err(Error::new(
-                        pair.value.span(),
-                        "`when` and `unless` take the path of a `fn(&Draft<Self>) -> bool`",
-                    ));
-                };
-                let f = &path.path;
+                let f = path_value(
+                    &pair.value,
+                    "`when` and `unless` take the path of a `fn(&Draft<Self>) -> bool`",
+                )?;
                 let one = if negate {
                     quote! { !(#f)(__d) }
                 } else {
@@ -502,13 +499,10 @@ pub(crate) fn parse_validate(
                                 message = Some(string_value(&pair.value)?);
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("conditions") => {
-                                let Expr::Path(path) = &pair.value else {
-                                    return Err(Error::new(
-                                        pair.value.span(),
-                                        "`conditions` takes the path of a `fn(&Draft<Self>) -> Cond<Self>`",
-                                    ));
-                                };
-                                conditions = Some(path.path.clone());
+                                conditions = Some(path_value(
+                                    &pair.value,
+                                    "`conditions` takes the path of a `fn(&Draft<Self>) -> Cond<Self>`",
+                                )?);
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("scope") => {
                                 let items: Vec<&Expr> = match &pair.value {
