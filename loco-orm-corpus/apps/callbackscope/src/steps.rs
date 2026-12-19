@@ -35,7 +35,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("C21", |db| Box::pin(logged(c21(db)))),
 ];
 
-async fn logged(step: impl Future<Output = Value>) -> Value {
+async fn logged(step: impl IntoFuture<Output = Value>) -> Value {
     take_history();
     let v = step.await;
     json!({"v": v, "log": take_history()})
@@ -45,8 +45,8 @@ fn names(rows: &[Widget]) -> Vec<String> {
     rows.iter().map(|w| w.name.clone()).collect()
 }
 
-async fn widget(id: i64, db: &Db) -> Widget {
-    Widget::find(id, db).await.unwrap()
+async fn widget(id: i64, _db: &Db) -> Widget {
+    Widget::find(id).await.unwrap()
 }
 
 /// C01 find: after_find, then after_initialize, once.
@@ -55,46 +55,46 @@ async fn c01(db: &Db) -> Value {
 }
 
 /// C02 where: once per row.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     let rows = Widget::filter(Widget::qty.ge(5))
         .order(Widget::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names(&rows))
 }
 
 /// C03 pluck, ids, count, exists: no callbacks.
-async fn c03(db: &Db) -> Value {
+async fn c03(_db: &Db) -> Value {
     json!({
-        "pluck": Widget::query().order(Widget::id).select(Widget::name).all(db).await.unwrap(),
-        "ids": Widget::query().order(Widget::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
-        "count": Widget::query().count(db).await.unwrap(),
-        "exists": Widget::filter(Widget::id.eq(Id::<Widget>::new(2))).exists(db).await.unwrap(),
-        "sum": Widget::sum(Widget::qty, db).await.unwrap(),
+        "pluck": Widget::query().order(Widget::id).select(Widget::name).all().await.unwrap(),
+        "ids": Widget::query().order(Widget::id).ids().await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
+        "count": Widget::query().count().await.unwrap(),
+        "exists": Widget::filter(Widget::id.eq(Id::<Widget>::new(2))).exists().await.unwrap(),
+        "sum": Widget::sum(Widget::qty).await.unwrap(),
     })
 }
 
 /// C04 first, last, take, find_by, second: one row each.
-async fn c04(db: &Db) -> Value {
+async fn c04(_db: &Db) -> Value {
     let q = || Widget::query().order(Widget::id);
     json!({
-        "first": q().first(db).await.unwrap().unwrap().name,
-        "last": q().last(db).await.unwrap().unwrap().name,
-        "take": q().take(db).await.unwrap().unwrap().name,
-        "find_by": Widget::filter(Widget::name.eq("gamma")).first(db).await.unwrap().unwrap().name,
-        "by_missing": Widget::filter(Widget::name.eq("nope")).first(db).await.unwrap().map(|w| w.name),
-        "second": q().nth(1, db).await.unwrap().unwrap().name,
+        "first": q().first().await.unwrap().unwrap().name,
+        "last": q().last().await.unwrap().unwrap().name,
+        "take": q().take().await.unwrap().unwrap().name,
+        "find_by": Widget::filter(Widget::name.eq("gamma")).first().await.unwrap().unwrap().name,
+        "by_missing": Widget::filter(Widget::name.eq("nope")).first().await.unwrap().map(|w| w.name),
+        "second": q().nth(1).await.unwrap().unwrap().name,
     })
 }
 
 /// C05 includes: the preloaded rows run their own after_find / after_initialize.
-async fn c05(db: &Db) -> Value {
+async fn c05(_db: &Db) -> Value {
     let rows = Widget::query()
         .filter(Widget::id.in_list([Id::<Widget>::new(1), Id::new(4)]))
         .order(Widget::id)
         .includes(Widget::parts)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -109,23 +109,25 @@ async fn c06(db: &Db) -> Value {
     Widget::filter(Widget::id.le(Id::<Widget>::new(3)))
         .includes(Widget::parts)
         .batch_size(2)
-        .find_each(db, async |w| {
+        .find_each(async |w| {
             out.lock().unwrap().push(json!([w.name, w.parts().len()]));
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     let ids = std::sync::Mutex::new(Vec::new());
     Widget::query()
         .batch_size(2)
         .in_batches()
-        .each(db, async |b| {
-            let rows = b.relation().ids(db).await?;
+        .each(async |b| {
+            let rows = b.relation().ids().await?;
             ids.lock()
                 .unwrap()
                 .push(rows.into_iter().map(Id::into_inner).collect::<Vec<_>>());
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     json!({"each": out.into_inner().unwrap(), "ids_only": ids.into_inner().unwrap()})
@@ -140,24 +142,24 @@ async fn c07(_db: &Db) -> Value {
 }
 
 /// C08 create: every callback that applies, in order.
-async fn c08(db: &Db) -> Value {
+async fn c08(_db: &Db) -> Value {
     let w = Widget::new()
         .set(Widget::name, "  one   two  ")
         .set(Widget::qty, 4)
         .set(Widget::status, "open")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"name": w.name, "qty": w.qty})
 }
 
 /// C09 create with qty 0 and a blank name: unless/if filters.
-async fn c09(db: &Db) -> Value {
+async fn c09(_db: &Db) -> Value {
     let w = Widget::new()
         .set(Widget::name, "")
         .set(Widget::qty, 0)
         .set(Widget::status, "open")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"name": w.name, "qty": w.qty})
@@ -167,17 +169,17 @@ async fn c09(db: &Db) -> Value {
 async fn c10(db: &Db) -> Value {
     let w = widget(1, db).await;
     take_history();
-    let r1 = w.change().update(db).await;
+    let r1 = w.change().update().await;
     let l1 = take_history();
     let w = widget(1, db).await;
     take_history();
-    let r2 = w.change().set(Widget::qty, 9).update(db).await;
+    let r2 = w.change().set(Widget::qty, 9).update().await;
     let l2 = take_history();
     let w = r2.as_ref().unwrap().clone();
     let r3 = w
         .change()
         .set(Widget::name, "  alpha   beta ")
-        .update(db)
+        .update()
         .await;
     let l3 = take_history();
     json!({
@@ -204,16 +206,16 @@ async fn c11(db: &Db) -> Value {
 async fn c12(db: &Db) -> Value {
     let locked = widget(4, db).await;
     take_history();
-    let r1 = locked.destroy(db).await;
+    let r1 = locked.destroy().await;
     let l1 = take_history();
     let big = widget(3, db).await;
     take_history();
-    let r2 = big.destroy(db).await;
+    let r2 = big.destroy().await;
     let l2 = take_history();
     let left = Widget::query()
         .order(Widget::id)
         .select(Widget::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"locked": [r1.is_ok(), l1], "big": [r2.is_ok(), l2], "left": left})
@@ -226,21 +228,21 @@ async fn c13(db: &Db) -> Value {
     w.change()
         .set(Widget::qty, 3)
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .unwrap();
     let l1 = take_history();
     Widget::filter(Widget::id.eq(Id::<Widget>::new(2)))
         .change()
         .set(Widget::qty, 4)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let l2 = take_history();
     let n = Widget::filter(Widget::id.eq(Id::<Widget>::new(2)))
         .change()
         .set(Widget::qty, 5)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let l3 = take_history();
@@ -248,33 +250,27 @@ async fn c13(db: &Db) -> Value {
 }
 
 /// C14 first_or_create / find_or_create_by / first_or_initialize.
-async fn c14(db: &Db) -> Value {
+async fn c14(_db: &Db) -> Value {
     let (a, _) = Widget::filter(Widget::name.eq("beta"))
-        .first_or_create_with(
-            || {
-                Widget::new()
-                    .set(Widget::qty, 1)
-                    .set(Widget::status, "open")
-            },
-            db,
-        )
+        .first_or_create_with(|| {
+            Widget::new()
+                .set(Widget::qty, 1)
+                .set(Widget::status, "open")
+        })
         .await
         .unwrap();
     let l1 = take_history();
     let (b, _) = Widget::filter(Widget::name.eq("omega"))
-        .first_or_create_with(
-            || {
-                Widget::new()
-                    .set(Widget::qty, 2)
-                    .set(Widget::status, "open")
-            },
-            db,
-        )
+        .first_or_create_with(|| {
+            Widget::new()
+                .set(Widget::qty, 2)
+                .set(Widget::status, "open")
+        })
         .await
         .unwrap();
     let l2 = take_history();
     let c = Widget::filter(Widget::name.eq("psi"))
-        .first_or_initialize_with(|| Widget::new().set(Widget::qty, 3), db)
+        .first_or_initialize_with(|| Widget::new().set(Widget::qty, 3))
         .await
         .unwrap();
     let l3 = take_history();
@@ -289,18 +285,18 @@ async fn c14(db: &Db) -> Value {
 async fn c15(db: &Db) -> Value {
     let w = widget(1, db).await;
     take_history();
-    let _ = w.reload(db).await.unwrap();
+    let _ = w.reload().await.unwrap();
     let l1 = take_history();
     let _ = w;
     json!({"reload": l1})
 }
 
 /// C16 select with a partial column list still runs the find callbacks.
-async fn c16(db: &Db) -> Value {
+async fn c16(_db: &Db) -> Value {
     let rows = Widget::query()
         .order(Widget::id)
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names(&rows))
@@ -312,13 +308,13 @@ async fn c17(db: &Db) -> Value {
     take_history();
     Widget::counters([w.id])
         .add(Widget::qty, 1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let l1 = take_history();
     Widget::counters([w.id])
         .add(Widget::qty, 1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let l2 = take_history();
@@ -326,7 +322,7 @@ async fn c17(db: &Db) -> Value {
 }
 
 /// C18 saved_changes in after callbacks: a create, an update of qty, an update of name only, a no-op save.
-async fn c18(db: &Db) -> Value {
+async fn c18(_db: &Db) -> Value {
     let keep = |v: Vec<String>| -> Vec<String> {
         v.into_iter()
             .filter(|e| e.starts_with("as:") || e.starts_with("au:"))
@@ -336,40 +332,35 @@ async fn c18(db: &Db) -> Value {
         .set(Widget::name, "sc")
         .set(Widget::qty, 2)
         .set(Widget::status, "open")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let l1 = keep(take_history());
-    let w = w.change().set(Widget::qty, 3).update(db).await.unwrap();
+    let w = w.change().set(Widget::qty, 3).update().await.unwrap();
     let l2 = keep(take_history());
-    let w = w
-        .change()
-        .set(Widget::name, "sc2")
-        .update(db)
-        .await
-        .unwrap();
+    let w = w.change().set(Widget::name, "sc2").update().await.unwrap();
     let l3 = keep(take_history());
-    w.change().set(Widget::qty, 3).update(db).await.unwrap();
+    w.change().set(Widget::qty, 3).update().await.unwrap();
     let l4 = keep(take_history());
     json!({"create": l1, "qty": l2, "name": l3, "noop": l4})
 }
 
 /// C19 a subclass takes the callbacks of its parent and skips one by name: create, update, no-op.
-async fn c19(db: &Db) -> Value {
+async fn c19(_db: &Db) -> Value {
     let g = Gadget::new()
         .set(Gadget::name, " gad  get ")
         .set(Gadget::qty, 2)
         .set(Gadget::status, "open")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let l1 = take_history();
-    let g = g.change().set(Gadget::qty, 3).update(db).await.unwrap();
+    let g = g.change().set(Gadget::qty, 3).update().await.unwrap();
     let l2 = take_history();
     let g = g
         .change()
         .set(Gadget::name, "gadget")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let l3 = take_history();
@@ -377,16 +368,16 @@ async fn c19(db: &Db) -> Value {
 }
 
 /// C20 loading a subclass row: the parent's find callbacks, then its own; a plain Widget is unaffected.
-async fn c20(db: &Db) -> Value {
+async fn c20(_db: &Db) -> Value {
     let _g = Gadget::filter(Gadget::name.eq("gadget"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let l1 = take_history();
     let gs: Vec<String> = Gadget::filter(Gadget::status.eq("open"))
         .order(Gadget::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -397,7 +388,7 @@ async fn c20(db: &Db) -> Value {
         .set(Widget::name, "plain")
         .set(Widget::qty, 1)
         .set(Widget::status, "open")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let l3: Vec<String> = take_history()
@@ -408,14 +399,14 @@ async fn c20(db: &Db) -> Value {
 }
 
 /// C21 destroying a subclass row runs the parent's destroy callbacks.
-async fn c21(db: &Db) -> Value {
+async fn c21(_db: &Db) -> Value {
     let g = Gadget::filter(Gadget::name.eq("gadget"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     take_history();
-    g.destroy(db).await.unwrap();
+    g.destroy().await.unwrap();
     let l = take_history();
-    json!({"destroy": l, "gone": !Widget::filter(Widget::name.eq("gadget")).exists(db).await.unwrap()})
+    json!({"destroy": l, "gone": !Widget::filter(Widget::name.eq("gadget")).exists().await.unwrap()})
 }

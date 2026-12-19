@@ -43,7 +43,10 @@ async fn main() {
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
-                    println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"step": id, "value": db.scope(f(&db)).await})
+                    );
                 }
             }
         }

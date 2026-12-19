@@ -40,17 +40,17 @@ fn view(p: &Person) -> Value {
            "nick": txt(p.nick.as_ref()), "bio": p.bio.0, "note": txt(p.note.as_ref())})
 }
 
-async fn by_name(db: &Db, name: &str) -> Person {
+async fn by_name(_db: &Db, name: &str) -> Person {
     Person::filter(Person::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
 }
 
-async fn stored(db: &Db, name: &str) -> Stored {
+async fn stored(_db: &Db, name: &str) -> Stored {
     Stored::filter(Stored::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -63,7 +63,7 @@ fn names(rows: &[Person]) -> Vec<String> {
 }
 
 async fn add(
-    db: &Db,
+    _db: &Db,
     name: &str,
     ssn: &str,
     email: &str,
@@ -80,7 +80,7 @@ async fn add(
         .set(Person::nick, nick.map(Encrypted::new))
         .set(Person::bio, Encrypted::new(bio))
         .set(Person::note, note.map(Encrypted::new))
-        .create(db)
+        .create()
         .await
 }
 
@@ -171,20 +171,20 @@ async fn en03(db: &Db) -> Value {
 }
 
 /// EN04: where / find_by on deterministic columns.
-async fn en04(db: &Db) -> Value {
+async fn en04(_db: &Db) -> Value {
     let ssn = |s: &str| Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates(s)));
     let email = |s: &str| Person::filter(Person::email.in_list(Email::queries(s)));
     let nick = |s: &str| Person::filter(Person::nick.in_list(Encrypted::<Nick>::candidates(s)));
     json!({
-        "ssn": names(&ssn("900-00-0002").all(db).await.unwrap()),
-        "ssn_miss": names(&ssn("000").all(db).await.unwrap()),
-        "legacy_ssn": names(&ssn("100-00-0001").all(db).await.unwrap()),
-        "email_any_case": names(&email("alice@EXAMPLE.com").all(db).await.unwrap()),
-        "email_legacy": names(&email("ben@legacy.example").all(db).await.unwrap()),
-        "nick": names(&nick("cc").all(db).await.unwrap()),
-        "legacy_nick": names(&nick("annie").all(db).await.unwrap()),
-        "count": ssn("900-00-0001").count(db).await.unwrap(),
-        "exists": ssn("900-00-0003").exists(db).await.unwrap(),
+        "ssn": names(&ssn("900-00-0002").all().await.unwrap()),
+        "ssn_miss": names(&ssn("000").all().await.unwrap()),
+        "legacy_ssn": names(&ssn("100-00-0001").all().await.unwrap()),
+        "email_any_case": names(&email("alice@EXAMPLE.com").all().await.unwrap()),
+        "email_legacy": names(&email("ben@legacy.example").all().await.unwrap()),
+        "nick": names(&nick("cc").all().await.unwrap()),
+        "legacy_nick": names(&nick("annie").all().await.unwrap()),
+        "count": ssn("900-00-0001").count().await.unwrap(),
+        "exists": ssn("900-00-0003").exists().await.unwrap(),
     })
 }
 
@@ -229,7 +229,7 @@ async fn en05(db: &Db) -> Value {
         .clone()
         .change()
         .set(Person::ssn, Encrypted::new("900-00-0001"))
-        .update(db)
+        .update()
         .await
         .map(|_| alice.clone());
     json!({"dup_ssn": errs(&dup_ssn), "dup_email_other_case": errs(&dup_email), "dup_nick": errs(&dup_nick),
@@ -243,7 +243,7 @@ async fn en06(db: &Db) -> Value {
         .set(OldPerson::ssn, Encrypted::<OldSsn>::new("700-00-0001"))
         .set(OldPerson::bio, Encrypted::<Bio>::new("old bio"))
         .set(OldPerson::note, Some(Encrypted::<OldNote>::new("old note")))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let vs_old = add(db, "e1", "700-00-0001", "e1@example.com", None, "b", None).await;
@@ -266,13 +266,13 @@ async fn en07(db: &Db) -> Value {
     let o = by_name(db, "oldie").await;
     let before = stored(db, "oldie").await;
     let found = Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates("700-00-0001")))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let o = o.encrypt(db).await.unwrap();
+    let o = o.encrypt().await.unwrap();
     let after = stored(db, "oldie").await;
     json!({"read": view(&o), "found": names(&found), "ssn_rewritten": before.ssn != after.ssn, "note_rewritten": before.note != after.note,
-           "found_after": names(&Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates("700-00-0001"))).all(db).await.unwrap())})
+           "found_after": names(&Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates("700-00-0001"))).all().await.unwrap())})
 }
 
 /// EN08: dirty tracking.
@@ -283,7 +283,7 @@ async fn en08(db: &Db) -> Value {
         .change()
         .set(Person::ssn, Encrypted::new("900-00-0003"))
         .set(Person::note, Some(Encrypted::new("n3")))
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let p = by_name(db, "cara").await;
@@ -291,7 +291,7 @@ async fn en08(db: &Db) -> Value {
         .clone()
         .change()
         .set(Person::note, Some(Encrypted::new("n3 changed")))
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     json!({"same_value_saved_changes": same.has_saved_changes(), "new_value_saved_changes": changed.has_saved_changes(),
@@ -328,7 +328,7 @@ async fn en10(db: &Db) -> Value {
             .clone()
             .change()
             .set(Person::note, Some(Encrypted::new("x")))
-            .update(db)
+            .update()
             .await;
         (Encrypted::<Ssn>::encrypted(&p.ssn.0), write.is_err())
     })
@@ -369,16 +369,16 @@ async fn en12(db: &Db) -> Value {
 }
 
 /// EN13: the people as the application sees them.
-async fn en13(db: &Db) -> Value {
-    let all = Person::query().order(Person::id).all(db).await.unwrap();
+async fn en13(_db: &Db) -> Value {
+    let all = Person::query().order(Person::id).all().await.unwrap();
     json!(all.iter().map(view).collect::<Vec<_>>())
 }
 
 /// EN14: counts.
-async fn en14(db: &Db) -> Value {
-    json!({"people": Person::query().count(db).await.unwrap(),
-           "encrypted_ssn": Stored::query().all(db).await.unwrap().iter().filter(|s| Encrypted::<Ssn>::encrypted(&s.ssn)).count(),
-           "clear_ssn": Stored::query().all(db).await.unwrap().iter().filter(|s| !Encrypted::<Ssn>::encrypted(&s.ssn)).count()})
+async fn en14(_db: &Db) -> Value {
+    json!({"people": Person::query().count().await.unwrap(),
+           "encrypted_ssn": Stored::query().all().await.unwrap().iter().filter(|s| Encrypted::<Ssn>::encrypted(&s.ssn)).count(),
+           "clear_ssn": Stored::query().all().await.unwrap().iter().filter(|s| !Encrypted::<Ssn>::encrypted(&s.ssn)).count()})
 }
 
 /// EN15: the stored deterministic ciphertext of one person (EXPECTED_DIFF until D1838).

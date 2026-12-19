@@ -3,8 +3,9 @@
 
     Post::filter(..).first(&ctx.db)      ->  Post::filter(..).first()
     Post::create(new, &ctx.db)           ->  Post::create(new)
-    db.transaction(async |tx| { x.first(tx) })   ->  x.on(&tx).first()   (--tx-mode drop: x.first())
-    x.first(&other_db)                   ->  x.on(&other_db).first()
+    db.transaction(async |tx| { x.first(tx) })   ->  x.first()      (the block scopes itself;
+                                                     --tx-mode on: x.first().on(tx))
+    Post::find(id, &replica)             ->  Post::find(id).on(&replica)
 
 Resolution order of the new API: explicit `.on(..)` > `Db::scope` > process default >
 Error::Configuration. A terminal is any method or associated fn whose last argument is an
@@ -17,13 +18,14 @@ Every site is classified by its last argument:
             Handlers, workers, tasks, seeds and tests run inside the app's db scope.
   param     a bare `db` / `&db` that is not ctx.db: a function parameter or a local. Dropped:
             the app opens a Db::scope around its steps.
-  tx        the closure parameter of the enclosing `transaction(async |tx| ..)`: `.on(&tx)`
-            (or dropped with `--tx-mode drop`).
+  tx        the closure parameter of the enclosing `transaction(async |tx| ..)`: dropped, the
+            transaction block resolves it through scope (`--tx-mode on`: `.on(tx)` after the call).
   tx-escape the same name used after the closure ended, or the closure is not a
-            `transaction(..)` call: `.on(&tx)`; the site is listed for a human.
-  other     any other executor expression (`&other_db`, `&pool`): `.on(&x)`, listed.
-  unhandled an explicit executor on a `Type::create(new, x)` form, which has no receiver for
-            `.on(..)`: listed, not rewritten.
+            `transaction(..)` call: `.on(arg)` after the call; the site is listed for a human.
+  other     any other executor expression (`&replica`, `&other_db`): `.on(arg)` after the call, listed.
+
+`.on(arg)` is inserted after the terminal's `)`, before the `.await`, for method and associated-fn
+forms alike (`Post::find(id).on(&tx).await`). The argument is kept as written.
 
 Default is a dry run that prints counts per area (`--area-depth` path parts);
 nothing is written without `--apply`. Handles `.rs`, `.t` templates and the
@@ -41,11 +43,16 @@ import sys
 AMBIENT = re.compile(
     r'^&?\s*(?:[A-Za-z_][\w]*\.)*(?:ctx|app_context|context|app_ctx|state|ctx_ref)\.db$'
 )
-BARE = re.compile(r'^&\s*(?:\*\s*)?(?:mut\s+)?([A-Za-z_]\w*)$|^([A-Za-z_]\w*)$')
+BARE = re.compile(r'^&\s*(?:\*\s*)?(?:mut\s+)?(\$?[A-Za-z_]\w*)$|^(\$?[A-Za-z_]\w*)$')
 EXEC_LIKE = re.compile(r'^&?\s*(?:mut\s+)?(?:[A-Za-z_]\w*\.)*[A-Za-z_]*(?:db|tx|conn|pool|txn)\w*$', re.I)
 TX_CLOSURE = re.compile(r'transaction(?:_with\w*)?\s*\(\s*(?:move\s+)?(?:async\s+)?(?:move\s+)?\|\s*(?:mut\s+)?(\w+)\s*(?::[^|]*)?\|')
-DB_NAME = re.compile(r'^(?:db|database|conn|connection|executor|exec|pool|[a-z_]*_db|db_[a-z_]*)$')
+DB_NAME = re.compile(r'^\$?(?:db|database|conn|connection|executor|exec|pool|[a-z_]*_db|db_[a-z_]*)$')
 IDENT_ROLE_TX = {'tx', 'txn', 'trx', 'transaction'}
+
+
+NOT_TERMINALS = {'connect', 'get'}
+# Until CORE converts them (Graph::save/save_ref/save_saved, with_lock); `.save` cannot be told from a model's by name.
+DEFERRED = {'save', 'save_ref', 'save_saved', 'with_lock'}
 
 
 def names_from_index(path):
@@ -62,7 +69,9 @@ def names_from_index(path):
         if re.match(r'^_?(db|tx|exec|executor)\s*:', last) and re.search(r':\s*&?\s*(E|Db|Transaction|impl)', last):
             out.add(m.group(1))
     # closure/callback tails (`each(db, f)`, `assert_*(db, fut)`) keep the executor first: not terminals here.
-    return out
+    # Not terminals: `Registry::connect(app, shard, db: Db)` takes the handle by value, and fixture
+    # `Fixtures::get(label, db)` is a fixture API (unchanged by e9).
+    return out - NOT_TERMINALS - DEFERRED
 
 
 def split_top(s):
@@ -198,18 +207,11 @@ def rewrite_text(text, names, tx_mode, report, fname, line_of):
                 new_inner = before + ',' + inner[li + len(last):]
             edits.append((op + 1, cl, new_inner))
         else:
-            # explicit executor (tx, tx-escape, other): `.on(&x)` goes before the terminal, which
-            # needs the receiver; only the method form qualifies. `Type::create(new, x)` is reported.
-            dot = text.rfind('.', 0, ns)
-            if dot >= 0 and text[dot:ns].strip() == '.':
-                target = last.strip()
-                if not target.startswith('&'):
-                    target = '&' + target
-                edits.append((dot, dot, f'.on({target})'))
-                new_inner = before.rstrip() if had_other_args else ''
-                edits.append((op + 1, cl, new_inner))
-            else:
-                report.append(('unhandled', fname, line_of(ns), name, last.strip()))
+            # explicit executor (tx with --tx-mode on, tx-escape, other): `.on(arg)` goes after the
+            # terminal's `)`, before the `.await` (`Post::find(id).on(&tx).await`), so method and
+            # associated-fn forms are handled alike. The argument is kept as written.
+            edits.append((op + 1, cl, before.rstrip() if had_other_args else ''))
+            edits.append((cl + 1, cl + 1, f'.on({last.strip()})'))
     return edits
 
 
@@ -239,7 +241,7 @@ def process_file(path, rel, names, apply, tx_mode, report):
         text = open(path, encoding='utf-8').read()
     except (UnicodeDecodeError, OSError):
         return False
-    if opens_many_dbs(text) and not path.endswith(('.md', '.mdx')):
+    if opens_many_dbs(text) and not path.endswith(('.md', '.mdx')) and rel not in FORCE_MULTI_DB:
         MULTI_DB.append(rel)
         return False
     starts = [0] + [m.end() for m in re.finditer('\n', text)]
@@ -257,6 +259,7 @@ def process_file(path, rel, names, apply, tx_mode, report):
 
 
 MULTI_DB = []
+FORCE_MULTI_DB = set()
 
 
 def opens_many_dbs(text):
@@ -276,11 +279,13 @@ def main():
     ap.add_argument('--names', help='file with one terminal name per line (default: derived from --index)')
     ap.add_argument('--index', default='skills/loco/orm-index.md')
     ap.add_argument('--apply', action='store_true', help='write the rewrites (default: dry run)')
-    ap.add_argument('--tx-mode', choices=['on', 'drop'], default='on', help="tx sites: `.on(&tx)` (default) or drop the arg (the transaction scopes itself)")
+    ap.add_argument('--tx-mode', choices=['on', 'drop'], default='drop', help="tx sites: drop the arg (default; the transaction block scopes itself) or `.on(tx)`")
+    ap.add_argument('--force-multi-db', nargs='*', default=[], help='files (relative to --root) that open several Dbs but whose terminals all use one handle: process them anyway')
     ap.add_argument('--area-depth', type=int, default=2)
     ap.add_argument('--list', action='store_true', help='print every site, not only the counts')
     ap.add_argument('--exts', default='.rs,.t,.md,.mdx')
     a = ap.parse_args()
+    FORCE_MULTI_DB.update(a.force_multi_db)
 
     if a.names:
         names = {l.strip() for l in open(a.names) if l.strip()}

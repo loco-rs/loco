@@ -90,8 +90,12 @@ where
         .map(|k| {
             let (b, j, d) = (barrier.clone(), job.clone(), db.clone());
             tokio::spawn(async move {
-                b.wait().await;
-                j(k, d).await
+                d.clone()
+                    .scope_with(move || async move {
+                        b.wait().await;
+                        j(k, d).await
+                    })
+                    .await
             })
         })
         .collect();
@@ -109,13 +113,13 @@ async fn like_once(db: &Db, user: i64, post: i64) -> Result<Value, String> {
             let inserted = Like::upsert(Like::new().set(Like::user_id, uid(user)).set(Like::post_id, pid(post)))
                 .on_conflict((Like::user_id, Like::post_id))
                 .ignore()
-                .run(&tx)
+                .run().on(&tx)
                 .await?;
             if inserted == 0 {
                 return Ok(json!("exists"));
             }
-            Post::counters([pid(post)]).add(Post::likes_count, 1).update(&tx).await?;
-            let p = Post::find(pid(post), &tx).await?;
+            Post::counters([pid(post)]).add(Post::likes_count, 1).update().on(&tx).await?;
+            let p = Post::find(pid(post)).on(&tx).await?;
             notify(&tx, *p.author_id.get(), user, "like", Some(post)).await?;
             Ok(json!("created"))
         })
@@ -123,10 +127,10 @@ async fn like_once(db: &Db, user: i64, post: i64) -> Result<Value, String> {
     .await
 }
 
-async fn likes_summary(db: &Db, post: i64) -> (i64, i64) {
-    let p = Post::find(pid(post), db).await.unwrap();
+async fn likes_summary(_db: &Db, post: i64) -> (i64, i64) {
+    let p = Post::find(pid(post)).await.unwrap();
     let rows = Like::filter(Like::post_id.eq(pid(post)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     (i64::from(p.likes_count), rows)
@@ -165,7 +169,7 @@ pub async fn s34(_db: &Db) -> Value {
                     .set(Follow::followee_id, uid(b))
                     .set(Follow::status, "accepted")
                     .set(Follow::accepted_at, tx.now())
-                    .create(&tx)
+                    .create().on(&tx)
                     .await?;
                 bump_follow_counters(&tx, a, b).await?;
                 Ok(json!(true))
@@ -175,8 +179,8 @@ pub async fn s34(_db: &Db) -> Value {
     })
     .await;
     let committed = outs.iter().filter(|o| o.is_ok()).count();
-    let f5 = i64::from(User::find(uid(5), &db).await.unwrap().followers_count);
-    let f7 = i64::from(User::find(uid(7), &db).await.unwrap().followers_count);
+    let f5 = i64::from(User::find(uid(5)).await.unwrap().followers_count);
+    let f7 = i64::from(User::find(uid(7)).await.unwrap().followers_count);
     json!({"committed": committed, "followers": {"5": f5, "7": f7}})
 }
 

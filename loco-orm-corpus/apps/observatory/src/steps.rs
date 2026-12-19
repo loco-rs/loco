@@ -109,7 +109,7 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 }
 
 /// O01 bulk insert: 24 hourly pH samples for the spare station, then aggregates over them.
-async fn o01(db: &Db) -> Value {
+async fn o01(_db: &Db) -> Value {
     let rows: Vec<_> = (0..24)
         .map(|n| {
             Sample::new()
@@ -120,7 +120,7 @@ async fn o01(db: &Db) -> Value {
                 .set(Sample::meta, Some(Json(json!({"q": 1 + n % 3, "seq": n}))))
         })
         .collect();
-    Sample::insert_all(rows).run(db).await.unwrap();
+    Sample::insert_all(rows).run().await.unwrap();
     let (n, s, lo, hi): (i64, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
         Sample::filter(Sample::station_id.eq(sid(4)))
             .select((
@@ -129,21 +129,21 @@ async fn o01(db: &Db) -> Value {
                 min(Sample::value),
                 max(Sample::value),
             ))
-            .one(db)
+            .one()
             .await
             .unwrap();
     json!({"rows": n, "sum": odec(s, 3), "min": odec(lo, 3), "max": odec(hi, 3)})
 }
 
 /// O02 lag window: the change between consecutive samples of station 1.
-async fn o02(db: &Db) -> Value {
+async fn o02(_db: &Db) -> Value {
     let w = Window::new().order(Sample::taken_at);
     let rows: Vec<(Timestamp, Decimal, Option<Decimal>)> =
         Sample::filter(Sample::station_id.eq(sid(1)) & Sample::metric.eq("pm25"))
             .select((Sample::taken_at, Sample::value, lag(Sample::value).over(w)))
             .order(Sample::taken_at)
             .limit(6)
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(
@@ -177,7 +177,7 @@ async fn o03(db: &Db) -> Value {
                 ),
             )
             .set(Bucket::band, bands[(i % 3) as usize].clone())
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -186,10 +186,10 @@ async fn o03(db: &Db) -> Value {
         .set(Bucket::label, "void")
         .set(Bucket::span, PgRange::Empty)
         .set(Bucket::band, PgRange::Empty)
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let all: Vec<Bucket> = Bucket::query().order(Bucket::id).all(db).await.unwrap();
+    let all: Vec<Bucket> = Bucket::query().order(Bucket::id).all().await.unwrap();
     Value::Array(all.iter().map(win_json).collect())
 }
 
@@ -200,7 +200,7 @@ async fn o04(db: &Db) -> Value {
     }
     let wins: Vec<Bucket> = Bucket::filter(Bucket::label.ne("void"))
         .order(Bucket::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out = vec![];
@@ -214,14 +214,14 @@ async fn o04(db: &Db) -> Value {
                 & Sample::taken_at.lt(*hi),
         )
         .select((count(), sum(Sample::value)))
-        .one(db)
+        .one()
         .await
         .unwrap();
         let w = w
             .change()
             .set(Bucket::n, Some(n as i32))
             .set(Bucket::total, total)
-            .update(db)
+            .update()
             .await
             .unwrap();
         out.push(json!({"label": w.label, "n": w.n, "total": odec(w.total, 3)}));
@@ -249,7 +249,7 @@ async fn o05(db: &Db) -> Value {
                 rank().over(by_size),
             ))
             .order(Bucket::span.lower_bound())
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(
@@ -269,7 +269,7 @@ async fn o06(db: &Db) -> Value {
         let v: Vec<Id<Bucket>> = Bucket::filter(c)
             .order(Bucket::id)
             .select(Bucket::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         ids(&v)
@@ -299,7 +299,7 @@ async fn o07(db: &Db) -> Value {
         let v: Vec<Id<Bucket>> = Bucket::filter(c)
             .order(Bucket::id)
             .select(Bucket::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         ids(&v)
@@ -343,13 +343,13 @@ async fn o08(db: &Db) -> Value {
             .set(StationTag::labels, labels)
             .set(StationTag::attrs, Json(attrs))
             .set(StationTag::loc, loc)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     let all: Vec<StationTag> = StationTag::query()
         .order(StationTag::station_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -376,7 +376,7 @@ async fn o09(db: &Db) -> Value {
         let v: Vec<Id<Station>> = StationTag::filter(c)
             .order(StationTag::station_id)
             .select(StationTag::station_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         ids(&v)
@@ -386,7 +386,7 @@ async fn o09(db: &Db) -> Value {
     let holds = pick(StationTag::labels.contains(Hstore::new().with("zone", "north"))).await;
     let any = pick(StationTag::labels.has_any_key(&["note", "missing"])).await;
     let all = pick(StationTag::labels.has_all_keys(&["zone", "indoor"])).await;
-    let t = StationTag::find(sid(2), db).await.unwrap();
+    let t = StationTag::find(sid(2)).await.unwrap();
     let edited = t
         .labels
         .clone()
@@ -399,10 +399,10 @@ async fn o09(db: &Db) -> Value {
     let t = t
         .change()
         .set(StationTag::labels, edited)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let stored = StationTag::find(sid(2), db).await.unwrap();
+    let stored = StationTag::find(sid(2)).await.unwrap();
     assert_eq!(t.labels, stored.labels);
     let labels: serde_json::Map<String, Value> = stored
         .labels
@@ -422,7 +422,7 @@ async fn o10(db: &Db) -> Value {
         let v: Vec<Id<Station>> = StationTag::filter(c)
             .order(StationTag::station_id)
             .select(StationTag::station_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         ids(&v)
@@ -433,7 +433,7 @@ async fn o10(db: &Db) -> Value {
     let tiers: Vec<(Id<Station>, Option<String>)> = StationTag::query()
         .select((StationTag::station_id, json_text(StationTag::attrs, "tier")))
         .order(StationTag::station_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"gold": gold, "silver_tall": silver_tall, "tiers": tiers.iter().map(|(i, t)| json!([i.into_inner(), t])).collect::<Vec<_>>()})
@@ -451,7 +451,7 @@ async fn o11(db: &Db) -> Value {
         ))
         .limit(2)
         .select(StationTag::station_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let viewport = Box2D {
@@ -461,7 +461,7 @@ async fn o11(db: &Db) -> Value {
     let inside: Vec<Id<Station>> = StationTag::filter(StationTag::loc.lies_in(viewport))
         .order(StationTag::station_id)
         .select(StationTag::station_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"nearest2": ids(&nearest), "in_box": ids(&inside)})
@@ -482,7 +482,7 @@ async fn o12(db: &Db) -> Value {
             .group(Sample::station_id)
             .select((Sample::station_id, count(), sum(Sample::value)))
             .order(Sample::station_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!({
@@ -497,13 +497,13 @@ async fn o13(db: &Db) -> Value {
         .group(Station::kind)
         .select((Station::kind, count()))
         .order(Station::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
         "stations": by_kind.iter().map(|k| json!([k.0, k.1])).collect::<Vec<_>>(),
-        "samples": Sample::query().count(db).await.unwrap(),
-        "windows": if is_pg(db) { json!(Bucket::query().count(db).await.unwrap()) } else { n_a() },
-        "tags": if is_pg(db) { json!(StationTag::query().count(db).await.unwrap()) } else { n_a() },
+        "samples": Sample::query().count().await.unwrap(),
+        "windows": if is_pg(db) { json!(Bucket::query().count().await.unwrap()) } else { n_a() },
+        "tags": if is_pg(db) { json!(StationTag::query().count().await.unwrap()) } else { n_a() },
     })
 }

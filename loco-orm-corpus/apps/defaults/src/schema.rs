@@ -22,7 +22,7 @@ pub async fn migrate(db: &Db) {
              total integer GENERATED ALWAYS AS (qty * 2) STORED)"
         }
     };
-    raw::execute(ddl).run(db).await.expect("create items");
+    raw::execute(ddl).run().await.expect("create items");
 }
 
 pub static TICKETS: AtomicI64 = AtomicI64::new(0);

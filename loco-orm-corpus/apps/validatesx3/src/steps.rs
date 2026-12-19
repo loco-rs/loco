@@ -33,6 +33,14 @@ fn show(r: Result<(), ValidationErrors>) -> Value {
         Err(e) => json!({"ok": false, "details": details(&e), "full": e.full_messages()}),
     }
 }
+/// A loaded record's `valid()` (Rails `valid?`, uniqueness included) as the failures it carries.
+fn loaded(r: loco_orm::Result<()>) -> std::result::Result<(), ValidationErrors> {
+    match r {
+        Err(LocoError::Validation(e)) => Err(e),
+        Err(e) => panic!("valid(): {e}"),
+        Ok(()) => Ok(()),
+    }
+}
 fn s(v: &str) -> Option<String> {
     Some(v.to_owned())
 }
@@ -88,7 +96,7 @@ async fn v03(_: &Db) -> Value {
            "both": show(Member::new().set(Member::role, s("root")).set(Member::name, s("ab")).validate())})
 }
 
-async fn v04(db: &Db) -> Value {
+async fn v04(_db: &Db) -> Value {
     let none = show(Member::new().validate());
     let ctx = show(Member::new().context(MemberContext::Ctx).validate());
     let other = show(Member::new().context(MemberContext::Other).validate());
@@ -98,12 +106,9 @@ async fn v04(db: &Db) -> Value {
             .context(MemberContext::Ctx)
             .validate(),
     );
-    let update = show(
-        Member::find(Id::new(1), db)
-            .await
-            .unwrap()
-            .valid_without_queries(),
-    );
+    let update = show(loaded(
+        Member::find(Id::new(1)).await.unwrap().valid().await,
+    ));
     json!({"none": none, "ctx": ctx, "other": other, "named": named, "create": none, "array": ctx, "update": update})
 }
 
@@ -120,7 +125,7 @@ async fn v05(_: &Db) -> Value {
            "messages": {"age": ["plain text"], "base": ["whole thing"], "name": e.on(Member::name).to_vec(), "nick": ["is odd"]}})
 }
 
-async fn v06(db: &Db) -> Value {
+async fn v06(_db: &Db) -> Value {
     let try_it = |r: Result<(), ValidationErrors>| match r {
         Ok(()) => json!({"raised": null}),
         Err(e) => match e.strict_failure() {
@@ -157,14 +162,14 @@ async fn v06(db: &Db) -> Value {
     let save = write(
         Strict::new()
             .set(Strict::name, None::<String>)
-            .create(db)
+            .create()
             .await,
     );
-    let rows = Member::query().count(db).await.unwrap();
+    let rows = Member::query().count().await.unwrap();
     json!({"name_blank": name_blank, "name_ok": name_ok, "bio_long": bio_long, "bio_ok": bio_ok, "both": both, "save": save, "create_bang": save, "rows": rows})
 }
 
-async fn v07(db: &Db) -> Value {
+async fn v07(_db: &Db) -> Value {
     let team = |name: &str, member: &str| {
         let mut e = Graph::create(Team::new().set(Team::name, name))
             .has_many(Team::members, Member::new().set(Member::name, member))
@@ -178,12 +183,7 @@ async fn v07(db: &Db) -> Value {
     let bad_child = show(team("green", "ab").map_err(|e| e));
     let ok = show(team("green", "abc"));
     let both = show(team("", "ab"));
-    let loaded = show(
-        Team::find(Id::new(1), db)
-            .await
-            .unwrap()
-            .valid_without_queries(),
-    );
+    let loaded = show(loaded(Team::find(Id::new(1)).await.unwrap().valid().await));
     let child = Member::new()
         .set(Member::name, s("ab"))
         .validate()
@@ -221,52 +221,52 @@ async fn v08(_: &Db) -> Value {
     json!({"before": before, "deleted": deleted, "after": after, "again": again, "merged": merged, "cleared": [cleared.is_empty(), cleared.len()]})
 }
 
-async fn v09(db: &Db) -> Value {
-    let first_try = Member::find(Id::new(1), db)
+async fn v09(_db: &Db) -> Value {
+    let first_try = Member::find(Id::new(1))
         .await
         .unwrap()
         .change()
         .set(Member::name, s("x"))
         .validate();
     let first = show(first_try);
-    let saved = Member::find(Id::new(1), db)
+    let saved = Member::find(Id::new(1))
         .await
         .unwrap()
         .change()
         .set(Member::name, s("x"))
-        .update(db)
+        .update()
         .await
         .is_ok();
     let second = show(
-        Member::find(Id::new(1), db)
+        Member::find(Id::new(1))
             .await
             .unwrap()
             .change()
             .set(Member::name, s("xyz"))
             .validate(),
     );
-    let stored = Member::find(Id::new(1), db).await.unwrap().name;
-    let update_false = Member::find(Id::new(2), db)
+    let stored = Member::find(Id::new(1)).await.unwrap().name;
+    let update_false = Member::find(Id::new(2))
         .await
         .unwrap()
         .change()
         .set(Member::age, -5)
-        .update(db)
+        .update()
         .await
         .is_ok();
-    let update_ok = Member::find(Id::new(2), db)
+    let update_ok = Member::find(Id::new(2))
         .await
         .unwrap()
         .change()
         .set(Member::age, 6)
-        .update(db)
+        .update()
         .await
         .is_ok();
     let _ = Map::<String, Value>::new();
     json!({"first": first, "saved": saved, "second": second, "stored": stored, "update_false": update_false, "update_ok": update_ok})
 }
 
-async fn v10(db: &Db) -> Value {
+async fn v10(_db: &Db) -> Value {
     let email = |v: Option<&str>| Unique::new().set(Unique::email, v.map(str::to_owned));
     let r = |q: loco_orm::Result<()>| match q {
         Ok(()) => json!({"ok": true, "details": [], "full": []}),
@@ -275,10 +275,10 @@ async fn v10(db: &Db) -> Value {
         }
         Err(other) => json!({"ok": false, "error": other.label()}),
     };
-    json!({"dup": r(email(Some("a@x.io")).validate_with(db).await), "nil": r(email(None).validate_with(db).await),
-           "empty": r(email(Some("")).validate_with(db).await), "blank": r(email(Some(" ")).validate_with(db).await),
-           "fresh": r(email(Some("z@x.io")).validate_with(db).await),
-           "self": show(Unique::find(Id::new(1), db).await.unwrap().valid_without_queries())})
+    json!({"dup": r(email(Some("a@x.io")).validate_with().await), "nil": r(email(None).validate_with().await),
+           "empty": r(email(Some("")).validate_with().await), "blank": r(email(Some(" ")).validate_with().await),
+           "fresh": r(email(Some("z@x.io")).validate_with().await),
+           "self": show(loaded(Unique::find(Id::new(1)).await.unwrap().valid().await))})
 }
 
 async fn v11(_: &Db) -> Value {
