@@ -221,6 +221,16 @@ pub async fn vary_tables(url: &str, only: &[&str]) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
+/// The `N` of a declared `varchar(N)` / `character varying(N)` / `char(N)` column type.
+fn declared_len(ty: &str) -> Option<usize> {
+    let open = ty.find('(')?;
+    let close = ty[open..].find(')')? + open;
+    if !(ty.contains("char") || ty.contains("text")) {
+        return None;
+    }
+    ty[open + 1..close].split(',').next()?.trim().parse().ok()
+}
+
 async fn vary_table(
     c: &mut SqliteConnection,
     t: &str,
@@ -325,6 +335,19 @@ async fn vary_table(
                         || t.contains("floa")
                     {
                         format!("b.{qn} + {}", 1000 * (k as i64 + 1) + (seed % 997) as i64)
+                    } else if t.contains("date") || t.contains("time") {
+                        // A text suffix is not a date on PostgreSQL: shift it instead.
+                        let days = 1 + (seed % 5) as usize + k;
+                        if t.contains("datetime") || t.contains("timestamp") || t.contains("time") {
+                            format!("datetime(b.{qn}, '+{days} days')")
+                        } else {
+                            format!("date(b.{qn}, '+{days} days')")
+                        }
+                    } else if let Some(max) = declared_len(&t) {
+                        // `varchar(N)` is enforced on PostgreSQL: keep the value within N with a short suffix.
+                        let suffix = format!("~{:x}{k}", seed & 0xF_FFFF);
+                        let keep = max.saturating_sub(suffix.len()).max(1);
+                        format!("substr(b.{qn}, 1, {keep}) || '{suffix}'")
                     } else {
                         format!("b.{qn} || '~s{seed}n{k}'")
                     }
