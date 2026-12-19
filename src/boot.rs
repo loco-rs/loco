@@ -397,7 +397,7 @@ pub async fn create_context<H: Hooks>(
     db.set_default();
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
-    db::install_message_verifiers(&config)?;
+    db::install_message_verifiers(&config, environment)?;
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
