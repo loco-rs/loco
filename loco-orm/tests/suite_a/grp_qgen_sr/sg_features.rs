@@ -405,7 +405,9 @@ async fn verifier_config_checks(db: &Db) -> Result<()> {
 
     // no verifiers: configuration errors, never a panic
     db.set_message_verifiers(MessageVerifiers::none());
-    assert!(matches!(bob.signed_id(), Err(Error::Configuration(m)) if m.contains("signed IDs")));
+    assert!(
+        matches!(bob.signed_id(), Err(Error::Configuration(m)) if m.contains("signed IDs") && m.contains("auth.session.secret"))
+    );
     assert!(matches!(
         SgUser::find_signed(&token).on(db).await,
         Err(Error::Configuration(_))
