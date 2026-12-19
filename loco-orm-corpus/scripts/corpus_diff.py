@@ -115,6 +115,9 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
+        # ticketing T13: eight racers upsert one section_stats row. PostgreSQL ON CONFLICT DO UPDATE calls nextval
+        # before the conflict check, so the id the surviving row carries depends on which racer inserted first.
+        "ticketing": ({"T13"}, {"section_stats": ["id"]}),
         "normalizes": ({"N09"}, {"users": ["tax_id"]}),  # D1118: HKDF vs PBKDF2, the raw ciphertext differs by design
         # D1904: defaults F01-F08 let the database fill a random token and the clock; those two columns differ by run.
         "defaults": ({f"F{n:02d}" for n in range(1, 9)}, {"items": ["token", "stamped_at"]}),
@@ -318,7 +321,7 @@ def main_pg(a, app_dir, exe, steps, wd):
         lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
         loco, rc1, e1 = lines([exe, "run", lurl, *steps])
         ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
-                            env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+                            env={**{k: v for k, v in os.environ.items() if k != "DATABASE_URL"}, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
         un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
         racy, mask = RACY.get(a.app, (set(), {}))
         mask = mask if racy & set(steps or [s for s in loco]) else {}
@@ -474,7 +477,7 @@ def _main():
         dst_c.close()
     loco, rc1, e1 = lines([exe, "run", loco_db, *steps])
     ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_db, *steps],
-                        env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+                        env={**{k: v for k, v in os.environ.items() if k != "DATABASE_URL"}, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
     bad = 0
     for s in sorted(set(loco) | set(ar)):
         why = _exp(a.app, s)
