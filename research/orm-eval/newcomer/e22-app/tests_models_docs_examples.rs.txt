@@ -1,0 +1,471 @@
+//! Every example on the docs-site ORM how-tos, run against this app.
+use axum::response::IntoResponse;
+use loco_rs::prelude::*;
+use serial_test::serial;
+
+use blog::models::{
+    attachments::{Attachable, Attachment},
+    comments::Comment,
+    posts::{Post, PostScopes, PostStatus},
+    tags::Tag,
+    users::User,
+};
+
+async fn user(db: &Db) -> User {
+    User::new()
+        .set(User::email, "ann@example.com")
+        .set(User::password, "x")
+        .set(User::name, "Ann")
+        .create(db)
+        .await
+        .expect("user")
+}
+
+async fn post(db: &Db, user: &User, title: &str) -> Post {
+    Post::new()
+        .set(Post::user_id, user.id)
+        .set(Post::title, title)
+        .create(db)
+        .await
+        .expect("post")
+}
+
+fn status_of(err: orm::Error) -> u16 {
+    loco_rs::Error::from(err).into_response().status().as_u16()
+}
+
+// add-model.md §1 and §6
+#[tokio::test]
+#[serial]
+async fn add_model_create() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let post = Post::new()
+        .set(Post::user_id, u.id)
+        .set(Post::title, "hello")
+        .create(db)
+        .await
+        .unwrap();
+    assert_eq!(post.title, "hello");
+}
+
+// add-model.md §4 many-to-many
+#[tokio::test]
+#[serial]
+async fn add_model_many_to_many() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let post = post(db, &u, "p").await;
+    let tag = Tag::new().set(Tag::name, "rust").create(db).await.unwrap();
+    post.assoc(Post::tags).push(&tag, db).await.unwrap();
+    let tags = post.related(Post::tags).order(Tag::name).all(db).await.unwrap();
+    assert_eq!(tags.len(), 1);
+    let tagged = Post::query()
+        .joins(Post::tags)
+        .filter(Tag::name.eq("rust"))
+        .all(db)
+        .await
+        .unwrap();
+    assert_eq!(tagged.len(), 1);
+    post.assoc(Post::tags).delete(&tag, db).await.unwrap();
+    assert_eq!(post.related(Post::tags).count(db).await.unwrap(), 0);
+}
+
+// add-model.md §5 enums
+#[tokio::test]
+#[serial]
+async fn add_model_enum() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let post = post(db, &u, "p").await;
+    assert_eq!(post.status, PostStatus::Draft);
+
+    let post = post
+        .change()
+        .set(Post::status, PostStatus::Published)
+        .update(db)
+        .await
+        .unwrap();
+    let live = Post::filter(Post::status.eq(PostStatus::Published))
+        .count(db)
+        .await
+        .unwrap();
+    assert_eq!(live, 1);
+    let not_archived = Post::filter(Post::status.ne(PostStatus::Archived))
+        .count(db)
+        .await
+        .unwrap();
+    assert_eq!(not_archived, 1);
+    assert_eq!(post.status.as_db(), "published");
+    assert!(matches!(
+        PostStatus::from_db("archived"),
+        Ok(PostStatus::Archived)
+    ));
+}
+
+// associations.md §1-§3
+#[tokio::test]
+#[serial]
+async fn associations_read_and_preload() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let post = post(db, &u, "p").await;
+    let comment = Comment::new()
+        .set(Comment::post_id, post.id)
+        .set(Comment::body, "Nice post")
+        .create(db)
+        .await
+        .unwrap();
+
+    // §1 read
+    let comments = post
+        .related(Post::comments)
+        .order(Comment::created_at.desc())
+        .all(db)
+        .await
+        .unwrap();
+    let count = post.related(Post::comments).count(db).await.unwrap();
+    let author: User = post.related(Post::user).sole(db).await.unwrap();
+    assert_eq!(comments.len(), 1);
+    assert_eq!(count, 1);
+    assert_eq!(author.id, u.id);
+    let parent = Post::find(comment.post_id, db).await.unwrap();
+    assert_eq!(parent.id, post.id);
+
+    // §2 preload
+    let posts = Post::query()
+        .includes(Post::comments)
+        .order(Post::id)
+        .all(db)
+        .await
+        .unwrap();
+    for post in &posts {
+        assert_eq!(post.comments().len(), 1);
+    }
+    let users = User::query()
+        .includes(User::posts.includes(Post::comments))
+        .all(db)
+        .await
+        .unwrap();
+    assert_eq!(users[0].posts()[0].comments().len(), 1);
+
+    // §2 filter by a child
+    let commented = Post::query()
+        .joins(Post::comments)
+        .filter(Comment::body.contains("Nice"))
+        .distinct()
+        .all(db)
+        .await
+        .unwrap();
+    assert_eq!(commented.len(), 1);
+
+    // §3 through
+    let all = u.related(User::comments).all(db).await.unwrap();
+    assert_eq!(all.len(), 1);
+}
+
+// associations.md §4 counter cache and dependent
+#[tokio::test]
+#[serial]
+async fn associations_counter_cache_and_dependent() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let post = post(db, &u, "p").await;
+    assert_eq!(post.comments_count, 0);
+    Comment::new()
+        .set(Comment::post_id, post.id)
+        .set(Comment::body, "one")
+        .create(db)
+        .await
+        .unwrap();
+    let post = post.reload(db).await.unwrap();
+    assert_eq!(post.comments_count, 1);
+
+    Post::counters([post.id])
+        .reset(Post::comments)
+        .update(db)
+        .await
+        .unwrap();
+    let post = post.reload(db).await.unwrap();
+    assert_eq!(post.comments_count, 1);
+
+    post.destroy(db).await.unwrap();
+    assert_eq!(Comment::count(db).await.unwrap(), 0);
+}
+
+// associations.md §5 polymorphic
+#[tokio::test]
+#[serial]
+async fn associations_polymorphic() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let post = post(db, &u, "p").await;
+    let comment = Comment::new()
+        .set(Comment::post_id, post.id)
+        .set(Comment::body, "one")
+        .create(db)
+        .await
+        .unwrap();
+
+    Attachment::new()
+        .set(Attachment::name, "cover.png")
+        .set(Attachment::attachable, post.id)
+        .create(db)
+        .await
+        .unwrap();
+    Attachment::new()
+        .set(Attachment::name, "screenshot.png")
+        .set(Attachment::attachable, Attachable::Comment(comment.id))
+        .create(db)
+        .await
+        .unwrap();
+
+    let on_posts = Attachment::filter(Attachment::attachable.is_a::<Post>())
+        .count(db)
+        .await
+        .unwrap();
+    assert_eq!(on_posts, 1);
+    let files = post.related(Post::attachments).all(db).await.unwrap();
+    assert_eq!(files.len(), 1);
+
+    let loaded = Attachment::query()
+        .includes(Attachment::attachable)
+        .order(Attachment::id)
+        .all(db)
+        .await
+        .unwrap();
+    let mut seen = Vec::new();
+    for file in &loaded {
+        match file.attachable() {
+            AttachableRecord::Post(p) => seen.push(format!("{} on {}", file.name, p.title)),
+            AttachableRecord::Comment(c) => seen.push(format!("{} on {}", file.name, c.body)),
+        }
+    }
+    assert_eq!(seen, ["cover.png on p", "screenshot.png on one"]);
+}
+use blog::models::attachments::AttachableRecord;
+
+// validations-callbacks.md
+#[tokio::test]
+#[serial]
+async fn validations_and_callbacks() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+
+    let result = Post::new()
+        .set(Post::user_id, u.id)
+        .set(Post::title, "")
+        .create(db)
+        .await;
+    match result {
+        Err(orm::Error::Validation(errors)) => {
+            let messages: Vec<String> = errors.on(Post::title).map(ToString::to_string).collect();
+            assert_eq!(messages, ["can't be blank"]);
+        }
+        other => panic!("expected a validation error, got {other:?}"),
+    }
+
+    let err = Post::new()
+        .set(Post::user_id, u.id)
+        .set(Post::title, "x".repeat(121))
+        .create(db)
+        .await
+        .unwrap_err();
+    assert_eq!(status_of(err), 422);
+
+    // before_create trims the title
+    let post = post(db, &u, "  Hello  ").await;
+    assert_eq!(post.title, "Hello");
+
+    // a unique column
+    Tag::new().set(Tag::name, "rust").create(db).await.unwrap();
+    let dup = Tag::new().set(Tag::name, "rust").create(db).await.unwrap_err();
+    assert!(matches!(dup, orm::Error::Validation(_)));
+}
+
+// query-data.md §6 scopes, §7 batches
+#[tokio::test]
+#[serial]
+async fn query_scopes_and_batches() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    for i in 0..5 {
+        let p = post(db, &u, &format!("p{i}")).await;
+        if i % 2 == 0 {
+            p.change()
+                .set(Post::status, PostStatus::Published)
+                .update(db)
+                .await
+                .unwrap();
+        }
+    }
+    let latest = Post::published().newest().limit(5).all(db).await.unwrap();
+    assert_eq!(latest.len(), 3);
+    let mine = Post::filter(Post::user_id.eq(u.id))
+        .published()
+        .count(db)
+        .await
+        .unwrap();
+    assert_eq!(mine, 3);
+
+    let mut seen = 0;
+    let rows = Post::query()
+        .batch_size(2)
+        .find_each(db, async |post: Post| {
+            assert!(!post.title.is_empty());
+            seen += 1;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert_eq!((rows, seen), (5, 5));
+
+    let mut batches = 0;
+    Post::query()
+        .batch_size(2)
+        .find_in_batches(db, async |posts: Vec<Post>| {
+            assert!(posts.len() <= 2);
+            batches += 1;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert_eq!(batches, 3);
+
+    let archived = Post::filter(Post::status.eq(PostStatus::Draft))
+        .in_batches()
+        .update_all(db, |c| c.set(Post::status, PostStatus::Archived))
+        .await
+        .unwrap();
+    assert_eq!(archived, 2);
+}
+
+// transactions-locking.md
+#[tokio::test]
+#[serial]
+async fn transactions_and_locking() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+
+    // §1 commit
+    let post: Post = db
+        .transaction(async |tx| {
+            let post = Post::new()
+                .set(Post::user_id, u.id)
+                .set(Post::title, "Launch")
+                .create(tx)
+                .await?;
+            Comment::new()
+                .set(Comment::post_id, post.id)
+                .set(Comment::body, "First!")
+                .create(tx)
+                .await?;
+            Ok(post)
+        })
+        .await
+        .unwrap();
+    assert_eq!(post.related(Post::comments).count(db).await.unwrap(), 1);
+
+    // §1 rollback
+    let failed: orm::Result<()> = db
+        .transaction(async |tx| {
+            Post::new()
+                .set(Post::user_id, u.id)
+                .set(Post::title, "Never stored")
+                .create(tx)
+                .await?;
+            Comment::new()
+                .set(Comment::post_id, post.id)
+                .set(Comment::body, "")
+                .create(tx)
+                .await?;
+            Ok(())
+        })
+        .await;
+    assert!(failed.is_err());
+    assert_eq!(Post::count(db).await.unwrap(), 1);
+
+    // §2 savepoint
+    db.transaction(async |tx| {
+        let inner: orm::Result<()> = tx
+            .transaction(async |sp| {
+                Comment::new()
+                    .set(Comment::post_id, post.id)
+                    .set(Comment::body, "")
+                    .create(sp)
+                    .await?;
+                Ok(())
+            })
+            .await;
+        assert!(inner.is_err());
+        Comment::new()
+            .set(Comment::post_id, post.id)
+            .set(Comment::body, "kept")
+            .create(tx)
+            .await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(Comment::count(db).await.unwrap(), 2);
+
+    // §3 row lock
+    let id = post.id;
+    db.transaction(async |tx| {
+        let post = Post::filter(Post::id.eq(id)).lock().one(tx).await?;
+        post.change()
+            .set(Post::title, format!("{} (edited)", post.title))
+            .update(tx)
+            .await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let claimed: Option<Post> = db
+        .transaction(async |tx| {
+            Post::filter(Post::status.eq(PostStatus::Draft))
+                .order(Post::id)
+                .limit(1)
+                .lock()
+                .skip_locked()
+                .first(tx)
+                .await
+        })
+        .await
+        .unwrap();
+    assert!(claimed.is_some());
+    db.transaction_with(TxOptions::new().immediate(), async |tx| {
+        let post = Post::find(id, tx).await?;
+        post.change().set(Post::content, Some("x".to_string())).update(tx).await?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+
+    // §4 optimistic
+    let first = Post::find(id, db).await.unwrap();
+    let second = Post::find(id, db).await.unwrap();
+    first
+        .change()
+        .set(Post::title, "Mine")
+        .update(db)
+        .await
+        .unwrap();
+    let lost = second
+        .change()
+        .set(Post::title, "Theirs")
+        .update(db)
+        .await;
+    let err = lost.unwrap_err();
+    assert!(matches!(err, orm::Error::Stale { .. }));
+    assert_eq!(status_of(err), 409);
+}
