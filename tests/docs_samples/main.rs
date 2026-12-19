@@ -512,3 +512,176 @@ async fn multi_tenancy() {
     let untouched = Document::find(other.id).on(&db).await.unwrap();
     assert_eq!(untouched.title, "secret");
 }
+
+/// finding-the-database.md §1: inside a scope (a request, job or task), a statement names no
+/// database.
+#[tokio::test]
+async fn a_scope_supplies_the_database() {
+    let db = sqlite().await;
+    db.scope(async {
+        let post = Post::new()
+            .set(Post::title, "Hello")
+            .set(Post::views, 0)
+            .create()
+            .await?;
+        let found = Post::find_by(Post::title.eq("Hello")).await?;
+        let recent = Post::query().order(Post::id.desc()).limit(10).all().await?;
+        let total = Post::count().await?;
+        assert_eq!(found.map(|p| p.id), Some(post.id));
+        assert_eq!(titles(&recent), ["Hello"]);
+        assert_eq!(total, 1);
+        Ok::<_, loco_rs::orm::Error>(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(Post::count().on(&db).await.unwrap(), 1);
+}
+
+/// finding-the-database.md §2: a function that receives a database names it with `.on(db)`.
+pub async fn popular_posts(db: &Db) -> orm::Result<i64> {
+    Post::filter(Post::views.gt(100)).count().on(db).await
+}
+
+#[tokio::test]
+async fn a_function_that_takes_a_database_uses_on() {
+    let db = sqlite().await;
+    post(&db, "big", 500, false).await;
+    post(&db, "small", 5, false).await;
+    assert_eq!(popular_posts(&db).await.unwrap(), 1);
+}
+
+/// finding-the-database.md §2: `.on(&db)` picks the database, inside a scope for another one too.
+#[tokio::test]
+async fn on_names_the_database() {
+    let main = sqlite().await;
+    let archive = sqlite().await;
+    main.scope(async {
+        Post::new()
+            .set(Post::title, "old")
+            .set(Post::views, 0)
+            .create()
+            .on(&archive)
+            .await
+            .unwrap();
+        assert_eq!(Post::count().await.unwrap(), 0);
+        assert_eq!(Post::count().on(&archive).await.unwrap(), 1);
+    })
+    .await;
+}
+
+/// finding-the-database.md §3: a transaction block scopes the statements inside it; `Err` rolls
+/// them back.
+#[tokio::test]
+async fn a_transaction_block_scopes_its_statements() {
+    let db = sqlite().await;
+    let res: Result<(), loco_rs::orm::Error> = db
+        .scope(transaction(async |_tx| {
+            Post::new()
+                .set(Post::title, "draft")
+                .set(Post::views, 0)
+                .create()
+                .await?;
+            assert_eq!(Post::count().await?, 1);
+            Err(loco_rs::orm::Error::Configuration("changed my mind".into()))
+        }))
+        .await;
+    assert!(matches!(res, Err(loco_rs::orm::Error::Configuration(m)) if m == "changed my mind"));
+    assert_eq!(Post::count().on(&db).await.unwrap(), 0);
+}
+
+/// finding-the-database.md §3: `.on(&db)` inside a transaction on that database joins it.
+#[tokio::test]
+async fn on_the_same_database_joins_the_open_transaction() {
+    let db = sqlite().await;
+    let res: Result<(), loco_rs::orm::Error> = db
+        .transaction(async |_tx| {
+            Post::new()
+                .set(Post::title, "draft")
+                .set(Post::views, 0)
+                .create()
+                .on(&db)
+                .await?;
+            assert_eq!(Post::count().on(&db).await?, 1);
+            Err(loco_rs::orm::Error::Configuration("changed my mind".into()))
+        })
+        .await;
+    assert!(matches!(res, Err(loco_rs::orm::Error::Configuration(m)) if m == "changed my mind"));
+    assert_eq!(Post::count().on(&db).await.unwrap(), 0);
+}
+
+/// finding-the-database.md §4: `loco_rs::spawn` carries the database into the task it starts.
+#[tokio::test]
+async fn spawn_carries_the_database() {
+    let db = sqlite().await;
+    post(&db, "Hello", 0, false).await;
+    let count = db
+        .scope(async { loco_rs::spawn(async { Post::count().await }).await })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+/// finding-the-database.md §3: `Ok` commits the block; its statements ran in the transaction.
+#[tokio::test]
+async fn a_transaction_block_commits_on_ok() {
+    let db = sqlite().await;
+    let post = db
+        .scope(transaction(async |_tx| {
+            let post = Post::new()
+                .set(Post::title, "Hello")
+                .set(Post::views, 0)
+                .create()
+                .await?;
+            Post::filter(Post::id.eq(post.id))
+                .change()
+                .set(Post::views, Post::views + 1)
+                .update_all()
+                .await?;
+            Ok::<_, orm::Error>(post)
+        }))
+        .await
+        .unwrap();
+    assert_eq!(Post::find(post.id).on(&db).await.unwrap().views, 1);
+}
+
+/// finding-the-database.md §4: fire-and-forget work keeps the caller's database.
+#[tokio::test]
+async fn a_spawned_task_updates_the_callers_database() {
+    let db = sqlite().await;
+    let id = post(&db, "Hello", 0, false).await.id;
+    let handle = db
+        .scope(async move {
+            loco_rs::spawn(async move {
+                let bumped = Post::filter(Post::id.eq(id))
+                    .change()
+                    .set(Post::views, Post::views + 1)
+                    .update_all()
+                    .await;
+                if let Err(err) = bumped {
+                    tracing::warn!(%err, "could not count the view");
+                }
+            })
+        })
+        .await;
+    handle.await.unwrap();
+    assert_eq!(Post::find(id).on(&db).await.unwrap().views, 1);
+}
+
+/// finding-the-database.md §5: with two databases, each statement says which.
+#[tokio::test]
+async fn two_databases_each_named() {
+    let a = sqlite().await;
+    let b = sqlite().await;
+    post(&a, "in a", 0, false).await;
+    let check = async {
+        assert_eq!(Post::count().on(&a).await?, 1);
+        b.scope(async {
+            assert_eq!(Post::count().await?, 0); // in `b`
+            Ok::<_, orm::Error>(())
+        })
+        .await?;
+        Ok::<_, orm::Error>(())
+    };
+    check.await.unwrap();
+}
