@@ -98,6 +98,15 @@ The generator writes files; it doesn't touch the database. Apply the new migrati
 cargo loco db migrate
 ```
 
+It prints one line per migration, with the migration's version, name and how long it took (yours will carry a different version for `posts`, and different timings):
+
+```
+== 20220101000001 users: migrated (0.0009s)
+== 20261219074813 posts: migrated (0.0007s)
+```
+
+Add `--verbose` to also see every SQL statement.
+
 You should now have:
 
 ```
