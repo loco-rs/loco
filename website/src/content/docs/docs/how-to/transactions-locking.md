@@ -42,10 +42,15 @@ Callbacks and counter caches run inside the transaction, and `after_commit` hook
 
 ## 2. Roll back part of a transaction (savepoints)
 
-Two things look like "a transaction inside a transaction", and they behave differently:
+Three calls look like "a transaction inside a transaction", and they behave differently:
 
 - **`transaction(..)` inside a transaction joins it.** There is no savepoint: an error in the inner block is returned to you, but the writes it already made stay in the outer transaction and commit with it. This is what lets a model method open its own transaction and still be called from a bigger one.
-- **`tx.transaction(..)` on the transaction handle, and `db.transaction(..)` inside a transaction, open a savepoint.** If the inner block fails, only the savepoint is rolled back and the outer transaction carries on. The handle comes from `ctx.db.transaction(async |tx| ..)`:
+- **`tx.transaction(..)` on the transaction handle opens a savepoint.** If the inner block fails, only the savepoint is rolled back and the outer transaction carries on. The handle comes from `ctx.db.transaction(async |tx| ..)`.
+- **Don't call `db.transaction(..)` inside a transaction.** It starts a separate transaction on a second connection, which commits on its own even if the outer one later rolls back (on SQLite it can wait on the outer transaction's write lock and time out). Use `tx.transaction(..)` or the free `transaction(..)` instead.
+
+<div class="infobox">
+The test config <code>loco new</code> writes uses a one-connection pool. With that pool, a <code>db.transaction(..)</code> inside a transaction was observed to roll back together with the outer one; with a larger pool it commits on its own. The mistake can therefore pass its tests and only show up in production. Don't rely on either behaviour.
+</div>
 
 ```rust
 async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result<()> {

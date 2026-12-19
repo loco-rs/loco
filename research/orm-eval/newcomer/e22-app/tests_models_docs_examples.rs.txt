@@ -558,20 +558,20 @@ async fn savepoints_and_joining() {
     .unwrap();
     assert_eq!(Comment::count().await.unwrap(), 1);
 
-    // `db.transaction` inside a transaction is a savepoint as well
-    transaction(async |_tx| {
-        let inner: orm::Result<()> = db
-            .transaction(async |_t2| {
-                comment("lost").create().await?;
-                Err(orm::Error::Configuration("boom".into()))
-            })
-            .await;
-        assert!(inner.is_err());
-        Ok::<_, orm::Error>(())
+    // `db.transaction(..)` inside a transaction is NOT a savepoint: it is a separate
+    // transaction on a second connection that commits on its own, even though the outer one
+    // rolls back (the test config gives the pool more than one connection)
+    let outer: orm::Result<()> = transaction(async |_tx| {
+        db.transaction(async |_t2| {
+            comment("separate").create().await?;
+            Ok::<_, orm::Error>(())
+        })
+        .await?;
+        Err(orm::Error::Configuration("boom".into()))
     })
-    .await
-    .unwrap();
-    assert_eq!(Comment::count().await.unwrap(), 1);
+    .await;
+    assert!(outer.is_err());
+    assert_eq!(Comment::count().await.unwrap(), 2);
 
     // the free `transaction(..)` inside a transaction JOINS it: no savepoint, the write stays
     transaction(async |_tx| {
@@ -585,7 +585,7 @@ async fn savepoints_and_joining() {
     })
     .await
     .unwrap();
-    assert_eq!(Comment::count().await.unwrap(), 2);
+    assert_eq!(Comment::count().await.unwrap(), 3);
 
     // a named savepoint
     db.transaction(async |tx| {
@@ -598,7 +598,7 @@ async fn savepoints_and_joining() {
     })
     .await
     .unwrap();
-    assert_eq!(Comment::count().await.unwrap(), 3);
+    assert_eq!(Comment::count().await.unwrap(), 4);
 }
 
 // model-tests.md: label fixtures

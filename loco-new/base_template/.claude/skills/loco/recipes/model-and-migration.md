@@ -278,7 +278,9 @@ let commented = Post::query().joins(Post::comments).filter(Comment::body.contain
   transaction block returning `loco_rs::Result` infers its error type;
   `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
   transaction joins it (no savepoint); `tx.transaction(..)` on a
-  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens one.
+  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
+  one. Never call `db.transaction(..)` inside a transaction: it starts a
+  separate transaction on a second connection that commits on its own.
 - `Error::Validation` and `Error::Aborted` (a `before_*` callback returned
   `Err(orm::Error::aborted::<Self>(Op::Create))`) answer 422; `Stale` and
   `UniqueViolation` answer 409.
