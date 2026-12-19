@@ -44,6 +44,16 @@ struct State {
 pub(super) struct Probe(Arc<Mutex<State>>);
 
 impl Probe {
+    /// The live schema's state of `table`, or `None` while the answer is not known yet.
+    pub(super) fn state(&self, table: &str) -> Option<TableState> {
+        Some(TableState {
+            columns: self.columns(table)?,
+            indexes: self.indexes(table)?,
+            foreign_keys: self.foreign_keys(table)?,
+            checks: self.checks(table)?,
+        })
+    }
+
     /// The discovery pass: probes answer `false` and remember the table.
     pub(super) fn discovering(names: &TableNames) -> Self {
         Self(Arc::new(Mutex::new(State {
