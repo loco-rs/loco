@@ -23,6 +23,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("P07", |db| Box::pin(p07(db))),
     ("P08", |db| Box::pin(p08(db))),
     ("P09", |db| Box::pin(p09(db))),
+    ("P10", |db| Box::pin(p10(db))),
 ];
 
 static SELECTS: AtomicU64 = AtomicU64::new(0);
@@ -210,4 +211,41 @@ async fn p09(db: &Db) -> Value {
         })
         .collect();
     json!({"selects": selects(), "titles": titles})
+}
+
+/// P10 create through the typed key, reload, JSON round-trip of the key.
+async fn p10(_db: &Db) -> Value {
+    let photo: Photo = Photo::query()
+        .order(Photo::id)
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    let made = Comment::new()
+        .set(Comment::body, "c10".to_string())
+        .set(Comment::subject, Subject::Photo(photo.id))
+        .create()
+        .await
+        .unwrap();
+    let back = Comment::find(made.id).await.unwrap();
+    let loaded = Comment::filter(Comment::id.eq(made.id))
+        .includes(Comment::subject)
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    let stored: Vec<(String, i64)> =
+        raw::query("SELECT subject_type, subject_id FROM comments WHERE body = 'c10'")
+            .all()
+            .await
+            .unwrap();
+    let text = serde_json::to_string(&back.subject).unwrap();
+    let again: Subject = serde_json::from_str(&text).unwrap();
+    let title = match loaded.subject() {
+        SubjectRecord::Photo(p) => p.title.clone(),
+        other => subject_label(&other),
+    };
+    json!({"created": [back.body, stored[0].0, stored[0].1],
+           "json_round_trip": again == back.subject,
+           "loaded_title": title})
 }

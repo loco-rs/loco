@@ -14,3 +14,5 @@ Not in `inheritance` apps (XJ's trial_xj is an issue tracker; museum has one pol
 | P06 | `joins(:subject)` is refused (`EagerLoadPolymorphicError`; no typed form, compile error) |
 | P07 | `delegated_type` queries: scopes, predicates, class, id |
 | P08 | counts per type |
+| P09 | `inverse_of`: the owner is set on the loaded children without a query |
+| P10 | create a comment through the typed key, reload it, and round-trip the key through JSON (last step: it adds a row) |

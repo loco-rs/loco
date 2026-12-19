@@ -117,6 +117,16 @@ STEPS["P09"] = lambda do
   { selects: SELECTS[0], titles: titles }
 end
 
+STEPS["P10"] = lambda do
+  photo = Photo.order(:id).first
+  c = Comment.create!(body: "c10", subject: photo)
+  back = Comment.find(c.id)
+  key = { "type" => back.subject_type, "id" => back.subject_id }
+  { created: [back.body, back.subject_type, back.subject_id],
+    json_round_trip: JSON.parse(JSON.generate(key)) == key,
+    loaded_title: back.subject.title }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   travel_to(NOW)
