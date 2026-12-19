@@ -1,0 +1,17 @@
+# has_many :through `delete_all(:nullify)` (`delete_records`, one `update_all`).
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_delete_all_for_with_dependent_option_nullify"
+key = "L258"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"jobs\" . * FROM \"jobs\" INNER JOIN \"references\" ON \"jobs\" . \"id\" = \"references\" . \"job_id\" WHERE \"references\" . \"person_id\" = ?"
+loco = "SELECT \"jobs\" . \"id\" , \"jobs\" . \"ideal_reference_id\" FROM \"jobs\" INNER JOIN \"references\" ON \"jobs\" . \"id\" = \"references\" . \"job_id\" WHERE \"references\" . \"person_id\" = ?"
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_delete_all_for_with_dependent_option_nullify"
+key = "L258"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "UPDATE \"references\" SET \"job_id\" = ? , \"lock_version\" = COALESCE ( \"references\" . \"lock_version\" , 0 ) + ? WHERE \"references\" . \"person_id\" = ? AND \"references\" . \"job_id\" = ?"
+loco = "UPDATE \"references\" SET \"job_id\" = ? , \"lock_version\" = COALESCE ( \"references\" . \"lock_version\" , ? ) + ? WHERE \"references\" . \"person_id\" = ? AND \"references\" . \"job_id\" = ?"

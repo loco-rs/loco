@@ -664,11 +664,11 @@ async fn associations__has_many_through_associations__test_delete_association() 
     let tx = cx.tx().await;
     let post = WPost::find(1).on(&tx).await.unwrap();
     let michael = WPerson::find(1).on(&tx).await.unwrap();
-    post.assoc(WPost::people)
-        .delete(&michael)
-        .on(&tx)
-        .await
-        .unwrap();
+    // `assert_queries_count(3) { posts(:welcome).people.delete(people(:michael)) }`: the join
+    // row goes in one `DELETE`, in a savepoint (`WRAP`, D170).
+    let (deleted, sql) = capture(post.assoc(WPost::people).delete(&michael).on(&tx)).await;
+    deleted.unwrap();
+    check("L420", &(sql.statements.len() + WRAP));
     let people = post.related(WPost::people).all().on(&tx).await;
     check("L428", &relation("Person", &people));
     // `assert_queries_count(1) { assert_empty posts(:welcome).people }`: one read of the collection.
@@ -941,14 +941,29 @@ async fn associations__has_many_through_associations__test_delete_all_for_with_d
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    use loco_orm_conformance::ar::assoc::c2::CJob;
+    // `assert_no_difference ["Job.count", "Reference.count"]` around `person.jobs.delete_all`:
+    // Rails loads the collection (`load_target`) and nullifies its join rows in one `update_all`
+    // (`delete_records(.., :nullify)`), which moves the reference's `lock_version`.
+    CJob::query().count().on(&tx).await.unwrap();
+    CReference::query().count().on(&tx).await.unwrap();
     let person = CPerson::find(2).on(&tx).await.unwrap();
-    let n = person
-        .assoc(CPerson::jobs_with_dependent_nullify)
-        .clear()
-        .on(&tx)
-        .await
-        .unwrap();
+    // The window's last four statements (the person's `SELECT *` names columns this port's
+    // model does not map): the collection load, the `UPDATE`, the two counts.
+    let (n, sql) = capture(async {
+        let n = person
+            .assoc(CPerson::jobs_with_dependent_nullify)
+            .clear()
+            .on(&tx)
+            .await
+            .unwrap();
+        CReference::query().count().on(&tx).await.unwrap();
+        CJob::query().count().on(&tx).await.unwrap();
+        n
+    })
+    .await;
     check("L256", &n);
+    check_sql_tail("L258", &sql);
 }
 
 #[tokio::test]

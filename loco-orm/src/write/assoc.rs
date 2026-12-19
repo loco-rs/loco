@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::marker::PhantomData;
 
 use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
-use crate::ast::{BinOp, DeleteAst, Node, SelectAst};
+use crate::ast::{BinOp, DeleteAst, Node, SelectAst, UpdateAst};
 use crate::error::{Error, Op, Result};
 use crate::exec::{Executor, MultiStatement, Suits};
 use crate::load::{Hop, Relation};
@@ -2029,6 +2029,126 @@ where
     db.__execute(statement).await
 }
 
+/// Rails' `delete_records(records, :nullify)` (`has_many_through_association.rb`): the targets
+/// name the join rows, which lose their target key in one `scope.update_all(fk => nil)`; no join
+/// row is read and no join-row callback runs. `delete(target)` names the target in hand and fires
+/// the remove callbacks on it; `clear` (`delete_or_nullify_all_records`) first loads the
+/// collection (`load_target`), and an empty one still sends the `UPDATE` (`AND 1=0`). The owner's
+/// own counter then moves by the rows written, `0` included (`update_counter(-count)`).
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the fixed facts of one unlink, as `ThroughManyOf::unlink`'s `run` holds them"
+)]
+async fn nullify_through<R, E>(
+    owner_row: &R::Source,
+    hops: &(Hop, Hop),
+    owner: &R::Key,
+    counted: &<R::Source as Keyed>::Key,
+    target: Option<Bind>,
+    named: Option<&R::Target>,
+    db: &E,
+) -> Result<u64>
+where
+    R: ThroughJoin,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    let keys: Vec<Bind> = match target {
+        Some(bind) => vec![bind],
+        None => related_query::<R>(owner)
+            .__in_all(db)
+            .await?
+            .iter()
+            .map(|t| join_target_bind::<R>(&hops.1, t))
+            .collect::<Result<_>>()?,
+    };
+    if let Some(gone) = named {
+        super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+    }
+    let n = nullify_join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db).await?;
+    if let Some(column) = R::counter() {
+        let by = -i64::try_from(n).unwrap_or(i64::MAX);
+        super::counters::bump::<R::Source, E>(column, by, counted, db).await?;
+    }
+    if let Some(gone) = named {
+        super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+    }
+    Ok(n)
+}
+
+/// The `UPDATE` of [`nullify_through`]: `SET fk = NULL` (each component of a composite link the
+/// owner side does not also name, D1314), a locked join model's version moved up by one as
+/// `update_all` does, `WHERE` the join scope, the target keys (`=` for one, `IN` for several,
+/// `1=0` for none) and then the through scope's own attributes again (`through_scope_attributes`:
+/// the polymorphic type of an `as:` link).
+async fn nullify_join_rows<R, E>(
+    to_join: &Hop,
+    to_target: &Hop,
+    owner: &R::Key,
+    targets: &[Bind],
+    db: &E,
+) -> Result<u64>
+where
+    R: ThroughJoin,
+    E: Executor,
+{
+    refuse_scope_joins([to_join, to_target], db)?;
+    let mut ast = join_query::<R>(to_join, to_target, owner, targets);
+    if targets.is_empty() {
+        ast.and_filter(crate::load::in_keys(
+            to_target.source_node(to_join.to_table),
+            std::iter::empty(),
+        ));
+    }
+    if let Some((table, column, stored)) = to_join.extra {
+        ast.and_filter(
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+        );
+    }
+    let mut sets: Vec<(&'static str, Node)> = nullified_link_columns(to_join, to_target, true)
+        .into_iter()
+        .map(|column| (column, Node::Bind(null_bind::<R::Join>(column))))
+        .collect();
+    if let Some(column) = <R::Join as Model>::LOCK_VERSION {
+        sets.push((
+            column,
+            super::bumped::<R::Join>(column, &Bind::Null(LogicalType::Integer)),
+        ));
+    }
+    let statement = crate::render::update(
+        &UpdateAst {
+            table: <R::Join as Model>::TABLE,
+            sets,
+            filter: ast.filter,
+            returning: Vec::new(),
+        },
+        db.dialect(),
+    )?
+    .labelled(
+        <R::Join as Model>::NAME,
+        crate::ast::StatementKind::UpdateAll,
+    );
+    db.__execute(statement).await
+}
+
+/// The join-row columns that link to the target: every component of a composite link, except one
+/// the link to the owner also names when `nullify` clears them (`blog_id` of a sharded join row
+/// keeps the row attached to its owner, D1314).
+fn nullified_link_columns(to_join: &Hop, to_target: &Hop, nullify: bool) -> Vec<&'static str> {
+    if nullify && to_target.is_composite() {
+        let owner_side = to_join.to_cols();
+        to_target
+            .source_cols()
+            .into_iter()
+            .filter(|column| !owner_side.contains(column))
+            .collect()
+    } else {
+        vec![to_target.from_col]
+    }
+}
+
 /// The owner's own counter of a `through` (`counter_cache = col`): Rails moves it when the join
 /// rows go by `destroy` (`dependent: :destroy`) or `nullify`.
 async fn move_counter<R, E>(
@@ -2060,16 +2180,7 @@ async fn remove_join_rows<J: Joined, E: Executor>(
     // `nullify` sets the join row's foreign-key columns NULL: every component of the link to the
     // target, except one the link to the owner also names (`blog_id` of a sharded join row), which
     // keeps the row attached to its owner (D1314).
-    let columns = if how == Some(Dependent::Nullify) && to_target.is_composite() {
-        let owner_side = to_join.to_cols();
-        to_target
-            .source_cols()
-            .into_iter()
-            .filter(|column| !owner_side.contains(column))
-            .collect()
-    } else {
-        vec![to_target.from_col]
-    };
+    let columns = nullified_link_columns(to_join, to_target, how == Some(Dependent::Nullify));
     J::__remove(rows, &columns, how, db).await
 }
 
@@ -2378,7 +2489,7 @@ where
             counted: &<R::Source as Keyed>::Key,
             target: Option<Bind>,
             how: Option<Dependent>,
-            named: bool,
+            named: Option<&R::Target>,
             db: &E,
         ) -> Result<u64>
         where
@@ -2387,6 +2498,13 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
+            if how == Some(Dependent::Nullify) {
+                return Box::pin(nullify_through::<R, E>(
+                    owner_row, hops, owner, counted, target, named, db,
+                ))
+                .await;
+            }
+            let named = named.is_some();
             if unwatched::<R>(how) {
                 let n = Box::pin(delete_join_rows::<R, E>(
                     &hops.0,
@@ -2416,7 +2534,7 @@ where
             }
             Ok(rows.len() as u64)
         }
-        let named = target.is_some();
+        let named = target;
         let target = target
             .map(|t| join_target_bind::<R>(&to_target, t))
             .transpose()?;
