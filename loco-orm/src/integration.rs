@@ -357,7 +357,7 @@ impl<M: Model> KeyedRows<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`).
     pub async fn load_keyed<E: Executor>(self, db: &E) -> Result<KeyedRows<M>>
@@ -486,7 +486,7 @@ async fn key_with_version_of<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> 
 
 macro_rules! collection_cache_api {
     ([$($generics:tt)*] $ty:ty) => {
-        #[crate::terminals]
+        #[loco_orm_macros::terminals]
         impl<$($generics)*> $ty {
         /// Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one
         /// statement; with `#[model(collection_cache_versioning)]` the key is

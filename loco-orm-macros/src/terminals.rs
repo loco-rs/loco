@@ -36,7 +36,8 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
                 match Terminal::of(&f.sig).filter(|_| public) {
                     Some(t) => {
                         if !renaming {
-                            let (sig, body) = t.wrapper(&f.sig, &p);
+                            let inline = f.sig.asyncness.is_some().then_some(&f.block);
+                            let (sig, body) = t.wrapper(&f.sig, &p, inline);
                             let attrs = &f.attrs;
                             let vis = &f.vis;
                             items.push(syn::parse2(quote!(#(#attrs)* #vis #sig { #body }))?);
@@ -58,7 +59,7 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
                     continue;
                 };
                 if let Some(t) = Terminal::of(&f.sig) {
-                    let (sig, body) = t.wrapper(&f.sig, &p);
+                    let (sig, body) = t.wrapper(&f.sig, &p, None);
                     let attrs = &f.attrs;
                     items.push(syn::parse2(quote!(#(#attrs)* #sig { #body }))?);
                     hide(&mut f.attrs, &mut f.sig, true);
@@ -115,7 +116,7 @@ impl Terminal {
             sig.generics
                 .type_params()
                 .any(|g| g.ident == *ty)
-                .then(|| ())?;
+                .then_some(())?;
             Self::with(sig, i, ty.clone())
         })
     }
@@ -151,7 +152,12 @@ impl Terminal {
                 GenericParam::Type(t) if t.ident != ty => t.bounds.iter().any(|b| mentions(b, &ty)),
                 _ => false,
             });
-        let exec = |n: &String| matches!(n.as_str(), "Executor" | "Primary" | "Writes" | "Suits" | "Lockable");
+        let exec = |n: &String| {
+            matches!(
+                n.as_str(),
+                "Executor" | "Primary" | "Writes" | "Suits" | "Lockable"
+            )
+        };
         let known = names.iter().all(|n| exec(n) || n == "Send" || n == "Sync");
         if elsewhere || !known || !names.iter().any(exec) || !is_result(&output) {
             return None;
@@ -177,28 +183,43 @@ impl Terminal {
         })
     }
 
-    fn wrapper(&self, sig: &Signature, p: &syn::Path) -> (Signature, Tokens) {
+    /// The public method. With `inline` (the body of an `async` original) it runs that body
+    /// itself on `Current`, so its future holds the arguments once, not once more around a
+    /// call to the twin.
+    fn wrapper(
+        &self,
+        sig: &Signature,
+        p: &syn::Path,
+        inline: Option<&syn::Block>,
+    ) -> (Signature, Tokens) {
         let mut wrapper = sig.clone();
         wrapper.asyncness = None;
         let ty = &self.ty;
         let mut args = Vec::new();
+        let mut binds = Vec::new();
         let mut inputs = syn::punctuated::Punctuated::new();
         for (i, arg) in sig.inputs.iter().enumerate() {
             match arg {
                 FnArg::Receiver(r) => {
                     let mut r = r.clone();
-                    if r.reference.is_none() {
+                    if r.reference.is_none() && inline.is_none() {
                         r.mutability = None;
                     }
                     args.push(quote!(self));
                     inputs.push(FnArg::Receiver(r));
                 }
-                FnArg::Typed(_) if i == self.db => args.push(quote!(&__db)),
+                FnArg::Typed(t) if i == self.db => {
+                    let pat = &t.pat;
+                    binds.push(quote!(let #pat: &#p::Current = &__db;));
+                    args.push(quote!(&__db));
+                }
                 FnArg::Typed(t) => {
                     let name = match &*t.pat {
                         Pat::Ident(p) if p.subpat.is_none() => p.ident.clone(),
                         _ => format_ident!("__arg{i}"),
                     };
+                    let pat = &t.pat;
+                    binds.push(quote!(let #pat = #name;));
                     let mut t = t.clone();
                     t.pat = syn::parse_quote!(#name);
                     args.push(quote!(#name));
@@ -255,11 +276,30 @@ impl Terminal {
             None => quote!(AnyExec),
         };
         wrapper.output = syn::parse_quote! {
-            -> #p::exec::Run<impl ::core::future::Future<Output = #output> #send, #p::exec::#kind>
+            -> #p::exec::Run<
+                impl ::core::future::IntoFuture<
+                    Output = #output,
+                    IntoFuture = impl ::core::future::Future<Output = #output> #send,
+                >,
+                #p::exec::#kind,
+            >
         };
+        if let Some(block) = inline {
+            let body = quote! {
+                #p::exec::Run::__lazy(move || async move {
+                    #[allow(dead_code)]
+                    type #ty = #p::Current;
+                    let __db = #p::Current::get()?;
+                    #(#binds)*
+                    let __out: #output = #block;
+                    __out
+                })
+            };
+            return (wrapper, body);
+        }
         let twin = format_ident!("__in_{}", sig.ident);
         let body = quote! {
-            #p::exec::Run::__new(async move {
+            #p::exec::Run::__lazy(move || async move {
                 let __db = #p::Current::get()?;
                 Self::#twin::<#(#turbofish),*>(#(#args),*).await
             })

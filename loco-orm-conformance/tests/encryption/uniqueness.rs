@@ -91,7 +91,8 @@ pub struct OldBook {
 async fn plain(tx: &Transaction<'_>, name: &str) {
     BookDisk::new()
         .set(BookDisk::name, Some(name.to_owned()))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -102,12 +103,14 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work() 
     let tx = cx.tx().await;
     DownBook::new()
         .set(DownBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let again = DownBook::new()
         .set(DownBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_err("L10", &again);
 }
@@ -120,7 +123,8 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work_wh
     plain(&tx, "dune").await;
     let again = DownBook::new()
         .set(DownBook::name, Some(Encrypted::new("DUNE")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_err("L19", &again);
 }
@@ -133,7 +137,8 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_do_not_
     plain(&tx, "dune").await;
     let made = OptOutBook::new()
         .set(OptOutBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_held("L28", &["assert_nothing_raised"], made.is_ok());
 }
@@ -146,7 +151,8 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work_wh
     plain(&tx, "dune").await;
     let again = OptInBook::new()
         .set(OptInBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_err("L37", &again);
 }
@@ -158,12 +164,14 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work_wh
     let tx = cx.tx().await;
     OldBook::new()
         .set(OldBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let again = OldBook::new()
         .set(OldBook::name, Some(Encrypted::new("DUNE")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_err("L54", &again);
 }
@@ -175,12 +183,14 @@ async fn encryption__uniqueness_validations__test_uniqueness_validation_does_not
     let tx = cx.tx().await;
     DownBook::new()
         .set(DownBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let again = DownBook::new()
         .set(DownBook::name, Some(Encrypted::new("dune")))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let errors = match again {
         Err(Error::Validation(e)) => e.details().count() as i64,

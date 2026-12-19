@@ -49,10 +49,11 @@ async fn attribute_methods__test_attribute_present_with_booleans() {
     check("L181", &Boolean::new().present(Boolean::value));
     let b4 = Boolean::new()
         .set(Boolean::value, false)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("save");
-    let found = Boolean::find(b4.id, &tx).await.expect("find");
+    let found = Boolean::find(b4.id).on(&tx).await.expect("find");
     check("L186", &found.present(Boolean::value));
 }
 
@@ -162,8 +163,9 @@ async fn attribute_methods__test_custom_field_attribute_predicate() {
     let tx = cx.tx().await;
     // `SELECT c1.*, c2.type AS string_value, c2.rating AS int_value FROM companies c1, companies
     // c2 WHERE c1.firm_id = c2.id AND c1.id = 2`: the two columns of company 2's firm.
-    let client = Company::find(Id::new(2), &tx).await.expect("client");
-    let firm = Company::find(Id::new(client.firm_id.expect("firm")), &tx)
+    let client = Company::find(Id::new(2)).on(&tx).await.expect("client");
+    let firm = Company::find(Id::new(client.firm_id.expect("firm")))
+        .on(&tx)
         .await
         .expect("firm");
     check("L663", &firm.type_);
@@ -180,12 +182,14 @@ async fn attribute_methods__test_typecast_attribute_from_select_to_false() {
     let tx = cx.tx().await;
     AtTopic::new()
         .set(AtTopic::title, "Budget".to_owned())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("create");
     let rows = AtTopic::query()
         .select((AtTopic::id, sql::val(1).eq(sql::val(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("select");
     check("L743", &!rows[0].1.predicate());
@@ -197,12 +201,14 @@ async fn attribute_methods__test_typecast_attribute_from_select_to_true() {
     let tx = cx.tx().await;
     AtTopic::new()
         .set(AtTopic::title, "Budget".to_owned())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("create");
     let rows = AtTopic::query()
         .select((AtTopic::id, sql::val(2).eq(sql::val(2))))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .expect("select");
     check("L749", &rows[0].1.predicate());

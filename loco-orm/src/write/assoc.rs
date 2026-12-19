@@ -142,7 +142,7 @@ impl<M: Model> Built<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable> Built<M> {
     /// Insert the row and return it as stored.
     pub async fn create<E>(self, db: &E) -> Result<M>
@@ -253,7 +253,7 @@ pub trait JoinHooks: Sized {
 /// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
 /// with hooks) or keyless (its rows go by their column values). Emitted by `#[model]`.
 #[doc(hidden)]
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait Joined: Model + Writable {
     /// Take `rows` out of the join the way `how` says.
     #[doc(hidden)]
@@ -765,7 +765,7 @@ impl<'a, R: Relation> HasManyOf<'a, R> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>
 where
     R: Owns,
@@ -1298,7 +1298,7 @@ impl<'a, R: Relation> HasOneOf<'a, R> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> HasOneOf<'_, R>
 where
     R: Owns,
@@ -1714,7 +1714,7 @@ impl<'a, R: Relation> BelongsToOf<'a, R> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> BelongsToOf<'_, R>
 where
     R: Relation,
@@ -1830,7 +1830,7 @@ where
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> BelongsToOf<'_, R>
 where
     R: Relation<Card = crate::load::OptionalOne>,
@@ -2109,7 +2109,7 @@ impl<'a, R: Relation> ThroughManyOf<'a, R> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
@@ -2641,7 +2641,7 @@ impl<'a, R: Relation> ThroughOneOf<'a, R> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> ThroughOneOf<'_, R>
 where
     R: ThroughJoin,
@@ -2659,7 +2659,7 @@ where
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> ThroughOneOf<'_, R>
 where
     R: ThroughJoin,
@@ -2783,7 +2783,7 @@ pub struct Collection<R: Relation> {
     built: Vec<Built<R::Target>>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> Collection<R>
 where
     R: Relation,
@@ -3021,7 +3021,7 @@ where
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> Collection<R>
 where
     R: Relation,
@@ -3146,7 +3146,7 @@ where
 /// new one made from `new` (with its join row on a `through` collection). `true` when it was created.
 macro_rules! or_create {
     ($proxy:ident {$($where:tt)+} {$($bound:tt)+} $new:ident) => {
-        #[crate::terminals]
+        #[loco_orm_macros::terminals]
         impl<R> $proxy<'_, R>
         where
             $($where)+
@@ -3189,7 +3189,7 @@ macro_rules! or_create {
 /// The read side of a collection proxy, the same for `has_many` and `has_many … through`.
 macro_rules! collection_reads {
     ($proxy:ident) => {
-        #[crate::terminals]
+        #[loco_orm_macros::terminals]
         impl<R> $proxy<'_, R>
         where
             R: Relation,
@@ -3247,7 +3247,7 @@ macro_rules! collection_reads {
 collection_reads!(HasManyOf);
 collection_reads!(ThroughManyOf);
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>
 where
     R: Relation,
@@ -3267,7 +3267,7 @@ where
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>
 where
     R: Owns,
@@ -3316,7 +3316,7 @@ where
 
 or_create!(HasManyOf { R: Owns, R::Source: Keyed + Writable, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write>} PartialRow);
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
@@ -3347,7 +3347,7 @@ where
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
@@ -3523,7 +3523,7 @@ pub(super) async fn habtm_unlink<E: Executor>(
         .await
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<R> HabtmOf<'_, R>
 where
     R: crate::load::Habtm,

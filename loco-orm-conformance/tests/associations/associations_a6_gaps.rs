@@ -24,12 +24,14 @@ async fn associations__test_belongs_to_a_model_with_composite_foreign_key_finds_
 {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let comment = ShComment::find((GREAT_COMMENT_BLOG, GREAT_COMMENT), &tx)
+    let comment = ShComment::find((GREAT_COMMENT_BLOG, GREAT_COMMENT))
+        .on(&tx)
         .await
         .unwrap();
     let blog_post = comment
         .related(ShComment::blog_post)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L155", &blog_post);
@@ -43,12 +45,14 @@ async fn associations__test_belongs_to_a_cpk_model_by_id_attribute() {
     let agreement = CrOrderAgreement::new()
         .set(CrOrderAgreement::order_id, Some(GROCERIES_ORDER))
         .set(CrOrderAgreement::signature, "signed")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = agreement
         .related(CrOrderAgreement::order)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L183", &found);
@@ -59,10 +63,11 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_uses_c
 {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let comment = ShComment::find((GREAT_COMMENT_BLOG, GREAT_COMMENT), &tx)
+    let comment = ShComment::find((GREAT_COMMENT_BLOG, GREAT_COMMENT))
+        .on(&tx)
         .await
         .unwrap();
-    let (_post, sql) = capture(comment.related(ShComment::blog_post).first(&tx)).await;
+    let (_post, sql) = capture(comment.related(ShComment::blog_post).first().on(&tx)).await;
     let first = sql.statements.first().unwrap();
     check_match("L193", first, r#""sharded_blog_posts"\."blog_id" ="#);
     check_match("L194", first, r#""sharded_blog_posts"\."id" ="#);
@@ -80,7 +85,8 @@ async fn associations__test_querying_by_whole_associated_records_using_query_con
                 (GREAT_COMMENT_BLOG_TWO, GREAT_COMMENT_TWO),
             ])),
         )
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
@@ -99,7 +105,8 @@ async fn associations__test_querying_by_single_associated_record_works_using_que
                     .in_list([(GREAT_COMMENT_BLOG_TWO, GREAT_COMMENT_TWO)]),
             ),
         )
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
@@ -113,7 +120,8 @@ async fn associations__test_querying_by_relation_with_composite_key() {
     let tx = cx.tx().await;
     let posts = ShBlogPost::query()
         .filter(ShBlogPost::comments.any(ShComment::body.eq("I really enjoyed the post!")))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
@@ -125,13 +133,15 @@ async fn associations__test_querying_by_relation_with_composite_key() {
 async fn associations__test_has_many_association_with_composite_foreign_key_loads_records() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let blog_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST), &tx)
+    let blog_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST))
+        .on(&tx)
         .await
         .unwrap();
     let comments = blog_post
         .related(ShBlogPost::comments)
         .order(ShComment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L227", &comments);
@@ -145,7 +155,8 @@ async fn associations__test_belongs_to_with_explicit_composite_foreign_key() {
     CrCar::new()
         .set(CrCar::make, "Tesla")
         .set(CrCar::model, "Model S")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let review = CrCarReview::new()
@@ -153,11 +164,12 @@ async fn associations__test_belongs_to_with_explicit_composite_foreign_key() {
         .set(CrCarReview::car_model, "Model S")
         .set(CrCarReview::comment, "Great car!")
         .set(CrCarReview::rating, 5)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let review = review.reload(&tx).await.unwrap();
-    let (found, sql) = capture(review.related(CrCarReview::car).first(&tx)).await;
+    let review = review.reload().on(&tx).await.unwrap();
+    let (found, sql) = capture(review.related(CrCarReview::car).first().on(&tx)).await;
     check("L238", &found);
     let first = sql.statements.first().unwrap();
     check_match("L241", first, r#""cpk_cars"\."make" ="#);
@@ -168,21 +180,24 @@ async fn associations__test_belongs_to_with_explicit_composite_foreign_key() {
 async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::find((979_687_674, GROCERIES_ORDER), &tx)
+    let order = CrOrder::find((979_687_674, GROCERIES_ORDER))
+        .on(&tx)
         .await
         .unwrap();
     for _ in 0..2 {
         CrOrderAgreement::new()
             .set(CrOrderAgreement::order_id, Some(GROCERIES_ORDER))
             .set(CrOrderAgreement::signature, "signed")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
     let found = order
         .related(CrOrder::order_agreements)
         .order(CrOrderAgreement::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L250", &found);
@@ -192,10 +207,11 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
 async fn associations__test_model_with_composite_query_constraints_has_many_association_sql() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let blog_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST), &tx)
+    let blog_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST))
+        .on(&tx)
         .await
         .unwrap();
-    let (_comments, sql) = capture(blog_post.related(ShBlogPost::comments).all(&tx)).await;
+    let (_comments, sql) = capture(blog_post.related(ShBlogPost::comments).all().on(&tx)).await;
     let first = sql.statements.first().unwrap();
     check_match("L287", first, r#""sharded_comments"\."blog_post_id" ="#);
     check_match("L288", first, r#""sharded_comments"\."blog_id" ="#);
@@ -205,7 +221,8 @@ async fn associations__test_model_with_composite_query_constraints_has_many_asso
 async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts"]).await;
     let tx = cx.tx().await;
-    let parent_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST), &tx)
+    let parent_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST))
+        .on(&tx)
         .await
         .unwrap();
     let parent = AgShParent::ShBlogPost(CompositeKey((GREAT_POST_BLOG, GREAT_POST)));
@@ -213,16 +230,18 @@ async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints
         .set(AgShPost::title, "Child post")
         .set(AgShPost::blog_id, parent_post.blog_id)
         .set(AgShPost::parent, parent)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let child = AgShPost::find((child.blog_id, child.id), &tx)
+    let child = AgShPost::find((child.blog_id, child.id))
+        .on(&tx)
         .await
         .unwrap();
     let query = AgShPost::query()
         .filter(AgShPost::id.eq(child.id))
         .includes(AgShPost::parent);
-    let loaded = query.all(&tx).await.unwrap();
+    let loaded = query.all().on(&tx).await.unwrap();
     check("L308", &loaded[0].parent());
 }
 
@@ -234,7 +253,8 @@ async fn associations__test_preloads_model_with_query_constraints_by_explicitly_
     let comments = ShComment::query()
         .filter(ShComment::id.eq(GREAT_COMMENT))
         .includes(ShComment::blog_post_by_id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L315", &comments[0].blog_post_by_id());
@@ -247,7 +267,8 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
     use loco_orm_conformance::ar::cr::CrBook;
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::find((979_687_674, GROCERIES_ORDER), &tx)
+    let order = CrOrder::find((979_687_674, GROCERIES_ORDER))
+        .on(&tx)
         .await
         .unwrap();
     let book = order
@@ -258,10 +279,11 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
                 .set(CrBook::id, 4)
                 .set(CrBook::title, "Book"),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let got = book.related(CrBook::order).first(&tx).await.unwrap();
+    let got = book.related(CrBook::order).first().on(&tx).await.unwrap();
     check("L163", &got);
 }
 
@@ -273,7 +295,8 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
     use loco_orm_conformance::ar::kq::{KqBookWithNonCpkOrder, KqNonCpkOrder};
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
-    let order = KqNonCpkOrder::find(Id::new(GROCERIES_ORDER), &tx)
+    let order = KqNonCpkOrder::find(Id::new(GROCERIES_ORDER))
+        .on(&tx)
         .await
         .unwrap();
     let book = order
@@ -284,15 +307,18 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
                 .set(KqBookWithNonCpkOrder::id, 4)
                 .set(KqBookWithNonCpkOrder::title, "Book"),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let book = KqBookWithNonCpkOrder::find((book.author_id, book.id), &tx)
+    let book = KqBookWithNonCpkOrder::find((book.author_id, book.id))
+        .on(&tx)
         .await
         .unwrap();
     let got = book
         .related(KqBookWithNonCpkOrder::non_cpk_order)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L175", &got);

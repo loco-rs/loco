@@ -1,7 +1,7 @@
 error[E0277]: column `__names::title` is `std::string::String`; it cannot be compared with `Duration`
   --> tests/ui/misc_quoting__test_quote_duration.rs:14:40
    |
-14 |     Topic::query().filter(Topic::title.eq(thirty_minutes)).all(db).await
+14 |     Topic::query().filter(Topic::title.eq(thirty_minutes)).all().on(db).await
    |                                        ^^ expected `std::string::String` or an expression of that type
    |
    = help: the trait `loco_orm::col::ColOrdered<__names::title, std::string::String, loco_orm::col::Col<Topic, __names::title, 0, 1>, _, _>` is not implemented for `Duration`

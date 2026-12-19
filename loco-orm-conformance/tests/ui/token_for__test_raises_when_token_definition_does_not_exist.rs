@@ -12,7 +12,7 @@ pub struct User {
 pub struct Bad;
 
 async fn find(db: &Db) -> Result<Option<User>> {
-    User::find_by_token_for::<Bad, _>("token", db).await
+    User::find_by_token_for::<Bad>("token").on(db).await
 }
 
 fn main() {}

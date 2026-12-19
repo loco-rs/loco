@@ -22,7 +22,8 @@ async fn update_title(topic: Topic, title: &str, db: &impl Primary) -> Result<Sa
     topic
         .change()
         .set(Topic::title, Some(title.to_owned()))
-        .update_saved(db)
+        .update_saved()
+        .on(db)
         .await
 }
 
@@ -30,7 +31,7 @@ async fn update_title(topic: Topic, title: &str, db: &impl Primary) -> Result<Sa
 async fn transactions__test_rollback_dirty_changes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(topics::FIFTH), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIFTH)).on(&tx).await.unwrap();
     // `ActiveRecord::Base.transaction { topic.update(title: ..); raise ActiveRecord::Rollback }`.
     let saved = tx
         .transaction(async |sp| {
@@ -48,7 +49,7 @@ async fn transactions__test_rollback_dirty_changes() {
 async fn transactions__test_rollback_dirty_changes_multiple_saves() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(topics::FIFTH), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIFTH)).on(&tx).await.unwrap();
     let saved = tx
         .transaction(async |sp| {
             let first = update_title(topic.clone(), "Ruby on Rails", sp).await?;
@@ -66,7 +67,7 @@ async fn transactions__test_rollback_dirty_changes_multiple_saves() {
 async fn transactions__test_rollback_dirty_changes_then_retry_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(Id::new(topics::FIFTH), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIFTH)).on(&tx).await.unwrap();
     let saved = tx
         .transaction(async |sp| {
             let saved = update_title(topic.clone(), "Ruby on Rails", sp).await?;
@@ -78,10 +79,10 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save() {
     let dirty = saved.rolled_back(topic);
     check("L360", &title_change(dirty.attribute_change(Topic::title)));
     // `assert topic.save`.
-    let retried = dirty.update_saved(&tx).await.unwrap();
+    let retried = dirty.update_saved().on(&tx).await.unwrap();
     check("L362", &retried.has_saved_changes());
     check("L364", &title_change(retried.saved_change_to(Topic::title)));
-    let reloaded = Topic::find(Id::new(topics::FIFTH), &tx).await.unwrap();
+    let reloaded = Topic::find(Id::new(topics::FIFTH)).on(&tx).await.unwrap();
     check("L365", &reloaded.title);
 }
 
@@ -92,7 +93,7 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     // `topic = Topic.new(title: "Ruby on Rails")`: a create shape, still new after the rollback.
     let draft = || Topic::new().set(Topic::title, "Ruby on Rails");
     tx.transaction(async |sp| {
-        draft().create(sp).await?;
+        draft().create().on(sp).await?;
         sp.set_rollback_only();
         Ok::<_, Error>(())
     })
@@ -103,10 +104,10 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
         &title_change(draft().attribute_change(Topic::title)),
     );
     // `assert topic.save`.
-    let created = draft().create_saved(&tx).await.unwrap();
+    let created = draft().create_saved().on(&tx).await.unwrap();
     check("L379", &created.has_saved_changes());
     check("L381", &title_change(created.saved_change_to(Topic::title)));
-    let reloaded = Topic::find(created.id, &tx).await.unwrap();
+    let reloaded = Topic::find(created.id).on(&tx).await.unwrap();
     check("L382", &reloaded.title);
 }
 

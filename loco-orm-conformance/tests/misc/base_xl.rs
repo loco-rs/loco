@@ -77,14 +77,16 @@ async fn base__test_previously_changed_dup() {
     let tx = cx.tx().await;
     let topic = Topic::query()
         .order(Topic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let saved = topic
         .change()
         .set(Topic::title, "<3<3<3")
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap();
     let t2 = saved.dup();
@@ -93,7 +95,8 @@ async fn base__test_previously_changed_dup() {
     let again = saved
         .change()
         .set(Topic::title, "lolwut")
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L251", &["refute_equal"], text(&again) != text(&t2));
@@ -106,7 +109,8 @@ async fn base__test_column_types_on_queries_on_sqlite() {
     }
     let cx = Cx::new(&["topics"]).await;
     let result = loco_orm::raw::exec_query("SELECT id, last_read, created_at FROM topics")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L1694", &result.declared_type("id").unwrap());
@@ -136,7 +140,8 @@ async fn base__test_column_types_on_queries_on_postgresql() {
     }
     let cx = Cx::new(&[]).await;
     let result = loco_orm::raw::exec_query("SELECT 1 AS test")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L1687", &result.declared_type("test").unwrap());

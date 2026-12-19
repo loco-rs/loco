@@ -24,7 +24,7 @@ pub struct Project {
 }
 
 async fn delete(firm: Firm, others: Vec<Client>, db: &Db) -> Result<u64> {
-    firm.assoc(Firm::clients).delete(&others, db).await
+    firm.assoc(Firm::clients).delete(&others).on(db).await
 }
 
 fn main() {}

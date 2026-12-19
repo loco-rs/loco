@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn malformed(db: &Db) -> Result<Option<Topic>> {
-    Topic::filter(Topic::dhh.eq(true)).first(db).await
+    Topic::filter(Topic::dhh.eq(true)).first().on(db).await
 }
 
 fn main() {}

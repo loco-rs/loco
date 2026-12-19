@@ -46,7 +46,7 @@ impl Ser for Rel {
 async fn relation__load_async__test_scheduled() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L21", &posts.is_scheduled());
     check("L23", &posts.loaded());
     posts.get().await.unwrap();
@@ -57,7 +57,7 @@ async fn relation__load_async__test_scheduled() {
 async fn relation__load_async__test_null_scheduled() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = Post::query().none().load_async(&tx);
+    let mut posts = Post::query().none().load_async().on(&tx).await.unwrap();
     check("L33", &posts.is_scheduled());
     check("L35", &posts.loaded());
     posts.get().await.unwrap();
@@ -68,7 +68,7 @@ async fn relation__load_async__test_null_scheduled() {
 async fn relation__load_async__test_reset() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L45", &posts.is_scheduled());
     posts.reset();
     check("L48", &!posts.is_scheduled());
@@ -82,11 +82,17 @@ async fn relation__load_async__test_load_async_has_many_association() {
     let tx = cx.tx().await;
     let post = q2::Post::query()
         .order(q2::Post::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let mut deferred = post.related(q2::Post::comments).load_async(&tx);
+    let mut deferred = post
+        .related(q2::Post::comments)
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L56", &deferred.is_scheduled());
     deferred.get().await.unwrap();
 }
@@ -99,11 +105,17 @@ async fn relation__load_async__test_load_async_has_many_through_association() {
     let tx = cx.tx().await;
     let post = q2::Post::query()
         .order(q2::Post::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let mut deferred = post.related(q2::Post::categories).load_async(&tx);
+    let mut deferred = post
+        .related(q2::Post::categories)
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L76", &deferred.is_scheduled());
     deferred.get().await.unwrap();
 }
@@ -112,7 +124,7 @@ async fn relation__load_async__test_load_async_has_many_through_association() {
 async fn relation__load_async__test_simple_query() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     let rows = records(posts.get().await.unwrap());
     check("L137", &rows);
     check("L138", &posts.is_async());
@@ -129,9 +141,10 @@ async fn relation__load_async__test_load_async_from_transaction() {
             by_author()
                 .change()
                 .set(Post::title, "In Transaction")
-                .update_all(sp)
+                .update_all()
+                .on(sp)
                 .await?;
-            let posts = by_author().load_async(sp);
+            let posts = by_author().load_async().on(sp).await.unwrap();
             let scheduled = posts.is_scheduled();
             let loaded = posts.loaded();
             let rows = posts.wait().await?;
@@ -163,7 +176,12 @@ async fn relation__load_async__test_eager_loading_query() {
     let tx = cx.tx().await;
     // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
     // reading them afterwards sends nothing.
-    let mut posts = by_author().eager_load(Post::comments).load_async(&tx);
+    let mut posts = by_author()
+        .eager_load(Post::comments)
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L248", &posts.is_scheduled());
     let rows = posts.get().await.unwrap();
     let loaded = rows
@@ -188,14 +206,21 @@ async fn relation__load_async__test_contradiction() {
     let (rows, sql) = capture(async {
         let none: [Id<Post>; 0] = [];
         Post::filter(Post::id.in_list(none))
-            .load_async(&tx)
+            .load_async()
+            .on(&tx)
+            .await
+            .unwrap()
             .wait()
             .await
     })
     .await;
     check("L261", &sql.statements.len());
     rows.unwrap();
-    let mut none = Post::filter(Post::id.in_list([] as [Id<Post>; 0])).load_async(&tx);
+    let mut none = Post::filter(Post::id.in_list([] as [Id<Post>; 0]))
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
     none.reset();
 }
 
@@ -203,7 +228,7 @@ async fn relation__load_async__test_contradiction() {
 async fn relation__load_async__test_pluck() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     let titles: Vec<String> = posts
         .get()
         .await
@@ -218,7 +243,14 @@ async fn relation__load_async__test_pluck() {
 async fn relation__load_async__test_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let count = by_author().count_async(&tx).unwrap().wait().await;
+    let count = by_author()
+        .count_async()
+        .on(&tx)
+        .await
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
     check("L275", &count);
 }
 
@@ -226,7 +258,7 @@ async fn relation__load_async__test_count() {
 async fn relation__load_async__test_size() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L283", &posts.size().await);
     check("L284", &posts.loaded());
 }
@@ -235,7 +267,7 @@ async fn relation__load_async__test_size() {
 async fn relation__load_async__test_empty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L290", &posts.is_empty().await);
     check("L291", &posts.loaded());
 }
@@ -247,7 +279,7 @@ async fn relation__load_async__test_load_async_pluck_with_query_cache() {
     // `Post.cache { .. }`: the handle reads through the cache wrapper.
     let titles = tx
         .cached(async |cache| {
-            let mut posts = by_author().load_async(cache);
+            let mut posts = by_author().load_async().on(cache).await.unwrap();
             posts.get().await.map(|rows| {
                 rows.iter()
                     .map(|p| p.title.clone())
@@ -263,7 +295,15 @@ async fn relation__load_async__test_load_async_count_with_query_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let count = tx
-        .cached(async |cache| by_author().count_async(cache).unwrap().wait().await)
+        .cached(async |cache| {
+            by_author()
+                .count_async()
+                .on(cache)
+                .await
+                .unwrap()
+                .wait()
+                .await
+        })
         .await;
     check("L304", &count);
 }
@@ -274,7 +314,7 @@ async fn relation__load_async__test_load_async_count_with_query_cache() {
 async fn relation__load_async__test_scheduled_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let mut posts = by_author().load_now().on(&tx).await.unwrap();
     check("L324", &!posts.is_scheduled());
     check("L325", &posts.loaded());
     posts.get().await.unwrap();
@@ -285,7 +325,7 @@ async fn relation__load_async__test_scheduled_2() {
 async fn relation__load_async__test_reset_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let mut posts = by_author().load_now().on(&tx).await.unwrap();
     check("L332", &!posts.is_scheduled());
     posts.reset();
     check("L334", &!posts.is_scheduled());
@@ -295,7 +335,7 @@ async fn relation__load_async__test_reset_2() {
 async fn relation__load_async__test_simple_query_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let mut posts = by_author().load_now().on(&tx).await.unwrap();
     let rows = records(posts.get().await.unwrap());
     check("L351", &rows);
     check("L352", &posts.is_async());
@@ -310,9 +350,10 @@ async fn relation__load_async__test_load_async_from_transaction_2() {
             by_author()
                 .change()
                 .set(Post::title, "In Transaction")
-                .update_all(sp)
+                .update_all()
+                .on(sp)
                 .await?;
-            let posts = by_author().load_now(sp).await?;
+            let posts = by_author().load_now().on(sp).await?;
             let scheduled = posts.is_scheduled();
             let loaded = posts.loaded();
             sp.set_rollback_only();
@@ -345,7 +386,8 @@ async fn relation__load_async__test_eager_loading_query_2() {
     // reading them afterwards sends nothing.
     let mut posts = by_author()
         .eager_load(Post::comments)
-        .load_now(&tx)
+        .load_now()
+        .on(&tx)
         .await
         .unwrap();
     check("L385", &!posts.is_scheduled());
@@ -372,7 +414,10 @@ async fn relation__load_async__test_contradiction_2() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         let none: [Id<Post>; 0] = [];
-        Post::filter(Post::id.in_list(none)).load_now(&tx).await
+        Post::filter(Post::id.in_list(none))
+            .load_now()
+            .on(&tx)
+            .await
     })
     .await;
     check("L399", &sql.statements.len());
@@ -383,7 +428,7 @@ async fn relation__load_async__test_contradiction_2() {
 async fn relation__load_async__test_pluck_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let mut posts = by_author().load_now().on(&tx).await.unwrap();
     let titles: Vec<String> = posts
         .get()
         .await
@@ -398,7 +443,7 @@ async fn relation__load_async__test_pluck_2() {
 async fn relation__load_async__test_size_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let mut posts = by_author().load_now().on(&tx).await.unwrap();
     check("L416", &posts.size().await);
     check("L417", &posts.loaded());
 }
@@ -407,7 +452,7 @@ async fn relation__load_async__test_size_2() {
 async fn relation__load_async__test_empty_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let mut posts = by_author().load_now().on(&tx).await.unwrap();
     check("L423", &posts.is_empty().await);
     check("L424", &posts.loaded());
 }
@@ -418,7 +463,7 @@ async fn relation__load_async__test_empty_2() {
 async fn relation__load_async__test_scheduled_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L468", &posts.is_scheduled());
     check("L469", &posts.loaded());
     posts.get().await.unwrap();
@@ -429,7 +474,7 @@ async fn relation__load_async__test_scheduled_3() {
 async fn relation__load_async__test_reset_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L476", &posts.is_scheduled());
     posts.reset();
     check("L478", &!posts.is_scheduled());
@@ -439,7 +484,7 @@ async fn relation__load_async__test_reset_3() {
 async fn relation__load_async__test_simple_query_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     let rows = records(posts.get().await.unwrap());
     check("L495", &rows);
     check("L496", &posts.is_async());
@@ -454,9 +499,10 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
             by_author()
                 .change()
                 .set(Post::title, "In Transaction")
-                .update_all(sp)
+                .update_all()
+                .on(sp)
                 .await?;
-            let posts = by_author().load_async(sp);
+            let posts = by_author().load_async().on(sp).await.unwrap();
             let scheduled = posts.is_scheduled();
             let loaded = posts.loaded();
             let rows = posts.wait().await?;
@@ -488,7 +534,12 @@ async fn relation__load_async__test_eager_loading_query_3() {
     let tx = cx.tx().await;
     // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
     // reading them afterwards sends nothing.
-    let mut posts = by_author().eager_load(Post::comments).load_async(&tx);
+    let mut posts = by_author()
+        .eager_load(Post::comments)
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L529", &posts.is_scheduled());
     let rows = posts.get().await.unwrap();
     let loaded = rows
@@ -513,7 +564,10 @@ async fn relation__load_async__test_contradiction_3() {
     let (rows, sql) = capture(async {
         let none: [Id<Post>; 0] = [];
         Post::filter(Post::id.in_list(none))
-            .load_async(&tx)
+            .load_async()
+            .on(&tx)
+            .await
+            .unwrap()
             .wait()
             .await
     })
@@ -526,7 +580,7 @@ async fn relation__load_async__test_contradiction_3() {
 async fn relation__load_async__test_pluck_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     let titles: Vec<String> = posts
         .get()
         .await
@@ -541,7 +595,7 @@ async fn relation__load_async__test_pluck_3() {
 async fn relation__load_async__test_size_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L558", &posts.size().await);
     check("L559", &posts.loaded());
 }
@@ -550,7 +604,7 @@ async fn relation__load_async__test_size_3() {
 async fn relation__load_async__test_empty_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L565", &posts.is_empty().await);
     check("L566", &posts.loaded());
 }
@@ -567,7 +621,8 @@ loco_orm_conformance::ser_model!(OtherDog);
 /// `fixtures :other_dogs` in the second database: Lassie, id 1.
 async fn seed_other_dog(cx: &Cx) {
     loco_orm::raw::execute("INSERT INTO dogs (id) VALUES (1)")
-        .run(cx.db2())
+        .run()
+        .on(cx.db2())
         .await
         .unwrap();
 }
@@ -579,14 +634,15 @@ async fn relation__load_async__test_scheduled_4() {
     let cx = Cx::with_second(FIXTURES).await;
     seed_other_dog(&cx).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     check("L607", &posts.is_scheduled());
     check("L608", &posts.loaded());
     posts.get().await.unwrap();
     check("L610", &!posts.is_scheduled());
 
     let dogs = OtherDog::filter(OtherDog::id.eq(Id::new(1)))
-        .load_now(cx.db2())
+        .load_now()
+        .on(cx.db2())
         .await
         .unwrap();
     check("L613", &!dogs.is_scheduled());
@@ -598,9 +654,10 @@ async fn relation__load_async__test_simple_query_4() {
     let cx = Cx::with_second(FIXTURES).await;
     seed_other_dog(&cx).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
+    let mut posts = by_author().load_async().on(&tx).await.unwrap();
     let mut dogs = OtherDog::filter(OtherDog::id.eq(Id::new(1)))
-        .load_now(cx.db2())
+        .load_now()
+        .on(cx.db2())
         .await
         .unwrap();
     let post_rows = records(posts.get().await.unwrap());
@@ -659,7 +716,7 @@ async fn relation__load_async__test_notification_forwarding() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let seen = watch_posts(db);
-    let mut deferred = by_author().load_async(db);
+    let mut deferred = by_author().load_async().on(db).await.unwrap();
     let rows = records(deferred.get().await.unwrap());
     check("L110", &rows);
     let last = seen
@@ -681,11 +738,11 @@ async fn relation__load_async__test_load_async_instrumentation_is_thread_safe() 
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let seen = watch_posts(db);
-    let pending = Post::query().count_async(db).unwrap();
+    let pending = Post::query().count_async().on(db).await.unwrap();
     // Only the synchronous statement's own event counts: the async one may publish meanwhile
     // (Rails' latch holds it back).
     let before = foreground_events(&seen);
-    Post::query().count(db).await.unwrap();
+    Post::query().count().on(db).await.unwrap();
     let after = foreground_events(&seen);
     check("L189", &(after == before + 1));
     pending.wait().await.unwrap();
@@ -699,9 +756,16 @@ async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let seen = watch_posts(db);
-    Post::query().count_async(db).unwrap().wait().await.unwrap();
+    Post::query()
+        .count_async()
+        .on(db)
+        .await
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
     let before = foreground_events(&seen);
-    Post::query().count(db).await.unwrap();
+    Post::query().count().on(db).await.unwrap();
     let after = foreground_events(&seen);
     check("L221", &(after == before + 1));
 }

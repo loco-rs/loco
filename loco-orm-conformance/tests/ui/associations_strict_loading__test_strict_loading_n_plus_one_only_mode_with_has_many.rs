@@ -23,7 +23,7 @@ pub struct Firm {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().includes(Developer::projects).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::projects).first().on(db).await?.unwrap();
     let _ = dev.projects()[0].firm();
     Ok(())
 }

@@ -46,7 +46,8 @@ async fn persistence__test_becomes_initializes_missing_attributes() {
     // changeset cannot be turned into another model.
     let company = BecomesCompany::new()
         .set(BecomesCompany::name, "GrowingCompany")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `company.becomes(LargeClient)`: the attribute the company never had starts at 50.

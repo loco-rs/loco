@@ -31,12 +31,18 @@ async fn cx() -> Cx {
 
 /// `Book.delete_all`, then Zulu (david), Yankee (mary), X-Ray (david), in this order.
 async fn books(tx: &Transaction<'_>) {
-    HyBook::query().all_rows().delete_all(tx).await.unwrap();
+    HyBook::query()
+        .all_rows()
+        .delete_all()
+        .on(tx)
+        .await
+        .unwrap();
     for (name, author) in [("Zulu", 1), ("Yankee", 2), ("X-Ray", 1)] {
         HyBook::new()
             .set(HyBook::name, Some(name.to_owned()))
             .set(HyBook::author_id, Some(Id::new(author)))
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap();
     }
@@ -52,13 +58,20 @@ async fn relation__order__test_order_asc() {
         "L21",
         &relation(
             "Book",
-            &HyBook::query().order(HyBook::name.asc()).all(&tx).await,
+            &HyBook::query()
+                .order(HyBook::name.asc())
+                .all()
+                .on(&tx)
+                .await,
         ),
     );
     // `order(:name)`.
     check(
         "L24",
-        &relation("Book", &HyBook::query().order(HyBook::name).all(&tx).await),
+        &relation(
+            "Book",
+            &HyBook::query().order(HyBook::name).all().on(&tx).await,
+        ),
     );
     // `order(Book.arel_table["name"])`.
     check(
@@ -68,7 +81,8 @@ async fn relation__order__test_order_asc() {
             &HyBook::query()
                 .order(HyBook::name.desc())
                 .reorder(HyBook::name)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -77,7 +91,11 @@ async fn relation__order__test_order_asc() {
         "L28",
         &relation(
             "Book",
-            &HyBook::query().reorder(HyBook::name.asc()).all(&tx).await,
+            &HyBook::query()
+                .reorder(HyBook::name.asc())
+                .all()
+                .on(&tx)
+                .await,
         ),
     );
 }
@@ -92,7 +110,11 @@ async fn relation__order__test_order_desc() {
         "L38",
         &relation(
             "Book",
-            &HyBook::query().order(HyBook::name.desc()).all(&tx).await,
+            &HyBook::query()
+                .order(HyBook::name.desc())
+                .all()
+                .on(&tx)
+                .await,
         ),
     );
     // `order(:name).reverse_order`.
@@ -103,7 +125,8 @@ async fn relation__order__test_order_desc() {
             &HyBook::query()
                 .order(HyBook::name)
                 .reverse_order()
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -115,7 +138,8 @@ async fn relation__order__test_order_desc() {
             &HyBook::query()
                 .order(HyBook::id.asc())
                 .reorder(HyBook::name.desc())
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -124,7 +148,11 @@ async fn relation__order__test_order_desc() {
         "L44",
         &relation(
             "Book",
-            &HyBook::query().reorder(HyBook::name.desc()).all(&tx).await,
+            &HyBook::query()
+                .reorder(HyBook::name.desc())
+                .all()
+                .on(&tx)
+                .await,
         ),
     );
 }
@@ -142,7 +170,8 @@ async fn relation__order__test_order_with_association() {
             "Book",
             &included()
                 .order((RqAuthor::name.asc(), HyBook::name.asc()))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -154,7 +183,8 @@ async fn relation__order__test_order_with_association() {
             &included()
                 .order(RqAuthor::name.asc())
                 .order(HyBook::name)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -165,7 +195,8 @@ async fn relation__order__test_order_with_association() {
             "Book",
             &included()
                 .order((RqAuthor::name, HyBook::name))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -176,7 +207,8 @@ async fn relation__order__test_order_with_association() {
             "Book",
             &included()
                 .order((RqAuthor::name.desc(), HyBook::name.asc()))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -188,7 +220,8 @@ async fn relation__order__test_order_with_association() {
             &included()
                 .order(RqAuthor::name.desc())
                 .order(HyBook::name.asc())
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -199,7 +232,8 @@ async fn relation__order__test_order_with_association() {
             "Book",
             &included()
                 .order((RqAuthor::name.desc(), HyBook::name))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -221,7 +255,8 @@ async fn relation__order__test_order_with_association_alias() {
             "Book",
             &by_author(RqAuthor::name.asc())
                 .order(HyBook::name.asc())
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -232,7 +267,8 @@ async fn relation__order__test_order_with_association_alias() {
             "Book",
             &by_author(RqAuthor::name.asc())
                 .order(HyBook::name)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -243,7 +279,8 @@ async fn relation__order__test_order_with_association_alias() {
             "Book",
             &by_author(RqAuthor::name.desc())
                 .order(HyBook::name.asc())
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -254,7 +291,8 @@ async fn relation__order__test_order_with_association_alias() {
             "Book",
             &by_author(RqAuthor::name.desc())
                 .order(HyBook::name)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );

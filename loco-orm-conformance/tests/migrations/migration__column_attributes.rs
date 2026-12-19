@@ -48,7 +48,8 @@ pub async fn declared_type(m: &mut Mig, table: &str, column: &str) -> Option<Str
          WHERE c.relname = '{table}' AND c.relnamespace = current_schema()::regnamespace \
          AND a.attname = '{column}' AND NOT a.attisdropped"
     ))
-    .first(m.db())
+    .first()
+    .on(m.db())
     .await
     .unwrap_or_else(|e| panic!("format_type: {e}"))
     .map(|r| r.0)
@@ -81,7 +82,8 @@ async fn migration__column_attributes__test_add_column_newline_default() {
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
     let row = raw::query::<(String,)>("SELECT command FROM test_models")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check("L17", &row.0);
@@ -221,7 +223,8 @@ async fn migration__column_attributes__test_native_decimal_insert_manual_vs_auto
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
     let row = raw::query::<(Decimal,)>("SELECT wealth FROM test_models")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check("L69", &class_of(&row.0));
@@ -236,11 +239,13 @@ async fn migration__column_attributes__test_native_decimal_insert_manual_vs_auto
         .unwrap_or_else(|e| panic!("decimal: {e}"));
     raw::execute("insert into test_models (id, wealth) values (2, $1)")
         .bind(wealth)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
     let row = raw::query::<(Decimal,)>("SELECT wealth FROM test_models")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check("L82", &class_of(&row.0));
@@ -382,7 +387,8 @@ async fn migration__column_attributes__test_native_types() {
         "SELECT first_name, last_name, bio, age, wealth, male, birthday, favorite_day \
          FROM test_models",
     )
-    .one(m.db())
+    .one()
+    .on(m.db())
     .await
     .unwrap_or_else(|e| panic!("select: {e}"));
     check("L149", &bob.0);

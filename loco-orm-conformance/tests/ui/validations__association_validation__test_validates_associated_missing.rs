@@ -18,7 +18,7 @@ pub struct Reply {
 }
 
 async fn create(db: &Db) -> Result<Reply> {
-    Reply::create(NewReply { title: "A reply".into() }, db).await
+    Reply::create(NewReply { title: "A reply".into() }).on(db).await
 }
 
 fn main() {}

@@ -45,7 +45,8 @@ async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column
     let topic = AtTopic::new()
         .set(AtTopic::id, Id::new(123_456))
         .set(AtTopic::title, "title")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L87", &topic.change().attribute(AtTopic::id_value));
@@ -60,7 +61,8 @@ async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column
     let order = AtCpkOrder::new()
         .set(AtCpkOrder::shop_id, 1)
         .set(AtCpkOrder::id, 123_456)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let id_value = order.change().attribute(AtCpkOrder::id_value);
@@ -76,7 +78,8 @@ async fn attribute_methods__test_id_value_alias_returns_the_value_in_the_id_colu
     // `Topic.new.id_value`
     check("L99", &AtTopic::new().attribute(AtTopic::id_value));
     // `Topic.find(1).id_value`
-    let topic = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+    let topic = AtTopic::find(Id::new(fixtures::topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     check("L102", &topic.change().attribute(AtTopic::id_value));
@@ -93,7 +96,7 @@ async fn attribute_methods__test_id_value_returns_the_value_in_the_id_value_colu
         &BookIdentifier::new().attribute(BookIdentifier::id_value),
     );
     // `BookIdentifier.find(1).id_value`, the value `book_identifiers(:awdr_isbn13)` has.
-    let book_identifier = BookIdentifier::find(Id::new(1), &tx).await.unwrap();
+    let book_identifier = BookIdentifier::find(Id::new(1)).on(&tx).await.unwrap();
     check("L110", &book_identifier.id_value);
 }
 
@@ -106,7 +109,8 @@ async fn attribute_methods__test_id_value_alias_returns_id_column_only_for_compo
     let order = AtCpkOrder::new()
         .set(AtCpkOrder::shop_id, 1)
         .set(AtCpkOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L122", &order.change().attribute(AtCpkOrder::id_value));
@@ -117,11 +121,13 @@ async fn attribute_methods__test_boolean_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_not_predicate Topic.find(1), :approved?` records that the assertion held.
-    let first = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+    let first = AtTopic::find(Id::new(fixtures::topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     check("L205", &!first.approved.unwrap_or(false));
-    let second = AtTopic::find(Id::new(fixtures::topics::SECOND), &tx)
+    let second = AtTopic::find(Id::new(fixtures::topics::SECOND))
+        .on(&tx)
         .await
         .unwrap();
     check("L206", &second.approved.unwrap_or(false));
@@ -131,7 +137,8 @@ async fn attribute_methods__test_boolean_attributes() {
 async fn attribute_methods__test_set_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+    let topic = AtTopic::find(Id::new(fixtures::topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     // `topic.attributes = { title: "Budget", author_name: "Jason" }; topic.save`
@@ -139,13 +146,15 @@ async fn attribute_methods__test_set_attributes() {
         .change()
         .set(AtTopic::title, "Budget")
         .set(AtTopic::author_name, "Jason")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L213", &topic.title);
     check("L214", &topic.author_name);
     // The attribute the hash did not name is the stored one (`topics(:first)`).
-    let stored = AtTopic::find(Id::new(fixtures::topics::FIRST), &tx)
+    let stored = AtTopic::find(Id::new(fixtures::topics::FIRST))
+        .on(&tx)
         .await
         .unwrap();
     check("L215", &stored.author_email_address);
@@ -171,10 +180,11 @@ async fn attribute_methods__test_array_content() {
     let content = vec!["one", "two", "three"];
     let topic = AtTopic::new()
         .set(AtTopic::content, doc(&content))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = AtTopic::find(topic.id, &tx).await.unwrap();
+    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
     check("L281", &read_doc::<Vec<String>>(found.content));
 }
 
@@ -189,10 +199,12 @@ async fn attribute_methods__test_read_attribute_for_database() {
             crate::models::YamlTopic::content,
             loco_orm::coded::Coded(vec!["ok".to_string()]),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let raw = AtTopic::find(Id::new(saved.id.into_inner()), &tx)
+    let raw = AtTopic::find(Id::new(saved.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap();
     check("L314", &raw.content);
@@ -215,10 +227,11 @@ async fn attribute_methods__test_hash_content() {
     let content = serde_json::json!({ "one": 1, "two": 2 });
     let topic = AtTopic::new()
         .set(AtTopic::content, doc(&content))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = AtTopic::find(topic.id, &tx).await.unwrap();
+    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
     let stored: Option<Value> = read_doc(found.content);
     check(
         "L356",
@@ -236,10 +249,11 @@ async fn attribute_methods__test_hash_content() {
         .change()
         .will_change(AtTopic::content)
         .set(AtTopic::content, doc(&grown))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let found = AtTopic::find(topic.id, &tx).await.unwrap();
+    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
     let stored: Option<Value> = read_doc(found.content);
     check(
         "L362",
@@ -262,10 +276,10 @@ async fn attribute_methods__test_update_array_content() {
         "L370",
         &read_doc::<Vec<String>>(draft.attribute(AtTopic::content)),
     );
-    let topic = draft.create(&tx).await.unwrap();
+    let topic = draft.create().on(&tx).await.unwrap();
 
     // `topic = Topic.find(topic.id); topic.content << "five"`
-    let found = AtTopic::find(topic.id, &tx).await.unwrap();
+    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
     let mut content: Vec<String> = read_doc(found.content.clone()).expect("document");
     content.push("five".to_owned());
     let pending = found.change().set(AtTopic::content, doc(&content));
@@ -282,7 +296,8 @@ async fn attribute_methods__test_case_sensitive_attributes_hash() {
     // `Computer.first.attributes.keys.sort`
     let computer = Computer::query()
         .order(Computer::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("a computer");
@@ -347,10 +362,11 @@ async fn attribute_methods__test_create_through_factory() {
         .set(AtTopic::title, "New Topic")
         .set(AtTopic::author_email_address, "test@test.com")
         .set(AtTopic::written_on, chrono::Utc::now().naive_utc())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = AtTopic::find(topic.id, &tx).await.unwrap();
+    let reloaded = AtTopic::find(topic.id).on(&tx).await.unwrap();
     check("L409", &reloaded);
 }
 
@@ -387,7 +403,8 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
     let tx = cx.tx().await;
     let topic = AtTopic::query()
         .order(AtTopic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("a topic");
@@ -396,13 +413,15 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
         .clone()
         .change()
         .set(AtTopic::title, "Hello!")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check("L448", &(first.unwrap().title.as_deref() == Some("Hello!")));
     let second = topic
         .change()
         .set(AtTopic::title, "Hello!")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await;
     check(
         "L449",
@@ -470,7 +489,8 @@ async fn attribute_methods__test_attribute_names_on_a_queried_record() {
     // `@target.last!`: the attributes the row holds, in table order.
     let row = AtTopic::query()
         .order(AtTopic::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("a topic");
@@ -492,7 +512,8 @@ async fn attribute_methods__test_attribute_names_with_a_custom_select() {
     let row = AtTopic::query()
         .order(AtTopic::id.desc())
         .select_partial(AtTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("a topic");
@@ -511,7 +532,8 @@ async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribu
     let mut topic = AtTopic::query()
         .order(AtTopic::id.asc())
         .select_partial(AtTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("a topic");
@@ -560,7 +582,8 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
         // `create!(expires_at: timestamp)`
         let record_1 = AtEpoch::new()
             .set(AtEpoch::expires_at, Attr::cast(timestamp).unwrap().unwrap())
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let read_1 = epoch(&record_1).unwrap();
@@ -573,10 +596,11 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
         // `insert!({ expires_at: timestamp })` then `model.last`.
         AtEpoch::new()
             .set(AtEpoch::expires_at, Attr::cast(timestamp).unwrap().unwrap())
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
-        let record_2 = AtEpoch::last(&tx).await.unwrap().unwrap();
+        let record_2 = AtEpoch::last().on(&tx).await.unwrap().unwrap();
         // `refute_equal record_1, record_2`: distinct records, compared by id.
         check_instants(
             keys[1],

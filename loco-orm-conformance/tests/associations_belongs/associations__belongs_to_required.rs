@@ -23,7 +23,8 @@ async fn developer(name: &str, tx: &Transaction<'_>) -> RqDeveloper {
     RqDeveloper::new()
         .set(RqDeveloper::name, name)
         .set(RqDeveloper::salary, 80000)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -38,7 +39,8 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     let ship = RqShip::new()
         .set(RqShip::name, "Medusa")
         .set(RqShip::developer_id, Some(david.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let ship_id = ship.id;
@@ -48,7 +50,8 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         let moved = ship
             .change()
             .set(RqShip::developer_id, Some(jamis.id))
-            .update(&block)
+            .update()
+            .on(&block)
             .await?;
         block.commit().await?;
         Ok::<_, Error>(moved)
@@ -64,16 +67,18 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     RqShip::filter(RqShip::id.eq(ship_id))
         .change()
         .set(RqShip::developer_id, None)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let ship = RqShip::find(ship_id, &tx).await.unwrap();
+    let ship = RqShip::find(ship_id).on(&tx).await.unwrap();
     let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
             .set(RqShip::developer_id, Some(david.id))
-            .update(&block)
+            .update()
+            .on(&block)
             .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
@@ -96,17 +101,19 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
     let ship = RqShip::new()
         .set(RqShip::name, "Medusa")
         .set(RqShip::developer_id, Some(david.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let ship = RqShip::find(ship.id, &tx).await.unwrap();
+    let ship = RqShip::find(ship.id).on(&tx).await.unwrap();
     // `assert_queries_count(3) { ship.update!(name: "Leviathan") }`: UPDATE only.
     let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
             .set(RqShip::name, "Leviathan")
-            .update(&block)
+            .update()
+            .on(&block)
             .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
@@ -129,17 +136,19 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     let ship = RqShipAlways::new()
         .set(RqShipAlways::name, "Medusa")
         .set(RqShipAlways::developer_id, Some(david.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let ship = RqShipAlways::find(ship.id, &tx).await.unwrap();
+    let ship = RqShipAlways::find(ship.id).on(&tx).await.unwrap();
     // `assert_queries_count(4)`: the unchanged parent is looked up too.
     let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
             .set(RqShipAlways::name, "Leviathan")
-            .update(&block)
+            .update()
+            .on(&block)
             .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
@@ -161,7 +170,8 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
     CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     BookWithRequiredOrder::new()
@@ -170,14 +180,16 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
         .set(BookWithRequiredOrder::order_id, Some(2))
         .set(BookWithRequiredOrder::shop_id, Some(1))
         .set(BookWithRequiredOrder::title, "Book")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let book = BookWithRequiredOrder::find((Id::<CrAuthor>::new(3), 4), &tx)
+    let book = BookWithRequiredOrder::find((Id::<CrAuthor>::new(3), 4))
+        .on(&tx)
         .await
         .unwrap();
     // `assert_no_queries { assert book.valid? }`.
-    let (valid, sql) = capture(book.change().validate_with(&tx)).await;
+    let (valid, sql) = capture(book.change().validate_with().on(&tx)).await;
     check("L1846", &sql.statements.len());
     valid.unwrap();
 }
@@ -190,7 +202,8 @@ async fn associations__belongs_to_associations__test_validates_composite_foreign
     CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = BookWithRequiredOrder::new()
@@ -199,14 +212,16 @@ async fn associations__belongs_to_associations__test_validates_composite_foreign
         .set(BookWithRequiredOrder::order_id, Some(2))
         .set(BookWithRequiredOrder::shop_id, Some(1))
         .set(BookWithRequiredOrder::title, "Book")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `book.order_id = 999999`.
     let invalid = book
         .change()
         .set(BookWithRequiredOrder::order_id, Some(999_999))
-        .validate_with(&tx)
+        .validate_with()
+        .on(&tx)
         .await;
     let messages = match invalid {
         Err(loco_orm::Error::Validation(errors)) => errors.full_messages(),
@@ -228,7 +243,8 @@ async fn associations__belongs_to_associations__test_validates_composite_foreign
         .set(BookWithRequiredOrder::shop_id, None)
         .set(BookWithRequiredOrder::order_id, None)
         .set(BookWithRequiredOrder::title, "Book")
-        .validate_with(&tx)
+        .validate_with()
+        .on(&tx)
         .await;
     let messages = match invalid {
         Err(loco_orm::Error::Validation(errors)) => errors.full_messages(),

@@ -14,7 +14,7 @@ pub struct Comment {
 async fn bad(db: &Db) -> Result<Vec<Comment>> {
     Comment::filter(Comment::comments.eq(1))
         .unscope(Comment::unknown_column)
-        .all(db)
+        .all().on(db)
         .await
 }
 

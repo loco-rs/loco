@@ -43,7 +43,8 @@ async fn transaction_callbacks__test_set_callback_with_on() {
 
     let topic = Topic::new()
         .set(Topic::title, "New topic")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     check("L1071", &seen(&history));
@@ -52,7 +53,8 @@ async fn transaction_callbacks__test_set_callback_with_on() {
         .clone()
         .change()
         .set(Topic::title, "Updated topic 1")
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     check("L1075", &seen(&history));
@@ -61,7 +63,8 @@ async fn transaction_callbacks__test_set_callback_with_on() {
     topic
         .change()
         .set(Topic::title, "Updated topic 2")
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     check("L1080", &seen(&history));
@@ -69,13 +72,15 @@ async fn transaction_callbacks__test_set_callback_with_on() {
     declare(db, "after_commit_on_update_2", &history);
     let topic = Topic::new()
         .set(Topic::title, "New topic")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     topic
         .change()
         .set(Topic::title, "Updated topic 3")
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     check("L1087", &seen(&history));
@@ -93,14 +98,15 @@ const FIXTURES: &[&str] = &["topics", "owners", "pets"];
 #[tokio::test]
 async fn transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack() {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = TxTopic::find(Id::new(topics::FIRST), cx.db())
+    let first = TxTopic::find(Id::new(topics::FIRST))
+        .on(cx.db())
         .await
         .unwrap();
     tx::arm(Plan {
         raise_before_commit: Some("better pop this txn from the stack!"),
         ..Plan::default()
     });
-    let saved = first.change().update(cx.db()).await;
+    let saved = first.change().update().on(cx.db()).await;
     // The save fails and `current_transaction` is the connection's null transaction again: nothing is left open on
     // the pool. Rails records the transaction object (opaque), so the check is the comparison held.
     check_held(
@@ -128,8 +134,8 @@ async fn two_records(db: &Db, commit: bool) -> (Vec<Sym>, Vec<Sym>) {
     let (mut first, mut second) = (None, None);
     let block = db
         .transaction::<_, _, Error>(async |tx| {
-            first = Some(*TxTopic::new().create(tx).await?.id.get());
-            second = Some(*TxTopic::new().create(tx).await?.id.get());
+            first = Some(*TxTopic::new().create().on(tx).await?.id.get());
+            second = Some(*TxTopic::new().create().on(tx).await?.id.get());
             if !commit {
                 tx.set_rollback_only();
             }

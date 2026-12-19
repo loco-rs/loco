@@ -55,14 +55,19 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
         "CREATE EXTENSION IF NOT EXISTS hstore",
         "CREATE TABLE hstores (id serial PRIMARY KEY, tags hstore DEFAULT '')",
     ] {
-        raw::execute(sql).run(cx.db()).await.unwrap();
+        raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
     HstoreWithSerialize::new()
         .set(HstoreWithSerialize::tags, Some(tags(&[("one", "two")])))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let record = HstoreWithSerialize::query().sole(cx.db()).await.unwrap();
+    let record = HstoreWithSerialize::query()
+        .sole()
+        .on(cx.db())
+        .await
+        .unwrap();
     // `assert_instance_of TagCollection, record.tags`: the coder's type is what the column reads.
     let read: Option<&TagCollection> = record.tags.as_ref().map(|t| &t.0);
     // Not just any value: the stored hstore went through the coder into its own type, with its content.
@@ -78,10 +83,14 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
     let record = record
         .change()
         .set(HstoreWithSerialize::tags, Some(tags(&[("three", "four")])))
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let again = HstoreWithSerialize::find(record.id, cx.db()).await.unwrap();
+    let again = HstoreWithSerialize::find(record.id)
+        .on(cx.db())
+        .await
+        .unwrap();
     check(
         "L333",
         &serde_json::json!(again.tags.map(|t| t.0 .0).unwrap_or_default()),
@@ -114,7 +123,7 @@ async fn adapters__postgresql__hstore__test_cast_value_on_write() {
         "CREATE EXTENSION IF NOT EXISTS hstore",
         "CREATE TABLE hstores (id serial PRIMARY KEY, tags hstore DEFAULT '')",
     ] {
-        raw::execute(sql).run(cx.db()).await.unwrap();
+        raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
     // `Hstore.new tags: { "bool" => true, "number" => 5 }`: the value as given, then as cast.
     let given = serde_json::json!({"bool": true, "number": 5});
@@ -128,10 +137,11 @@ async fn adapters__postgresql__hstore__test_cast_value_on_write() {
     check("L106", &as_hash(&cast));
     let saved = PlainHstore::new()
         .set(PlainHstore::tags, Some(cast))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let again = PlainHstore::find(saved.id, cx.db()).await.unwrap();
+    let again = PlainHstore::find(saved.id).on(cx.db()).await.unwrap();
     check("L108", &as_hash(&again.tags.unwrap_or_default()));
 }
 

@@ -1,7 +1,7 @@
 error[E0277]: column `loco_orm::col::Col<Topic, __names::title, 0, 1>` is `std::string::String`; `Duration` is not a value or expression of that type
   --> tests/ui/misc_quoting__test_type_cast_duration_should_raise_error.rs:14:24
    |
-14 |     topic.change().set(Topic::title, one_hour).update(db).await
+14 |     topic.change().set(Topic::title, one_hour).update().on(db).await
    |                        ^^^^^^^^^^^^ expected `std::string::String` or an expression of that type
    |
    = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Topic, __names::title, 0, 1>, std::string::String>` is not implemented for `Duration`

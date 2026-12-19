@@ -16,7 +16,8 @@ fn class_name(kind: Option<XdOmgKind>) -> Option<&'static str> {
 
 async fn stored_rows(tx: &Transaction<'_>) -> Vec<(String, String)> {
     let mut rows = loco_orm::raw::query::<(String, String)>("SELECT name, type FROM companies")
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap();
     rows.sort();
@@ -25,7 +26,8 @@ async fn stored_rows(tx: &Transaction<'_>) -> Vec<(String, String)> {
 
 async fn class_rows(tx: &Transaction<'_>) -> Vec<(String, String)> {
     let mut rows: Vec<(String, String)> = XdOmgCompany::query()
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap()
         .into_iter()
@@ -47,23 +49,26 @@ async fn inheritance__test_sti_with_custom_type() {
     XdStartup::new()
         .set(XdStartup::name, "a Startup")
         .set(XdStartup::type_, XdOmgKind::Startup)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     XdEmpire::new()
         .set(XdEmpire::name, "an Empire")
         .set(XdEmpire::type_, XdOmgKind::Empire)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L648", &stored_rows(&tx).await);
     check("L650", &class_rows(&tx).await);
     // `startup.becomes! Empire; startup.save!`
-    let startup = XdStartup::query().first(&tx).await.unwrap().unwrap();
+    let startup = XdStartup::query().first().on(&tx).await.unwrap().unwrap();
     startup
         .becomes_as_changes::<XdEmpire>()
         .unwrap()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L657", &stored_rows(&tx).await);
@@ -77,7 +82,8 @@ async fn inheritance__test_polymorphic_associations_custom_type() {
     let startup = XdStartup::new()
         .set(XdStartup::name, "a Startup")
         .set(XdStartup::type_, XdOmgKind::Startup)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let sponsor = XdOmgSponsor::new()
@@ -85,18 +91,21 @@ async fn inheritance__test_polymorphic_associations_custom_type() {
             XdOmgSponsor::sponsorable,
             XdOmgSponsorable::XdStartup(startup.id),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let types = loco_orm::raw::query::<(String,)>("SELECT sponsorable_type FROM sponsors")
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L668", &types.into_iter().map(|(t,)| t).collect::<Vec<_>>());
     let loaded = XdOmgSponsor::query()
         .includes(XdOmgSponsor::sponsorable)
         .filter(XdOmgSponsor::id.eq(sponsor.id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

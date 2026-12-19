@@ -25,7 +25,7 @@ pub struct Book {
 }
 
 async fn find(db: &Db) -> Result<Vec<Book>> {
-    Book::find_many([("1", "2")], db).await
+    Book::find_many([("1", "2")]).on(db).await
 }
 
 fn main() {}

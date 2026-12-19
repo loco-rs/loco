@@ -23,7 +23,7 @@ async fn relations__test_scoped_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topics.first` twice is one statement in Rails (D178: the load is what it counts).
-    let (first, sql) = capture(Topic::query().order(Topic::id.asc()).first(&tx)).await;
+    let (first, sql) = capture(Topic::query().order(Topic::id.asc()).first().on(&tx)).await;
     let ok = first
         .unwrap()
         .is_some_and(|t| t.title.as_deref() == Some("The First Topic"));
@@ -36,7 +36,8 @@ async fn relations__test_loaded_first() {
     let tx = cx.tx().await;
     let topics = Topic::query()
         .order(Topic::id.asc())
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     let ok = topics
@@ -52,7 +53,8 @@ async fn relations__test_loaded_first_with_limit() {
     let tx = cx.tx().await;
     let topics = Topic::query()
         .order(Topic::id.asc())
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     let titles: Vec<&str> = topics
@@ -74,12 +76,14 @@ async fn relations__test_first_get_more_than_available() {
     let unloaded = Topic::query()
         .order(Topic::id.asc())
         .limit(10)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let topics = Topic::query()
         .order(Topic::id.asc())
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     let loaded: Vec<_> = topics.records().iter().take(10).collect();
@@ -94,7 +98,8 @@ async fn relations__test_ordering_with_extra_spaces() {
     let tx = cx.tx().await;
     let last = Author::query()
         .order((Author::id.desc(), Author::name.desc()))
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .unwrap();
     check("L1846", &last);
@@ -105,7 +110,12 @@ async fn relations__test_order_by_relation_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.order(Post.arel_table[:title]).to_a` is the row set `Post.order("title").to_a` reads.
-    let by_arel = Post::query().order(Post::title).all(&tx).await.unwrap();
+    let by_arel = Post::query()
+        .order(Post::title)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1808", &by_arel);
 }
 
@@ -118,7 +128,7 @@ fn titles(topics: &[Topic]) -> Vec<String> {
 
 /// `assert_equal 5, topics.to_a.size` then `topics.first.title`, for an ordered `Topic` query.
 async fn size_and_first(tx: &Transaction<'_>, size_key: &str, first_key: &str, q: Query<Topic>) {
-    let all = q.clone().all(tx).await.unwrap();
+    let all = q.clone().all().on(tx).await.unwrap();
     check(size_key, &all.len());
     check(
         first_key,
@@ -160,7 +170,8 @@ async fn relations__test_reverse_order_with_function() {
     let first = Topic::query()
         .order(lower(Topic::title))
         .reverse_order()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -174,7 +185,8 @@ async fn relations__test_reverse_arel_assoc_order_with_function() {
     let first = Topic::query()
         .order(lower(Topic::title).asc())
         .reverse_order()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -188,7 +200,8 @@ async fn relations__test_reverse_order_with_function_other_predicates() {
     let first = Topic::query()
         .order((Topic::author_name, length(Topic::title), Topic::id))
         .reverse_order()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -196,7 +209,8 @@ async fn relations__test_reverse_order_with_function_other_predicates() {
     let first = Topic::query()
         .order((length(Topic::author_name), Topic::id, length(Topic::title)))
         .reverse_order()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -224,7 +238,8 @@ async fn relations__test_finding_with_reorder() {
         .order(Topic::author_name)
         .order(Topic::title)
         .reorder(Topic::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L449", &titles(&topics));
@@ -237,7 +252,8 @@ async fn relations__test_finding_with_order_and_take() {
     let entrants = Entrant::query()
         .order(Entrant::id.asc())
         .limit(2)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L472", &entrants.len());
@@ -249,10 +265,10 @@ async fn relations__test_finding_with_order_limit_and_offset() {
     let cx = Cx::new(&["entrants", "courses"]).await;
     let tx = cx.tx().await;
     let q = Entrant::query().order(Entrant::id.asc()).limit(2);
-    let rows = q.clone().offset(1).all(&tx).await.unwrap();
+    let rows = q.clone().offset(1).all().on(&tx).await.unwrap();
     check("L526", &rows.len());
     check("L527", &rows.first().map(|e| e.name.clone()));
-    let rows = q.offset(2).all(&tx).await.unwrap();
+    let rows = q.offset(2).all().on(&tx).await.unwrap();
     check("L530", &rows.len());
     check("L531", &rows.first().map(|e| e.name.clone()));
 }

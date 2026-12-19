@@ -24,7 +24,7 @@ fn book(name: &str) -> impl loco_orm::write::NewRow<Book> {
 
 /// `Book.count`, before or after a block.
 async fn book_count(tx: &Transaction<'_>) -> Result<i64> {
-    Book::query().count(tx).await
+    Book::query().count().on(tx).await
 }
 
 #[tokio::test]
@@ -35,7 +35,8 @@ async fn insert_all__test_insert_2() {
     let inserted = Book::new()
         .set(Book::name, "Rework")
         .set(Book::author_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     inserted.unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -60,7 +61,7 @@ async fn insert_all__test_insert_all() {
         "Eloquent Ruby",
     ]
     .map(book);
-    Book::insert_all(rows).run(&tx).await.unwrap();
+    Book::insert_all(rows).run().on(&tx).await.unwrap();
     let after = book_count(&tx).await.unwrap();
     check("L62", &(after - before));
 }
@@ -75,7 +76,10 @@ async fn insert_all__test_insert_all_returns_primary_key_if_returning_is_support
     // `insert_all!` answers the key by default; `returning_keys` is that answer.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let keys = Book::insert_all([book("Rework")]).returning_keys(&tx).await;
+    let keys = Book::insert_all([book("Rework")])
+        .returning_keys()
+        .on(&tx)
+        .await;
     let columns = keys.map(|keys| {
         vec![column_name(Book::id); keys.len().min(1)]
             .into_iter()
@@ -90,7 +94,7 @@ async fn insert_all__test_insert_all_returns_nothing_if_returning_is_false() {
     // `run` selects nothing back: no `RETURNING`, only the count.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let inserted = Book::insert_all([book("Rework")]).run(&tx).await;
+    let inserted = Book::insert_all([book("Rework")]).run().on(&tx).await;
     // One row went in and nothing came back: no column is listed.
     let columns = inserted.map(|count| vec![String::from("unexpected"); usize::from(count != 1)]);
     check("L119", &columns);
@@ -107,7 +111,7 @@ async fn insert_all__test_insert_all_raises_on_duplicate_records() {
         "Agile Web Development with Rails",
     ]
     .map(book);
-    let inserted = Book::insert_all(rows).run(&tx).await;
+    let inserted = Book::insert_all(rows).run().on(&tx).await;
     check_err("L87", &inserted);
 }
 
@@ -122,7 +126,8 @@ async fn insert_all__test_insert_all_can_skip_duplicate_records() {
         .set(Book::name, "Agile Web Development with Rails");
     Book::insert_all([row])
         .on_conflict_ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -143,7 +148,8 @@ async fn insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_give
     });
     Book::insert_all(rows)
         .on_conflict_ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -159,10 +165,11 @@ async fn insert_all__test_insert_all_only_applies_last_value_when_given_duplicat
         .map(|(id, name)| Book::new().set(Book::id, Id::new(id)).set(Book::name, name));
     Book::insert_all(rows)
         .on_conflict_ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    let found = Book::find(Id::new(111), &tx).await;
+    let found = Book::find(Id::new(111)).on(&tx).await;
     check("L195", &found.map(|b| b.name));
 }
 
@@ -174,7 +181,8 @@ async fn insert_all__test_skip_duplicates_strategy_does_not_secretly_upsert() {
         .set(Book::format, "EXPECTED")
         .set(Book::author_id, 8)
         .set(Book::name, "Refactoring")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let before = book_count(&tx).await.unwrap();
@@ -184,12 +192,13 @@ async fn insert_all__test_skip_duplicates_strategy_does_not_secretly_upsert() {
         .set(Book::name, "Refactoring");
     Book::insert_all([row])
         .on_conflict_ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let after = book_count(&tx).await.unwrap();
     check("L203", &(after - before));
-    check("L207", &created.reload(&tx).await.map(|b| b.format));
+    check("L207", &created.reload().on(&tx).await.map(|b| b.format));
 }
 
 // `upsert_all` (D82): `Book::upsert(row).on_conflict(target)` and `upsert_all` in a transaction.
@@ -206,10 +215,11 @@ async fn insert_all__test_upsert_all_updates_existing_records() {
     Book::upsert(row)
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    let found = Book::find(Id::new(1), &tx).await;
+    let found = Book::find(Id::new(1)).on(&tx).await;
     check("L433", &found.map(|b| b.name));
 }
 
@@ -223,10 +233,11 @@ async fn insert_all__test_upsert_all_updates_existing_record_by_primary_key() {
     Book::upsert(row)
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    let found = Book::find(Id::new(1), &tx).await;
+    let found = Book::find(Id::new(1)).on(&tx).await;
     check("L441", &found.map(|b| b.name));
 }
 
@@ -241,7 +252,8 @@ async fn insert_all__test_upsert_all_only_applies_last_value_when_given_duplicat
     Book::new()
         .set(Book::id, Id::new(112))
         .set(Book::name, "original_name")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let rows = ["unexpected_new_name", "expected_new_name"].map(|name| {
@@ -253,12 +265,13 @@ async fn insert_all__test_upsert_all_only_applies_last_value_when_given_duplicat
         Book::upsert_all(rows)
             .on_conflict(Book::id)
             .update_all_columns()
-            .run(sp)
+            .run()
+            .on(sp)
             .await
     })
     .await
     .unwrap();
-    let found = Book::find(Id::new(112), &tx).await;
+    let found = Book::find(Id::new(112)).on(&tx).await;
     check("L471", &found.map(|b| b.name));
 }
 
@@ -273,7 +286,8 @@ async fn insert_all__test_upsert_all_does_not_update_primary_keys() {
     Book::upsert(first)
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     // `unique_by: :index_books_on_author_id_and_name`: the columns of that index.
@@ -285,12 +299,14 @@ async fn insert_all__test_upsert_all_does_not_update_primary_keys() {
     Book::upsert(second)
         .on_conflict((Book::author_id, Book::name))
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let book = Book::query()
         .filter(Book::name.eq("Perelandra"))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     check("L509", &book.id);
@@ -309,7 +325,8 @@ async fn insert_all__test_upsert_all_only_updates_the_column_provided_via_update
     Book::upsert(first)
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let second = Book::new()
@@ -320,10 +337,11 @@ async fn insert_all__test_upsert_all_only_updates_the_column_provided_via_update
     Book::upsert(second)
         .on_conflict(Book::id)
         .update(Book::name)
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    let book = Book::find(Id::new(101), &tx).await.unwrap();
+    let book = Book::find(Id::new(101)).on(&tx).await.unwrap();
     check("L526", &book.name);
     check("L527", &book.isbn);
 }
@@ -340,7 +358,8 @@ async fn insert_all__test_upsert_all_only_updates_the_list_of_columns_provided_v
     Book::upsert(first)
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let second = Book::new()
@@ -351,10 +370,11 @@ async fn insert_all__test_upsert_all_only_updates_the_list_of_columns_provided_v
     Book::upsert(second)
         .on_conflict(Book::id)
         .update((Book::name, Book::isbn))
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    let book = Book::find(Id::new(101), &tx).await.unwrap();
+    let book = Book::find(Id::new(101)).on(&tx).await.unwrap();
     check("L537", &book.name);
     check("L538", &book.isbn);
     check("L539", &book.author_id);
@@ -384,7 +404,8 @@ async fn insert_all__test_insert() {
         .set(Book::name, "Rework")
         .set(Book::author_id, 1)])
     .on_conflict_ignore()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -396,10 +417,11 @@ async fn insert_all__test_insert() {
     Book::upsert(row)
         .on_conflict(Book::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    check("L41", &Book::find(id, &tx).await.map(|b| b.name));
+    check("L41", &Book::find(id).on(&tx).await.map(|b| b.name));
 }
 
 #[tokio::test]
@@ -415,7 +437,8 @@ async fn insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_not_
     });
     Book::insert_all(rows)
         .on_conflict_ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -429,7 +452,8 @@ async fn insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil() {
     let before = book_count(&tx).await.unwrap();
     // `{ id: nil, .. }` is a row with no key: the database numbers it.
     Book::insert_all([Book::new().set(Book::name, "New edition")])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -453,10 +477,11 @@ async fn insert_all__test_insert_all_with_enum_values() {
             .set(Book::name, "Remote")
             .set(Book::author_id, 2),
     ];
-    Book::insert_all(rows).run(&tx).await.unwrap();
+    Book::insert_all(rows).run().on(&tx).await.unwrap();
     let found = Book::filter(Book::isbn.in_list(["1234566", "1234567"]))
         .order(Book::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L784",
@@ -473,7 +498,7 @@ async fn insert_all__test_insert_all_with_enum_values() {
 async fn insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = Book::find(Id::new(2), &tx).await.unwrap();
+    let book = Book::find(Id::new(2)).on(&tx).await.unwrap();
     check("L920", &status_name(book.status));
     let row = Book::new()
         .set(Book::name, book.name.clone().unwrap_or_default())
@@ -482,12 +507,13 @@ async fn insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip() {
     Book::upsert(row)
         .on_conflict((Book::name, Book::author_id))
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L927",
-        &book.reload(&tx).await.map(|b| status_name(b.status)),
+        &book.reload().on(&tx).await.map(|b| status_name(b.status)),
     );
 }
 
@@ -499,7 +525,7 @@ async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary
     use loco_orm_conformance::ar::assoc::ck::CkCart;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let before = CkCart::query().count(&tx).await.unwrap();
+    let before = CkCart::query().count().on(&tx).await.unwrap();
     // `insert_all [..], unique_by: [:shop_id, :id]`, then `upsert_all` over the same index.
     CkCart::upsert_all([CkCart::new()
         .set(CkCart::id, 1)
@@ -507,7 +533,8 @@ async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary
         .set(CkCart::title, "My cart")])
     .on_conflict((CkCart::shop_id, CkCart::id))
     .ignore()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     CkCart::upsert(
@@ -518,10 +545,11 @@ async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary
     )
     .on_conflict((CkCart::shop_id, CkCart::id))
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let after = CkCart::query().count(&tx).await.unwrap();
+    let after = CkCart::query().count().on(&tx).await.unwrap();
     check("L279", &(after - before));
 }
 
@@ -530,15 +558,16 @@ async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
     use loco_orm_conformance::ar::assoc::ck::CkCart;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let before = CkCart::query().count(&tx).await.unwrap();
+    let before = CkCart::query().count().on(&tx).await.unwrap();
     CkCart::insert_all([CkCart::new()
         .set(CkCart::id, 2)
         .set(CkCart::shop_id, 1)
         .set(CkCart::title, "My cart")])
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
-    let after = CkCart::query().count(&tx).await.unwrap();
+    let after = CkCart::query().count().on(&tx).await.unwrap();
     check("L289", &(after - before));
 }
 
@@ -581,7 +610,8 @@ async fn upsert_book(
     StampedBook::upsert(row)
         .on_conflict(StampedBook::id)
         .update_all_columns()
-        .run(tx)
+        .run()
+        .on(tx)
         .await
 }
 
@@ -591,11 +621,12 @@ async fn insert_all__test_upsert_all_does_not_touch_updated_at_when_values_do_no
     let tx = cx.tx().await;
     let updated_at = years_ago(5);
     StampedBook::insert_all([first_edition!().set(StampedBook::updated_at, updated_at)])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     upsert_book(first_edition!(), &tx).await.unwrap();
-    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
     check_in_delta("L559", updated_at, found.updated_at.unwrap(), 1.0);
 }
 
@@ -607,7 +638,8 @@ async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_valu
     StampedBook::insert_all([first_edition!()
         .set(StampedBook::updated_at, long_ago)
         .set(StampedBook::updated_on, long_ago.date())])
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     let revised = StampedBook::new()
@@ -615,7 +647,7 @@ async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_valu
         .set(StampedBook::name, SILENT_PLANET)
         .set(StampedBook::published_on, published(8));
     upsert_book(revised, &tx).await.unwrap();
-    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
     check("L568", &found.updated_at.map(|t| t.year()));
     check("L569", &found.updated_on.map(|d| d.year()));
 }
@@ -628,7 +660,8 @@ async fn insert_all__test_upsert_all_respects_updated_at_precision_when_touched_
     StampedBook::insert_all([first_edition!()
         .set(StampedBook::updated_at, long_ago)
         .set(StampedBook::updated_on, long_ago.date())])
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await
     .unwrap();
     // A single upsert can land exactly on a second boundary, so try several times.
@@ -638,7 +671,7 @@ async fn insert_all__test_upsert_all_respects_updated_at_precision_when_touched_
             .set(StampedBook::id, Id::new(101))
             .set(StampedBook::name, format!("{SILENT_PLANET} (Edition {i})"));
         upsert_book(edition, &tx).await.unwrap();
-        let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+        let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
         if found.updated_at.is_some_and(|t| t.nanosecond() > 0) {
             subsecond = true;
             break;
@@ -653,7 +686,8 @@ async fn insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated
     let tx = cx.tx().await;
     let updated_at = years_ago(1);
     StampedBook::insert_all([first_edition!().set(StampedBook::updated_at, years_ago(5))])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let revised = StampedBook::new()
@@ -662,7 +696,7 @@ async fn insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated
         .set(StampedBook::published_on, published(8))
         .set(StampedBook::updated_at, updated_at);
     upsert_book(revised, &tx).await.unwrap();
-    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
     check_in_delta("L593", updated_at, found.updated_at.unwrap(), 1.0);
 }
 
@@ -673,7 +707,8 @@ async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated
     // `Time.now.utc.to_date - 30`, on the day Rails recorded the trace (2026-12-02).
     let updated_on = chrono::NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
     StampedBook::insert_all([first_edition!().set(StampedBook::updated_on, years_ago(5).date())])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let revised = StampedBook::new()
@@ -682,7 +717,7 @@ async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated
         .set(StampedBook::published_on, published(8))
         .set(StampedBook::updated_on, updated_on);
     upsert_book(revised, &tx).await.unwrap();
-    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
     check("L603", &found.updated_on);
 }
 
@@ -695,7 +730,8 @@ async fn upsert_ship(name: &str, tx: &Transaction<'_>) -> Result<u64> {
     )
     .on_conflict(StampedShip::id)
     .update_all_columns()
-    .run(tx)
+    .run()
+    .on(tx)
     .await
 }
 
@@ -705,7 +741,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_m
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     upsert_ship("RSS Boaty McBoatface", &tx).await.unwrap();
-    let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
+    let ship = StampedShip::find(Id::new(101)).on(&tx).await.unwrap();
     check("L613", &ship.created_at.map(|t| t.year()));
     check("L614", &ship.created_on.map(|t| t.year()));
     check("L615", &ship.updated_at.map(|t| t.year()));
@@ -723,7 +759,7 @@ async fn insert_all__test_upsert_all_respects_created_at_precision_when_touched_
             .set(StampedBook::name, SILENT_PLANET)
             .set(StampedBook::published_on, published(1));
         upsert_book(row, &tx).await.unwrap();
-        let found = StampedBook::find(Id::new(101 + i), &tx).await.unwrap();
+        let found = StampedBook::find(Id::new(101 + i)).on(&tx).await.unwrap();
         if found.created_at.is_some_and(|t| t.nanosecond() > 0) {
             subsecond = true;
             break;
@@ -750,13 +786,14 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
         .set(StampedShip::created_on, then)
         .set(StampedShip::updated_at, then)
         .set(StampedShip::updated_on, then)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     upsert_ship("RSS Sir David Attenborough", &tx)
         .await
         .unwrap();
-    let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
+    let ship = StampedShip::find(Id::new(101)).on(&tx).await.unwrap();
     check("L683", &ship.created_at.map(|t| t.year()));
     check("L684", &ship.created_on.map(|t| t.year()));
     check("L685", &ship.updated_at.map(|t| t.year()));
@@ -779,23 +816,26 @@ mod sti {
     async fn insert_all__test_insert_all_and_upsert_all_with_sti() {
         let cx = Cx::new(&["categories"]).await;
         let tx = cx.tx().await;
-        let before = Category::query().count(&tx).await.unwrap();
+        let before = Category::query().count().on(&tx).await.unwrap();
         SpecialCategory::insert_all([SpecialCategory::new().set(SpecialCategory::name, "First")])
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap();
         Category::insert_all([Category::new()
             .set(Category::name, "Second")
             .set(Category::type_, None)])
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-        let after = Category::query().count(&tx).await.unwrap();
+        let after = Category::query().count().on(&tx).await.unwrap();
         check("L375", &(after - before));
         let mut last = Category::query()
             .order(Category::id.desc())
             .limit(2)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         last.reverse();
@@ -809,7 +849,8 @@ mod sti {
         )
         .on_conflict(SpecialCategory::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
         Category::upsert(
@@ -820,12 +861,13 @@ mod sti {
         )
         .on_conflict(Category::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-        let third = Category::find(Id::new(103), &tx).await.unwrap();
+        let third = Category::find(Id::new(103)).on(&tx).await.unwrap();
         check("L386", &stored(third.type_));
-        let fourth = Category::find(Id::new(104), &tx).await.unwrap();
+        let fourth = Category::find(Id::new(104)).on(&tx).await.unwrap();
         check("L389", &stored(fourth.type_));
     }
 }
@@ -836,7 +878,8 @@ async fn insert_all__test_insert_all_returns_requested_sql_fields() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let names = Book::insert_all([book("Rework")])
-        .returning_with(upper(Book::name), &tx)
+        .returning_with(upper(Book::name))
+        .on(&tx)
         .await;
     check("L133", &names);
 }
@@ -848,7 +891,8 @@ async fn insert_all__test_insert_all_and_upsert_all_with_expression_index() {
     let tx = cx.tx().await;
     let book_row = Book::new()
         .set(Book::external_id, "abc")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let before = book_count(&tx).await.unwrap();
@@ -856,7 +900,8 @@ async fn insert_all__test_insert_all_and_upsert_all_with_expression_index() {
     Book::upsert(Book::new().set(Book::external_id, "ABC"))
         .on_conflict_expr(lower(Book::external_id))
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let after = book_count(&tx).await.unwrap();
@@ -865,10 +910,11 @@ async fn insert_all__test_insert_all_and_upsert_all_with_expression_index() {
     Book::upsert(Book::new().set(Book::external_id, "Abc"))
         .on_conflict_expr(lower(Book::external_id))
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
-    let found = Book::find(book_row.id, &tx).await;
+    let found = Book::find(book_row.id).on(&tx).await;
     check("L245", &found.map(|b| b.external_id));
 }
 
@@ -881,7 +927,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
     let by_pair = Book::upsert_all([book("Rework")])
         .on_conflict((Book::author_id, Book::isbn))
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L252#1", &by_pair);
     check_match(
@@ -892,7 +939,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
     let by_pair = Book::upsert_all([book("Rework")])
         .on_conflict((Book::author_id, Book::isbn))
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L257#1", &by_pair);
     check_match(
@@ -903,7 +951,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
     let by_one = Book::upsert_all([book("Rework")])
         .on_conflict(Book::author_id)
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L252#2", &by_one);
     check_match(
@@ -914,7 +963,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
     let by_one = Book::upsert_all([book("Rework")])
         .on_conflict(Book::author_id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L257#2", &by_one);
     check_match(
@@ -939,7 +989,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
     let inserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L297", &inserted);
     check_match(
@@ -950,7 +1001,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
     let upserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L302", &upserted);
     check_match(

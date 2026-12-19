@@ -14,7 +14,7 @@ pub struct Project {
 }
 
 async fn add(jamis: Developer, db: &Db) -> Result<()> {
-    jamis.assoc(Developer::projects).push(&1, db).await
+    jamis.assoc(Developer::projects).push(&1).on(db).await
 }
 
 fn main() {}

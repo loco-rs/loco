@@ -54,7 +54,7 @@ async fn core__test_inspect_class() {
     let tx = cx.tx().await;
     check_match(
         "L17",
-        &Topic::inspect_class(&tx).await.unwrap(),
+        &Topic::inspect_class().on(&tx).await.unwrap(),
         TOPIC_CLASS,
     );
 }
@@ -63,7 +63,10 @@ async fn core__test_inspect_class() {
 async fn core__test_inspect_class_without_table() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L67", &NonExistentTable::inspect_class(&tx).await.unwrap());
+    check(
+        "L67",
+        &NonExistentTable::inspect_class().on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -72,7 +75,7 @@ async fn core__test_inspect_includes_attributes_from_attributes_for_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _list = Topic::set_attributes_for_inspect((Topic::id, Topic::title, Topic::author_name));
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check("L29", &topic.inspect());
 }
 
@@ -84,7 +87,7 @@ async fn core__test_inspect_instance_with_lambda_date_formatter() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _list = Topic::set_attributes_for_inspect((Topic::id, Topic::last_read));
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check("L40", &topic.inspect());
 }
 
@@ -96,14 +99,16 @@ async fn core__test_inspect_limited_select_instance() {
     let _list = Topic::set_attributes_for_inspect((Topic::id, Topic::title));
     let id_only = Topic::filter(Topic::id.eq(Id::new(1)))
         .select_partial(Topic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L56", &id_only.inspect());
     let id_title = Topic::filter(Topic::id.eq(Id::new(1)))
         .select_partial((Topic::id, Topic::title))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -114,7 +119,7 @@ async fn core__test_inspect_limited_select_instance() {
 async fn core__test_inspect_instance_with_non_primary_key_id_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = StiTopic::find(Id::new(1), &tx).await.unwrap();
+    let first = StiTopic::find(Id::new(1)).on(&tx).await.unwrap();
     let topic: TitlePrimaryKeyTopic = first.becomes().unwrap();
     check_match(
         "L63",
@@ -127,7 +132,7 @@ async fn core__test_inspect_instance_with_non_primary_key_id_attribute() {
 async fn core__test_pretty_print_with_non_primary_key_id_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = StiTopic::find(Id::new(1), &tx).await.unwrap();
+    let first = StiTopic::find(Id::new(1)).on(&tx).await.unwrap();
     let topic: TitlePrimaryKeyTopic = first.becomes().unwrap();
     check_match(
         "L223",
@@ -140,7 +145,7 @@ async fn core__test_pretty_print_with_non_primary_key_id_attribute() {
 async fn core__test_inspect_with_overridden_attribute_for_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = shouting::Topic::find(1, &tx).await.unwrap();
+    let topic = shouting::Topic::find(1).on(&tx).await.unwrap();
     check_match("L98", &topic.full_inspect(), r#"title: "THE FIRST TOPIC""#);
 }
 
@@ -148,7 +153,7 @@ async fn core__test_inspect_with_overridden_attribute_for_inspect() {
 async fn core__test_pretty_print_with_overridden_attribute_for_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = shouting::Topic::find(1, &tx).await.unwrap();
+    let topic = shouting::Topic::find(1).on(&tx).await.unwrap();
     let _all = shouting::Topic::set_attributes_for_inspect_all();
     check_match(
         "L242",
@@ -161,7 +166,7 @@ async fn core__test_pretty_print_with_overridden_attribute_for_inspect() {
 async fn core__test_pretty_print_overridden_by_inspect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = inspecting::Topic::find(1, &tx).await.unwrap();
+    let topic = inspecting::Topic::find(1).on(&tx).await.unwrap();
     check("L216", &topic.pretty_print());
 }
 
@@ -188,7 +193,7 @@ async fn core__test_pretty_print_persisted() {
     let _lock = INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check_match("L165", &topic.pretty_print(), PRETTY_FIRST);
 }
 
@@ -198,7 +203,7 @@ async fn core__test_pretty_print_full() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _all = Topic::set_attributes_for_inspect_all();
-    let topic = Topic::find(1, &tx).await.unwrap();
+    let topic = Topic::find(1).on(&tx).await.unwrap();
     check_match("L195", &topic.pretty_print(), PRETTY_FIRST);
 }
 
@@ -214,7 +219,8 @@ async fn core__test_inspect_relation_with_virtual_field() {
     let row = VTopic::query()
         .limit(1)
         .select_partial(val(1_i64).read_as(VTopic::virtual_field))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

@@ -95,12 +95,16 @@ const GREAT_AUTHOR_FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);
 async fn calculations__test_count_for_a_composite_primary_key_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await.unwrap();
+    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK)
+        .on(&tx)
+        .await
+        .unwrap();
     // Rails' `where(author_id:, id:)` on a composite model sends `id IN (author_id, id)`;
     // the typed filter names each column once, so only the count is compared.
     let counted = CpkBook::filter(CpkBook::author_id.eq(book.author_id))
         .filter(CpkBook::id.eq(book.id))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L450", &counted);
 }
@@ -109,12 +113,16 @@ async fn calculations__test_count_for_a_composite_primary_key_model() {
 async fn calculations__test_group_by_count_for_a_composite_primary_key_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await.unwrap();
+    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK)
+        .on(&tx)
+        .await
+        .unwrap();
     let by_author = || CpkBook::filter(CpkBook::author_id.eq(book.author_id));
     let grouped_count = by_author()
         .group(CpkBook::author_id)
         .select((CpkBook::author_id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     // Rails compares the grouped count with `{ book.author_id => count }`; the recorded hash
     // is that value.
@@ -127,13 +135,14 @@ async fn calculations__test_count_for_a_composite_primary_key_model_with_include
     let tx = cx.tx().await;
     // `includes(:chapters).references(:chapters)` is the distinct left join on both key columns.
     let counts = async {
-        let all = CpkBook::query().count(&tx).await?;
+        let all = CpkBook::query().count().on(&tx).await?;
         let joined = CpkBook::query()
             .left_join_on::<CpkChapter, _, _>(
                 CpkChapter::author_id.eq(CpkBook::author_id) & CpkChapter::book_id.eq(CpkBook::id),
             )
             .distinct()
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await?;
         Ok::<_, loco_orm::Error>((all, joined))
     }
@@ -150,7 +159,10 @@ async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_p
     let tx = cx.tx().await;
     // `Cpk::Book.group(:order).count`: the counts by the composite foreign key, then each
     // key's record (D526).
-    let grouped_count = CrBook::query().group_by_relation(CrBook::order, &tx).await;
+    let grouped_count = CrBook::query()
+        .group_by_relation(CrBook::order)
+        .on(&tx)
+        .await;
     // L470's hash is keyed by a record with creation timestamps (the oracle skips its value);
     // L466's `assert_predicate .., :any?` is the live check that a group was found.
     check("L466", &grouped_count.as_ref().is_ok_and(|g| !g.is_empty()));
@@ -163,13 +175,15 @@ async fn calculations__test_should_group_by_association_with_non_numeric_foreign
     let tx = cx.tx().await;
     Speedometer::new()
         .set(Speedometer::speedometer_id, "ABC")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Minivan::new()
         .set(Minivan::minivan_id, "OMG")
         .set(Minivan::speedometer_id, "ABC")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Minivan.group(:speedometer).count(:all)`: the counts by foreign key, then each key's record.
@@ -177,11 +191,12 @@ async fn calculations__test_should_group_by_association_with_non_numeric_foreign
         .group(Minivan::speedometer_id)
         .select((Minivan::speedometer_id, count()))
         .order(Minivan::speedometer_id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (key, n) = counts.first().cloned().unwrap();
-    let speedometer = Speedometer::find(key.unwrap(), &tx).await.unwrap();
+    let speedometer = Speedometer::find(key.unwrap()).on(&tx).await.unwrap();
     check("L573", &class_of(&speedometer));
     check("L574", &n);
 }
@@ -192,9 +207,10 @@ async fn calculations__test_should_sum_scoped_field_with_from() {
     let tx = cx.tx().await;
     // `Organization.clubs` is `from("clubs")`: the same table read through a raw `FROM`.
     let (counts, sql) = capture(async {
-        let all = Club::query().count(&tx).await?;
+        let all = Club::query().count().on(&tx).await?;
         let (via_from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs")
-            .one(&tx)
+            .one()
+            .on(&tx)
             .await?;
         Ok::<_, loco_orm::Error>((all, via_from))
     })
@@ -210,7 +226,7 @@ async fn calculations__test_ids_for_a_composite_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Cpk::Book.all.map(&:id).sort` is the keys of the rows; `.ids` is the keys alone.
-    let (ids, sql) = capture(CpkBook::query().ids(&tx)).await;
+    let (ids, sql) = capture(CpkBook::query().ids().on(&tx)).await;
     let mut keys: Vec<(i32, i32)> = ids.unwrap().into_iter().map(|k| k.0).collect();
     keys.sort_unstable();
     check("L1076", &keys);
@@ -224,7 +240,8 @@ async fn calculations__test_pluck_for_a_composite_primary_key() {
     let (plucked, sql) = capture(
         CpkBook::query()
             .select((CpkBook::author_id, CpkBook::id))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let mut pairs = plucked.unwrap();
@@ -237,9 +254,12 @@ async fn calculations__test_pluck_for_a_composite_primary_key() {
 async fn calculations__test_ids_for_a_composite_primary_key_with_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await.unwrap();
+    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK)
+        .on(&tx)
+        .await
+        .unwrap();
     let title = book.title.clone().unwrap();
-    let (ids, sql) = capture(CpkBook::filter(CpkBook::title.eq(title)).ids(&tx)).await;
+    let (ids, sql) = capture(CpkBook::filter(CpkBook::title.eq(title)).ids().on(&tx)).await;
     check(
         "L1086",
         &ids.map(|keys| keys.into_iter().map(|k| k.0).collect::<Vec<_>>()),
@@ -251,11 +271,14 @@ async fn calculations__test_ids_for_a_composite_primary_key_with_scope() {
 async fn calculations__test_ids_for_a_composite_primary_key_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await.unwrap();
+    let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK)
+        .on(&tx)
+        .await
+        .unwrap();
     let title = book.title.clone().unwrap();
     // `relation.to_a`, then `relation.ids` reads the loaded rows. `loaded?` (L1094) has no
     // counterpart: the handle is the rows (D178); its window holds the load's statement.
-    let (loaded, sql) = capture(CpkBook::filter(CpkBook::title.eq(title)).load(&tx)).await;
+    let (loaded, sql) = capture(CpkBook::filter(CpkBook::title.eq(title)).load().on(&tx)).await;
     let keys = loaded
         .unwrap()
         .records()
@@ -272,12 +295,14 @@ async fn calculations__test_ids_for_a_composite_primary_key_on_loaded_relation()
 async fn part_with_trinket(tx: &Transaction<'_>) -> ShipPart {
     let part = ShipPart::new()
         .set(ShipPart::name, "has trinket")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     Trinket::new()
         .set(Trinket::looter, TrinketLooter::from(part.id))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     part
@@ -289,11 +314,11 @@ async fn calculations__test_calculation_with_polymorphic_relation() {
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
     let joined = || ShipPart::query().joins(ShipPart::trinkets);
-    let (sum, sql) = capture(joined().sum(ShipPart::id.raw(), &tx)).await;
+    let (sum, sql) = capture(joined().sum(ShipPart::id.raw()).on(&tx)).await;
     check("L1363", &sum);
     check_sql("L1363", &sql);
     // `assert_async_equal`: the same call; its value is the second record (`#1`).
-    let asked = joined().sum(ShipPart::id.raw(), &tx).await;
+    let asked = joined().sum(ShipPart::id.raw()).on(&tx).await;
     check("L1364#1", &asked);
 }
 
@@ -307,10 +332,10 @@ async fn calculations__test_pluck_joined_with_polymorphic_relation() {
             .joins(ShipPart::trinkets)
             .select(ShipPart::id)
     };
-    let (ids, sql) = capture(joined().all(&tx)).await;
+    let (ids, sql) = capture(joined().all().on(&tx)).await;
     check("L1383", &ids);
     check_sql("L1383", &sql);
-    let asked = joined().all(&tx).await;
+    let asked = joined().all().on(&tx).await;
     check("L1384#1", &asked);
 }
 
@@ -323,7 +348,8 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
         .joins(ShipPart::trinkets)
         .group(ShipPart::name)
         .select((ShipPart::name, sum(ShipPart::id.raw())))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1480", &rows.map(grouped::map));
 }
@@ -332,7 +358,14 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
 
 /// `Company.order(:id).limit(3).load`: the three rows and the statement that read them.
 async fn three_companies(tx: &Transaction<'_>) -> (Loaded<Company>, Sql) {
-    let (loaded, sql) = capture(Company::query().order(Company::id.asc()).limit(3).load(tx)).await;
+    let (loaded, sql) = capture(
+        Company::query()
+            .order(Company::id.asc())
+            .limit(3)
+            .load()
+            .on(tx),
+    )
+    .await;
     (loaded.unwrap(), sql)
 }
 
@@ -390,13 +423,15 @@ async fn calculations__test_pluck_with_multiple_columns_and_includes() {
     let tx = cx.tx().await;
     let company = FcCompany::new()
         .set(FcCompany::name, "test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     FcContract::new()
         .set(FcContract::company_id, company.id)
         .set(FcContract::developer_id, 7)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `includes(:contracts)` with a pluck of both tables' columns is the left join.
@@ -406,9 +441,10 @@ async fn calculations__test_pluck_with_multiple_columns_and_includes() {
             .left_joins(FcCompany::contracts)
             .order(FcCompany::id.asc())
             .select((FcCompany::name, FcContract::developer_id))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await?;
-        let total = FcCompany::query().count(&tx).await?;
+        let total = FcCompany::query().count().on(&tx).await?;
         Ok::<_, loco_orm::Error>((rows, total))
     }
     .await;
@@ -425,10 +461,11 @@ async fn calculations__test_pluck_with_reserved_words() {
     let tx = cx.tx().await;
     Having::new()
         .set(Having::where_, "Over There")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let (plucked, sql) = capture(Having::query().select(Having::where_).all(&tx)).await;
+    let (plucked, sql) = capture(Having::query().select(Having::where_).all().on(&tx)).await;
     check("L1305", &plucked);
     check_sql_tail("L1305", &sql);
 }
@@ -440,8 +477,14 @@ async fn calculations__test_calculation_with_query_cache() {
     // `ShipPart.cache { count = ShipPart.count; assert_async_equal count, ShipPart.async_count }`
     let first = tx
         .cached(async |cache| {
-            let count = ShipPart::query().count(cache).await?;
-            let asked = ShipPart::query().count_async(cache).unwrap().wait().await?;
+            let count = ShipPart::query().count().on(cache).await?;
+            let asked = ShipPart::query()
+                .count_async()
+                .on(cache)
+                .await
+                .unwrap()
+                .wait()
+                .await?;
             Ok::<_, loco_orm::Error>((count, asked))
         })
         .await;
@@ -453,9 +496,15 @@ async fn calculations__test_calculation_with_query_cache() {
     // `count = ShipPart.async_count; assert_async_equal count.value, ShipPart.async_count`
     let second = tx
         .cached(async |cache| {
-            let started = ShipPart::query().count_async(cache).unwrap();
+            let started = ShipPart::query().count_async().on(cache).await.unwrap();
             let value = started.wait().await?;
-            let asked = ShipPart::query().count_async(cache).unwrap().wait().await?;
+            let asked = ShipPart::query()
+                .count_async()
+                .on(cache)
+                .await
+                .unwrap()
+                .wait()
+                .await?;
             Ok::<_, loco_orm::Error>((value, asked))
         })
         .await;
@@ -473,14 +522,16 @@ async fn calculations__test_calculation_grouped_by_association_doesnt_error_when
     clients()
         .change()
         .set(EnCompany::client_of, None)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     // `Client.group(:firm).count`: every row has no firm, so the one group is `nil`.
     let counts = clients()
         .group(EnCompany::client_of)
         .select((EnCompany::client_of, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1485", &counts.map(grouped::map));
 }
@@ -492,7 +543,8 @@ async fn calculations__test_should_reference_correct_aliases_while_joining_table
     let tx = cx.tx().await;
     let developer = DevR::new()
         .set(DevR::name, "developer")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `developer.ratings.includes(comment: :post).where(posts: { id: 1 }).count`: the through join's
@@ -505,7 +557,8 @@ async fn calculations__test_should_reference_correct_aliases_while_joining_table
                 DevPost::id.eq(CommentsRatings::col(DevComment::post_id)),
             )
             .filter(DevPost::id.eq(Id::<DevPost>::new(1)))
-            .count(&tx),
+            .count()
+            .on(&tx),
     )
     .await;
     check("L1489", &counted);
@@ -520,7 +573,8 @@ async fn calculations__test_group_by_attribute_with_custom_type() {
     let counts = Book::query()
         .group(Book::status)
         .select((Book::status, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L1541",
@@ -545,14 +599,21 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The aggregates read the stored integers.
-    check("L1545", &Book::query().sum(Book::status, &tx).await);
-    check("L1546", &Book::query().sum(Book::difficulty, &tx).await);
-    check("L1547", &Book::query().minimum(Book::difficulty, &tx).await);
-    check("L1548", &Book::query().maximum(Book::difficulty, &tx).await);
+    check("L1545", &Book::query().sum(Book::status).on(&tx).await);
+    check("L1546", &Book::query().sum(Book::difficulty).on(&tx).await);
+    check(
+        "L1547",
+        &Book::query().minimum(Book::difficulty).on(&tx).await,
+    );
+    check(
+        "L1548",
+        &Book::query().maximum(Book::difficulty).on(&tx).await,
+    );
     let by_status = || Book::query().group(Book::status);
     let sums = by_status()
         .select((Book::status, sum(Book::status)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L1549",
@@ -560,7 +621,8 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
     );
     let sums = by_status()
         .select((Book::status, sum(Book::difficulty)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L1550",
@@ -568,7 +630,8 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
     );
     let mins = by_status()
         .select((Book::status, min(Book::difficulty)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L1551",
@@ -576,7 +639,8 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
     );
     let maxes = by_status()
         .select((Book::status, max(Book::difficulty)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L1552",
@@ -597,7 +661,8 @@ async fn calculations__test_group_by_with_order_by_virtual_count_attribute() {
         .select((Post::type_, max(Post::legacy_comments_count)))
         .order(count().asc())
         .limit(2)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1236", &rows.map(grouped::map));
 }
@@ -610,7 +675,8 @@ async fn calculations__test_group_alias_is_properly_quoted() {
     let counts = T1NeedQuoting::query()
         .group(T1NeedQuoting::name)
         .select((T1NeedQuoting::name, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1780", &counts.map(grouped::map));
 }
@@ -631,13 +697,15 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_s
             first_bind()
         ))
         .bind(fixtures::companies::RAILS_CORE)
-        .first(&tx),
+        .first()
+        .on(&tx),
     )
     .await;
     let (firm_id, avg) = found.unwrap().unwrap();
     // `id` was not selected: a raw row has no such field (L1648).
     check_sql_tail("L1648", &sql);
-    let firm = DependentFirm::find(Id::new(firm_id.unwrap()), &tx)
+    let firm = DependentFirm::find(Id::new(firm_id.unwrap()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1651", &AsClass(&firm));
@@ -653,11 +721,13 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_a
     let row = Account::filter(Account::firm_id.eq(fixtures::companies::RAILS_CORE))
         .group(Account::firm_id)
         .select((Account::firm_id, avg(Account::credit_limit)))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap();
     // `id` was not selected: the row has no such field (L1668).
-    let firm = DependentFirm::find(Id::new(row.0.unwrap()), &tx)
+    let firm = DependentFirm::find(Id::new(row.0.unwrap()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1671", &AsClass(&firm));
@@ -676,7 +746,8 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
         first_bind()
     ))
     .bind(rails_core)
-    .first(&tx)
+    .first()
+    .on(&tx)
     .await
     .unwrap()
     .unwrap();
@@ -706,10 +777,11 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
             DependentFirm::name,
             avg(Account::credit_limit),
         ))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap();
-    let firm = DependentFirm::find(row.0, &tx).await.unwrap();
+    let firm = DependentFirm::find(row.0).on(&tx).await.unwrap();
     let avg = row.2.map(avg_f64_as_rails);
     let record = AsClass(&firm).ser();
     check(

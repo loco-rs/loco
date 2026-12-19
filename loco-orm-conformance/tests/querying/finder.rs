@@ -18,7 +18,7 @@ async fn finder__test_take() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `take` is an unordered `first`: loco-orm has the one verb (`limit(1).all`).
-    let rows = titled("The First Topic").limit(1).all(&tx).await;
+    let rows = titled("The First Topic").limit(1).all().on(&tx).await;
     check("L791", &rows.map(|r| r.into_iter().next()));
 }
 
@@ -26,7 +26,11 @@ async fn finder__test_take() {
 async fn finder__test_take_failing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = titled("This title does not exist").limit(1).all(&tx).await;
+    let rows = titled("This title does not exist")
+        .limit(1)
+        .all()
+        .on(&tx)
+        .await;
     check("L795", &rows.map(|r| r.into_iter().next()));
 }
 
@@ -35,7 +39,8 @@ async fn finder__test_take_bang_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("The Second Topic of the day")
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required();
     check("L799", &found.is_ok());
@@ -46,7 +51,8 @@ async fn finder__test_take_bang_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("This title does not exist")
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required();
     check_err("L805", &found);
@@ -57,8 +63,11 @@ async fn finder__test_sole() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `find_sole_by(cond)` is `filter(cond).one`.
-    check("L811", &titled("The First Topic").sole(&tx).await);
-    let by = ST::filter(ST::title.eq("The First Topic")).sole(&tx).await;
+    check("L811", &titled("The First Topic").sole().on(&tx).await);
+    let by = ST::filter(ST::title.eq("The First Topic"))
+        .sole()
+        .on(&tx)
+        .await;
     check("L812", &by);
 }
 
@@ -66,9 +75,13 @@ async fn finder__test_sole() {
 async fn finder__test_sole_failing_none() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check_err("L816", &titled("This title does not exist").sole(&tx).await);
+    check_err(
+        "L816",
+        &titled("This title does not exist").sole().on(&tx).await,
+    );
     let by = Topic::filter(Topic::title.eq("This title does not exist"))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await;
     check_err("L819", &by);
 }
@@ -78,15 +91,15 @@ async fn finder__test_sole_failing_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let carl = || Topic::filter(Topic::author_name.eq("Carl"));
-    check_err("L825", &carl().sole(&tx).await);
-    check_err("L828", &carl().sole(&tx).await);
+    check_err("L825", &carl().sole().on(&tx).await);
+    check_err("L828", &carl().sole().on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = titled("The Second Topic of the day").first(&tx).await;
+    let first = titled("The Second Topic of the day").first().on(&tx).await;
     check("L853", &first.map(|t| t.map(|t| t.title)));
 }
 
@@ -94,7 +107,7 @@ async fn finder__test_first() {
 async fn finder__test_first_failing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = titled("The Second Topic of the day!").first(&tx).await;
+    let first = titled("The Second Topic of the day!").first().on(&tx).await;
     check("L857", &first);
 }
 
@@ -103,7 +116,8 @@ async fn finder__test_first_bang_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("The Second Topic of the day")
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required();
     check("L861", &found.is_ok());
@@ -114,7 +128,8 @@ async fn finder__test_first_bang_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("This title does not exist")
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required();
     check_err("L867", &found);
@@ -124,7 +139,7 @@ async fn finder__test_first_bang_missing() {
 async fn finder__test_second() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let second = Topic::query().nth(1, &tx).await;
+    let second = Topic::query().nth(1).on(&tx).await;
     check("L889", &second.map(|t| t.map(|t| t.title)));
 }
 
@@ -132,7 +147,7 @@ async fn finder__test_second() {
 async fn finder__test_second_with_offset() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let second = ST::query().offset(3).nth(1, &tx).await;
+    let second = ST::query().offset(3).nth(1).on(&tx).await;
     check("L893", &second);
 }
 
@@ -140,7 +155,7 @@ async fn finder__test_second_with_offset() {
 async fn finder__test_third() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let third = Topic::query().nth(2, &tx).await;
+    let third = Topic::query().nth(2).on(&tx).await;
     check("L913", &third.map(|t| t.map(|t| t.title)));
 }
 
@@ -148,7 +163,7 @@ async fn finder__test_third() {
 async fn finder__test_fourth() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let fourth = Topic::query().nth(3, &tx).await;
+    let fourth = Topic::query().nth(3).on(&tx).await;
     check("L937", &fourth.map(|t| t.map(|t| t.title)));
 }
 
@@ -156,7 +171,7 @@ async fn finder__test_fourth() {
 async fn finder__test_fifth() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let fifth = Topic::query().nth(4, &tx).await;
+    let fifth = Topic::query().nth(4).on(&tx).await;
     check("L961", &fifth.map(|t| t.map(|t| t.title)));
 }
 
@@ -164,25 +179,25 @@ async fn finder__test_fifth() {
 async fn finder__test_second_to_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let title = ST::query().nth_last(1, &tx).await;
+    let title = ST::query().nth_last(1).on(&tx).await;
     check("L985", &title.map(|t| t.map(|t| t.title)));
     for (line, offset) in [("L988", 1), ("L989", 2), ("L990", 3)] {
-        let row = ST::query().offset(offset).nth_last(1, &tx).await;
+        let row = ST::query().offset(offset).nth_last(1).on(&tx).await;
         check(line, &row);
     }
     for (line, offset) in [("L991", 4), ("L992", 5)] {
-        let row = ST::query().offset(offset).nth_last(1, &tx).await;
+        let row = ST::query().offset(offset).nth_last(1).on(&tx).await;
         check(line, &row);
     }
-    check("L995", &ST::query().limit(1).nth(1, &tx).await);
-    check("L996", &ST::query().limit(1).nth_last(1, &tx).await);
+    check("L995", &ST::query().limit(1).nth(1).on(&tx).await);
+    check("L996", &ST::query().limit(1).nth_last(1).on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_third_to_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let title = ST::query().nth_last(2, &tx).await;
+    let title = ST::query().nth_last(2).on(&tx).await;
     check("L1014", &title.map(|t| t.map(|t| t.title)));
     for (line, offset) in [
         ("L1017", 1),
@@ -191,13 +206,13 @@ async fn finder__test_third_to_last() {
         ("L1020", 4),
         ("L1021", 5),
     ] {
-        let row = ST::query().offset(offset).nth_last(2, &tx).await;
+        let row = ST::query().offset(offset).nth_last(2).on(&tx).await;
         check(line, &row);
     }
-    check("L1024", &ST::query().limit(1).nth(2, &tx).await);
-    check("L1025", &ST::query().limit(1).nth_last(2, &tx).await);
-    check("L1026", &ST::query().limit(2).nth(2, &tx).await);
-    check("L1027", &ST::query().limit(2).nth_last(2, &tx).await);
+    check("L1024", &ST::query().limit(1).nth(2).on(&tx).await);
+    check("L1025", &ST::query().limit(1).nth_last(2).on(&tx).await);
+    check("L1026", &ST::query().limit(2).nth(2).on(&tx).await);
+    check("L1027", &ST::query().limit(2).nth_last(2).on(&tx).await);
 }
 
 #[tokio::test]
@@ -205,7 +220,8 @@ async fn finder__test_last_bang_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("The Second Topic of the day")
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .required();
     check("L1055", &found.is_ok());
@@ -216,7 +232,8 @@ async fn finder__test_last_bang_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("This title does not exist")
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .required();
     check_err("L1061", &found);
@@ -226,7 +243,7 @@ async fn finder__test_last_bang_missing() {
 async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last_two = ST::query().order(ST::title.asc()).last_n(2, &tx).await;
+    let last_two = ST::query().order(ST::title.asc()).last_n(2).on(&tx).await;
     check("L1081", &last_two);
 }
 
@@ -237,26 +254,34 @@ async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
 async fn finder__test_exists() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L192", &ST::filter(ST::id.eq(Id::new(1))).exists(&tx).await);
-    check("L193", &ST::filter(ST::id.eq(Id::new(1))).exists(&tx).await);
-    check("L194", &titled("The First Topic").exists(&tx).await);
-    check("L195", &titled("The First Topic").exists(&tx).await);
+    check(
+        "L192",
+        &ST::filter(ST::id.eq(Id::new(1))).exists().on(&tx).await,
+    );
+    check(
+        "L193",
+        &ST::filter(ST::id.eq(Id::new(1))).exists().on(&tx).await,
+    );
+    check("L194", &titled("The First Topic").exists().on(&tx).await);
+    check("L195", &titled("The First Topic").exists().on(&tx).await);
     check(
         "L196",
         &ST::filter(ST::author_name.eq("Mary"))
             .filter(ST::approved.eq(true))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L198",
         &ST::filter(ST::id.in_list([Id::new(1), Id::new(9999)]))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L200",
-        &ST::filter(ST::id.eq(Id::new(45))).exists(&tx).await,
+        &ST::filter(ST::id.eq(Id::new(45))).exists().on(&tx).await,
     );
 }
 
@@ -277,10 +302,10 @@ fn posts_with_comments() -> Query<assoc::Post, (assoc::Post, loco_orm::scope::Op
 async fn finder__test_exists_with_distinct_and_offset_and_joins() {
     let cx = Cx::new(POST_FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(posts_with_comments().offset(10).exists(&tx)).await;
+    let (found, sql) = capture(posts_with_comments().offset(10).exists().on(&tx)).await;
     check("L347", &found);
     check_sql("L347", &sql);
-    let (found, sql) = capture(posts_with_comments().offset(11).exists(&tx)).await;
+    let (found, sql) = capture(posts_with_comments().offset(11).exists().on(&tx)).await;
     check("L348", &found);
     check_sql("L348", &sql);
 }
@@ -291,12 +316,13 @@ async fn finder__test_find_on_association_proxy_conditions() {
     let tx = cx.tx().await;
     // `Comment.where(post_id: authors(:david).posts)`: the association is a subquery.
     let (rows, sql) = capture(async {
-        let david = assoc::Author::query().find(1, &tx).await?;
+        let david = assoc::Author::query().find(1).on(&tx).await?;
         assoc::Comment::filter(
             assoc::Comment::post_id
                 .in_query(david.related(assoc::Author::posts).select(assoc::Post::id)),
         )
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
     })
     .await;
@@ -315,14 +341,14 @@ async fn finder__test_skip_query_cache_for_exists() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Topic::query().exists(&cache).await;
-        Topic::query().exists(&cache).await
+        let _ = Topic::query().exists().on(&cache).await;
+        Topic::query().exists().on(&cache).await
     })
     .await;
     check("L2020", &sql.statements.len());
     let (_, sql) = capture(async {
-        let _ = Topic::query().skip_query_cache().exists(&cache).await;
-        Topic::query().skip_query_cache().exists(&cache).await
+        let _ = Topic::query().skip_query_cache().exists().on(&cache).await;
+        Topic::query().skip_query_cache().exists().on(&cache).await
     })
     .await;
     check("L2025", &sql.statements.len());
@@ -341,14 +367,14 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
             .limit(1)
     };
     let (_, sql) = capture(async {
-        let _ = eager().exists(&cache).await;
-        eager().exists(&cache).await
+        let _ = eager().exists().on(&cache).await;
+        eager().exists().on(&cache).await
     })
     .await;
     check("L2034", &sql.statements.len());
     let (_, sql) = capture(async {
-        let _ = eager().skip_query_cache().exists(&cache).await;
-        eager().skip_query_cache().exists(&cache).await
+        let _ = eager().skip_query_cache().exists().on(&cache).await;
+        eager().skip_query_cache().exists().on(&cache).await
     })
     .await;
     check("L2039", &sql.statements.len());
@@ -370,7 +396,7 @@ mod sti {
         let accounts = raw::query::<Account>(
             "SELECT accounts.* FROM accounts INNER JOIN companies ON companies.id = accounts.firm_id",
         )
-        .all(&tx)
+        .all().on(&tx)
         .await
         .unwrap();
         let mut classes: Vec<Value> = accounts
@@ -389,14 +415,14 @@ mod sti {
         use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
         let cx = Cx::new(&["topics"]).await;
         let tx = cx.tx().await;
-        let first = Topic::find(Id::new(1), &tx).await.unwrap();
+        let first = Topic::find(Id::new(1)).on(&tx).await.unwrap();
         let parent: Result<Topic> = match first.parent_id {
-            Some(id) => Topic::find(id, &tx).await,
+            Some(id) => Topic::find(id).on(&tx).await,
             None => Err(Error::not_found(Topic::NAME)),
         };
         check_err("L1355", &parent);
-        let second = Reply::find(Id::new(2), &tx).await.unwrap();
-        let topic = second.related(Reply::topic).first(&tx).await;
+        let second = Reply::find(Id::new(2)).on(&tx).await.unwrap();
+        let topic = second.related(Reply::topic).first().on(&tx).await;
         topic.unwrap();
     }
 }

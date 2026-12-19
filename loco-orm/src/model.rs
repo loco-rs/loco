@@ -51,7 +51,7 @@ pub struct ColumnInfo {
 pub use crate::types::EncryptedColumn;
 
 /// A struct that maps to one table.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The struct's name, used in errors.
     const NAME: &'static str;
@@ -1722,7 +1722,7 @@ impl<M: Keyed> Hash for ByKey<M> {
 
 /// A model that has a primary key (Rails `primary_key`): `Key` is the type of that key (an `Id<Self>`
 /// unless the model says otherwise), and `key()` reads it from a record.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -2480,7 +2480,7 @@ impl<M: FoundRow> Required<M> for Result<Option<M>> {
 }
 
 /// Operations on one stored record.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait Record: Keyed {
     /// The writer proxy of an association (`post.assoc(Post::comments).create(new).on(&db)`).
     fn assoc<R: crate::write::Assoc<Source = Self>>(&self, _relation: R) -> R::Proxy<'_>
@@ -2729,12 +2729,18 @@ pub trait Record: Keyed {
     fn with_lock<F, T, Er>(
         &self,
         f: F,
-    ) -> crate::exec::Run<impl Future<Output = std::result::Result<T, Er>>, crate::exec::PrimaryOnly>
+    ) -> crate::exec::Run<
+        impl std::future::IntoFuture<
+            Output = std::result::Result<T, Er>,
+            IntoFuture = impl Future<Output = std::result::Result<T, Er>>,
+        >,
+        crate::exec::PrimaryOnly,
+    >
     where
         F: AsyncFnOnce(&crate::exec::Transaction<'_>, Self) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
-        crate::exec::Run::__new(async move {
+        crate::exec::Run::__lazy(move || async move {
             let cur = crate::exec::Current::get()?;
             let db = cur.__as_db().ok_or_else(|| {
                 Error::Configuration(
@@ -3183,7 +3189,7 @@ impl<M: Keyed> Record for M {}
 /// A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4):
 /// `delete` and `delete_all` set the marker instead of deleting, every query filters
 /// `deleted_at IS NULL`, and these two undo or bypass it.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait SoftDelete: Record {
     /// Clear the deletion marker and set `updated_at`, as an update: its hooks run, no
     /// validation does. The record as stored.

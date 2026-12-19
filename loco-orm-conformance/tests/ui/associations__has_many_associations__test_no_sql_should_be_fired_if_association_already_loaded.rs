@@ -16,7 +16,7 @@ pub struct Bulb {
 }
 
 async fn probe(db: &Db) -> Result<()> {
-    let car = Car::query().first(db).await?.unwrap();
+    let car = Car::query().first().on(db).await?.unwrap();
     let _ = car.bulbs().first();
     Ok(())
 }

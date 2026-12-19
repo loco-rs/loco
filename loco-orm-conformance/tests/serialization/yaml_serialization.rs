@@ -27,7 +27,7 @@ fn load<T: serde::de::DeserializeOwned>(payload: &str) -> T {
 async fn yaml_serialization__test_to_yaml_with_time_with_zone_should_not_raise_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut topic = RoundTripTopic::find(1, &tx).await.unwrap();
+    let mut topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     topic.written_on = Some(
         chrono::NaiveDate::from_ymd_opt(2026, 12, 11)
             .unwrap()
@@ -45,7 +45,7 @@ async fn yaml_serialization__test_to_yaml_with_time_with_zone_should_not_raise_e
 async fn yaml_serialization__test_roundtrip() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = RoundTripTopic::find(1, &tx).await.unwrap();
+    let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L23", &shown(&topic));
     let t: RoundTripTopic = load(&dump(&topic));
     check("L25", &shown(&t));
@@ -55,7 +55,7 @@ async fn yaml_serialization__test_roundtrip() {
 async fn yaml_serialization__test_psych_roundtrip() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = RoundTripTopic::find(1, &tx).await.unwrap();
+    let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L35", &shown(&topic));
     let t: RoundTripTopic = load(&dump(&topic));
     check("L37", &shown(&t));
@@ -70,7 +70,8 @@ async fn yaml_serialization__test_roundtrip_serialized_column() {
             RoundTripContentTopic::content,
             Coded(serde_json::json!({"omg": "lol"})),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let t: RoundTripContentTopic = load(&dump(&topic));
@@ -81,7 +82,7 @@ async fn yaml_serialization__test_roundtrip_serialized_column() {
 async fn yaml_serialization__test_active_record_relation_serialization() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = RoundTripTopic::query().all(&tx).await.unwrap();
+    let all = RoundTripTopic::query().all().on(&tx).await.unwrap();
     check_held(
         "L48",
         &["assert_nothing_raised"],
@@ -97,7 +98,8 @@ async fn yaml_serialization__test_cast_types_are_not_changed_on_round_trip() {
     let topic = RoundTripTopic::new()
         .set(RoundTripTopic::content, Coded(String::new()))
         .set(RoundTripTopic::parent_id, 123)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L61", &topic.parent_id);
@@ -109,7 +111,7 @@ async fn yaml_serialization__test_cast_types_are_not_changed_on_round_trip() {
 async fn yaml_serialization__test_yaml_encoding_keeps_false_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut topic = RoundTripTopic::find(1, &tx).await.unwrap();
+    let mut topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     topic.approved = Some(false);
     let dumped: RoundTripTopic = load(&dump(&topic));
     check("L149", &dumped.approved);

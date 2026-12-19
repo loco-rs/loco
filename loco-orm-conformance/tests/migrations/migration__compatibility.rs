@@ -727,7 +727,8 @@ async fn migration__compatibility__test_legacy_change_column_with_null_executes_
     .await
     .unwrap_or_else(|e| panic!("change_column: {e}"));
     let rows: Vec<(Option<String>,)> = raw::query::<(Option<String>,)>("SELECT foo FROM testings")
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     let foos: Vec<Option<String>> = rows.into_iter().map(|r| r.0).collect();
@@ -936,7 +937,8 @@ async fn migration__compatibility__test_legacy_primary_key_should_be_auto_increm
     );
     let insert = "INSERT INTO legacy_primary_keys (legacy_ref_id) VALUES (NULL) RETURNING id";
     let first = raw::query::<(i64,)>(insert)
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"))
         .map(|r| r.0);
@@ -945,7 +947,8 @@ async fn migration__compatibility__test_legacy_primary_key_should_be_auto_increm
         .await
         .unwrap_or_else(|e| panic!("destroy: {e}"));
     let second = raw::query::<(i64,)>(insert)
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"))
         .map(|r| r.0);

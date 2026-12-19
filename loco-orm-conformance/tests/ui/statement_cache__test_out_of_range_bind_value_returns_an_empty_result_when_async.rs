@@ -9,7 +9,7 @@ pub struct Post {
 }
 
 async fn f(db: &Db) {
-    let _ = Post::find(Id::new(18446744073709551616), db).await;
+    let _ = Post::find(Id::new(18446744073709551616)).on(db).await;
 }
 
 fn main() {}

@@ -15,7 +15,7 @@ async fn first_with(tx: &Transaction<'_>, notes: &[&'static str]) -> (Option<QlP
     for note in notes {
         query = query.annotate(*note);
     }
-    let (post, sql) = capture(query.first(tx)).await;
+    let (post, sql) = capture(query.first().on(tx)).await;
     (
         post.unwrap_or_else(|e| panic!("first: {e}")),
         sql.only().to_owned(),

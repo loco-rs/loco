@@ -1,7 +1,7 @@
 error[E0277]: column `loco_orm::col::Col<loco_orm_conformance::ar::assoc::r4::R4Post, loco_orm_conformance::ar::assoc::r4::r4_post::__names::title, 0, 2>` is `String`; it cannot take `loco_orm_conformance::ar::assoc::r4::R4Post`
  --> tests/ui/relation__update_all__test_update_on_relation_passing_active_record_object_is_not_permitted.rs:9:65
   |
-9 |     let _ = R4Post::filter(R4Post::id.eq(post.id)).change().set(R4Post::title, post).update_all(db).await;
+9 |     let _ = R4Post::filter(R4Post::id.eq(post.id)).change().set(R4Post::title, post).update_all().on(db).await;
   |                                                                 ^^^^^^^^^^^^^ expected a `String` value or an expression of that type
   |
   = help: the trait `loco_orm::upsert::SetValue<loco_orm::col::Col<loco_orm_conformance::ar::assoc::r4::R4Post, loco_orm_conformance::ar::assoc::r4::r4_post::__names::title, 0, 2>, String, loco_orm::types::NotNull, (loco_orm::expr::Plain, (loco_orm_conformance::ar::assoc::r4::R4Post, _))>` is not implemented for `loco_orm_conformance::ar::assoc::r4::R4Post`

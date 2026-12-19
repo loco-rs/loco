@@ -1,5 +1,5 @@
 error[E0063]: missing field `parent_id` in initializer of `NewChild`
   --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:19:19
    |
-19 |     Child::create(NewChild {}, db).await
+19 |     Child::create(NewChild {}).on(db).await
    |                   ^^^^^^^^ missing `parent_id`

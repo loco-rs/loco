@@ -2584,7 +2584,7 @@ impl<M> InsertMany<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable> InsertMany<M> {
     /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
     /// whole records). `Post::insert_all` is this with the model fixed.
@@ -2688,7 +2688,7 @@ impl<M: Writable> InsertMany<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable> InsertMany<M> {
     /// Insert the rows and return expressions over what was stored, in input order
     /// (`INSERT … RETURNING UPPER("name")`; Rails `returning: Arel.sql("UPPER(name) as name")`).
@@ -2710,7 +2710,7 @@ impl<M: Writable> InsertMany<M> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable + Keyed> InsertMany<M> {
     /// Insert the rows and return their keys, in input order (rows skipped by
     /// `on_conflict_ignore` are absent): `INSERT … RETURNING "id"` and nothing else
@@ -2982,7 +2982,7 @@ impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable>
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// The stored record this changeset is for.
     pub(crate) fn __record(&self) -> Option<&M> {
@@ -3812,7 +3812,7 @@ pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Writable> Changes<M, ManyRows> {
     /// `SET key = <expr>` on every row the query names (Rails `update_all("id = id + 1")`):
     /// The expression is built from the key column and an `Id` of the same model (a typed `Id`

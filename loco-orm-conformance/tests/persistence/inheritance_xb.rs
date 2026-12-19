@@ -66,7 +66,8 @@ async fn stored_type(tx: &Transaction<'_>, id: i64) -> Option<String> {
         "SELECT type FROM companies WHERE id = {marker}"
     ))
     .bind(id)
-    .first(tx)
+    .first()
+    .on(tx)
     .await
     .unwrap()
     .and_then(|r| r.0)
@@ -79,7 +80,8 @@ async fn inheritance__test_should_store_demodulized_class_name_with_store_full_s
     let tx = cx.tx().await;
     let item = DemodCompany::new()
         .set(DemodCompany::name, "x")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L105", &stored_type(&tx, *item.id.get()).await);
@@ -91,7 +93,8 @@ async fn inheritance__test_should_store_full_class_name_with_store_full_sti_clas
     let tx = cx.tx().await;
     let item = NamespacedCompany::new()
         .set(NamespacedCompany::name, "x")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L112", &stored_type(&tx, *item.id.get()).await);
@@ -133,7 +136,8 @@ async fn inheritance__test_new_with_complex_inheritance() {
     let built = Client::new()
         .set(Client::type_, WhichCompany::VerySpecialClient)
         .set(Client::name, "x")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     loco_orm_conformance::oracle::check_held("L367", &["assert_nothing_raised"], built.is_ok());
 }

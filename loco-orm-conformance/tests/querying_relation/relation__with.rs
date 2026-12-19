@@ -34,7 +34,8 @@ async fn relation__with__test_with_when_hash_is_passed_as_an_argument() {
     let ids = posts_with_comments()
         .order(RqPostsWithComments::id.asc())
         .select(RqPostsWithComments::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L26", &raw(ids));
@@ -74,7 +75,8 @@ async fn relation__with__test_with_when_hash_with_multiple_elements_of_different
     let ids = multiple
         .order(RqPostsWithTagsAndMultipleComments::id.asc())
         .select(RqPostsWithTagsAndMultipleComments::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L38", &raw(ids));
@@ -98,7 +100,8 @@ async fn relation__with__test_multiple_with_calls() {
     let ids = both
         .order(RqPostsWithTagsAndComments::id.asc())
         .select(RqPostsWithTagsAndComments::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L53", &raw(ids));
@@ -122,7 +125,8 @@ async fn relation__with__test_multiple_duplicate_with_calls() {
     let ids = relation
         .order(RqPostsWithTags::id.asc())
         .select(RqPostsWithTags::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L63", &raw(ids));
@@ -134,12 +138,13 @@ async fn relation__with__test_count_after_with_call() {
     let tx = cx.tx().await;
     // `Post.with(posts_with_comments: ..)`: the table is defined, the count reads `posts`.
     let relation = RqPost::query().with_cte(&posts_with_comments());
-    check("L69", &relation.clone().count(&tx).await);
-    check("L70", &posts_with_comments().count(&tx).await);
+    check("L69", &relation.clone().count().on(&tx).await);
+    check("L70", &posts_with_comments().count().on(&tx).await);
     // `joins("JOIN posts_with_comments ON posts_with_comments.id = posts.id")`.
     let joined = relation
         .join_on::<RqPostsWithComments, _, _>(RqPostsWithComments::id.eq(RqPost::id))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L71", &joined);
 }
@@ -151,7 +156,8 @@ async fn relation__with__test_with_when_called_from_active_record_scope() {
     let ids = RqPost::with_tags_cte()
         .order(RqPostsWithTags::id.asc())
         .select(RqPostsWithTags::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L75", &raw(ids));
@@ -177,7 +183,8 @@ async fn relation__with__test_with_when_passing_arrays() {
     let ids = all
         .order(RqPostsSpecialOrTagsOrComments::id.asc())
         .select(RqPostsSpecialOrTagsOrComments::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L92", &raw(ids));
@@ -197,7 +204,8 @@ async fn relation__with__test_with_when_passing_single_item_array() {
     let ids = one
         .order(RqPostsSpecialOrTagsOrComments::id.asc())
         .select(RqPostsSpecialOrTagsOrComments::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L100", &raw(ids));
@@ -220,7 +228,8 @@ async fn relation__with__test_with_recursive() {
         .clone()
         .order(RqTopCompaniesAndChildren::id.asc())
         .select(RqTopCompaniesAndChildren::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L115", &ids.iter().map(|id| *id.get()).collect::<Vec<_>>());
@@ -240,7 +249,8 @@ async fn relation__with__test_with_joins() {
         .join_on::<RqCommentedPosts, _, _>(RqCommentedPosts::post_id.eq(RqPost::id))
         .order(RqPost::id.asc())
         .select(RqPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L124", &raw(ids));
@@ -258,7 +268,8 @@ async fn relation__with__test_with_left_joins() {
         .left_join_on::<RqCommentedPosts, _, _>(RqCommentedPosts::post_id.eq(RqPost::id))
         .order(RqPost::id.asc())
         .select((RqPost::id, RqCommentedPosts::post_id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // Every post is loaded (a left join), and the ones with a comment carry `has_comments`.
@@ -280,13 +291,13 @@ async fn relation__with__test_unscoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let relation = RqPost::query().with_cte(&posts_with_comments());
-    let (_, with) = capture(relation.clone().count(&tx)).await;
+    let (_, with) = capture(relation.clone().count().on(&tx)).await;
     check("L163", &with.only().contains("posts_with_comments"));
     let relation = relation.unscope(Clause::With);
     // `assert_equal Post.count, relation.count`: both counts are sent.
     let (count, without) = capture(async {
-        RqPost::query().count(&tx).await?;
-        let count = relation.count(&tx).await?;
+        RqPost::query().count().on(&tx).await?;
+        let count = relation.count().on(&tx).await?;
         Ok::<_, loco_orm::Error>(count)
     })
     .await;

@@ -117,11 +117,13 @@ async fn adapters__postgresql__interval__test_interval_type() {
         )
         // `legacy_term: "33 years"`, read back as the ISO text
         .set(IntervalDataType::legacy_term, Some(PgInterval::years(33)))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let i = IntervalDataType::query()
-        .last(m.db())
+        .last()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -149,10 +151,11 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_invalid_st
             IntervalDataType::maximum_term,
             PgInterval::parse_iso8601("1 year 2 minutes"),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
-    let i = IntervalDataType::find(i.id, m.db()).await.unwrap();
+    let i = IntervalDataType::find(i.id).on(m.db()).await.unwrap();
     check("L61", &iso(&i.maximum_term));
 }
 
@@ -168,10 +171,11 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() 
             IntervalDataType::minimum_term,
             Some(PgInterval::seconds(36000)),
         )
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
-    let i = IntervalDataType::find(i.id, m.db()).await.unwrap();
+    let i = IntervalDataType::find(i.id).on(m.db()).await.unwrap();
     check("L67", &iso(&i.minimum_term));
 }
 
@@ -199,17 +203,20 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
     let m = with_table().await;
     IntervalDataType::new()
         .set(IntervalDataType::maximum_term, Some(PgInterval::years(6)))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     IntervalDataType::new()
         .set(IntervalDataType::maximum_term, Some(PgInterval::months(4)))
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     let value: Vec<Option<PgInterval>> = IntervalDataType::query()
         .select(avg_interval(IntervalDataType::maximum_term))
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap();
     check("L83", &json!({"__duration": value[0].map(|i| i.iso8601())}));

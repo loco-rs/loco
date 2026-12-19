@@ -20,7 +20,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
     let inserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .ignore()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L297", &inserted);
     let message = |r: &Result<u64>| match r {
@@ -31,7 +32,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
     let upserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .update_all_columns()
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await;
     check_err("L302", &upserted);
     check("L305", &message(&upserted));

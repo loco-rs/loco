@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::f1::Edge;
 
 async fn probe(db: &Db) {
-    let _ = Edge::query().last(db).await;
+    let _ = Edge::query().last().on(db).await;
 }
 
 fn main() {}

@@ -518,7 +518,8 @@ fn receive(dir: &str) -> String {
 /// `received`, in order: each callback's direction and whether it saw both tables.
 async fn received(m: &Mig) -> Vec<(String, bool)> {
     raw::query::<(String, i64, i64)>("SELECT dir, horses, new_horses FROM received ORDER BY id")
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("received: {e}"))
         .into_iter()
@@ -690,7 +691,8 @@ async fn invertible_migration__test_migrate_nested_revert_whole_migration() {
 /// A horse's `oldie`, read back (`horse.reload.oldie`).
 async fn oldie(m: &Mig, id: i64) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT oldie FROM horses WHERE id = {id}"))
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("oldie: {e}"))
         .0
@@ -702,7 +704,8 @@ async fn create_horse(m: &Mig) -> i64 {
         .await
         .unwrap_or_else(|e| panic!("Horse.create: {e}"));
     raw::query::<(i64,)>("SELECT MAX(id) FROM horses")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("id: {e}"))
         .0

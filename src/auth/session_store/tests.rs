@@ -325,7 +325,8 @@ async fn database_store_on_sqlite() {
     put(&store, "plain-id", "dave").await;
     let (rows,): (String,) =
         loco_orm::raw::query("SELECT group_concat(id_hash) FROM loco_sessions")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap();
     assert!(!rows.contains("plain-id"), "{rows}");
@@ -371,7 +372,8 @@ async fn database_store_purges_expired_rows() {
     store.backend.insert(&hash("gone"), &old).await.unwrap();
     assert_eq!(store.purge_expired().await.unwrap(), 1);
     let (n,): (i64,) = loco_orm::raw::query("SELECT count(*) FROM loco_sessions")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 0);

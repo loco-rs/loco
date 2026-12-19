@@ -20,7 +20,8 @@ async fn dirty__test_integer_zero_to_string_zero_not_marked_as_changed() {
     let pirate = Pirate::new()
         .set(Pirate::parrot_id, 0)
         .set(Pirate::catchphrase, "arrr".to_owned())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L233", &pirate.is_ok());
     let pirate = pirate.unwrap();
@@ -38,7 +39,8 @@ async fn dirty__test_float_zero_to_string_zero_not_marked_as_changed() {
     let tx = cx.tx().await;
     let data = NumericData::new()
         .set(NumericData::temperature, 0.0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L257", &!data.clone().change().has_changes_to_save());
@@ -67,15 +69,11 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
     let made = Pirate::new()
         .set(Pirate::catchphrase, "Yarrrr, me hearties".to_owned())
         .set(Pirate::parrot_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let find = || {
-        Pirate::find_by(
-            Pirate::catchphrase.eq("Yarrrr, me hearties".to_owned()),
-            &tx,
-        )
-    };
+    let find = || Pirate::find_by(Pirate::catchphrase.eq("Yarrrr, me hearties".to_owned())).on(&tx);
     // From 1 to ''.
     let pirate = find().await.unwrap().unwrap();
     let change = pirate
@@ -83,7 +81,7 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
         .set(Pirate::parrot_id, small(cast::integer("")));
     check("L278", &change.will_save_change_to(Pirate::parrot_id));
     check("L279", &change.attribute_change(Pirate::parrot_id));
-    change.update(&tx).await.unwrap();
+    change.update().on(&tx).await.unwrap();
     // From nil to 0.
     let pirate = find().await.unwrap().unwrap();
     let change = pirate
@@ -91,7 +89,7 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
         .set(Pirate::parrot_id, small(cast::integer("0")));
     check("L285", &change.will_save_change_to(Pirate::parrot_id));
     check("L286", &change.attribute_change(Pirate::parrot_id));
-    change.update(&tx).await.unwrap();
+    change.update().on(&tx).await.unwrap();
     // From 0 to ''.
     let pirate = find().await.unwrap().unwrap();
     let change = pirate
@@ -106,7 +104,7 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
 async fn dirty__test_attribute_should_be_compared_with_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().create(&tx).await.unwrap();
+    let topic = Topic::new().create().on(&tx).await.unwrap();
     check("L342", &(topic.approved == Some(true)));
     check(
         "L343",
@@ -128,13 +126,15 @@ async fn dirty__test_string_attribute_should_compare_with_typecast_symbol_after_
     // `catchphrase: :foo`: a symbol is the string `foo`.
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "foo".to_owned())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let pirate = pirate
         .change()
         .set(Pirate::catchphrase, "foo".to_owned())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -157,7 +157,8 @@ async fn dirty__test_datetime_attribute_doesnt_change_if_zone_is_modified_in_str
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "rrrr".to_owned())
         .set(Pirate::created_on, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `created_on.in_time_zone("Tokyo").to_s` is the same instant written in Tokyo's offset.

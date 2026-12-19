@@ -12,9 +12,9 @@ const FIXTURES: &[&str] = &["developers", "projects", "developers_projects"];
 async fn associations__has_and_belongs_to_many_associations__test_habtm_adding_before_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let no_of_devels = Developer::query().count(&tx).await.unwrap();
-    let no_of_projects = Project::query().count(&tx).await.unwrap();
-    let one = Project::find(1, &tx).await.unwrap();
+    let no_of_devels = Developer::query().count().on(&tx).await.unwrap();
+    let no_of_projects = Project::query().count().on(&tx).await.unwrap();
+    let one = Project::find(1).on(&tx).await.unwrap();
     // `aredridel.projects.concat([Project.find(1), Project.new("name" => "Projekt")])`: nothing is stored yet.
     let graph = Graph::create(Developer::new().set(Developer::name, "Aredridel"))
         .habtm(Developer::projects, Graph::of(&one))
@@ -25,26 +25,27 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_adding_b
     check_held(
         "L256",
         &["refute_predicate"],
-        Developer::query().count(&tx).await.unwrap() == no_of_devels,
+        Developer::query().count().on(&tx).await.unwrap() == no_of_devels,
     );
     check_held(
         "L257",
         &["refute_predicate"],
-        Project::query().count(&tx).await.unwrap() == no_of_projects,
+        Project::query().count().on(&tx).await.unwrap() == no_of_projects,
     );
-    let saved = graph.save(&tx).await;
+    let saved = graph.save().on(&tx).await;
     check_held("L258", &["assert"], saved.is_ok());
     let aredridel = saved.unwrap();
     check_held(
         "L259",
         &["assert_predicate"],
-        Developer::query().count(&tx).await.unwrap() == no_of_devels + 1,
+        Developer::query().count().on(&tx).await.unwrap() == no_of_devels + 1,
     );
-    check("L260", &(Developer::query().count(&tx).await.unwrap()));
-    check("L261", &(Project::query().count(&tx).await.unwrap()));
+    check("L260", &(Developer::query().count().on(&tx).await.unwrap()));
+    check("L261", &(Project::query().count().on(&tx).await.unwrap()));
     let size = aredridel
         .related(Developer::projects)
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L262", &size);
@@ -55,19 +56,25 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_adding_b
 async fn associations__has_and_belongs_to_many_associations__test_replace_on_new_object() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let action_controller = Project::find(2, &tx).await.unwrap();
+    let action_controller = Project::find(2).on(&tx).await.unwrap();
     let matz = Graph::create(Developer::new().set(Developer::name, "Matz"))
         .habtm(Developer::projects, Graph::of(&action_controller))
         .habtm(
             Developer::projects,
             Project::new().set(Project::name, "ActionWebSearch"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L635",
-        &matz.related(Developer::projects).count(&tx).await.unwrap(),
+        &matz
+            .related(Developer::projects)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -77,9 +84,9 @@ macro_rules! build_row {
         async fn $name() {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
-            let devel = Developer::find(1, &tx).await.unwrap();
+            let devel = Developer::find(1).on(&tx).await.unwrap();
             let projects = devel.assoc(Developer::projects).collection();
-            let before = Project::query().count(&tx).await.unwrap();
+            let before = Project::query().count().on(&tx).await.unwrap();
             let (built, sql) = capture(async {
                 devel
                     .assoc(Developer::projects)
@@ -94,23 +101,25 @@ macro_rules! build_row {
             check_held(
                 k[3],
                 &["refute_predicate"],
-                Project::query().count(&tx).await.unwrap() == before,
+                Project::query().count().on(&tx).await.unwrap() == before,
             );
-            let project = built.create(&tx).await.unwrap();
+            let project = built.create().on(&tx).await.unwrap();
             devel
                 .assoc(Developer::projects)
-                .push(&project, &tx)
+                .push(&project)
+                .on(&tx)
                 .await
                 .unwrap();
             check_held(
                 k[4],
                 &["assert_predicate"],
-                Project::query().count(&tx).await.unwrap() == before + 1,
+                Project::query().count().on(&tx).await.unwrap() == before + 1,
             );
             let stored = devel
                 .related(Developer::projects)
                 .order(Project::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await
                 .unwrap();
             check(k[5], &stored.last());
@@ -154,20 +163,23 @@ async fn associations__has_and_belongs_to_many_associations__test_symbols_as_key
             SymProject::developers,
             SymDeveloper::new().set(SymDeveloper::name, "David"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L803",
         &project
             .related(SymProject::developers)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
     let developer = project
         .related(SymProject::developers)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -175,7 +187,8 @@ async fn associations__has_and_belongs_to_many_associations__test_symbols_as_key
         "L804",
         &developer
             .related(SymDeveloper::projects)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -192,7 +205,8 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
             Developer::special_projects,
             SpecialProject::new().set(SpecialProject::name, "Special Project"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check_held("L914", &["assert"], saved.is_ok());
 }
@@ -212,7 +226,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_should_ap
     use loco_orm::sql::raw_expr;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let active_record = OrdProject::find(1, &tx).await.unwrap();
+    let active_record = OrdProject::find(1).on(&tx).await.unwrap();
     // `projects(:active_record).developers.order("projects.id")`: the association's own order, then the one asked for.
     let ordered = active_record
         .related(OrdProject::developers)
@@ -238,19 +252,22 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
         Developer::projects,
         Project::new().set(Project::name, "Lie in it"),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     let projects = marcel
         .related(Developer::projects)
         .order(Project::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L341", &["assert_predicate"], !projects.is_empty());
     check("L343", &projects.last());
     let found = Developer::filter(Developer::name.eq("Marcel"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -259,7 +276,8 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
         &found
             .related(Developer::projects)
             .order(Project::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .last(),
@@ -273,23 +291,26 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_collecti
     let tx = cx.tx().await;
     let devel = Developer::new()
         .set(Developer::name, "Fred Wu")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let grimetime = Project::new()
         .set(Project::name, "Grimetime")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     devel
         .assoc(Developer::projects)
-        .push(&grimetime, &tx)
+        .push(&grimetime)
+        .on(&tx)
         .await
         .unwrap();
     // `devel.projects.build`: a new record in the target, counted with the stored one.
     let mut projects = devel.assoc(Developer::projects).collection();
     projects.build(Project::new());
-    check("L290", &(projects.size(&tx).await.unwrap() as i64));
+    check("L290", &(projects.size().on(&tx).await.unwrap() as i64));
 }
 
 #[tokio::test]
@@ -304,7 +325,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
         developers.push(
             Developer::new()
                 .set(Developer::name, format!("JME {i}"))
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -313,18 +335,24 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
         .set_ids(Project::developers, [developers[0].id, developers[1].id])
         .habtm(Project::non_unique_developers, Graph::of(&developers[2]))
         .habtm(Project::non_unique_developers, Graph::of(&developers[3]));
-    let saved = new_project.save(&tx).await;
+    let saved = new_project.save().on(&tx).await;
     check_held("L273", &["assert"], saved.is_ok());
     let project = saved.unwrap();
     check(
         "L276",
         &project
             .related(Project::developers)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap(),
     );
-    let listed = project.related(Project::developers).all(&tx).await.unwrap();
+    let listed = project
+        .related(Project::developers)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L277", &relation("Developer", &Ok(listed)));
 }
 
@@ -350,10 +378,11 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     // `Developer.new.projects`: a relation of a record that is not stored reads nothing and sends no query.
     let (rows, sql) = capture(async {
         let projects = Developer::new().related(Developer::projects);
-        let all = projects.all(&tx).await.unwrap();
+        let all = projects.all().on(&tx).await.unwrap();
         let count = Developer::new()
             .related(Developer::projects)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         (all.len(), count)
@@ -371,12 +400,14 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let jamis = Developer::filter(Developer::name.eq("Jamis"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let david = Developer::filter(Developer::name.eq("David"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -385,10 +416,16 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
     let project = Graph::create(Project::new().set(Project::name, "Cooking with Bertie"))
         .habtm(Project::developers, Graph::of(&jamis))
         .habtm(Project::developers, Graph::of(&david))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let members = project.related(Project::developers).all(&tx).await.unwrap();
+    let members = project
+        .related(Project::developers)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check_held(
         "L600",
         &["assert_includes"],

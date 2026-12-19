@@ -25,7 +25,7 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
 ) {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Author::query().left_joins(()).all(&tx)).await;
+    let (rows, sql) = capture(Author::query().left_joins(()).all().on(&tx)).await;
     rows.unwrap();
     check_sql("L73", &sql);
     check(
@@ -42,7 +42,7 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
 ) {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Author::query().left_joins(()).all(&tx)).await;
+    let (rows, sql) = capture(Author::query().left_joins(()).all().on(&tx)).await;
     rows.unwrap();
     check_sql("L78", &sql);
     check(
@@ -79,18 +79,25 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 ) {
     let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
     let tx = cx.tx().await;
-    let authors = AssocAuthor::query().includes(()).all(&tx).await.unwrap();
+    let authors = AssocAuthor::query()
+        .includes(())
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L82", &authors.len());
     let authors = AssocAuthor::query()
         .includes(AssocAuthor::posts)
         .includes(())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L85", &authors.len());
     let authors = AssocAuthor::query()
         .includes(AssocAuthor::posts)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L88", &authors.len());
@@ -105,20 +112,22 @@ async fn associations__has_many_associations__test_add_record_to_collection_shou
     let tx = cx.tx().await;
     let ship = EaShip::new()
         .set(EaShip::name, "dauntless")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = EaShipPart::new()
         .set(EaShipPart::name, "cockpit")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let updated_at = part.updated_at;
     cx.travel(chrono::Duration::seconds(1));
-    let part = ship.assoc(EaShip::parts).push(&part, &tx).await.unwrap();
+    let part = ship.assoc(EaShip::parts).push(&part).on(&tx).await.unwrap();
     check(
         "L197",
-        &EaShip::find(part.ship_id.unwrap(), &tx).await.unwrap(),
+        &EaShip::find(part.ship_id.unwrap()).on(&tx).await.unwrap(),
     );
     check_instants(
         "L198",
@@ -135,18 +144,20 @@ async fn associations__has_many_associations__test_clear_collection_should_not_c
     let tx = cx.tx().await;
     let ship = EaShip::new()
         .set(EaShip::name, "dauntless")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = EaShipPart::new()
         .set(EaShipPart::name, "cockpit")
         .set(EaShipPart::ship_id, ship.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     cx.travel(chrono::Duration::seconds(1));
-    ship.assoc(EaShip::parts).clear(&tx).await.unwrap();
-    let reloaded = part.reload(&tx).await.unwrap();
+    ship.assoc(EaShip::parts).clear().on(&tx).await.unwrap();
+    let reloaded = part.reload().on(&tx).await.unwrap();
     check("L210", &reloaded.ship_id);
     check("L211", &(reloaded.updated_at == part.updated_at));
 }

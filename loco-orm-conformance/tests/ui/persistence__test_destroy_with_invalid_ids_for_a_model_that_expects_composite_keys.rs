@@ -12,7 +12,7 @@ pub struct Book {
 }
 
 async fn destroy(db: &Db) -> Result<u64> {
-    Book::find_many([1_i64, 2_i64], db).await.map(|rows| rows.len() as u64)
+    Book::find_many([1_i64, 2_i64]).on(db).await.map(|rows| rows.len() as u64)
 }
 
 fn main() {}

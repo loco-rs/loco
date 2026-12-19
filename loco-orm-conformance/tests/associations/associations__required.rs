@@ -16,7 +16,11 @@ async fn tables(cx: &Cx) {
         format!("CREATE TABLE parents (id {key})"),
         format!("CREATE TABLE children (id {key}, parent_id integer)"),
     ] {
-        loco_orm::raw::execute(&sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(&sql)
+            .run()
+            .on(cx.db())
+            .await
+            .unwrap();
     }
 }
 
@@ -25,13 +29,14 @@ async fn associations__required__test_belongs_to_associations_can_be_optional_by
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
     // `model.new.save`: a child with no parent is written.
-    let orphan = ReqChild::new().create(cx.db()).await;
+    let orphan = ReqChild::new().create().on(cx.db()).await;
     check("L36", &orphan.is_ok());
     // `model.new(parent: Parent.new).save`: a new parent and the child that points at it.
-    let parent = ReqParent::new().create(cx.db()).await.unwrap();
+    let parent = ReqParent::new().create().on(cx.db()).await.unwrap();
     let adopted = ReqChild::new()
         .set(ReqChild::parent_id, Some(parent.id))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await;
     check("L37", &adopted.is_ok());
 }
@@ -41,12 +46,13 @@ async fn associations__required__test_has_one_associations_are_not_required_by_d
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
     // `model.new.save`: a parent with no child is written.
-    let childless = ReqParent::new().create(cx.db()).await;
+    let childless = ReqParent::new().create().on(cx.db()).await;
     check("L81", &childless.is_ok());
     // `model.new(child: Child.new).save`.
     let with_child = Graph::create(ReqParent::new())
         .has_one(ReqParent::child, ReqChild::new())
-        .save(cx.db())
+        .save()
+        .on(cx.db())
         .await;
     check("L82", &with_child.is_ok());
 }
@@ -57,7 +63,7 @@ async fn associations__required__test_required_has_one_associations_have_presenc
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
     // `record = model.new; assert_not record.save`.
-    let saved = ReqOneParent::new().create(cx.db()).await;
+    let saved = ReqOneParent::new().create().on(cx.db()).await;
     check("L92", &saved.is_ok());
     let errors = match saved {
         Err(loco_orm::Error::Validation(errors)) => errors,
@@ -67,7 +73,8 @@ async fn associations__required__test_required_has_one_associations_have_presenc
     // `record.child = Child.new; assert record.save`.
     let with_child = Graph::create(ReqOneParent::new())
         .has_one(ReqOneParent::child, ReqOneChild::new())
-        .save(cx.db())
+        .save()
+        .on(cx.db())
         .await;
     check("L96", &with_child.is_ok());
 }
@@ -77,7 +84,7 @@ async fn associations__required__test_required_has_one_associations_have_a_corre
     use loco_orm_conformance::ar::assoc::hy::ReqOneParent;
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
-    let errors = match ReqOneParent::new().create(cx.db()).await {
+    let errors = match ReqOneParent::new().create().on(cx.db()).await {
         Err(loco_orm::Error::Validation(errors)) => errors,
         other => panic!("expected a validation error, got {other:?}"),
     };

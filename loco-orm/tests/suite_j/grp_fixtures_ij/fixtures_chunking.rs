@@ -28,9 +28,11 @@ fn users_yaml(n: usize) -> String {
 /// The rows a load wrote and the `INSERT` statements it sent.
 async fn inserts(
     db: &Db,
-    load: impl std::future::Future<Output = Result<usize>>,
+    load: impl std::future::IntoFuture<Output = Result<usize>>,
 ) -> Result<(usize, usize)> {
-    let (rows, captured) = loco_orm::query_assertions::capture_queries(db).on(load).await;
+    let (rows, captured) = loco_orm::query_assertions::capture_queries(load.into_future())
+        .on(db)
+        .await;
     // PostgreSQL may send several `INSERT`s in one multi-statement string: count each.
     let statements: usize = captured
         .all

@@ -13,7 +13,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_h
     let cx = Cx::arel().await;
     // `build_quoted(false, table[:active])` on both sides: `'f' = 'f'`.
     let q = User::query().select(val(false).eq(val(false)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -29,7 +29,7 @@ pub struct UserActive {
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false() {
     let cx = Cx::arel().await;
     let q = UserActive::query().select(UserActive::active.ne(false));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -38,7 +38,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_h
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass() {
     let cx = Cx::arel().await;
     let q = User::query().select(User::bool_.eq(true));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -49,7 +49,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single
     let cx = Cx::arel().await;
     // `table.order(table[:name])` with no projection: `SELECT FROM "users" ORDER BY "users"."name"`.
     let q = User::query().order(User::name).bare_select();
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L18", &sql);
 }
 
@@ -69,7 +69,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_xor(16_i64));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -99,7 +99,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_se
     let cx = Cx::arel().await;
     // `left = table.where(name = 0).take(1)`, `right = ... = 1`, `Union.new(left, right)`.
     let q = limited(0).union(limited(1));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L18", &sql);
 }
 
@@ -108,7 +108,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses
 ) {
     let cx = Cx::arel().await;
     let q = limited(0).union_all(limited(1));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L18", &sql);
 }
 
@@ -155,7 +155,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let cx = Cx::arel().await;
     // `NamedFunction.new("ABS", [@table])`: a function that is not an aggregate.
     let q = User::query().select(function::<i64>("ABS", [raw_expr::<i64>("1")]));
-    let (rows, _sql) = capture(q.all(cx.db())).await;
+    let (rows, _sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     loco_orm_conformance::oracle::check_held("L79", &["assert_equal"], !retryable_once());
 }
@@ -166,7 +166,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let cx = Cx::arel().await;
     // `As.new(Arel.sql("`product.id`"), Arel.sql("`product.id`", retryable: true))`: the left side is not retryable.
     let q = User::query().select(raw_expr::<Id<User>>("1").as_(User::id));
-    let (rows, _sql) = capture(q.all(cx.db())).await;
+    let (rows, _sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     loco_orm_conformance::oracle::check_held("L109", &["assert_equal"], !retryable_once());
 }
@@ -177,7 +177,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let cx = Cx::arel().await;
     let q = User::filter(loco_orm::raw::condition("id IN (?)").bind_list([1_i64, 2, 3]))
         .select(User::id);
-    let (rows, _sql) = capture(q.all(cx.db())).await;
+    let (rows, _sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     loco_orm_conformance::oracle::check_held("L118", &["assert_equal"], !retryable_once());
 }
@@ -186,7 +186,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_insert_statement_node(
 ) {
     let cx = Cx::arel().await;
-    let (n, _sql) = capture(User::new().set(User::id, Id::new(1)).insert(cx.db())).await;
+    let (n, _sql) = capture(User::new().set(User::id, Id::new(1)).insert().on(cx.db())).await;
     n.expect("insert");
     loco_orm_conformance::oracle::check_held("L127", &["assert_equal"], !retryable_once());
 }
@@ -199,7 +199,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
         .all_rows()
         .change()
         .set(User::name, Some("x".to_string()));
-    let (n, _sql) = capture(update.update_all(cx.db())).await;
+    let (n, _sql) = capture(update.update_all().on(cx.db())).await;
     n.expect("update");
     loco_orm_conformance::oracle::check_held("L136", &["assert_equal"], !retryable_once());
 }

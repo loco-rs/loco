@@ -555,7 +555,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_column_types() {
     // `Owner.create!(name: "hello".encode("ascii-8bit"))`: a string, whatever its encoding, is text.
     let owner = Owner::new()
         .set(Owner::name, Some("hello".to_owned()))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let types = loco_orm::raw::query::<(String, String, String, String, String)>(&format!(
@@ -563,7 +564,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_column_types() {
          FROM owners WHERE owner_id = {}",
         owner.owner_id
     ))
-    .first(cx.db())
+    .first().on(cx.db())
     .await
     .unwrap_or_else(|e| panic!("typeof: {e}"))
     .unwrap_or_default();

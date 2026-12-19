@@ -202,7 +202,8 @@ async fn attribute_methods__test_time_zone_aware_attribute_saved() {
                 ZoneTopic::written_on,
                 Written::cast("2012-02-20 10:00").unwrap().unwrap(),
             )
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         record
@@ -211,10 +212,11 @@ async fn attribute_methods__test_time_zone_aware_attribute_saved() {
                 ZoneTopic::written_on,
                 Written::cast("2012-02-20 09:00").unwrap().unwrap(),
             )
-            .update(&tx)
+            .update()
+            .on(&tx)
             .await
             .unwrap();
-        let reloaded = ZoneTopic::find(record.id, &tx).await.unwrap();
+        let reloaded = ZoneTopic::find(record.id).on(&tx).await.unwrap();
         check("L859", &reloaded.written_on.map(|w| w.0.utc()));
     })
     .await;
@@ -256,10 +258,11 @@ async fn attribute_methods__test_setting_a_time_zone_aware_time_with_dst() {
                 ZoneBonusTopic::bonus_time,
                 Attr::<ZonedTimeOfDayAttr>::cast(current).unwrap().unwrap(),
             )
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
-        let reloaded = ZoneBonusTopic::find(record.id, &tx).await.unwrap();
+        let reloaded = ZoneBonusTopic::find(record.id).on(&tx).await.unwrap();
         let after = reloaded.bonus_time.unwrap().0;
         check("L933", &after.utc());
         check_passes("L934", after.time_zone() == pacific());
@@ -289,10 +292,11 @@ async fn attribute_methods__test_read_attributes_after_type_cast_on_a_date() {
                 ZoneTopic::written_on,
                 Written::cast(date_string).unwrap().unwrap(),
             )
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
-        let reloaded = ZoneTopic::find(record.id, &tx).await.unwrap();
+        let reloaded = ZoneTopic::find(record.id).on(&tx).await.unwrap();
         check("L347", &reloaded.written_on.map(|w| w.0.utc()));
     })
     .await;

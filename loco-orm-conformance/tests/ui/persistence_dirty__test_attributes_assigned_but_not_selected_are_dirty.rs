@@ -11,7 +11,7 @@ pub struct Person {
 }
 
 async fn partial(db: &Db) -> Result<()> {
-    let mut ids: Vec<Id<Person>> = Person::query().select(Person::id).all(db).await?;
+    let mut ids: Vec<Id<Person>> = Person::query().select(Person::id).all().on(db).await?;
     ids[0].first_name = Some("Sean".to_owned());
     Ok(())
 }

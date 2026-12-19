@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
   --> tests/ui/associations__has_and_belongs_to_many_associations__test_adding_type_mismatch.rs:17:43
    |
-17 |     jamis.assoc(Developer::projects).push(&1, db).await
+17 |     jamis.assoc(Developer::projects).push(&1).on(db).await
    |                                      ---- ^^ expected `&Project`, found `&{integer}`
    |                                      |
    |                                      arguments to this method are incorrect

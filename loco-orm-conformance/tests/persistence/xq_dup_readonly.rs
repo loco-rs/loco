@@ -10,7 +10,13 @@ use loco_orm_conformance::prelude::*;
 async fn dup__test_is_readonly() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::query().first(&tx).await.unwrap().unwrap().readonly();
+    let topic = Topic::query()
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .readonly();
     let duped = topic.clone();
     check("L29", &duped.readonly_p());
 }

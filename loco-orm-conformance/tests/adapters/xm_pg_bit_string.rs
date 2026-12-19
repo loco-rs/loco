@@ -28,7 +28,8 @@ async fn setup(cx: &Cx) {
          a_bit bit(8) DEFAULT B'00000011', a_bit_varying bit varying(4) DEFAULT B'0011', \
          another_bit bit(1), another_bit_varying bit varying)",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
 }
@@ -91,8 +92,15 @@ async fn adapters__postgresql__bit_string__test_default() {
     // `column_defaults[..]` is the default as the database stores it.
     let a = column(&cx, "a_bit").await;
     check("L49", &a.default_text().map(str::to_owned));
-    let made = PostgresqlBitString::new().create(cx.db()).await.unwrap();
-    let made = PostgresqlBitString::find(made.id, cx.db()).await.unwrap();
+    let made = PostgresqlBitString::new()
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let made = PostgresqlBitString::find(made.id)
+        .on(cx.db())
+        .await
+        .unwrap();
     check("L50", &made.a_bit.map(|b| b.to_string()));
     let v = column(&cx, "a_bit_varying").await;
     check("L52", &v.default_text().map(str::to_owned));
@@ -109,12 +117,14 @@ async fn adapters__postgresql__bit_string__test_assigning_invalid_hex_string_rai
     // Text that is not bits does not parse as a `BitString`, so the typed API cannot send it;
     // the escape hatch sends it as text, and the server refuses it.
     let hex_bit = raw::execute("INSERT INTO postgresql_bit_strings (a_bit) VALUES ('FF')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await;
     check_err("L64", &hex_bit);
     let hex_varying =
         raw::execute("INSERT INTO postgresql_bit_strings (a_bit_varying) VALUES ('F')")
-            .run(cx.db())
+            .run()
+            .on(cx.db())
             .await;
     check_err("L65", &hex_varying);
 }
@@ -129,7 +139,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
     let r = PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit, bits("00001010"))
         .set(PostgresqlBitString::a_bit_varying, bits("0101"))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L71", &r.a_bit.as_ref().map(ToString::to_string));
@@ -143,10 +154,11 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
         .change()
         .set(PostgresqlBitString::a_bit, bits("11111111"))
         .set(PostgresqlBitString::a_bit_varying, bits("0xF"))
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let r = r.reload(cx.db()).await;
+    let r = r.reload().on(cx.db()).await;
     check_held("L80", &["assert"], r.is_ok());
     let r = r.unwrap();
     check("L81", &r.a_bit.as_ref().map(ToString::to_string));

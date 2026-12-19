@@ -185,7 +185,7 @@ pub struct StatementCache<M: Model, A: Params> {
     _args: PhantomData<fn(A) -> M>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Model, A: Params> StatementCache<M, A> {
     /// Build the cached query. `build` runs once, now, with a slot for each value the
     /// statement will be called with.

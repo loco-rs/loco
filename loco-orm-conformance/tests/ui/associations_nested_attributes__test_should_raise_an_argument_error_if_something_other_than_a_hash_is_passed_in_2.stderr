@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `&str: loco_orm::write::nested::IntoEntries<ShipParams>` is not satisfied
  --> tests/ui/associations_nested_attributes__test_should_raise_an_argument_error_if_something_other_than_a_hash_is_passed_in_2.rs:8:45
   |
-8 |     Graph::of(&pirate).nested(Pirate::ship, "foo").save(db).await?;
+8 |     Graph::of(&pirate).nested(Pirate::ship, "foo").save().on(db).await?;
   |                        ------               ^^^^^ the trait `loco_orm::write::nested::IntoEntries<ShipParams>` is not implemented for `&str`
   |                        |
   |                        required by a bound introduced by this call

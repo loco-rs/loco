@@ -26,7 +26,8 @@ async fn associations__eager__test_calculate_with_string_in_from_and_eager_loadi
         .from_raw("authors, posts")
         .eager_load(RPost::comments)
         .filter(raw::condition("posts.author_id = authors.id"))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L247", &count);
@@ -41,7 +42,8 @@ async fn associations__eager__test_with_two_tables_in_from_without_getting_doubl
         .eager_load(RPost::comments)
         .filter(raw::condition("posts.author_id = authors.id"))
         .order(raw_expr::<i64>("posts.id"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L252", &posts[0].comments().len());
@@ -54,7 +56,8 @@ async fn belongs_to_with_order(key: &str, order: &str) {
         .includes(RComment::post)
         .references(RComment::post)
         .order(raw_expr::<i64>(order))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_holds(key, read.is_ok());
 }
@@ -80,7 +83,8 @@ async fn associations__eager__test_join_eager_with_empty_order_should_generate_v
         .eager_load(RPost::comments)
         .order(raw_expr::<i64>(""))
         .filter(RComment::body.eq("Thank you for the welcome"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1366", &post.as_deref());
@@ -96,7 +100,8 @@ async fn associations__eager__test_preloading_associations_with_string_joins_and
             .includes(j1::Author::posts)
             .joins_sql("LEFT JOIN posts ON posts.author_id = authors.id")
             .order(raw_expr::<String>("posts.title DESC"))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     let author = author.unwrap().unwrap();
@@ -109,10 +114,11 @@ async fn associations__eager__test_preloading_associations_with_string_joins_and
 async fn associations__eager__test_loading_association_with_string_joins() {
     let cx = Cx::new(&["ratings", "taggings", "tags", "comments", "posts"]).await;
     let tx = cx.tx().await;
-    let rating = XcRating::query().first(&tx).await.unwrap().unwrap();
+    let rating = XcRating::query().first().on(&tx).await.unwrap().unwrap();
     let related = rating
         .related(XcRating::taggings_with_no_tag)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L113",
@@ -120,7 +126,8 @@ async fn associations__eager__test_loading_association_with_string_joins() {
     );
     let preloaded = XcRating::query()
         .includes(XcRating::taggings_with_no_tag)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -135,7 +142,8 @@ async fn associations__eager__test_loading_association_with_string_joins() {
     );
     let eager = XcRating::query()
         .eager_load(XcRating::taggings_with_no_tag)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

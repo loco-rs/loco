@@ -14,7 +14,7 @@ pub struct User {
 
 async fn find(db: &Db) -> Result<Option<User>> {
     User::query()
-        .authenticate_by(User::token.eq("token"), db)
+        .authenticate_by(User::token.eq("token")).on(db)
         .await
 }
 

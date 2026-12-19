@@ -26,8 +26,8 @@
 //!     .table_file::<Post>("fixtures/posts.yml")?
 //!     .refer(Post::author);
 //! let tx = db.begin().await?;           // rolled back when dropped: the test's rollback
-//! fx.load(&tx).await?;
-//! let david: Author = fx.get("david", &tx).await?;
+//! fx.load().on(&tx).await?;
+//! let david: Author = fx.get("david").on(&tx).await?;
 //! # Ok(()) }
 //! ```
 //!
@@ -373,7 +373,7 @@ impl IntoIterator for Values {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl Fixtures {
     /// No tables yet.
     #[must_use]
@@ -1396,7 +1396,7 @@ pub struct FixtureCache {
     loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl FixtureCache {
     /// An empty cache.
     #[must_use]
@@ -1449,8 +1449,8 @@ impl FixtureCache {
 ///     pub struct Seeds { users: User, posts: Post }
 /// }
 /// let seeds = Seeds::new(fixtures);
-/// seeds.load(&db).await?;
-/// let david = seeds.users("david", &db).await?;
+/// seeds.load().on(&db).await?;
+/// let david = seeds.users("david").on(&db).await?;
 /// # Ok(()) }
 /// ```
 ///
@@ -1473,21 +1473,31 @@ macro_rules! fixture_accessors {
             }
 
             /// Load every fixture; see [`Fixtures::load`].
-            pub async fn load<E: $crate::exec::Primary>(
+            pub fn load(
                 &self,
-                db: &E,
-            ) -> $crate::error::Result<usize> {
-                self.0.load(db).await
+            ) -> $crate::exec::Run<
+                impl ::core::future::IntoFuture<
+                    Output = $crate::error::Result<usize>,
+                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<usize>> + Send + '_,
+                > + '_,
+                $crate::exec::PrimaryOnly,
+            > {
+                self.0.load()
             }
 
             $(
                 /// The labelled row of this table.
-                pub async fn $method<E: $crate::exec::Executor>(
-                    &self,
-                    label: &str,
-                    db: &E,
-                ) -> $crate::error::Result<$model> {
-                    self.0.get::<$model, E>(label, db).await
+                pub fn $method<'a>(
+                    &'a self,
+                    label: &'a str,
+                ) -> $crate::exec::Run<
+                    impl ::core::future::IntoFuture<
+                    Output = $crate::error::Result<$model>,
+                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<$model>> + Send + 'a,
+                > + 'a,
+                    $crate::exec::AnyExec,
+                > {
+                    self.0.get::<$model>(label)
                 }
             )+
         }

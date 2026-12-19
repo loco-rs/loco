@@ -713,7 +713,7 @@ impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
 // ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
 
 /// What a record does with its encrypted columns beyond reading and writing them.
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
     /// The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when
     /// the column is not encrypted or holds NULL. A non-deterministic value seals afresh.

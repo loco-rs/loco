@@ -10,5 +10,6 @@ error[E0599]: no associated function or constant named `inexistent` found for st
 help: there is an associated function `exists` with a similar name
   --> $WORKSPACE/loco-orm/src/model.rs
    |
-   |     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | #[crate::terminals]
+   | ^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `crate::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)

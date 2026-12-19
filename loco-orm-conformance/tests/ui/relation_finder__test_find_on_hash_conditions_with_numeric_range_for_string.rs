@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn range(db: &Db) -> Result<Vec<Topic>> {
-    Topic::filter(Topic::title.between(10, 2)).all(db).await
+    Topic::filter(Topic::title.between(10, 2)).all().on(db).await
 }
 
 fn main() {}

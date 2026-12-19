@@ -16,7 +16,8 @@ async fn unsafe_raw_sql__test_order_allows_symbol_column_name() {
     let ids = Post::query()
         .order(Post::title)
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L23", &ids);
 }
@@ -29,7 +30,8 @@ async fn unsafe_raw_sql__test_order_allows_downcase_symbol_direction() {
     let ids = Post::query()
         .order(Post::title.asc())
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L31", &ids);
 }
@@ -42,7 +44,8 @@ async fn unsafe_raw_sql__test_order_allows_multiple_columns() {
     let ids = Post::query()
         .order((Post::author_id, Post::title))
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L55", &ids);
 }
@@ -56,7 +59,8 @@ async fn unsafe_raw_sql__test_order_allows_mixed() {
         .order(Post::author_id)
         .order(Post::title.asc())
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L63", &ids);
 }
@@ -69,7 +73,8 @@ async fn unsafe_raw_sql__test_pluck_allows_symbol_column_name() {
     let titles = Post::query()
         .order(Post::id.asc())
         .select(Post::title)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L220", &titles);
 }
@@ -82,7 +87,8 @@ async fn unsafe_raw_sql__test_pluck_allows_multiple_column_names() {
     let values = Post::query()
         .order(Post::id.asc())
         .select((Post::title, Post::id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L228", &values);
 }
@@ -97,7 +103,8 @@ async fn unsafe_raw_sql__test_pluck_allows_column_names_with_includes() {
         .eager_load(Post::comments)
         .order((Post::id.asc(), Comment::id.asc()))
         .select((Post::title, Post::id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     // The statement has no order the test names; Rails' own two reads agree, the recorded list is
     // in the database's join order.
@@ -112,7 +119,8 @@ async fn unsafe_raw_sql__test_pluck_allows_auto_generated_attributes() {
     let counts = Post::query()
         .order(Post::id.asc())
         .select(Post::tags_count)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L244", &counts);
 }
@@ -125,7 +133,8 @@ async fn unsafe_raw_sql__test_order_always_allows_arel() {
     let titles = Post::query()
         .order(length(Post::title))
         .select(Post::title)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_unordered("L137", &titles);
 }
@@ -139,7 +148,8 @@ async fn unsafe_raw_sql__test_pluck_always_allows_arel() {
         .eager_load(Post::comments)
         .order((Post::id.asc(), Comment::id.asc()))
         .select((Post::title, length(Post::title)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_unordered("L293", &values);
 }

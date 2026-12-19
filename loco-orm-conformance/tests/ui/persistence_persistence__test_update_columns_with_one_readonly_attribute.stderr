@@ -1,7 +1,7 @@
 error[E0277]: `.set` takes a settable column of `ReadonlyMinivan` and a value for it
  --> tests/ui/persistence_persistence__test_update_columns_with_one_readonly_attribute.rs:9:79
   |
-9 |     let _ = minivan.change().set(ReadonlyMinivan::name, "My old minivan").set(ReadonlyMinivan::color, "black").update(tx).await;
+9 |     let _ = minivan.change().set(ReadonlyMinivan::name, "My old minivan").set(ReadonlyMinivan::color, "black").update().on(tx).await;
   |                                                                           --- ^^^^^^^^^^^^^^^^^^^^^^ not a settable column of `ReadonlyMinivan`, or not a value of its type
   |                                                                           |
   |                                                                           required by a bound introduced by this call

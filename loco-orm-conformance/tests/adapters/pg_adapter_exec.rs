@@ -11,7 +11,8 @@ async fn with_example_table(cx: &Cx) {
     raw::execute(
         "CREATE TABLE ex (id serial primary key, number integer, data character varying(255))",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
 }
@@ -24,18 +25,21 @@ async fn adapters__postgresql__postgresql_adapter__test_exec_no_binds() {
     let cx = Cx::isolated(&[]).await;
     with_example_table(&cx).await;
     let result = raw::select_all("SELECT id, data FROM ex")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L356", &result.len());
     check("L357", &result.columns().len());
     check("L358", &result.columns().to_vec());
     raw::execute("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let result = raw::select_all("SELECT id, data FROM ex")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L363", &result.len());
@@ -51,12 +55,14 @@ async fn adapters__postgresql__postgresql_adapter__test_exec_with_binds() {
     let cx = Cx::isolated(&[]).await;
     with_example_table(&cx).await;
     raw::execute("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let result = raw::select_all("SELECT id, data FROM ex WHERE id = $1")
         .bind(1_i64)
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L378", &result.len());
@@ -72,7 +78,8 @@ async fn adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals
     let cx = Cx::isolated(&[]).await;
     with_example_table(&cx).await;
     raw::execute("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     // `QueryAttribute.new("id", "1-fuu", Type::Integer.new)` casts the string to 1 (Ruby's
@@ -84,7 +91,8 @@ async fn adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals
         .unwrap_or(0);
     let result = raw::select_all("SELECT id, data FROM ex WHERE id = $1")
         .bind(id)
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     check("L393", &result.len());
@@ -103,7 +111,8 @@ macro_rules! insert_row {
             // `postgresql_partitioned_table_parent` and its trigger come with the test schema.
             let id = raw::insert($sql)
                 .read_back("postgresql_partitioned_table_parent", "id")
-                .run(cx.db())
+                .run()
+                .on(cx.db())
                 .await
                 .unwrap();
             // `assert_equal expect.to_i, result.rows.first.first`: the new row's id.
@@ -145,7 +154,8 @@ async fn adapters__postgresql__postgresql_adapter__test_date_decoding_enabled() 
     let cx = Cx::new(&[]).await;
     let (date,): (chrono::NaiveDate,) =
         raw::query::<(chrono::NaiveDate,)>("select '2024-01-01'::date")
-            .one(cx.db())
+            .one()
+            .on(cx.db())
             .await
             .unwrap();
     check("L856", &date.to_string());
@@ -159,7 +169,8 @@ async fn adapters__postgresql__postgresql_adapter__test_date_decoding_disabled()
     }
     let cx = Cx::new(&[]).await;
     let result = raw::select_all("select '2024-01-01'::date")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let value = result.rows()[0][0].clone();
@@ -180,7 +191,7 @@ async fn adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_in
         return;
     }
     let cx = Cx::isolated(&[]).await;
-    raw::select_all("SELECT 1").run(cx.db()).await.unwrap();
+    raw::select_all("SELECT 1").run().on(cx.db()).await.unwrap();
     cx.db().close().await;
     cx.db().clear_statement_cache().await;
     loco_orm_conformance::oracle::check_holds("L46", true);
@@ -203,7 +214,9 @@ async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_g
         let mut query = Box::pin(
             Developer::filter(Developer::name.eq("David"))
                 .order(Developer::id.desc())
-                .first(cx.db()),
+                .first()
+                .on(cx.db())
+                .into_future(),
         );
         let mut pending = false;
         std::future::poll_fn(|task| {
@@ -219,7 +232,8 @@ async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_g
     let (first, second) = holder
         .transaction(async |tx| {
             loco_orm::raw::execute("LOCK TABLE developers IN ACCESS EXCLUSIVE MODE")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             let first = interrupted().await;
             let second = interrupted().await;
@@ -231,7 +245,8 @@ async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_g
     // without the fix the next run raises `prepared statement already exists`
     let again = Developer::filter(Developer::name.eq("David"))
         .order(Developer::id.desc())
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await;
     loco_orm_conformance::oracle::check_held("L57", &["assert_raises"], second && again.is_ok());
 }

@@ -24,8 +24,8 @@ pub struct Project {
 }
 
 async fn twice(client: Client, db: &Db) -> Result<()> {
-    client.destroy(db).await?;
-    client.destroy(db).await
+    client.destroy().on(db).await?;
+    client.destroy().on(db).await
 }
 
 fn main() {}

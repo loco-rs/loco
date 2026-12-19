@@ -232,7 +232,8 @@ async fn the_extractor_sees_the_flash() {
 
 async fn scalar(ctx: &AppContext, sql: &str) -> i64 {
     loco_rs::orm::raw::query::<(i64,)>(sql)
-        .one(&ctx.db)
+        .one()
+        .on(&ctx.db)
         .await
         .unwrap()
         .0

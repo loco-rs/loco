@@ -253,7 +253,9 @@ async fn guarded_transaction_is_ambient(db: Db) {
     let out: Result<(), Error> = prevented
         .transaction(async |_tx| {
             assert_eq!(count("cur_guard").await?, 0);
-            raw::execute("INSERT INTO cur_guard VALUES (1)").run().await?;
+            raw::execute("INSERT INTO cur_guard VALUES (1)")
+                .run()
+                .await?;
             Ok(())
         })
         .await;
@@ -301,7 +303,9 @@ async fn cached_and_pinned_are_ambient(db: Db) {
                 .run()
                 .on(conn)
                 .await?;
-            raw::execute("INSERT INTO cur_pinned VALUES (1)").run().await?;
+            raw::execute("INSERT INTO cur_pinned VALUES (1)")
+                .run()
+                .await?;
             count("cur_pinned").await
         })
         .await;
@@ -319,4 +323,92 @@ async fn cached_and_pinned_are_ambient_pg() {
         return;
     };
     cached_and_pinned_are_ambient(db).await;
+}
+
+/// A write through a reading executor is `Error::ReadOnly` and never reaches the primary: named
+/// with `.on`, or ambient as `Current` inside a routed block that prevents writes.
+async fn reading_executors_never_write(db: Db) {
+    use loco_orm::model::ExecutorGuards;
+    use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+    raw::execute("CREATE TABLE cur_ro (n INTEGER)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let insert = || raw::execute("INSERT INTO cur_ro VALUES (1)").run();
+    let refused = |out: Result<u64, Error>| matches!(out, Err(Error::ReadOnly { .. }));
+    assert!(refused(insert().on(&db.preventing_writes()).await));
+
+    let registry = Registry::new().connect(Base("primary"), ShardKey::DEFAULT, db.clone());
+    for scope in [
+        Scope::new().preventing_writes(true),
+        Scope::new().role(Role::Reading),
+    ] {
+        let routed = registry.route(Base("primary"), &scope).unwrap();
+        let out: Result<(), Error> = routed
+            .transaction(async |_tx| {
+                assert!(refused(insert().on(&Current::get()?).await));
+                insert().await?;
+                Ok(())
+            })
+            .await;
+        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
+    }
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM cur_ro")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn reading_executors_never_write_sqlite() {
+    reading_executors_never_write(common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn reading_executors_never_write_pg() {
+    let Some(db) = common::pg("cur_ro").await else {
+        return;
+    };
+    reading_executors_never_write(db).await;
+}
+
+/// Inside an open transaction, a guard or a cache over the same `Db` joins it: both read the row
+/// the transaction wrote and has not committed.
+async fn guard_and_cache_join_the_open_transaction(db: Db) {
+    use loco_orm::model::ExecutorGuards;
+    raw::execute("CREATE TABLE cur_join (n INTEGER)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let out: Result<(), Error> = db
+        .transaction(async |tx| {
+            raw::execute("INSERT INTO cur_join VALUES (1)")
+                .run()
+                .on(tx)
+                .await?;
+            let read = || raw::query::<(i64,)>("SELECT count(*) FROM cur_join").one();
+            assert_eq!(read().on(&db.preventing_writes()).await?.0, 1);
+            let cached = db.cached(async |cache| read().on(cache).await).await?;
+            assert_eq!(cached.0, 1);
+            Err(Error::RolledBack)
+        })
+        .await;
+    assert!(matches!(out, Err(Error::RolledBack)), "{out:?}");
+}
+
+#[tokio::test]
+async fn guard_and_cache_join_the_open_transaction_sqlite() {
+    guard_and_cache_join_the_open_transaction(common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn guard_and_cache_join_the_open_transaction_pg() {
+    let Some(db) = common::pg("cur_join").await else {
+        return;
+    };
+    guard_and_cache_join_the_open_transaction(db).await;
 }

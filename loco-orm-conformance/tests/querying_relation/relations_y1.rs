@@ -20,7 +20,8 @@ async fn relations__test_scoped_build() {
     // `body` is NOT NULL here; Rails' draft is never written.
     let post = Post::query()
         .filter(Post::title.eq("You told a lie"))
-        .create(Post::new().set(Post::body, ""), &tx)
+        .create(Post::new().set(Post::body, ""))
+        .on(&tx)
         .await
         .unwrap();
     check("L1311", &post.title);
@@ -31,11 +32,12 @@ async fn relations__test_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `birds.create` with no name fails `validates_presence_of :name`: not persisted.
-    let sparrow = YBird::query().create(YBird::new(), &tx).await;
+    let sparrow = YBird::query().create(YBird::new()).on(&tx).await;
     check("L1319", &sparrow.is_err());
     let hen = YBird::query()
         .filter(YBird::name.eq("hen"))
-        .create(YBird::new(), &tx)
+        .create(YBird::new())
+        .on(&tx)
         .await;
     check("L1322", &hen.is_ok());
     check("L1323", &hen.unwrap().name);
@@ -46,11 +48,12 @@ async fn relations__test_create_bang() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `create!` is the Rust `create`: a failed validation is the error.
-    let blank = YBird::query().create(YBird::new(), &tx).await;
+    let blank = YBird::query().create(YBird::new()).on(&tx).await;
     check_err("L1329", &blank);
     let hen = YBird::query()
         .filter(YBird::name.eq("hen"))
-        .create(YBird::new(), &tx)
+        .create(YBird::new())
+        .on(&tx)
         .await;
     check("L1333", &hen.is_ok());
     check("L1334", &hen.unwrap().name);
@@ -65,7 +68,8 @@ async fn relations__test_create_with_array() {
         let green = YBird::query().filter(YBird::color.eq("green"));
         made.push(
             green
-                .create(YBird::new().set(YBird::name, name), &tx)
+                .create(YBird::new().set(YBird::name, name))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -89,7 +93,8 @@ async fn relations__test_create_bang_with_array() {
         let green = YBird::query().filter(YBird::color.eq("green"));
         made.push(
             green
-                .create(YBird::new().set(YBird::name, name), &tx)
+                .create(YBird::new().set(YBird::name, name))
+                .on(&tx)
                 .await
                 .unwrap(),
         );
@@ -111,7 +116,8 @@ async fn relations__test_find_or_create_by_with_create_with() {
     // `Bird.find_by(name: "bob")`.
     let none = Bird::query()
         .filter(Bird::name.eq("bob"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1565", &none);
@@ -119,7 +125,8 @@ async fn relations__test_find_or_create_by_with_create_with() {
     let (bird, created) = Bird::query()
         .filter(Bird::name.eq("bob"))
         .create_with(Bird::new().set(Bird::color, "green"))
-        .first_or_create(Bird::new(), &tx)
+        .first_or_create(Bird::new())
+        .on(&tx)
         .await
         .unwrap();
     check("L1568", &created);
@@ -128,7 +135,8 @@ async fn relations__test_find_or_create_by_with_create_with() {
     let (again, created) = Bird::query()
         .filter(Bird::name.eq("bob"))
         .create_with(Bird::new().set(Bird::color, "blue"))
-        .first_or_create(Bird::new(), &tx)
+        .first_or_create(Bird::new())
+        .on(&tx)
         .await
         .unwrap();
     let _ = created; // the second call found the row; `y1_features` asserts the flag

@@ -16,7 +16,8 @@ const FIXTURES: &[&str] = &["topics"];
 /// Whether a topic with this title is stored (Rails' `topic.persisted?` for a created record).
 async fn stored(tx: &impl Primary, title: &str) -> bool {
     Topic::filter(Topic::title.eq(title))
-        .exists(tx)
+        .exists()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -35,7 +36,8 @@ async fn create_in_savepoint(tx: &Transaction<'_>) -> Result<TxTopic> {
             .set(TxTopic::title, "A new topic")
             .set(TxTopic::author_name, "Ben")
             .set(TxTopic::approved, true)
-            .create(sp)
+            .create()
+            .on(sp)
             .await
     })
     .await
@@ -97,13 +99,15 @@ async fn transactions__test_nested_transaction_with_new_transaction_applies_pare
     tx.transaction::<_, _, Error>(async |outer| {
         Topic::new()
             .set(Topic::title, "A new topic")
-            .create(outer)
+            .create()
+            .on(outer)
             .await?;
         outer
             .transaction::<_, _, Error>(async |inner| {
                 Topic::new()
                     .set(Topic::title, "Another new topic")
-                    .create(inner)
+                    .create()
+                    .on(inner)
                     .await?;
                 check("L793", &stored(inner, "A new topic").await);
                 check("L794", &stored(inner, "Another new topic").await);
@@ -128,11 +132,13 @@ async fn transactions__test_nested_transaction_without_new_transaction_applies_p
     tx.transaction::<_, _, Error>(async |outer| {
         Topic::new()
             .set(Topic::title, "A new topic")
-            .create(outer)
+            .create()
+            .on(outer)
             .await?;
         Topic::new()
             .set(Topic::title, "Another new topic")
-            .create(outer)
+            .create()
+            .on(outer)
             .await?;
         check("L814", &stored(outer, "A new topic").await);
         check("L815", &stored(outer, "Another new topic").await);
@@ -152,15 +158,18 @@ async fn transactions__test_double_nested_transaction_applies_parent_state_on_ro
     tx.transaction::<_, _, Error>(async |outer| {
         Topic::new()
             .set(Topic::title, "A new topic")
-            .create(outer)
+            .create()
+            .on(outer)
             .await?;
         Topic::new()
             .set(Topic::title, "Another new topic")
-            .create(outer)
+            .create()
+            .on(outer)
             .await?;
         Topic::new()
             .set(Topic::title, "Another new topic of course")
-            .create(outer)
+            .create()
+            .on(outer)
             .await?;
         check("L841", &stored(outer, "A new topic").await);
         check("L842", &stored(outer, "Another new topic").await);
@@ -182,11 +191,12 @@ async fn transactions__test_rollback_for_freshly_persisted_records() {
     let tx = cx.tx().await;
     let topic = Topic::new()
         .set(Topic::title, "fresh")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     tx.transaction::<_, _, Error>(async |sp| {
-        topic.destroy(sp).await?;
+        topic.destroy().on(sp).await?;
         sp.set_rollback_only();
         Ok(())
     })

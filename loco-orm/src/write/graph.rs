@@ -21,7 +21,7 @@
 //! `autosave` as `ship.name` (`birds[1].name` with `index_errors`), otherwise as the
 //! relation's own `is invalid`. A record queued for destruction is not validated.
 
-use std::future::Future;
+use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
 
 use super::assoc::{
@@ -969,7 +969,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 }
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
     /// need a query (`unique`) run when the records are written.
@@ -1328,8 +1328,13 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
-    pub fn save(self) -> Run<impl Future<Output = Result<M>>, PrimaryOnly<MultiStatement>> {
-        Run::__new(async move { self.in_scope().await.map(Saved::into_record) })
+    pub fn save(
+        self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
+        PrimaryOnly<MultiStatement>,
+    > {
+        Run::__lazy(move || async move { self.in_scope().await.map(Saved::into_record) })
     }
 
     #[doc(hidden)]
@@ -1366,7 +1371,15 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// [`save`](Self::save) that leaves the graph intact: a failed save keeps what was built, so
     /// a second `save_ref` writes it (Rails keeps the in-memory objects across a rolled-back
     /// `save!`, `transactions_test.rb:385`).
-    pub fn save_ref(&self) -> Run<impl Future<Output = Result<M>>, PrimaryOnly<MultiStatement>>
+    ///
+    /// # Errors
+    /// As [`save`](Self::save).
+    pub fn save_ref(
+        &self,
+    ) -> Run<
+        impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
+        PrimaryOnly<MultiStatement>,
+    >
     where
         Self: Clone,
     {
@@ -1377,8 +1390,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// (Rails `saved_change_to_name` after `car.save`).
     pub fn save_saved(
         self,
-    ) -> Run<impl Future<Output = Result<Saved<M>>>, PrimaryOnly<MultiStatement>> {
-        Run::__new(self.in_scope())
+    ) -> Run<
+        impl IntoFuture<Output = Result<Saved<M>>, IntoFuture = impl Future<Output = Result<Saved<M>>>>,
+        PrimaryOnly<MultiStatement>,
+    > {
+        Run::__lazy(move || self.in_scope())
     }
 
     #[doc(hidden)]

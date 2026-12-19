@@ -14,7 +14,7 @@ const FIXTURES: &[&str] = &["admin/users"];
 async fn store__test_reading_store_attributes_through_accessors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await.reload(&tx).await.unwrap();
+    let john = john(&tx).await.reload().on(&tx).await.unwrap();
     check("L22", &john.color());
     check("L23", &john.homepage());
 }
@@ -31,10 +31,11 @@ async fn store__test_writing_store_attributes_through_accessors() {
     let john = john
         .change()
         .set(StoreUser::settings, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L30", &john.color());
     check("L31", &john.homepage());
 }
@@ -58,7 +59,7 @@ async fn store__test_writing_store_attributes_does_not_update_unchanged_value() 
 async fn store__test_reading_store_attributes_through_accessors_with_prefix() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await.reload(&tx).await.unwrap();
+    let john = john(&tx).await.reload().on(&tx).await.unwrap();
     check("L49", &john.parent_name());
     check("L50", &john.parent_birthday());
     check("L51", &john.partner_name());
@@ -77,10 +78,11 @@ async fn store__test_writing_store_attributes_through_accessors_with_prefix() {
     let john = john
         .change()
         .set(StoreUser::spouse, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L59", &john.partner_name());
     check("L60", &john.partner_birthday());
 }
@@ -95,10 +97,11 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors() {
     let id = john.id;
     john.change()
         .set(StoreUser::settings, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = StoreUser::find(id, &tx).await.unwrap();
+    let john = StoreUser::find(id).on(&tx).await.unwrap();
     check("L67", &john.settings_doc().extra.get("icecream").cloned());
 }
 
@@ -144,7 +147,7 @@ async fn store__test_updating_the_store_won_t_mark_it_as_changed_if_an_attribute
 async fn store__test_object_initialization_with_not_nullable_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await.reload(&tx).await.unwrap();
+    let john = john(&tx).await.reload().on(&tx).await.unwrap();
     check("L206", &john.remember_login());
 }
 
@@ -159,10 +162,11 @@ async fn store__test_writing_with_not_nullable_column() {
     let john = john
         .change()
         .set(StoreUser::preferences, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L211", &john.remember_login());
 }
 
@@ -170,7 +174,7 @@ async fn store__test_writing_with_not_nullable_column() {
 async fn store__test_reading_store_attributes_through_accessors_encoded_with_json() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await.reload(&tx).await.unwrap();
+    let john = john(&tx).await.reload().on(&tx).await.unwrap();
     check("L279", &john.height());
     check("L280", &john.weight());
 }
@@ -188,10 +192,11 @@ async fn store__test_writing_store_attributes_through_accessors_encoded_with_jso
     let john = john
         .change()
         .set(StoreUser::json_data, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L287", &john.height());
     check("L288", &john.weight());
 }
@@ -206,10 +211,11 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors_encoded_with_
     let id = john.id;
     john.change()
         .set(StoreUser::json_data, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = StoreUser::find(id, &tx).await.unwrap();
+    let john = StoreUser::find(id).on(&tx).await.unwrap();
     check(
         "L295",
         &john.json_data_doc().extra.get("somestuff").cloned(),
@@ -233,7 +239,7 @@ async fn store__test_updating_the_store_will_mark_it_as_changed_encoded_with_jso
 async fn store__test_object_initialization_with_not_nullable_column_encoded_with_json() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await.reload(&tx).await.unwrap();
+    let john = john(&tx).await.reload().on(&tx).await.unwrap();
     check("L304", &john.is_a_good_guy());
 }
 
@@ -248,10 +254,11 @@ async fn store__test_writing_with_not_nullable_column_encoded_with_json() {
     let john = john
         .change()
         .set(StoreUser::json_data_empty, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L309", &john.is_a_good_guy());
 }
 
@@ -259,7 +266,7 @@ async fn store__test_writing_with_not_nullable_column_encoded_with_json() {
 async fn store__test_yaml_coder_initializes_the_store_when_a_nil_value_is_given() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await.reload(&tx).await.unwrap();
+    let john = john(&tx).await.reload().on(&tx).await.unwrap();
     check("L346", &serde_json::to_value(john.params_doc()).unwrap());
 }
 
@@ -275,10 +282,11 @@ async fn store__test_read_store_attributes_through_accessors_with_default_suffix
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L361", &john.two_factor_auth_configs());
 }
 
@@ -294,10 +302,11 @@ async fn store__test_write_store_attributes_through_accessors_with_default_suffi
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L366", &john.configs_doc().two_factor_auth);
 }
 
@@ -313,10 +322,11 @@ async fn store__test_read_store_attributes_through_accessors_with_custom_suffix(
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L371", &john.login_retry_config());
 }
 
@@ -332,10 +342,11 @@ async fn store__test_write_store_attributes_through_accessors_with_custom_suffix
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L376", &john.configs_doc().login_retry);
 }
 
@@ -352,10 +363,11 @@ async fn store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L381", &john.secret_question());
 }
 
@@ -372,10 +384,11 @@ async fn store__test_write_accessor_without_pre_suffix_in_the_same_store_as_othe
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let john = john.reload(&tx).await.unwrap();
+    let john = john.reload().on(&tx).await.unwrap();
     check("L386", &john.configs_doc().secret_question);
 }
 
@@ -483,7 +496,8 @@ async fn store__test_changing_one_accessor_does_not_report_a_change_for_a_siblin
     let john = john
         .change()
         .set(StoreUser::settings, Json(doc))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
 
@@ -493,7 +507,7 @@ async fn store__test_changing_one_accessor_does_not_report_a_change_for_a_siblin
     check("L147", &change.will_save_change_to_key(StoreUser::HOMEPAGE));
     check("L148", &change.attribute_change_key(StoreUser::HOMEPAGE));
 
-    let saved = change.update_saved(&tx).await.unwrap();
+    let saved = change.update_saved().on(&tx).await.unwrap();
     check("L151", &saved.saved_change_to_key(StoreUser::COLOR));
     check("L152", &saved.saved_key_change(StoreUser::HOMEPAGE));
 }
@@ -573,7 +587,7 @@ async fn store__test_saved_changes_tracking_for_accessors() {
         &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
     );
 
-    let saved = change.update_saved(&tx).await.unwrap();
+    let saved = change.update_saved().on(&tx).await.unwrap();
     // After the save the record is clean: a changeset over it has no change.
     let john = saved.clone();
     check(
@@ -599,7 +613,7 @@ async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
         &change.will_save_change_to_key(StoreUser::ENABLE_FRIEND_REQUESTS),
     );
 
-    let saved = change.update_saved(&tx).await.unwrap();
+    let saved = change.update_saved().on(&tx).await.unwrap();
     let john = saved.clone();
     check(
         "L196",
@@ -623,7 +637,8 @@ async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
     let saved = john
         .change()
         .set(StoreUser::json_options, Json(doc))
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -638,7 +653,8 @@ async fn store__test_serialize_stored_nested_attributes() {
     let tx = cx.tx().await;
     let jamis = NestedStoreUser::new()
         .set(NestedStoreUser::name, "Jamis")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let color = std::collections::BTreeMap::from([("jenny".to_owned(), "blue".to_owned())]);
@@ -651,7 +667,8 @@ async fn store__test_serialize_stored_nested_attributes() {
                 homepage: Some("rails".to_owned()),
             }),
         )
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let doc = jamis.settings.clone().map(|j| j.0).unwrap_or_default();
@@ -669,7 +686,8 @@ async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
     let tx = cx.tx().await;
     let jamis = NestedStoreUser::new()
         .set(NestedStoreUser::name, "Jamis")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `update(settings: { homepage: "rails" }, homepage: "not rails")`: the accessor is a field
@@ -686,7 +704,8 @@ async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
         .change()
         .set(NestedStoreUser::settings, Json(accessor))
         .set(NestedStoreUser::settings, Json(store))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let doc = jamis.settings.clone().map(|j| j.0).unwrap_or_default();

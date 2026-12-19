@@ -12,7 +12,7 @@ pub struct Book {
 }
 
 async fn partial(db: &Db) -> Result<i64> {
-    let titles: Vec<Option<String>> = Book::query().select(Book::title).all(db).await?;
+    let titles: Vec<Option<String>> = Book::query().select(Book::title).all().on(db).await?;
     Ok(titles[0].author_id)
 }
 

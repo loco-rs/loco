@@ -92,7 +92,8 @@ mod poly {
         let rows = q
             .order(R4PriceEstimate::id.asc())
             .includes(R4PriceEstimate::estimate_of)
-            .all(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         rows.iter()
@@ -195,7 +196,7 @@ mod poly {
         let diamond = Of::from(treasure(treasures::DIAMOND));
         let honda = Of::from(Id::<R4Car>::new(cars::HONDA));
         let q = R4PriceEstimate::filter(!R4PriceEstimate::estimate_of.any_of([diamond, honda]));
-        let rows = q.order(R4PriceEstimate::id.asc()).all(&tx).await;
+        let rows = q.order(R4PriceEstimate::id.asc()).all().on(&tx).await;
         check("L290", &rows);
     }
 
@@ -209,7 +210,7 @@ mod poly {
             Of::from(Id::<R4Car>::new(cars::HONDA)),
         ];
         let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.any_of(refs));
-        let rows = q.order(R4PriceEstimate::id.asc()).all(&tx).await;
+        let rows = q.order(R4PriceEstimate::id.asc()).all().on(&tx).await;
         check("L301", &rows);
     }
 
@@ -219,21 +220,24 @@ mod poly {
         let tx = cx.tx().await;
         let treasure = R4Treasure::new()
             .set(R4Treasure::name, "my_treasure")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         R4PriceEstimate::new()
             .set(R4PriceEstimate::estimate_of, treasure.id)
             .set(R4PriceEstimate::price, 2)
             .set(R4PriceEstimate::currency, "USD")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let actual = R4Treasure::query()
             .joins(R4Treasure::price_estimates)
             .filter(!(R4PriceEstimate::price.eq(2) & R4PriceEstimate::currency.eq("USD")))
             .order(R4Treasure::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L268", &actual);
     }
@@ -253,7 +257,8 @@ mod rows {
         let by_comment = R4Author::query()
             .joins(R4Author::comments)
             .filter(R4Comment::id.eq(Id::new(greetings)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L33", &relation("Author", &by_comment));
         // `Author.joins(:categories).where(categories: categories(:technology))`.
@@ -261,7 +266,8 @@ mod rows {
         let by_category = R4Author::query()
             .joins(R4Author::categories)
             .filter(R4Category::id.eq(Id::new(technology)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L34", &relation("Author", &by_category));
     }
@@ -279,7 +285,8 @@ mod rows {
             .joins(t3::Post::author)
             .filter(t3::Author::id.eq(id))
             .order(t3::Comment::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L29", &relation("Comment", &found));
     }
@@ -288,14 +295,19 @@ mod rows {
     async fn relation__where__test_where_with_tuple_syntax() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let first = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::FIRST), &tx)
+        let first = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::FIRST))
+            .on(&tx)
             .await
             .unwrap();
-        let third = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::THIRD), &tx)
+        let third = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::THIRD))
+            .on(&tx)
             .await
             .unwrap();
         // `Topic.where([:id] => [[first.id]])`: a one-column key is the plain column.
-        let one = Topic::filter(Topic::id.in_list([first.id])).all(&tx).await;
+        let one = Topic::filter(Topic::id.in_list([first.id]))
+            .all()
+            .on(&tx)
+            .await;
         check("L106", &relation("Topic", &one));
         let key = (Topic::title, Topic::author_name);
         let conditions = [
@@ -310,7 +322,8 @@ mod rows {
         ];
         let both = Topic::filter(key.in_list(conditions))
             .order(Topic::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L107", &both);
     }
@@ -325,12 +338,16 @@ mod rows {
             R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
         let joined = R4Post::filter(R4Post::id.in_query(posts.select(R4Post::id)))
             .order(R4Post::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L56", &i64::try_from(joined.len()).unwrap());
         for post in &joined {
-            let author = R4Author::find(post.author_id.unwrap(), &tx).await.unwrap();
+            let author = R4Author::find(post.author_id.unwrap())
+                .on(&tx)
+                .await
+                .unwrap();
             check("L59", &author);
             check("L60", &post.id.get());
         }
@@ -345,14 +362,16 @@ mod rows {
             || R4Post::filter(!R4Post::id.eq(Id::new(1)) & R4Post::author_id.eq(Id::new(david)));
         let first = posts()
             .order(R4Post::id.asc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
         let joined = R4Post::filter(
             R4Post::id.in_query(posts().select(R4Post::id)) & R4Post::title.eq(first.title.clone()),
         )
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
         check("L69", &joined);
     }
@@ -361,10 +380,11 @@ mod rows {
     async fn relation__where__test_where_copies_arel_bind_params() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let designer = R4CakeDesigner::new().create(&tx).await.unwrap();
+        let designer = R4CakeDesigner::new().create().on(&tx).await.unwrap();
         let chef = R4Chef::new()
             .set(R4Chef::employable, designer.id)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         // `CakeDesigner.joins(:chef).where(chefs: { id: chef.id })`: the designers of that chef.
@@ -373,7 +393,8 @@ mod rows {
             .filter(R4Chef::id.eq(chef.id))
             .select(R4CakeDesigner::id);
         let chefs = R4Chef::filter(R4Chef::employable.in_query::<R4CakeDesigner, _, _>(designers))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L79", &chefs);
     }
@@ -390,7 +411,8 @@ mod rows {
                 .filter(R4Post::author_id.in_query(
                     R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::id),
                 ))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await;
         check("L219", &actual);
     }
@@ -400,7 +422,8 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = R4Post::filter(R4Post::id.in_list(Vec::<Id<R4Post>>::new()))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await;
         check("L389", &n);
     }
@@ -415,7 +438,8 @@ mod rows {
         let first = posts
             .invert_where()
             .order(R4Post::id.asc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await;
         check("L526", &first.map(|p| p.map(|p| *p.id.get())));
     }
@@ -426,7 +450,8 @@ mod rows {
         let tx = cx.tx().await;
         let post = R4Post::query()
             .order(R4Post::id.asc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
@@ -435,13 +460,15 @@ mod rows {
             .set(R4Comment::label, 0)
             .set(R4Comment::post_id, post.id)
             .set(R4Comment::body, "Nice weather today")
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let rows = R4Post::query()
             .joins(R4Post::comments)
             .filter(R4Comment::label.eq(0) & R4Comment::body.eq("Nice weather today"))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L532", &rows);
     }
@@ -461,7 +488,7 @@ mod rows {
     async fn relation__where__test_where_on_association_with_custom_primary_key() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let essay = written_by("David").first(&tx).await;
+        let essay = written_by("David").first().on(&tx).await;
         check("L447", &modest_proposal(&essay));
     }
 
@@ -473,7 +500,8 @@ mod rows {
         let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
         let essay =
             Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
-                .first(&tx)
+                .first()
+                .on(&tx)
                 .await;
         check("L454", &modest_proposal(&essay));
     }
@@ -487,9 +515,10 @@ mod rows {
         let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
         // `author = authors(:david)` is the first statement, then the one-statement block.
         let (rows, sql) = capture(async {
-            R4Author::find(Id::new(david), &tx).await?;
+            R4Author::find(Id::new(david)).on(&tx).await?;
             Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await
         })
         .await;
@@ -505,7 +534,8 @@ mod rows {
         // `Essay.where(writer: [author])`: the writer's `name` (its primary key for the association).
         let essay =
             Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_list(["David"]))
-                .first(&tx)
+                .first()
+                .on(&tx)
                 .await;
         check("L469", &modest_proposal(&essay));
     }
@@ -516,7 +546,8 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let essay = Essay::filter(Essay::writer_id.in_list(["David"]))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await;
         check("L475", &modest_proposal(&essay));
     }
@@ -529,7 +560,8 @@ mod rows {
         // `has_many :essays, primary_key: :name, foreign_key: :writer_id`.
         let writers = Essay::filter(Essay::id.eq(Id::new(modest))).select(Essay::writer_id);
         let author = R4Author::filter(R4Author::name.in_query(writers))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await;
         check("L482", &author);
     }
@@ -542,7 +574,8 @@ mod rows {
         let addresses =
             R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::author_address_id);
         let address = R4AuthorAddress::filter(R4AuthorAddress::id.in_query(addresses))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await;
         check("L488", &address);
     }
@@ -554,7 +587,8 @@ mod rows {
         // `Essay.where(author: Author.where(name: "David").select(:name))`: `author_id` holds the name.
         let names = R4Author::filter(R4Author::name.eq("David")).select(R4Author::name);
         let essay = Essay::filter(Essay::author_id.in_query(names))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await;
         check("L493", &modest_proposal(&essay));
     }
@@ -568,7 +602,8 @@ mod rows {
             R4Treasure::name.in_list(["diamond", "emerald"]) & R4Treasure::price_estimates.exists(),
         )
         .order(R4Treasure::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
         check("L498", &relation("Treasure", &rows));
     }
@@ -578,8 +613,9 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let mary = loco_orm_conformance::fixtures::categorizations::MARY_THINKING_GENERAL;
-        let categorization = R4Categorization::find(Id::new(mary), &tx).await.unwrap();
-        let author = R4Author::find(categorization.author_id.unwrap(), &tx)
+        let categorization = R4Categorization::find(Id::new(mary)).on(&tx).await.unwrap();
+        let author = R4Author::find(categorization.author_id.unwrap())
+            .on(&tx)
             .await
             .unwrap();
         // `[:category_id, "authors.name"] => [[category_id, author.name]]` over `joins(:author)`.
@@ -587,7 +623,8 @@ mod rows {
         let rows = R4Categorization::query()
             .joins(R4Categorization::author)
             .filter(key.in_list([(categorization.category_id.unwrap(), author.name.clone())]))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L169", &relation("Categorization", &rows));
     }
@@ -599,8 +636,13 @@ async fn book(tx: &impl loco_orm::Primary, key: (i32, i32), title: Option<&str>)
         .set(CpkBook::author_id, key.0)
         .set(CpkBook::id, key.1);
     match title {
-        Some(title) => new.set(CpkBook::title, title).create(tx).await.unwrap(),
-        None => new.create(tx).await.unwrap(),
+        Some(title) => new
+            .set(CpkBook::title, title)
+            .create()
+            .on(tx)
+            .await
+            .unwrap(),
+        None => new.create().on(tx).await.unwrap(),
     }
 }
 
@@ -611,18 +653,19 @@ async fn relation__where__test_where_with_tuple_syntax_on_composite_models() {
     book(&tx, (1, 2), None).await;
     book(&tx, (3, 4), None).await;
     // `Cpk::Book.where([:author_id, :id] => [[1, 2]])`.
-    let one = CpkBook::query().filter_keys([(1, 2)]).all(&tx).await;
+    let one = CpkBook::query().filter_keys([(1, 2)]).all().on(&tx).await;
     check("L114", &relation("Cpk::Book", &one));
     // `where(Cpk::Book.primary_key => [[1, 2], [3, 4]]).sort`.
     let mut both = CpkBook::query()
         .filter_keys([(1, 2), (3, 4)])
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     both.sort_by_key(CpkBook::key);
     check("L115", &both);
     // `assert_empty Cpk::Book.where([:author_id, :id] => [[1, 4], [3, 2]])`.
-    let (none, sql) = capture(CpkBook::query().filter_keys([(1, 4), (3, 2)]).all(&tx)).await;
+    let (none, sql) = capture(CpkBook::query().filter_keys([(1, 4), (3, 2)]).all().on(&tx)).await;
     check("L116/0:assert", &none.map(|rows| rows.is_empty()));
     check_relation_sql("L116", &sql);
 }
@@ -639,7 +682,8 @@ async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combin
     };
     // `Cpk::Book.where(title: "The Alchemist")`.
     let titled = CpkBook::filter(CpkBook::title.eq("The Alchemist"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(sorted);
     check("L137", &titled);
@@ -647,7 +691,8 @@ async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combin
     let (pairs, sql) = capture(
         CpkBook::filter(CpkBook::title.eq("The Alchemist"))
             .filter_keys([(1, 2), (3, 4)])
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L138", &pairs.map(sorted));
@@ -656,7 +701,8 @@ async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combin
     let (single, sql) = capture(
         CpkBook::filter(CpkBook::title.eq("The Alchemist"))
             .filter_keys([(3, 4)])
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L139", &relation("Cpk::Book", &single));
@@ -671,21 +717,20 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
     let order = KqOrder::new()
         .set(KqOrder::shop_id, Some(1))
         .set(KqOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     order
         .assoc(KqOrder::books)
-        .create(
-            KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4),
-            &tx,
-        )
+        .create(KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4))
+        .on(&tx)
         .await
         .unwrap();
     // `where(order: order)` is the composite foreign key `(shop_id, order_id)` of the order.
     let tuple = || (KqBook::shop_id, KqBook::order_id).in_list([(1, 2)]);
     // `Cpk::Book.where([:shop_id, :order_id] => [[1, 2]], order: order)`.
-    let (rows, sql) = capture(order.related(KqOrder::books).filter(tuple()).all(&tx)).await;
+    let (rows, sql) = capture(order.related(KqOrder::books).filter(tuple()).all().on(&tx)).await;
     check("L146", &relation("Cpk::Book", &rows));
     check_sql("L146", &sql);
     // The same with the arguments reversed.
@@ -693,7 +738,8 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
         KqBook::filter(tuple())
             .filter(KqBook::shop_id.eq(1))
             .filter(KqBook::order_id.eq(2_i64))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L147", &relation("Cpk::Book", &rows));
@@ -729,19 +775,18 @@ async fn relation__where__test_where_with_nil_cpk_association() {
     let order = KqOrder::new()
         .set(KqOrder::shop_id, Some(1))
         .set(KqOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = order
         .assoc(KqOrder::books)
-        .create(
-            KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4),
-            &tx,
-        )
+        .create(KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4))
+        .on(&tx)
         .await
         .unwrap();
     // `assert_includes Cpk::Book.where(order: order), book`.
-    let (rows, sql) = capture(order.related(KqOrder::books).all(&tx)).await;
+    let (rows, sql) = capture(order.related(KqOrder::books).all().on(&tx)).await;
     check_relation_sql("L175", &sql);
     check("L175/1:assert", &rows.map(|rows| rows.contains(&book)));
     // `book.update!(order: nil)`, then `assert_includes Cpk::Book.where(order: nil), book`.
@@ -749,13 +794,15 @@ async fn relation__where__test_where_with_nil_cpk_association() {
         .change()
         .set(KqBook::order_id, None)
         .set(KqBook::shop_id, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let (rows, sql) = capture(
         KqBook::filter(KqBook::shop_id.is_null())
             .filter(KqBook::order_id.is_null())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_relation_sql("L178", &sql);
@@ -769,7 +816,8 @@ async fn relation__where__test_rewhere_on_root() {
     // `Post.rewhere(title: ..)`: `rewhere` on a relation with no condition is a `where`.
     let first = Post::query()
         .rewhere(Post::title.eq("Welcome to the weblog"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L92", &first);

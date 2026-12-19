@@ -84,7 +84,8 @@ async fn symbol_keys_are_columns_and_unknown_ones_are_errors() -> Result<()> {
     assert_eq!(labels("one:\n  :name: x\n  tags: []\n"), ["one"]);
     let db = Db::connect("sqlite::memory:").await?;
     let e = thing("one:\n  no_such_column: 1\n")?
-        .load().on(&db)
+        .load()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(e.to_string().contains("no_such_column"), "{e}");

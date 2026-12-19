@@ -307,13 +307,14 @@ async fn connection_handling__test_common_apis_don_t_permanently_hold_a_connecti
     Post::new()
         .set(Post::title, "foo".to_owned())
         .set(Post::body, "bar".to_owned())
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     check("L200", &!pool.active_connection());
-    Post::query().first(cx.db()).await.unwrap();
+    Post::query().first().on(cx.db()).await.unwrap();
     check("L203", &!pool.active_connection());
-    Post::query().count(cx.db()).await.unwrap();
+    Post::query().count().on(cx.db()).await.unwrap();
     check("L206", &!pool.active_connection());
 }
 

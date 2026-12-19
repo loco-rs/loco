@@ -1,5 +1,5 @@
 error[E0063]: missing field `company_id` in initializer of `NewSecondModel`
   --> tests/ui/associations__belongs_to_associations__test_optional_relation_can_be_set_per_model.rs:29:38
    |
-29 |     let second = SecondModel::create(NewSecondModel {}, db).await?;
+29 |     let second = SecondModel::create(NewSecondModel {}).on(db).await?;
    |                                      ^^^^^^^^^^^^^^ missing `company_id`

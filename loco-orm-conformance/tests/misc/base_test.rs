@@ -80,7 +80,8 @@ fn time_to_a(t: &chrono::DateTime<FixedOffset>, zone: &str) -> Value {
 
 /// `Topic.find(1)`.
 async fn first_topic(tx: &Transaction<'_>) -> Topic {
-    Topic::find(Id::new(topics::FIRST), tx)
+    Topic::find(Id::new(topics::FIRST))
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"))
 }
@@ -182,7 +183,7 @@ async fn base__test_many_mutations() {
     for n in 1..=20_000 {
         shape = shape.set(BmCar::engines_count, n);
     }
-    let saved = shape.create(&tx).await;
+    let saved = shape.create().on(&tx).await;
     check("L181", &saved.is_ok());
 }
 
@@ -190,7 +191,7 @@ async fn base__test_many_mutations() {
 async fn base__test_limit_should_take_value_from_latest_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topics = Topic::query().limit(2).limit(1).all(&tx).await;
+    let topics = Topic::query().limit(2).limit(1).all().on(&tx).await;
     check("L190", &topics.map(|t| t.len()));
 }
 
@@ -202,7 +203,8 @@ async fn base__test_select_symbol() {
     let ids = Topic::query()
         .select(Topic::id)
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|ids| ids.into_iter().map(|id| *id.get()).collect::<Vec<_>>());
     check("L213", &ids);
@@ -222,7 +224,8 @@ async fn base__test_previously_changed() {
     let tx = cx.tx().await;
     let topic = Topic::query()
         .order(Topic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
         .unwrap_or_else(|| panic!("no topics"));
@@ -230,7 +233,8 @@ async fn base__test_previously_changed() {
     let pending = topic.change().set(Topic::title, "<3<3<3");
     check("L232", &grouped::map(Vec::<(String, bool)>::new()));
     let saved = pending
-        .update_saved(&tx)
+        .update_saved()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     check("L236", &saved.saved_change_to(Topic::title));
@@ -243,7 +247,7 @@ async fn base__test_preserving_time_objects() {
     let first = first_topic(&tx).await;
     check("L255", &kind_of(&first.bonus_time));
     check("L260", &kind_of(&first.written_on));
-    let find = |id: i64| Topic::find(Id::new(id), &tx);
+    let find = |id: i64| Topic::find(Id::new(id)).on(&tx);
     let one = find(topics::FIRST).await.ok().and_then(|t| t.written_on);
     check("L265", &one.map(|t| t.second()));
     check("L266", &one.map(|t| t.nanosecond() / 1000));
@@ -265,12 +269,13 @@ async fn base__test_preserving_time_objects_with_local_time_conversion_to_defaul
         .unwrap_or_else(|| panic!("time"));
     let created = Topic::new()
         .set(Topic::written_on, time.naive_utc())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = Topic::find(created.id, &tx).await;
+    let found = Topic::find(created.id).on(&tx).await;
     let saved_time = match found {
-        Ok(topic) => topic.reload(&tx).await.ok().and_then(|t| t.written_on),
+        Ok(topic) => topic.reload().on(&tx).await.ok().and_then(|t| t.written_on),
         Err(_) => None,
     };
     check("L277", &saved_time);
@@ -286,10 +291,10 @@ async fn base__test_preserving_time_objects_with_local_time_conversion_to_defaul
 async fn base__test_time_zone_aware_attribute_with_default_timezone_utc_on_utc_can_be_created() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pet = BmPet::new().set(BmPet::name, "Bidu").create(&tx).await;
+    let pet = BmPet::new().set(BmPet::name, "Bidu").create().on(&tx).await;
     check("L331", &pet.is_ok());
     let saved = match pet {
-        Ok(pet) => BmPet::find(pet.pet_id, &tx).await.ok(),
+        Ok(pet) => BmPet::find(pet.pet_id).on(&tx).await.ok(),
         Err(_) => None,
     };
     check_instant_set("L333", saved.as_ref().map(|p| p.created_at));
@@ -307,7 +312,7 @@ async fn base__test_initialize_with_attributes() {
         Some(at) => shape.set(Topic::written_on, at),
         None => shape,
     };
-    let created = shape.create(&tx).await;
+    let created = shape.create().on(&tx).await;
     check("L358", &created.map(|t| t.title));
 }
 
@@ -317,7 +322,8 @@ async fn base__test_create_after_initialize_without_block() {
     let tx = cx.tx().await;
     let cb = BmCustomBulb::new()
         .set(BmCustomBulb::name, "Dude")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L373", &pick(&cb, |b| b.name.clone()));
     check("L374", &cb.map(|b| b.frickinawesome));
@@ -330,7 +336,8 @@ async fn base__test_create_after_initialize_with_block() {
     // `CustomBulb.create { |c| c.name = "Dude" }`.
     let cb = BmCustomBulb::new()
         .set(BmCustomBulb::name, "Dude")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L379", &pick(&cb, |b| b.name.clone()));
     check("L380", &cb.map(|b| b.frickinawesome));
@@ -342,13 +349,11 @@ async fn base__test_create_after_initialize_with_array_param() {
     let tx = cx.tx().await;
     // `CustomBulb.create([{ name: "Dude" }, { name: "Bob" }])`.
     let cbs = BmCustomBulb::query()
-        .create_all(
-            [
-                BmCustomBulb::new().set(BmCustomBulb::name, "Dude"),
-                BmCustomBulb::new().set(BmCustomBulb::name, "Bob"),
-            ],
-            &tx,
-        )
+        .create_all([
+            BmCustomBulb::new().set(BmCustomBulb::name, "Dude"),
+            BmCustomBulb::new().set(BmCustomBulb::name, "Bob"),
+        ])
+        .on(&tx)
         .await;
     check("L385", &pick(&cbs, |c| c[0].name.clone()));
     check("L386", &pick(&cbs, |c| c[1].name.clone()));
@@ -360,7 +365,7 @@ async fn base__test_create_after_initialize_with_array_param() {
 async fn base__test_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = Topic::query().order(Topic::id.asc()).all(&tx).await;
+    let all = Topic::query().order(Topic::id.asc()).all().on(&tx).await;
     check("L393", &pick(&all, Vec::len));
     check(
         "L394",
@@ -374,7 +379,8 @@ async fn base__test_load_with_condition() {
     let tx = cx.tx().await;
     let mary = Topic::filter(Topic::author_name.eq("Mary"))
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L400", &pick(&mary, Vec::len));
     check(
@@ -422,7 +428,11 @@ async fn base__test_null_fields() {
     let tx = cx.tx().await;
     let first = first_topic(&tx).await;
     check("L527", &first.parent_id);
-    let created = Topic::new().set(Topic::title, "Hey you").create(&tx).await;
+    let created = Topic::new()
+        .set(Topic::title, "Hey you")
+        .create()
+        .on(&tx)
+        .await;
     check("L528", &created.map(|t| t.parent_id));
 }
 
@@ -462,10 +472,11 @@ async fn base__test_default_values() {
     );
     // `topic.save`, then `Topic.find(topic.id)`.
     let created = Topic::new()
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = Topic::find(created.id, &tx).await;
+    let found = Topic::find(created.id).on(&tx).await;
     check("L541", &pick(&found, approved));
     check("L542", &found.map(|t| t.last_read));
 }
@@ -478,10 +489,11 @@ async fn base__test_default_values_on_empty_strings() {
     let created = Topic::new()
         .set(Topic::approved, None)
         .set(Topic::last_read, None)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = Topic::find(created.id, &tx).await;
+    let found = Topic::find(created.id).on(&tx).await;
     check("L575", &pick(&found, |t| t.last_read));
     check("L577", &found.map(|t| t.approved));
 }
@@ -576,13 +588,15 @@ async fn base__test_equality_of_destroyed_records() {
     let tx = cx.tx().await;
     let topic_1 = new_topic!()
         .set(Topic::title, "test_1")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let topic_2 = Topic::find(topic_1.id, &tx).await;
+    let topic_2 = Topic::find(topic_1.id).on(&tx).await;
     let before = topic_1.clone();
     topic_1
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("delete: {e}"));
     check("L611", &before);
@@ -615,21 +629,25 @@ fn relation<T: Ser>(class: &str, rows: &[T]) -> Value {
 /// `car = Car.create!; car.bulbs.build; car.save`, then the car's bulbs and `Bulb.where(car_id:)`.
 async fn car_with_bulb(tx: &Transaction<'_>) -> (BmCar, Result<Vec<BmBulb>>, Result<Vec<BmBulb>>) {
     let car = BmCar::new()
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     car.assoc(BmCar::bulbs)
-        .create(BmBulb::new(), tx)
+        .create(BmBulb::new())
+        .on(tx)
         .await
         .unwrap_or_else(|e| panic!("build: {e}"));
     let proxy = car
         .related(BmCar::bulbs)
         .order(BmBulb::id.asc())
-        .all(tx)
+        .all()
+        .on(tx)
         .await;
     let bulbs_of_car = BmBulb::filter(BmBulb::car_id.eq(car.id))
         .order(BmBulb::id.asc())
-        .all(tx)
+        .all()
+        .on(tx)
         .await;
     (car, proxy, bulbs_of_car)
 }
@@ -652,7 +670,8 @@ async fn base__test_equality_of_relation_and_array() {
     let array = car
         .related(BmCar::bulbs)
         .order(BmBulb::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     let _ = bulbs_of_car;
     check("L637", &array);
@@ -668,7 +687,8 @@ async fn base__test_equality_of_relation_and_association_relation() {
         .related(BmCar::bulbs)
         .includes(BmBulb::car)
         .order(BmBulb::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|rows| rows.into_iter().map(|r| (*r).clone()).collect::<Vec<_>>());
     check("L646", &bulbs_of_car.map(|rows| relation("Bulb", &rows)));
@@ -697,9 +717,9 @@ async fn base__test_create_without_prepared_statement() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `unprepared_statement { Topic.create(title: "foo") }`: loco-orm has no statement-cache switch.
-    let topic = new_topic!().set(Topic::title, "foo").create(&tx).await;
+    let topic = new_topic!().set(Topic::title, "foo").create().on(&tx).await;
     let found = match topic {
-        Ok(topic) => Topic::find(topic.id, &tx).await,
+        Ok(topic) => Topic::find(topic.id).on(&tx).await,
         Err(e) => Err(e),
     };
     check("L681", &found);
@@ -711,18 +731,21 @@ async fn base__test_destroy_without_prepared_statement() {
     let tx = cx.tx().await;
     let topic = new_topic!()
         .set(Topic::title, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let id = topic.id;
-    let found = Topic::find(id, &tx)
+    let found = Topic::find(id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     found
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("delete: {e}"));
-    let gone = Topic::filter(Topic::id.eq(id)).first(&tx).await;
+    let gone = Topic::filter(Topic::id.eq(id)).first().on(&tx).await;
     check("L690", &gone);
 }
 
@@ -765,10 +788,11 @@ async fn base__test_readonly_attributes_on_a_new_record() {
     check("L780", &draft.attribute(ReadonlyTitlePost::title));
     check("L781", &draft.attribute(ReadonlyTitlePost::body));
     let created = draft
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = ReadonlyTitlePost::find(created.id, &tx).await;
+    let found = ReadonlyTitlePost::find(created.id).on(&tx).await;
     check("L786", &pick(&found, |p| p.title.clone()));
     check("L787", &found.map(|p| p.body));
 }
@@ -801,7 +825,8 @@ async fn base__test_unicode_column_name() {
     let tx = cx.tx().await;
     let weird = BmWeird::new()
         .set(BmWeird::namae, "たこ焼き仮面")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L872", &weird.map(|w| w.namae));
 }
@@ -812,11 +837,13 @@ async fn base__test_non_valid_identifier_column_name() {
     let tx = cx.tx().await;
     let weird = BmWeird::new()
         .set(BmWeird::a_b, "value")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let weird = weird
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L892", &weird.a_b);
@@ -824,11 +851,13 @@ async fn base__test_non_valid_identifier_column_name() {
     let weird = weird
         .change()
         .set(BmWeird::a_b, "value2")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let weird = weird
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L897", &weird.a_b);
@@ -842,14 +871,16 @@ async fn base__test_group_weirds_by_from() {
     BmWeird::new()
         .set(BmWeird::a_b, "value")
         .set(BmWeird::from, "aaron")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `Weird.group(Weird.arel_table[:from]).count`: a hash from `from` to its row count.
     let counts = BmWeird::query()
         .group(BmWeird::from)
         .select((BmWeird::from, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check(
         "L904",
@@ -867,16 +898,18 @@ async fn base__test_group_weirds_by_from() {
 async fn base__test_bignum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let company = Company::find(Id::new(1), &tx)
+    let company = Company::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     company
         .change()
         .set(Company::rating, 2_147_483_648)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let company = Company::find(Id::new(1), &tx).await;
+    let company = Company::find(Id::new(1)).on(&tx).await;
     check("L1102", &company.map(|c| c.rating));
 }
 
@@ -887,10 +920,11 @@ async fn base__test_bignum_pk() {
     let created = Company::new()
         .set(Company::id, Id::new(2_147_483_648))
         .set(Company::name, "foo")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = Company::find(created.id, &tx).await;
+    let found = Company::find(created.id).on(&tx).await;
     check(
         "L1107",
         &found.as_ref().map(BmaCompanyRow).map_err(Clone::clone),
@@ -901,7 +935,7 @@ async fn base__test_bignum_pk() {
 async fn base__test_auto_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let auto = AutoIdTest::new().create(&tx).await;
+    let auto = AutoIdTest::new().create().on(&tx).await;
     check("L1235", &auto.map(|a| a.auto_id > 0));
 }
 
@@ -912,7 +946,8 @@ async fn base__test_column_name_properly_quoted() {
     // `col_record.references = 40; col_record.save`, then `41`.
     let created = Colnametest::new()
         .set(Colnametest::references, 40)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L1247", &created.is_ok());
     let updated = match created {
@@ -920,14 +955,15 @@ async fn base__test_column_name_properly_quoted() {
             record
                 .change()
                 .set(Colnametest::references, 41)
-                .update(&tx)
+                .update()
+                .on(&tx)
                 .await
         }
         Err(e) => Err(e),
     };
     check("L1249", &updated.is_ok());
     let found = match updated {
-        Ok(record) => Colnametest::find(record.id, &tx).await,
+        Ok(record) => Colnametest::find(record.id).on(&tx).await,
         Err(e) => Err(e),
     };
     check("L1250", &found);
@@ -941,10 +977,11 @@ async fn base__test_quote() {
     let author_name = "\\ \u{1} ' \n \\n \"";
     let created = Topic::new()
         .set(Topic::author_name, author_name)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let found = match created {
-        Ok(topic) => Topic::find(topic.id, &tx).await,
+        Ok(topic) => Topic::find(topic.id).on(&tx).await,
         Err(e) => Err(e),
     };
     check("L1265", &found.map(|t| t.author_name));
@@ -961,7 +998,8 @@ async fn base__test_toggle_attribute() {
     let toggled = topic
         .change()
         .set(Topic::approved, !was_approved)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     check("L1271", &approved(&toggled));
@@ -969,7 +1007,8 @@ async fn base__test_toggle_attribute() {
     let in_memory = !approved(&toggled);
     check("L1274", &!in_memory);
     let reloaded = toggled
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L1276", &approved(&reloaded));
@@ -983,11 +1022,13 @@ async fn base__test_reload() {
     let t2 = first_topic(&tx).await;
     t1.change()
         .set(Topic::title, "something else")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let t2 = t2
-        .reload(&tx)
+        .reload()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L1285", &t2.title);
@@ -1005,7 +1046,8 @@ async fn base__test_no_limit_offset() {
     let rows = BmDeveloper::query()
         .order(BmDeveloper::id.asc())
         .offset(2)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1394", &rows);
 }
@@ -1014,7 +1056,7 @@ async fn base__test_no_limit_offset() {
 async fn base__test_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last = BmDeveloper::query().last(&tx).await;
+    let last = BmDeveloper::query().last().on(&tx).await;
     check("L1400", &last);
 }
 
@@ -1024,7 +1066,8 @@ async fn base__test_all_with_conditions() {
     let tx = cx.tx().await;
     let rows = BmDeveloper::query()
         .order(BmDeveloper::id.desc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1410", &rows);
 }
@@ -1035,7 +1078,8 @@ async fn base__test_find_ordered_last() {
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
         .order(BmDeveloper::salary.asc())
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await;
     check("L1415", &last);
 }
@@ -1046,7 +1090,8 @@ async fn base__test_find_reverse_ordered_last() {
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
         .order(BmDeveloper::salary.desc())
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await;
     check("L1420", &last);
 }
@@ -1058,7 +1103,8 @@ async fn base__test_find_multiple_ordered_last() {
     let last = BmDeveloper::query()
         .order(BmDeveloper::name.asc())
         .order(BmDeveloper::salary.desc())
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await;
     check("L1425", &last);
 }
@@ -1070,7 +1116,8 @@ async fn base__test_find_keeps_multiple_order_values() {
     let combined = BmDeveloper::query()
         .order(BmDeveloper::name.asc())
         .order(BmDeveloper::salary.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1430", &combined);
 }
@@ -1094,7 +1141,8 @@ async fn base__test_find_keeps_multiple_group_values() {
         .order(BmDeveloper::name.asc())
         .order(BmDeveloper::salary.asc())
         .order(BmDeveloper::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     // Rails sends no `ORDER BY`: the order of a grouped read is the database's.
     check_unordered("L1435", &combined);
@@ -1106,7 +1154,8 @@ async fn base__test_find_symbol_ordered_last() {
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
         .order(BmDeveloper::salary.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|rows| rows.into_iter().last());
     check("L1440", &last);
@@ -1118,12 +1167,12 @@ async fn base__test_assert_queries_count() {
     let tx = cx.tx().await;
     // `execute "select count(*) from developers"`.
     let (_, twice) = capture(async {
-        let _a = BmDeveloper::query().count(&tx).await;
-        BmDeveloper::query().count(&tx).await
+        let _a = BmDeveloper::query().count().on(&tx).await;
+        BmDeveloper::query().count().on(&tx).await
     })
     .await;
     check("L1461", &twice.statements.len());
-    let (_, once) = capture(BmDeveloper::query().count(&tx)).await;
+    let (_, once) = capture(BmDeveloper::query().count().on(&tx)).await;
     check("L1462", &once.statements.len());
     let (_, none) = capture(async {}).await;
     check("L1463", &none.statements.len());
@@ -1133,7 +1182,7 @@ async fn base__test_assert_queries_count() {
 async fn base__test_distinct_delegates_to_scoped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(Bird::query().distinct().all(&tx)).await;
+    let (_, sql) = capture(Bird::query().distinct().all().on(&tx)).await;
     check_relation_sql("L1658", &sql);
 }
 
@@ -1145,7 +1194,8 @@ async fn base__test_typecasting_aliases() {
     let value = Topic::query()
         .select(val(10_i32))
         .order(Topic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1704", &value);
 }
@@ -1202,7 +1252,8 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
     BmaComputersDeveloper::new()
         .set(BmaComputersDeveloper::developer_id, developers::DAVID)
         .set(BmaComputersDeveloper::computer_id, computers::LAPTOP)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `Developer.from("developers").joins(:shared_computers).take`.
@@ -1211,7 +1262,8 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
         .joins(BmDeveloper::shared_computers)
         .order(BmDeveloper::id.asc())
         .limit(1)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|rows| rows.into_iter().next());
     check("L1918", &taken);
@@ -1222,9 +1274,16 @@ async fn base__test_equality() {
     // `Topic.find(1) == Topic.find(2).topic`: topic 2 is a `Reply` whose parent is topic 1.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = t3::Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
-    let reply = t3::Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
-    let parent = t3::Topic::find(reply.parent_id.unwrap(), &tx)
+    let first = t3::Topic::find(Id::new(topics::FIRST))
+        .on(&tx)
+        .await
+        .unwrap();
+    let reply = t3::Reply::find(Id::new(topics::SECOND))
+        .on(&tx)
+        .await
+        .unwrap();
+    let parent = t3::Topic::find(reply.parent_id.unwrap())
+        .on(&tx)
         .await
         .unwrap();
     check("L581", &first);
@@ -1263,7 +1322,7 @@ pub struct AttributedDeveloper {
 async fn base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = AttributedDeveloper::new().create(&tx).await.unwrap();
+    let developer = AttributedDeveloper::new().create().on(&tx).await.unwrap();
     // `update_column :name, "name"`: the raw write, no validation or callbacks.
     AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
         .change()
@@ -1271,11 +1330,13 @@ async fn base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferr
             AttributedDeveloper::name,
             Coded::<DeveloperName>(DeveloperNameValue("name".to_owned())),
         )
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let loaded = AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1333,7 +1394,8 @@ async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
     let developer = BmDeveloper::new()
         .set(BmDeveloper::name, "Bjorn")
         .set(BmDeveloper::salary, 100_000)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // A stored record is not dirty; a copy of it is, in each column that differs from the defaults.
@@ -1362,7 +1424,8 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
     let tx = cx.tx().await;
     let developer = BmDeveloper::new()
         .set(BmDeveloper::name, "Bjorn")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check(
@@ -1503,7 +1566,8 @@ async fn base__test_dup() {
     let mut topic = first_topic(&tx).await;
     // The copy is a draft: nothing is stored until it is created, and it carries the columns.
     let copy = Topic::new_from(&topic)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L972", &copy.title);
@@ -1512,7 +1576,8 @@ async fn base__test_dup() {
     check("L978", &topic.title);
     let renamed = Topic::new_from(&topic)
         .set(Topic::title, "b")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L979", &renamed.title);
@@ -1522,10 +1587,12 @@ async fn base__test_dup() {
     check("L992", &topic.id.into_inner());
     let stored = Topic::new_from(&topic)
         .set(Topic::title, "c")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let reloaded = Topic::find(stored.id, &tx)
+    let reloaded = Topic::find(stored.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L995", &reloaded.title);
@@ -1538,12 +1605,14 @@ async fn base__test_successful_comparison_of_like_class_records() {
     let tx = cx.tx().await;
     let one = new_topic!()
         .set(Topic::approved, true)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let two = new_topic!()
         .set(Topic::approved, true)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let mut sorted = vec![two, one];
@@ -1556,23 +1625,27 @@ async fn base__test_successful_comparison_of_like_class_records() {
 async fn base__test_dup_does_not_copy_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::find(Id::new(1), &tx)
+    let author = Author::find(Id::new(1))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let posts = Post::query()
         .filter(Post::author_id.eq(1))
         .order(Post::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_default();
     check("L1035", &relation("Post", &posts));
     let copy = Author::new_from(&author)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let none = Post::query()
         .filter(Post::author_id.eq(copy.id.into_inner()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_default();
     check("L1038", &relation("Post", &none));
@@ -1585,15 +1658,18 @@ async fn base__test_clone_preserves_subtype() {
     use loco_orm_conformance::ar::eg::EgClient;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let client = EgClient::find(Id::new(3), &tx)
+    let client = EgClient::find(Id::new(3))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L1043", &client);
     let copy = EgClient::new_from(&client)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let reloaded = Company::find(Id::new(copy.id.into_inner()), &tx)
+    let reloaded = Company::find(Id::new(copy.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find copy: {e}"));
     check(
@@ -1608,7 +1684,8 @@ async fn base__test_dup_for_a_composite_primary_key_model() {
     use loco_orm_conformance::models::CpkBook;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = CpkBook::find((550_090_038, 342_015_473), &tx)
+    let book = CpkBook::find((550_090_038, 342_015_473))
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let draft = CpkBook::new_from(&book);
@@ -1699,7 +1776,7 @@ async fn base__test_clear_cache() {
 async fn base__test_resetting_column_information_doesn_t_remove_attribute_methods() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let first = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     // `assert_not_predicate topic, :id_changed?`, `Topic.reset_column_information`, again.
     check("L1789", &first.change().changes().is_empty());
     cx.db().reset_column_information("topics");

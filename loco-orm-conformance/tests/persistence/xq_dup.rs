@@ -21,7 +21,8 @@ async fn dup__test_dup_timestamps_are_cleared() {
     let tx = cx.tx().await;
     let topic = StampedTopic::query()
         .order(StampedTopic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -33,7 +34,7 @@ async fn dup__test_dup_timestamps_are_cleared() {
     let new_topic = StampedTopic::new_from(&topic);
     check("L114", &new_topic.attribute(StampedTopic::updated_at));
     check("L115", &new_topic.attribute(StampedTopic::created_at));
-    let saved = new_topic.create(&tx).await.unwrap();
+    let saved = new_topic.create().on(&tx).await.unwrap();
     check_held("L118", &["refute_nil"], saved.updated_at.is_some());
     check_held("L119", &["refute_nil"], saved.created_at.is_some());
 }
@@ -47,13 +48,15 @@ async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
         .transaction::<_, _, Error>(async |sp| {
             let movie = XqMovie::new()
                 .set(XqMovie::name, Some("test".to_owned()))
-                .create(sp)
+                .create()
+                .on(sp)
                 .await?;
             created = Some(movie.movieid);
             // `duped = movie.dup; duped.name = nil; duped.save!`
             XqMovie::new_from(&movie)
                 .set(XqMovie::name, None)
-                .create(sp)
+                .create()
+                .on(sp)
                 .await?;
             Ok(())
         })
@@ -63,7 +66,8 @@ async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
     let stored = match created {
         Some(id) => XqMovie::query()
             .filter(XqMovie::movieid.eq(id))
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await
             .unwrap(),
         None => false,
@@ -84,7 +88,7 @@ pub struct XqParrotsPirate {
 async fn dup__test_dup_without_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let record = XqParrotsPirate::new().create(&tx).await;
+    let record = XqParrotsPirate::new().create().on(&tx).await;
     let duped = record.as_ref().map(XqParrotsPirate::new_from);
     loco_orm_conformance::oracle::check_holds(
         "L184",

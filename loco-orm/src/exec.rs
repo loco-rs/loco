@@ -45,7 +45,7 @@ pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub(crate) use erased::Erased;
-pub use erased::{AnyExec, Current, Locking, PrimaryOnly, Run};
+pub use erased::{AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
@@ -1435,8 +1435,29 @@ pub(crate) fn scoped<E: Executor, F: Future>(
     SCOPED.scope(on.__share().0, fut)
 }
 
-/// The process default database (D3822): the first pool opened, or [`Db::set_default`]'s.
-static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);
+/// The process default database (D3822): [`Db::set_default`]'s, else the one pool open.
+static DEFAULT: RwLock<Fallback> = RwLock::new(Fallback::Opened(Vec::new()));
+
+/// Which pool statements naming none use outside every scope.
+enum Fallback {
+    /// [`Db::set_default`]'s pool, while it is open.
+    Set(WeakDb),
+    /// The pools [`Db::connect`] opened: the default while exactly one is still open.
+    Opened(Vec<WeakDb>),
+}
+
+impl Fallback {
+    fn resolve(&self) -> Option<Db> {
+        match self {
+            Self::Set(db) => db.upgrade(),
+            Self::Opened(dbs) => {
+                let mut open = dbs.iter().filter_map(WeakDb::upgrade);
+                let db = open.next()?;
+                open.next().is_none().then_some(db)
+            }
+        }
+    }
+}
 
 /// A [`Db`] that does not keep its pool open.
 struct WeakDb {
@@ -1469,7 +1490,7 @@ impl Current {
             return Ok(scoped);
         }
         let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
-        match default.as_ref().and_then(WeakDb::upgrade) {
+        match default.resolve() {
             Some(db) => Ok(Self(Slot::Db(db))),
             None => Err(Error::Configuration(
                 "no database in scope: call .on(&db), or run inside Db::scope / a request".into(),
@@ -2127,18 +2148,26 @@ impl Db {
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         db.scoped = Some(Arc::new(db.clone()));
         let mut default = DEFAULT.write().unwrap_or_else(PoisonError::into_inner);
-        if default.as_ref().is_none_or(|d| d.upgrade().is_none()) {
-            *default = Some(db.downgrade());
+        match &mut *default {
+            Fallback::Opened(dbs) => {
+                dbs.retain(|d| d.inner.strong_count() > 0);
+                dbs.push(db.downgrade());
+            }
+            Fallback::Set(set) if set.inner.strong_count() == 0 => {
+                *default = Fallback::Opened(vec![db.downgrade()]);
+            }
+            Fallback::Set(_) => {}
         }
         drop(default);
         Ok(db)
     }
 
     /// Make this the database statements use when none is named and no [`Db::scope`] is open
-    /// ([`Current`], D3822). The first pool [`Db::connect`] opens is the default until then. The
-    /// default does not keep the pool open: once every handle to it is dropped there is none.
+    /// ([`Current`], D3822). Until then the default is the pool [`Db::connect`] opened while it
+    /// is the only one open; with two open there is none. The default does not keep the pool
+    /// open: once every handle to it is dropped there is none.
     pub fn set_default(&self) {
-        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Some(self.downgrade());
+        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Fallback::Set(self.downgrade());
     }
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
@@ -4274,6 +4303,19 @@ pub(crate) fn writes(sql: &str) -> bool {
 }
 
 #[cfg(test)]
+mod savepoint_view_tests {
+    /// A savepoint's view shares its rollback-only flag: set on the view, the block rolls back.
+    #[tokio::test]
+    async fn a_view_marks_its_savepoint_rollback_only() {
+        let db = super::Db::connect("sqlite::memory:").await.unwrap();
+        let tx = db.begin().await.unwrap();
+        let sp = tx.savepoint("sp_view").await.unwrap();
+        sp.view().set_rollback_only();
+        assert!(matches!(sp.commit().await, Err(super::Error::RolledBack)));
+    }
+}
+
+#[cfg(test)]
 mod classifier_tests {
     use super::writes;
 
@@ -4591,7 +4633,7 @@ impl TxCore {
             destroyed_mark: lock(&self.destroyed).len(),
             depth,
             joinable,
-            rollback_only: AtomicBool::new(false),
+            rollback_only: Arc::new(AtomicBool::new(false)),
             uuid: std::sync::OnceLock::new(),
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
@@ -5289,7 +5331,8 @@ pub struct Savepoint<'a> {
     pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
-    rollback_only: AtomicBool,
+    /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
+    rollback_only: Arc<AtomicBool>,
 }
 
 impl Savepoint<'_> {
@@ -5309,7 +5352,7 @@ impl Savepoint<'_> {
             destroyed_mark: self.destroyed_mark,
             depth: self.depth,
             joinable: self.joinable,
-            rollback_only: AtomicBool::new(self.rollback_only.load(Ordering::Relaxed)),
+            rollback_only: Arc::clone(&self.rollback_only),
         }
     }
 

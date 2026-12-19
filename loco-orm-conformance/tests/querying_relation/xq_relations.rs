@@ -50,14 +50,14 @@ async fn relations__test_relation_with_private_kernel_method() {
     if loco_orm_conformance::oracle::Dialect::current()
         == loco_orm_conformance::oracle::Dialect::Postgres
     {
-        let rows = open_pg().all(&tx).await.unwrap();
+        let rows = open_pg().all().on(&tx).await.unwrap();
         check("L2419", &Relation("Account", rows));
-        let rows = open_pg().all(&tx).await.unwrap();
+        let rows = open_pg().all().on(&tx).await.unwrap();
         check("L2420", &Relation("Account", rows));
     } else {
-        let rows = open().all(&tx).await.unwrap();
+        let rows = open().all().on(&tx).await.unwrap();
         check("L2419", &Relation("Account", rows));
-        let rows = open().all(&tx).await.unwrap();
+        let rows = open().all().on(&tx).await.unwrap();
         check("L2420", &Relation("Account", rows));
     }
 }

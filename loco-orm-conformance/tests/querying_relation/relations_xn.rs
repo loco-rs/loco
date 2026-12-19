@@ -22,7 +22,8 @@ async fn relations__test_select_with_subquery_in_from_does_not_use_original_tabl
     // `Comment.from(relation, "grouped_comments").select("type", "post_count")`
     let rows = Query::<MsGroupedComment>::derived(counts!())
         .select((MsGroupedComment::type_, MsGroupedComment::post_count))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut values: Vec<i64> = rows.iter().map(|(_, n)| *n).collect();
@@ -40,7 +41,8 @@ async fn relations__test_group_with_subquery_string_in_from_does_not_use_origina
         .from_text(format!("({sql}) grouped_comments"))
         .group(MsGroupedComment::type_)
         .select((MsGroupedComment::type_, avg(MsGroupedComment::post_count)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut values: Vec<f64> = averages.iter().filter_map(|(_, a)| *a).collect();
@@ -70,7 +72,8 @@ async fn relations__test_finding_with_subquery_without_select_does_not_change_th
         .unwrap();
     let read = Topic::query()
         .from_text(format!("({inner})"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .map(|_| ());
     loco_orm_conformance::oracle::check_err("L189", &read);
@@ -89,7 +92,7 @@ async fn relations__test_includes_with_select() {
         .filter(RComment::id.eq(Id::new(1)))
         .order(raw_expr::<i32>("ranking"));
     check("L707", &query.select_values());
-    check("L708", &query.all(&tx).await.unwrap().len());
+    check("L708", &query.all().on(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
@@ -104,12 +107,13 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
             .filter(RPost::type_.eq("Post"))
             .order(RComment::id)
     };
-    let expected = relation().all(&tx).await.unwrap();
+    let expected = relation().all().on(&tx).await.unwrap();
     for key in ["L257", "L258", "L259"] {
         let rows = RComment::query()
             .from_query(relation())
             .order(RComment::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check(key, &rows);

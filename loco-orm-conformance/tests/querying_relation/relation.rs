@@ -50,7 +50,7 @@ async fn relation__test_merging_readonly_false() {
 async fn relation__test_relation_merging_with_merged_joins_as_symbols() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = CdAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david = CdAuthor::find(Id::new(1)).on(&tx).await.unwrap();
     let special_comments_with_ratings = CdSpecialComment::query().joins(CdSpecialComment::ratings);
     let posts_with_special_comments_with_ratings = CdPost::query()
         .joins(CdPost::special_comments)
@@ -61,7 +61,8 @@ async fn relation__test_relation_merging_with_merged_joins_as_symbols() {
         .merge(posts_with_special_comments_with_ratings)
         .group(CdPost::id)
         .select((CdPost::id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L240", &counted.map(grouped::map));
 }
@@ -72,7 +73,7 @@ async fn relation__test_relation_merging_with_merged_joins_as_symbols() {
 async fn relation__test_relation_merging_with_merged_joins_as_strings() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = CdAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david = CdAuthor::find(Id::new(1)).on(&tx).await.unwrap();
     let special_comments_with_ratings = CdSpecialComment::query()
         .joins_sql(r#"LEFT OUTER JOIN "ratings" ON "comments"."id" = "ratings"."comment_id""#);
     let posts_with_special_comments_with_ratings = CdPost::query()
@@ -83,7 +84,8 @@ async fn relation__test_relation_merging_with_merged_joins_as_strings() {
         .merge(posts_with_special_comments_with_ratings)
         .group(CdPost::id)
         .select((CdPost::id, count()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L333", &counted.map(grouped::map));
 }
@@ -96,7 +98,8 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_jo
         Author::query()
             .joins(Author::posts)
             .merge_joined(Post::query().joins(Post::comments))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -122,16 +125,18 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_has_correct_si
     let with_author = Post::query()
         .joins(Post::author)
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let comments = Comment::filter(Comment::post_id.in_list(with_author))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
-    check("L258", &merged().count(&tx).await.unwrap());
+    check("L258", &merged().count().on(&tx).await.unwrap());
     let _ = comments;
-    check("L259", &merged().all(&tx).await.unwrap().len());
+    check("L259", &merged().all().on(&tx).await.unwrap().len());
 }
 
 /// `Post.joins(:author, :categorizations).merge(Categorization.joins(:author))`: `authors` is
@@ -146,7 +151,8 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_is_aliased() {
             .joins(CdPost::author)
             .joins(CdPost::categorizations)
             .merge_joined(CdCategorization::query().joins(CdCategorization::author))
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -179,13 +185,15 @@ async fn relation__test_relation_with_merged_joins_aliased_works() {
     let author_with_posts = CdAuthor::query()
         .joins(CdAuthor::posts)
         .select(CdAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let categorizations_with_author = CdCategorization::query()
         .joins(CdCategorization::author)
         .select(CdCategorization::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let posts_with_author_and_categorizations = CdPost::query()
@@ -193,11 +201,12 @@ async fn relation__test_relation_with_merged_joins_aliased_works() {
         .filter(CdPost::author_id.in_list(author_with_posts))
         .filter(CdCategorization::id.in_list(categorizations_with_author))
         .select(CdPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let counted = merged().count(&tx).await.unwrap();
-    let loaded = merged().all(&tx).await.unwrap().len();
+    let counted = merged().count().on(&tx).await.unwrap();
+    let loaded = merged().all().on(&tx).await.unwrap().len();
     // Both sides of each assertion are the recorded `3`: the plain query's size and the merged
     // query's count (L282) and row count (L283).
     check("L282#0", &posts_with_author_and_categorizations.len());
@@ -213,19 +222,22 @@ async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_prop
     let post = Post::new()
         .set(Post::title, "haha")
         .set(Post::body, "huhu")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let comment = Comment::new()
         .set(Comment::post_id, post.id)
         .set(Comment::body, "hu")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for _ in 0..3 {
         Rating::new()
             .set(Rating::comment_id, Some(comment.id))
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -235,7 +247,7 @@ async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_prop
         .filter(Post::id.eq(post.id));
     check(
         "L293",
-        &relation.select(Post::id).all(&tx).await.unwrap().len(),
+        &relation.select(Post::id).all().on(&tx).await.unwrap().len(),
     );
 }
 
@@ -249,7 +261,7 @@ async fn relation__test_relation_merging_keeps_joining_order() {
     let ratings = Rating::query()
         .joins(Rating::comment)
         .merge_joined(comments());
-    check("L342", &ratings.count(&tx).await.unwrap());
+    check("L342", &ratings.count().on(&tx).await.unwrap());
 }
 
 /// `Post.where(id: []).load` (`assert_queries_count(0)`): an empty `IN` sends nothing.
@@ -258,7 +270,7 @@ async fn relation__test_no_queries_on_empty_in() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (rows, sql) = capture(Post::filter(Post::id.in_list(none)).all(&tx)).await;
+    let (rows, sql) = capture(Post::filter(Post::id.in_list(none)).all().on(&tx)).await;
     check("L458", &(sql.statements.len() + rows.unwrap().len()));
 }
 
@@ -271,7 +283,8 @@ async fn relation__test_no_queries_when_using_pick_with_non_aggregate_expression
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
             .select(Post::id)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L464", &sql.statements.len());
@@ -288,7 +301,8 @@ async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expres
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
             .select((Post::id, length(Post::title)))
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L470", &sql.statements.len());
@@ -305,7 +319,8 @@ async fn relation__test_runs_queries_when_using_pick_with_aggregate_expression_d
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
             .select(count())
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L476/0:assert_equal", &picked.unwrap());
@@ -318,8 +333,12 @@ async fn relation__test_no_queries_on_empty_relation_exists() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (found, sql) =
-        capture(Post::filter(Post::id.in_list(none)).contains(Id::<Post>::new(123), &tx)).await;
+    let (found, sql) = capture(
+        Post::filter(Post::id.in_list(none))
+            .contains(Id::<Post>::new(123))
+            .on(&tx),
+    )
+    .await;
     check(
         "L488",
         &(sql.statements.len() + usize::from(found.unwrap())),
@@ -332,7 +351,13 @@ async fn relation__test_no_queries_on_empty_condition_exists() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (found, sql) = capture(Post::query().filter(Post::id.in_list(none)).exists(&tx)).await;
+    let (found, sql) = capture(
+        Post::query()
+            .filter(Post::id.in_list(none))
+            .exists()
+            .on(&tx),
+    )
+    .await;
     check(
         "L494",
         &(sql.statements.len() + usize::from(found.unwrap())),
@@ -349,7 +374,8 @@ async fn relation__test_select_quotes_when_using_from_clause() {
     let mut selected: Vec<i64> =
         Query::<MsJoined>::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
             .select(MsJoined::join_id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
             .iter()
@@ -369,7 +395,8 @@ async fn relation__test_can_unscope_empty_in() {
     let (rows, sql) = capture(
         Post::filter(Post::id.in_list(none))
             .unscope(Post::id)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L482", &sql.statements.len());

@@ -24,7 +24,8 @@ mod grouped_windows {
             .limit(2)
             .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L1242", &rows.map(grouped::map));
     }
@@ -37,7 +38,8 @@ mod grouped_windows {
             .offset(1)
             .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L1248", &rows.map(grouped::map));
     }
@@ -51,7 +53,8 @@ mod grouped_windows {
             .limit(1)
             .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L1254", &rows.map(grouped::map));
     }
@@ -67,14 +70,15 @@ mod contracts {
     async fn company_with_contract(tx: &Transaction<'_>, developer: Option<i64>) -> Company {
         let company = Company::new()
             .set(Company::name, "test")
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap();
         let mut contract = Contract::new().set(Contract::company_id, company.id);
         if let Some(d) = developer {
             contract = contract.set(Contract::developer_id, Id::new(d));
         }
-        contract.create(tx).await.unwrap();
+        contract.create().on(tx).await.unwrap();
         company
     }
 
@@ -87,7 +91,8 @@ mod contracts {
             Company::query()
                 .joins(Company::contracts)
                 .select(Company::id)
-                .all(&tx),
+                .all()
+                .on(&tx),
         )
         .await;
         check("L1021", &plucked);
@@ -100,14 +105,16 @@ mod contracts {
         let c = company_with_contract(&tx, Some(7)).await;
         let contract_id = Contract::query()
             .filter(Contract::company_id.eq(c.id))
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await
             .unwrap();
         let plucked = Company::query()
             .left_joins(Company::contracts)
             .filter(Contract::id.in_list(contract_id))
             .select(Company::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await;
         check("L1026", &plucked);
     }
@@ -116,21 +123,24 @@ mod contracts {
     async fn calculations__test_ids_with_join() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let first = Company::query().first(&tx).await.unwrap().unwrap();
+        let first = Company::query().first().on(&tx).await.unwrap().unwrap();
         Contract::new()
             .set(Contract::company_id, first.id)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let contract = Contract::query()
             .filter(Contract::company_id.eq(first.id))
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await
             .unwrap();
         let ids = Company::query()
             .joins(Company::contracts)
             .filter(Contract::id.in_list(contract))
-            .ids(&tx)
+            .ids()
+            .on(&tx)
             .await;
         check("L1144", &ids);
     }
@@ -143,7 +153,8 @@ mod contracts {
         let developer_ids = Company::query()
             .left_joins(Company::contracts)
             .select(Contract::developer_id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L1266", &developer_ids.len());

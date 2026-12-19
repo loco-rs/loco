@@ -19,16 +19,17 @@ async fn associations__belongs_to_associations__test_save_of_record_with_loaded_
     // `Account.find(id).save!` and `Account.includes(:firm).find(id).save!`: both read the record
     // (the second with its firm loaded) and write it back.
     async fn saves(tx: &Transaction<'_>) -> bool {
-        let plain = AuAccount::find(1, tx).await.expect("account");
+        let plain = AuAccount::find(1).on(tx).await.expect("account");
         let loaded = AuAccount::query()
             .filter(AuAccount::id.eq(plain.id))
             .includes(AuAccount::firm)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .expect("account with firm")
             .expect("an account");
-        let first = plain.change().update(tx).await;
-        let second = loaded.into_model().change().update(tx).await;
+        let first = plain.change().update().on(tx).await;
+        let second = loaded.into_model().change().update().on(tx).await;
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
@@ -36,10 +37,12 @@ async fn associations__belongs_to_associations__test_save_of_record_with_loaded_
     }
     check("L1201", &saves(&tx).await);
     // `@account.firm.delete`: the account's firm is gone; saving still works.
-    AuLoadedFirm::find(1, &tx)
+    AuLoadedFirm::find(1)
+        .on(&tx)
         .await
         .expect("firm")
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .expect("deleted");
     check("L1208", &saves(&tx).await);
@@ -57,27 +60,28 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     .await;
     let tx = cx.tx().await;
     check("L18", &take_cb_log());
-    let david = CbAuthor::find(1, &tx).await.expect("david");
-    let authorless = CbPost::find(3, &tx).await.expect("authorless");
+    let david = CbAuthor::find(1).on(&tx).await.expect("david");
+    let authorless = CbPost::find(3).on(&tx).await.expect("authorless");
     let members = || david.related(CbAuthor::unchangeable_posts);
-    let (rows, sql) = capture(members().all(&tx)).await;
+    let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L198", &sql);
     rows.expect("posts");
     // `before_add` raises: the add is refused and nothing is logged or written.
     let refused = david
         .assoc(CbAuthor::unchangeable_posts)
-        .push(&authorless, &tx)
+        .push(&authorless)
+        .on(&tx)
         .await;
     match refused {
         Err(Error::Aborted { .. }) => {}
         other => panic!("expected the add to be refused, got {other:?}"),
     }
     check("L203", &take_cb_log());
-    let (rows, sql) = capture(members().all(&tx)).await;
+    let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L204", &sql);
     rows.expect("posts");
-    let david = CbAuthor::find(1, &tx).await.expect("david reloaded");
-    let (rows, sql) = capture(david.related(CbAuthor::unchangeable_posts).all(&tx)).await;
+    let david = CbAuthor::find(1).on(&tx).await.expect("david reloaded");
+    let (rows, sql) = capture(david.related(CbAuthor::unchangeable_posts).all().on(&tx)).await;
     check_relation_sql("L206", &sql);
     rows.expect("posts");
 }
@@ -89,30 +93,32 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
     // stay: `clear` of each relation.
     let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
     let tx = cx.tx().await;
-    let george = CbParrot::find(380_982_691, &tx).await.expect("george");
-    let (pirates, sql) = capture(george.related(CbParrot::pirates).all(&tx)).await;
+    let george = CbParrot::find(380_982_691).on(&tx).await.expect("george");
+    let (pirates, sql) = capture(george.related(CbParrot::pirates).all().on(&tx)).await;
     check_relation_sql("L495", &sql);
     pirates.expect("pirates");
-    let (treasures, sql) = capture(george.related(CbParrot::treasures).all(&tx)).await;
+    let (treasures, sql) = capture(george.related(CbParrot::treasures).all().on(&tx)).await;
     check_relation_sql("L496", &sql);
     treasures.expect("treasures");
     let before = (
-        CbPirate::query().count(&tx).await.expect("count"),
-        CbTreasure::query().count(&tx).await.expect("count"),
+        CbPirate::query().count().on(&tx).await.expect("count"),
+        CbTreasure::query().count().on(&tx).await.expect("count"),
     );
     george
         .assoc(CbParrot::pirates)
-        .clear(&tx)
+        .clear()
+        .on(&tx)
         .await
         .expect("clear");
     george
         .assoc(CbParrot::treasures)
-        .clear(&tx)
+        .clear()
+        .on(&tx)
         .await
         .expect("clear");
     let after = (
-        CbPirate::query().count(&tx).await.expect("count"),
-        CbTreasure::query().count(&tx).await.expect("count"),
+        CbPirate::query().count().on(&tx).await.expect("count"),
+        CbTreasure::query().count().on(&tx).await.expect("count"),
     );
     // `assert_no_difference` of both counts, asserted without an oracle key (D180).
     if before != after {
@@ -123,7 +129,8 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         raw::query::<(i64, i64)>(&format!(
             "SELECT parrot_id, {other} FROM {table} WHERE parrot_id = {id}"
         ))
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .expect("join rows")
     }
@@ -140,7 +147,10 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
     );
     check(
         "L506",
-        &relation("Pirate", &george.related(CbParrot::pirates).all(&tx).await),
+        &relation(
+            "Pirate",
+            &george.related(CbParrot::pirates).all().on(&tx).await,
+        ),
     );
     let rows = join(&tx, id, "parrots_treasures", "treasure_id").await;
     check(
@@ -157,7 +167,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         "L510",
         &relation(
             "Treasure",
-            &george.related(CbParrot::treasures).all(&tx).await,
+            &george.related(CbParrot::treasures).all().on(&tx).await,
         ),
     );
 }
@@ -182,7 +192,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
     // has_and_belongs_to_many_associations_test.rb:876: the same with a stored person: `valid?` does not touch it, so its `first_name` is what it was.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let person = AuRichPerson::new().create(&tx).await.expect("saved");
+    let person = AuRichPerson::new().create().on(&tx).await.expect("saved");
     check("L879", &person.first_name);
     let graph = Graph::create(AuTreasure::new()).habtm(AuTreasure::rich_people, Graph::of(&person));
     graph.validate().expect("valid");
@@ -194,12 +204,13 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
 async fn associations__has_one_associations__test_save_of_record_with_loaded_has_one() {
     let cx = Cx::new(&["companies", "accounts"]).await;
     let tx = cx.tx().await;
-    let firm = AuLoadedFirm::find(1, &tx).await.expect("firm");
+    let firm = AuLoadedFirm::find(1).on(&tx).await.expect("firm");
     // The record carries the `aaaa..` column (64 characters in SQLite, cut to 63 by Postgres); the
     // model maps neither, so the recorded NULL is added under the dialect's own name.
     let account = firm
         .related(AuLoadedFirm::account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .expect("account");
     let mut recorded = loco_orm_conformance::ser::Ser::ser(&account);
@@ -214,16 +225,17 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
         .insert("a".repeat(long), serde_json::Value::Null);
     check("L554", &recorded);
     async fn saves(tx: &Transaction<'_>) -> bool {
-        let plain = AuLoadedFirm::find(1, tx).await.expect("firm");
+        let plain = AuLoadedFirm::find(1).on(tx).await.expect("firm");
         let loaded = AuLoadedFirm::query()
             .filter(AuLoadedFirm::id.eq(plain.id))
             .includes(AuLoadedFirm::account)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .expect("firm with account")
             .expect("a firm");
-        let first = plain.change().update(tx).await;
-        let second = loaded.into_model().change().update(tx).await;
+        let first = plain.change().update().on(tx).await;
+        let second = loaded.into_model().change().update().on(tx).await;
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
@@ -233,11 +245,12 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
     // `@firm.account.destroy`
     let account = firm
         .related(AuLoadedFirm::account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .expect("account")
         .expect("an account");
-    account.destroy(&tx).await.expect("destroyed");
+    account.destroy().on(&tx).await.expect("destroyed");
     check("L563", &saves(&tx).await);
 }
 
@@ -249,7 +262,8 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
         .set(f1::Post::id, Id::new(1234))
         .set(f1::Post::title, "Some title")
         .set(f1::Post::body, "Some content")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("post");
     // `author = Author.new(id: 33); author.post = post; author.save`
@@ -259,12 +273,14 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
             .set(AuAuthor::name, "Hank Moody"),
     )
     .has_one(AuAuthor::post, Graph::of(&post))
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .expect("saved");
     let found = author
         .related(AuAuthor::post)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .expect("post");
     check("L768", &found);
@@ -284,26 +300,31 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
     .await;
     let tx = cx.tx().await;
     // `@member.club` is groucho's current membership's club: the fixture `boring_club`.
-    let club = Club::find(1_068_705_287, &tx).await.expect("boring_club");
+    let club = Club::find(1_068_705_287)
+        .on(&tx)
+        .await
+        .expect("boring_club");
     check(
         "L307",
         &club
             .related(Club::sponsored_member)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .expect("member"),
     );
     async fn saves(club: &Club, tx: &Transaction<'_>) -> bool {
-        let plain = Club::find(club.id, tx).await.expect("club");
+        let plain = Club::find(club.id).on(tx).await.expect("club");
         let loaded = Club::query()
             .filter(Club::id.eq(club.id))
             .includes(Club::sponsored_member)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .expect("club with member")
             .expect("a club");
-        let first = plain.change().update(tx).await;
-        let second = loaded.into_model().change().update(tx).await;
+        let first = plain.change().update().on(tx).await;
+        let second = loaded.into_model().change().update().on(tx).await;
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
@@ -312,11 +333,13 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
     check("L309", &saves(&club, &tx).await);
     // `@club.sponsor.destroy`
     club.related(Club::sponsor)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .expect("sponsor")
         .expect("a sponsor")
-        .destroy(&tx)
+        .destroy()
+        .on(&tx)
         .await
         .expect("destroyed");
     check("L316", &saves(&club, &tx).await);
@@ -333,7 +356,8 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
     let tx = cx.tx().await;
     let tagging = AhOneTagging::new()
         .set(AhOneTagging::tag_id, Some(2))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     Graph::create(
@@ -342,13 +366,18 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
             .set(AhOnePost::body, "bar"),
     )
     .has_one(AhOnePost::tagging, Graph::of(&tagging))
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
-    let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(tagging.id.into_inner())
+        .on(&tx)
+        .await
+        .unwrap();
     check("L151", &stored.taggable_type);
     check("L152", &stored.taggable_id);
-    let owner = Post::find(i64::from(stored.taggable_id.unwrap()), &tx)
+    let owner = Post::find(i64::from(stored.taggable_id.unwrap()))
+        .on(&tx)
         .await
         .unwrap();
     check("L153", &owner);
@@ -364,7 +393,8 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
     let post = f1::Post::new()
         .set(f1::Post::title, "title")
         .set(f1::Post::body, "body")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("post");
     Graph::of(&post)
@@ -372,14 +402,16 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
             f1::Post::comments,
             f1::Comment::new().set(f1::Comment::body, "body"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("saved");
     check(
         "L1686",
         &post
             .related(f1::Post::comments)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .expect("count"),
     );
@@ -387,13 +419,15 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
         "L1687",
         &f1::Comment::query()
             .filter(f1::Comment::post_id.eq(post.id))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .expect("count"),
     );
     let last = f1::Comment::query()
         .order(f1::Comment::id)
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await
         .expect("last")
         .expect("a comment");

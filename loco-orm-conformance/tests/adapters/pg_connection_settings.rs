@@ -11,7 +11,7 @@ async fn one_statement(
     db: &Db,
     read: impl std::future::Future<Output = loco_orm::Result<String>>,
 ) -> usize {
-    let (value, verdict) = check_queries_count(db, Some(1), true, read).await;
+    let (value, verdict) = check_queries_count(Some(1), true, read).on(db).await;
     let sent = if verdict.is_ok() { 1 } else { 2 };
     sent + usize::from(value.is_err())
 }
@@ -77,7 +77,8 @@ async fn adapters__postgresql__connection__test_connection_options() {
         .await
         .unwrap_or_else(|e| panic!("connect: {e}"));
     let geqo = raw::query::<(String,)>("show geqo")
-        .first(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .map(|r| r.0);

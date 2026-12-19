@@ -31,7 +31,7 @@ async fn fixtures__test_bulk_insert_multiple_table_with_a_multi_statement_query(
         .unwrap()
         .table_named::<Computer>(root(), "computers")
         .unwrap();
-    let (loaded, sql) = capture(fx.load(&tx)).await;
+    let (loaded, sql) = capture(fx.load().on(&tx)).await;
     loaded.unwrap();
     let inserts: Vec<&String> = sql
         .statements
@@ -57,7 +57,7 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_excep
     let wheels = cols.iter().find(|c| c.name == "wheels_count").unwrap();
     check("L116", &wheels.null);
     let tx = cx.tx().await;
-    let before = Aircraft::query().count(&tx).await.unwrap();
+    let before = Aircraft::query().count().on(&tx).await.unwrap();
     let fx = Fixtures::new()
         .table::<Aircraft>(
             "working_aircrafts:\n  name: working_aircrafts\n  wheels_count: 2\n\
@@ -65,9 +65,9 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_excep
         )
         .unwrap();
     let sp = tx.begin_savepoint().await.unwrap();
-    let loaded = fx.load(&sp).await;
+    let loaded = fx.load().on(&sp).await;
     sp.rollback().await.ok();
-    let after = Aircraft::query().count(&tx).await.unwrap();
+    let after = Aircraft::query().count().on(&tx).await.unwrap();
     // `assert_raises(NotNullViolation)` inside `assert_no_difference`: the second row breaks the
     // set, and none is written. A different outcome reports a difference of -1.
     let raised = matches!(loaded, Err(loco_orm::Error::NotNullViolation(_)));
@@ -81,14 +81,14 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_tra
         return;
     }
     let tx = cx.tx().await;
-    let before = TrafficLight::query().count(&tx).await.unwrap();
+    let before = TrafficLight::query().count().on(&tx).await.unwrap();
     // `{ "location" => "US", "state" => ["NY"], "long_state" => ["a"] }` inside a transaction.
     let fx = Fixtures::new()
         .table::<TrafficLight>(
             "us:\n  location: US\n  state: '[\"NY\"]'\n  long_state: '[\"a\"]'\n",
         )
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let after = TrafficLight::query().count(&tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let after = TrafficLight::query().count().on(&tx).await.unwrap();
     check("L138", &(after - before));
 }

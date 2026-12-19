@@ -1993,15 +1993,15 @@ Post::query().batch_size(2).in_batches().order(BatchOrder::Desc).start(4).finish
 let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
-let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db)?;
+let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async().on(db).await?;
+let mut count = Post::query().count_async().on(db).await?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
 
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs when the handle is first read;
-`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
+`load_now().on(db)` loads at the call, which is Rails' null executor. Strict loading needs no
 option: an association can only be read through `includes(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
@@ -3605,7 +3605,7 @@ typed marker, so a name the model lacks does not compile), `a["age"] = "42"` cas
 
 ## 555. Promises chained with `then` (XB, D2110)
 
-`query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`includes`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
+`query.count_async().on(&db).await?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`includes`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 563. Grouped `offset` and calculations over joins and eager loads (XB, D2117)
 

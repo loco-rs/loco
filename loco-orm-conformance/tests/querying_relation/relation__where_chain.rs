@@ -24,7 +24,7 @@ macro_rules! associated {
                 .joins(Post::author)
                 .filter(Author::id.is_not_null())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
-            let n = merged.count(&tx).await.unwrap();
+            let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
         }
     };
@@ -40,7 +40,7 @@ macro_rules! missing {
                 .$join(Post::author)
                 .filter(Author::id.is_null())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
-            let n = merged.count(&tx).await.unwrap();
+            let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
         }
     };
@@ -56,7 +56,7 @@ macro_rules! associated_after_join {
             let merged = $post
                 .filter(Author::id.is_not_null())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
-            let n = merged.count(&tx).await.unwrap();
+            let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
         }
     };
@@ -71,7 +71,7 @@ macro_rules! missing_after_join {
             let merged = $post
                 .filter(Author::id.is_null())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
-            let n = merged.count(&tx).await.unwrap();
+            let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
         }
     };
@@ -155,7 +155,8 @@ mod extended {
             .unscope(Clause::Where)
             .filter(Author::id.is_not_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         check("L61", &n);
@@ -172,7 +173,8 @@ mod extended {
             .filter(Author::id.is_not_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .extended()
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         check("L65", &n);
@@ -189,7 +191,8 @@ mod extended {
             .left_joins(Post::author)
             .filter(Author::id.is_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         check("L172", &n);
@@ -206,7 +209,8 @@ mod extended {
             .filter(Author::id.is_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .extended()
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap();
         check("L176", &n);
@@ -249,7 +253,7 @@ mod r3 {
     async fn relation__where_chain__test_associated_with_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (rows, sql) = capture(authored!().all(&tx)).await;
+        let (rows, sql) = capture(authored!().all().on(&tx)).await;
         // The rows are not recorded (the value is the relation); its SQL is.
         rows.unwrap();
         check_relation_sql("L19", &sql);
@@ -265,7 +269,8 @@ mod r3 {
             authored!()
                 .joins(Post::comments)
                 .filter(Comment::id.is_not_null())
-                .all(&tx),
+                .all()
+                .on(&tx),
         )
         .await;
         // The rows are not recorded (the value is the relation); its SQL is.
@@ -283,7 +288,8 @@ mod r3 {
             RComment::query()
                 .join_alias::<Children, _, _>(RComment::children)
                 .filter(Children::col(RComment::id).is_not_null())
-                .all(&tx),
+                .all()
+                .on(&tx),
         )
         .await;
         rows.unwrap();
@@ -300,7 +306,8 @@ mod r3 {
                 RComment::query()
                     .left_join_alias::<Children, _, _>(RComment::children)
                     .filter(Children::col(RComment::id).is_not_null())
-                    .all(&tx),
+                    .all()
+                    .on(&tx),
             )
             .await
         } else {
@@ -308,7 +315,8 @@ mod r3 {
                 RComment::query()
                     .join_alias::<Children, _, _>(RComment::children)
                     .filter(Children::col(RComment::id).is_not_null())
-                    .all(&tx),
+                    .all()
+                    .on(&tx),
             )
             .await
         };
@@ -340,7 +348,8 @@ mod r3 {
             RComment::query()
                 .left_join_alias::<Children, _, _>(RComment::children)
                 .filter(Children::col(RComment::id).is_null())
-                .all(&tx),
+                .all()
+                .on(&tx),
         )
         .await;
         rows.unwrap();
@@ -352,13 +361,19 @@ mod r3 {
     async fn relation__where_chain__test_missing_with_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let authorless = Post::query().find(3, &tx).await.unwrap();
-        let author = authorless.related(Post::author).first(&tx).await.unwrap();
+        let authorless = Post::query().find(3).on(&tx).await.unwrap();
+        let author = authorless
+            .related(Post::author)
+            .first()
+            .on(&tx)
+            .await
+            .unwrap();
         check("L125", &author.is_none());
         let rows = Post::query()
             .left_joins(Post::author)
             .filter(Author::id.is_null())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L126", &rows);
@@ -368,14 +383,20 @@ mod r3 {
     async fn relation__where_chain__test_missing_with_multiple_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let authorless = Post::query().find(3, &tx).await.unwrap();
-        let comments = authorless.related(Post::comments).all(&tx).await.unwrap();
+        let authorless = Post::query().find(3).on(&tx).await.unwrap();
+        let comments = authorless
+            .related(Post::comments)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap();
         check("L145", &comments.is_empty());
         let rows = Post::query()
             .left_joins(Post::author)
             .left_joins(Post::comments)
             .filter(Author::id.is_null() & Comment::id.is_null())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L146", &rows);
@@ -388,7 +409,8 @@ mod r3 {
         let first = query
             .joins(RAuthor::reading_listing)
             .filter(RBook::id.is_not_null())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check(key, &first);
@@ -420,7 +442,8 @@ mod r3 {
             .joins(RAuthor::reading_listing)
             .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
             .filter(UnreadListing::col(RBook::id).is_null())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check(key, &first);
@@ -442,7 +465,8 @@ mod r3 {
             .joins(RAuthor::reading_listing)
             .filter(RBook::id.is_not_null())
             .extended()
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check("L93", &first);
@@ -482,7 +506,8 @@ mod r3 {
             .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
             .filter(UnreadListing::col(RBook::id).is_null())
             .extended()
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap();
         check("L196", &first);
@@ -495,11 +520,12 @@ mod r3 {
         let tx = cx.tx().await;
         // `Cpk::Author.create!(..)`, `Cpk::Book.create!(id: [author.id, 2])`, then the read; Rails
         // records all three statements.
-        let author = CrAuthor::new().create(&tx).await.unwrap();
+        let author = CrAuthor::new().create().on(&tx).await.unwrap();
         CrBook::new()
             .set(CrBook::author_id, author.id)
             .set(CrBook::id, 2)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let (any, sql) = capture(
@@ -509,7 +535,8 @@ mod r3 {
                     CpkBooks::col(CrBook::author_id).is_null(),
                     CpkBooks::col(CrBook::id).is_null(),
                 ]))
-                .exists(&tx),
+                .exists()
+                .on(&tx),
         )
         .await;
         check("L121", &any);
@@ -525,14 +552,16 @@ mod r3 {
         CrBook::new()
             .set(CrBook::author_id, Id::new(1))
             .set(CrBook::id, 2)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         let (any, sql) = capture(
             CrBook::query()
                 .left_join_alias::<CpkAuthor, _, _>(CrBook::author)
                 .filter(CpkAuthor::col(CrAuthor::id).is_null())
-                .exists(&tx),
+                .exists()
+                .on(&tx),
         )
         .await;
         check("L202", &any);
@@ -572,7 +601,8 @@ mod rewhere {
             .filter(DsPost::body.eq("world"))
             .rewhere(DsPost::body.eq("hullo"))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L255", &rows);
@@ -586,7 +616,8 @@ mod rewhere {
             .filter(DsPost::type_.eq("StiPost"))
             .rewhere(DsPost::body.eq("hullo") & DsPost::type_.eq("Post"))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L262", &rows);
@@ -601,7 +632,8 @@ mod rewhere {
             .filter(DsPost::type_.eq("Post"))
             .rewhere(DsPost::body.eq("hullo"))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L269", &rows);
@@ -616,7 +648,8 @@ mod rewhere {
             .filter(DsPost::text.eq("world"))
             .rewhere(DsPost::text.eq("hullo"))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L276", &rows);
@@ -633,7 +666,8 @@ mod rewhere {
             .filter(Comment::id.is_null())
             .rewhere(Comment::id.eq(Id::new(3)))
             .order(Post::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L283", &rows);
@@ -648,7 +682,8 @@ mod rewhere {
         let rows = DsEssay::filter(DsEssay::writer_type.eq("Author") & DsEssay::writer_id.eq("1"))
             .rewhere(DsEssay::writer_type.eq("Human") & DsEssay::writer_id.eq("Steve"))
             .order(DsEssay::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L290", &rows);
@@ -661,7 +696,8 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::comments_count.between(1, 3))
             .rewhere(DsPost::comments_count.between(3, 5))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L297", &rows);
@@ -675,7 +711,8 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::comments_count.ge(1))
             .rewhere(DsPost::comments_count.between(3, 5))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L304", &rows);
@@ -689,7 +726,8 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::comments_count.le(1))
             .rewhere(DsPost::comments_count.between(3, 5))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L311", &rows);
@@ -703,7 +741,8 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::comments_count.is_not_null())
             .rewhere(DsPost::comments_count.between(3, 5))
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L318", &rows);
@@ -717,7 +756,8 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::comments_count.eq(16))
             .unscope(Clause::Where)
             .order(DsPost::id.asc())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         check("L325", &rows);

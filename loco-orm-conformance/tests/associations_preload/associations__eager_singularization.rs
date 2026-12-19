@@ -23,7 +23,11 @@ async fn with_tables(cx: &Cx) {
         format!("CREATE TABLE dresses (id {key}, crisis_id integer)"),
         format!("CREATE TABLE compresses (id {key}, dress_id integer)"),
     ] {
-        loco_orm::raw::execute(&sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(&sql)
+            .run()
+            .on(cx.db())
+            .await
+            .unwrap();
     }
 }
 
@@ -32,7 +36,11 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     let cx = Cx::isolated(&[]).await;
     with_tables(&cx).await;
     // `Virus.all.merge!(includes: :octopus).to_a`.
-    let loaded = Virus::query().includes(Virus::octopus).all(cx.db()).await;
+    let loaded = Virus::query()
+        .includes(Virus::octopus)
+        .all()
+        .on(cx.db())
+        .await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L108", &loaded);
 }
@@ -42,7 +50,11 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     let cx = Cx::isolated(&[]).await;
     with_tables(&cx).await;
     // `Octopus.all.merge!(includes: :virus).to_a`.
-    let loaded = Octopus::query().includes(Octopus::virus).all(cx.db()).await;
+    let loaded = Octopus::query()
+        .includes(Octopus::virus)
+        .all()
+        .on(cx.db())
+        .await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L114", &loaded);
 }
@@ -52,7 +64,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     let cx = Cx::isolated(&[]).await;
     with_tables(&cx).await;
     // `Bus.all.merge!(includes: :passes).to_a`.
-    let loaded = Bus::query().includes(Bus::passes).all(cx.db()).await;
+    let loaded = Bus::query().includes(Bus::passes).all().on(cx.db()).await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L120", &loaded);
 }
@@ -66,7 +78,8 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     // `belongs_to`.
     let loaded = SingCrisis::query()
         .includes(SingCrisis::successes)
-        .all(cx.db())
+        .all()
+        .on(cx.db())
         .await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L133", &loaded);
@@ -81,7 +94,8 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     // `has_many`.
     let loaded = SingCrisis::query()
         .includes(SingCrisis::compresses)
-        .all(cx.db())
+        .all()
+        .on(cx.db())
         .await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L139", &loaded);

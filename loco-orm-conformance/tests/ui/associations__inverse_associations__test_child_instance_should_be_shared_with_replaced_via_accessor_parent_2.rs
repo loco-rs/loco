@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::i1::*;
 
 async fn shared(db: &Db) -> Result<()> {
-    let parent = Human::query().includes(Human::face).first(db).await?.unwrap();
+    let parent = Human::query().includes(Human::face).first().on(db).await?.unwrap();
     parent.face().unwrap().description = None;
     Ok(())
 }

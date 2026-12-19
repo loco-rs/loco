@@ -47,46 +47,50 @@ async fn associations__test_force_reload() {
     let firm = CFirm::new()
         .set(CFirm::type_, "Firm")
         .set(CFirm::name, "A New Firm, Inc")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let clients = firm.assoc(CFirm::clients);
-    let mut loaded = clients.load(&tx).await.unwrap();
+    let mut loaded = clients.load().on(&tx).await.unwrap();
     check("L121", &loaded.is_empty());
-    check("L122", &(loaded.size(&tx).await.unwrap() as i64));
+    check("L122", &(loaded.size().on(&tx).await.unwrap() as i64));
     CClient::new()
         .set(CClient::type_, "Client")
         .set(CClient::name, "TheClient.com")
         .set(CClient::firm_id, firm.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // The loaded value is a snapshot: the new client is not in it until `reload`.
     check("L127", &loaded.is_empty());
-    check("L128", &(loaded.size(&tx).await.unwrap() as i64));
-    loaded.reload(&tx).await.unwrap();
+    check("L128", &(loaded.size().on(&tx).await.unwrap() as i64));
+    loaded.reload().on(&tx).await.unwrap();
     check("L132", &loaded.is_empty());
-    check("L133", &(loaded.size(&tx).await.unwrap() as i64));
+    check("L133", &(loaded.size().on(&tx).await.unwrap() as i64));
 }
 
 #[tokio::test]
 async fn associations__test_push_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let post = Post::new()
         .set(Post::title, "New on Edge")
         .set(Post::body, "More cool stuff!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let post = posts.push(&post, &tx).await.unwrap();
+    let post = posts.push(&post).on(&tx).await.unwrap();
     check("L519", &!posts.collection().loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
     posts
-        .contains(&post, &tx)
+        .contains(&post)
+        .on(&tx)
         .await
         .unwrap()
         .then_some(())
@@ -97,20 +101,22 @@ async fn associations__test_push_does_not_load_target() {
 async fn associations__test_push_has_many_through_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let categories = david.assoc(Author::categories);
     let technology = Category::query()
         .filter(Category::name.eq("Technology"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    categories.push(&technology, &tx).await.unwrap();
+    categories.push(&technology).on(&tx).await.unwrap();
     check("L527", &!categories.collection().loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
     categories
-        .contains(&technology, &tx)
+        .contains(&technology)
+        .on(&tx)
         .await
         .unwrap()
         .then_some(())
@@ -121,22 +127,24 @@ async fn associations__test_push_has_many_through_does_not_load_target() {
 async fn associations__test_push_followed_by_save_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let post = Post::new()
         .set(Post::title, "New on Edge")
         .set(Post::body, "More cool stuff!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let post = posts.push(&post, &tx).await.unwrap();
+    let post = posts.push(&post).on(&tx).await.unwrap();
     check("L535", &!posts.collection().loaded());
     // `david.save` with nothing changed is no write at all; the collection stays unloaded.
     check("L537", &!posts.collection().loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
     posts
-        .contains(&post, &tx)
+        .contains(&post)
+        .on(&tx)
         .await
         .unwrap()
         .then_some(())
@@ -147,10 +155,10 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
 async fn associations__test_load_does_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = CDeveloper::find(1, &tx).await.unwrap();
+    let david = CDeveloper::find(1).on(&tx).await.unwrap();
     let mut projects = david.assoc(CDeveloper::projects).collection();
     check("L571", &!projects.loaded());
-    projects.load(&tx).await.unwrap();
+    projects.load().on(&tx).await.unwrap();
     check("L573", &projects.loaded());
 }
 
@@ -158,7 +166,7 @@ async fn associations__test_load_does_load_target() {
 async fn associations__test_save_on_parent_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = CDeveloper::find(1, &tx).await.unwrap();
+    let david = CDeveloper::find(1).on(&tx).await.unwrap();
     let projects = david.assoc(CDeveloper::projects);
     check("L563", &!projects.collection().loaded());
     let salary = david.salary.unwrap_or(0);
@@ -166,7 +174,8 @@ async fn associations__test_save_on_parent_does_not_load_target() {
         .clone()
         .change()
         .set(CDeveloper::salary, salary)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L565", &!projects.collection().loaded());
@@ -176,9 +185,9 @@ async fn associations__test_save_on_parent_does_not_load_target() {
 async fn associations__test_reset_unloads_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let mut posts = david.assoc(Author::posts).collection();
-    posts.reload(&tx).await.unwrap();
+    posts.reload().on(&tx).await.unwrap();
     check("L680", &posts.loaded());
     check("L681", &posts.loaded());
     posts.reset();
@@ -196,7 +205,8 @@ async fn associations__test_include_with_order_works() {
     let first = A5Account::query()
         .order(A5Account::id)
         .includes(A5Account::firm)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -204,7 +214,8 @@ async fn associations__test_include_with_order_works() {
     let again = A5Account::query()
         .order(A5Account::id)
         .includes(A5Account::firm)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -221,20 +232,23 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
     let tx = cx.tx().await;
     let liquid = QlLiquid::new()
         .set(QlLiquid::name, "salty")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let molecule = QlMolecule::new()
         .set(QlMolecule::liquid_id, *liquid.id.get() as i32)
         .set(QlMolecule::name, "molecule_1")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     for name in ["electron_1", "electron_2"] {
         QlElectron::new()
             .set(QlElectron::molecule_id, *molecule.id.get() as i32)
             .set(QlElectron::name, name)
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -242,7 +256,8 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
         .eager_load(QlLiquid::molecules.includes(QlMolecule::electrons))
         .filter(QlMolecule::id.is_not_null())
         .order(QlLiquid::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L59", &liquids[0].molecules().len());
@@ -310,9 +325,9 @@ async fn associations__test_preload_with_unpersisted_records_no_ops() {
 async fn associations__test_reload_returns_association() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = CDeveloper::find(1, &tx).await.unwrap();
+    let david = CDeveloper::find(1).on(&tx).await.unwrap();
     let mut projects = david.assoc(CDeveloper::projects).collection();
-    let twice = projects.reload(&tx).await.is_ok() && projects.reload(&tx).await.is_ok();
+    let twice = projects.reload().on(&tx).await.is_ok() && projects.reload().on(&tx).await.is_ok();
     check("L611", &twice);
 }
 
@@ -320,14 +335,14 @@ async fn associations__test_reload_returns_association() {
 async fn associations__test_getting_a_scope_from_an_association() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = CDeveloper::find(1, &tx).await.unwrap();
+    let david = CDeveloper::find(1).on(&tx).await.unwrap();
     // `david.projects.scope`: the relation the association reads through.
     let scope = david.related(CDeveloper::projects);
     check("L628", &(scope.to_sql_inline(cx.db().dialect()).is_ok()));
     // No ORDER BY: the order the database reads a join in is its own (PostgreSQL's differs from SQLite's).
     loco_orm_conformance::oracle::check_unordered(
         "L629",
-        &crate::common::relation("Project", &scope.all(&tx).await),
+        &crate::common::relation("Project", &scope.all().on(&tx).await),
     );
 }
 
@@ -368,7 +383,7 @@ async fn associations__test_association_with_references() {
     use loco_orm_conformance::mig::Sym;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = XiClientsFirm::find(1, &tx).await.unwrap();
+    let firm = XiClientsFirm::find(1).on(&tx).await.unwrap();
     let values: Vec<Sym> = firm
         .related(XiClientsFirm::association_with_references)
         .references_values()

@@ -1,9 +1,10 @@
-error[E0061]: this method takes 1 argument but 4 arguments were supplied
+error[E0061]: this method takes 0 arguments but 4 arguments were supplied
   --> tests/ui/relation_calculations__test_count_with_too_many_parameters_raises.rs:20:19
    |
 20 |     Post::query().count(1, 2, 3, db).await
-   |                   ^^^^^ -  -  - unexpected argument #3 of type `{integer}`
-   |                         |  |
+   |                   ^^^^^ -  -  -  -- unexpected argument #4 of type `&loco_orm::Db`
+   |                         |  |  |
+   |                         |  |  unexpected argument #3 of type `{integer}`
    |                         |  unexpected argument #2 of type `{integer}`
    |                         unexpected argument #1 of type `{integer}`
    |
@@ -15,5 +16,5 @@ note: method defined here
 help: remove the extra arguments
    |
 20 -     Post::query().count(1, 2, 3, db).await
-20 +     Post::query().count(db).await
+20 +     Post::query().count().await
    |

@@ -42,8 +42,8 @@ async fn time_precision__test_time_precision_is_truncated_on_assignment() {
         "L39",
         &foo.attribute(ViTimeP0P6::finish).map(|t| t.nanosecond()),
     );
-    let saved = foo.create(m.db()).await.expect("ok");
-    let foo = ViTimeP0P6::find(saved.id, m.db()).await.expect("ok");
+    let saved = foo.create().on(m.db()).await.expect("ok");
+    let foo = ViTimeP0P6::find(saved.id).on(m.db()).await.expect("ok");
     check("L44", &foo.start.map(|t| t.nanosecond()));
     check("L45", &foo.finish.map(|t| t.nanosecond()));
 }
@@ -65,8 +65,11 @@ async fn time_precision__test_no_time_precision_isnt_truncated_on_assignment() {
         &foo.attribute(ViTimeNoPrecision::finish)
             .map(|t| t.nanosecond()),
     );
-    let saved = foo.create(m.db()).await.expect("ok");
-    let foo = ViTimeNoPrecision::find(saved.id, m.db()).await.expect("ok");
+    let saved = foo.create().on(m.db()).await.expect("ok");
+    let foo = ViTimeNoPrecision::find(saved.id)
+        .on(m.db())
+        .await
+        .expect("ok");
     check("L63", &foo.start.map(|t| t.nanosecond()));
     check("L64", &foo.finish.map(|t| t.nanosecond()));
 }
@@ -93,11 +96,13 @@ async fn time_precision__test_formatting_time_according_to_precision() {
     ViTimeP0P4::new()
         .set(ViTimeP0P4::start, time)
         .set(ViTimeP0P4::finish, time)
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .expect("ok");
     let found = ViTimeP0P4::filter(ViTimeP0P4::start.eq(time))
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .expect("ok");
     let record = |foo: &ViTimeP0P4| {
@@ -114,7 +119,8 @@ async fn time_precision__test_formatting_time_according_to_precision() {
     check(
         "L96",
         &ViTimeP0P4::filter(ViTimeP0P4::finish.eq(time))
-            .count(m.db())
+            .count()
+            .on(m.db())
             .await
             .unwrap(),
     );

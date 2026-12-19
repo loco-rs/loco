@@ -74,7 +74,7 @@ impl Captured {
 
 /// Run `fut` and return its output with the statements it sent.
 pub fn capture_queries<T>(
-    fut: impl Future<Output = T>,
+    fut: impl IntoFuture<Output = T>,
 ) -> Run<impl Future<Output = (T, Captured)>> {
     Run::__new(async move {
         let db = &db_in_scope();
@@ -94,7 +94,7 @@ pub fn capture_queries<T>(
                         log.queries.push(event.sql().to_owned());
                     }
                 },
-                fut,
+                fut.into_future(),
             )
             .await;
         let captured = log
@@ -118,7 +118,7 @@ fn listing(queries: &[String]) -> String {
 pub fn check_queries_count<T>(
     count: Option<usize>,
     include_schema: bool,
-    fut: impl Future<Output = T>,
+    fut: impl IntoFuture<Output = T>,
 ) -> Run<impl Future<Output = (T, Result<(), String>)>> {
     Run::__new(async move {
         let (out, captured) = capture_queries(fut).await;
@@ -142,7 +142,7 @@ pub fn check_queries_count<T>(
 /// Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements.
 pub fn assert_queries_count<T>(
     count: usize,
-    fut: impl Future<Output = T>,
+    fut: impl IntoFuture<Output = T>,
 ) -> Run<impl Future<Output = T>> {
     Run::__new(async move {
         let (out, verdict) = check_queries_count(Some(count), false, fut).await;
@@ -154,7 +154,7 @@ pub fn assert_queries_count<T>(
 }
 
 /// Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one statement.
-pub fn assert_any_queries<T>(fut: impl Future<Output = T>) -> Run<impl Future<Output = T>> {
+pub fn assert_any_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
     Run::__new(async move {
         let (out, verdict) = check_queries_count(None, false, fut).await;
         if let Err(message) = verdict {
@@ -165,7 +165,7 @@ pub fn assert_any_queries<T>(fut: impl Future<Output = T>) -> Run<impl Future<Ou
 }
 
 /// Rails `assert_no_queries { .. }`.
-pub fn assert_no_queries<T>(fut: impl Future<Output = T>) -> Run<impl Future<Output = T>> {
+pub fn assert_no_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
     Run::__new(async move { assert_queries_count(0, fut).await })
 }
 
@@ -174,7 +174,7 @@ pub fn check_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,
     include_schema: bool,
-    fut: impl Future<Output = T>,
+    fut: impl IntoFuture<Output = T>,
 ) -> Run<impl Future<Output = (T, Result<(), String>)>> {
     Run::__new(async move {
         let (out, captured) = capture_queries(fut).await;
@@ -200,7 +200,7 @@ pub fn check_queries_match<T>(
 pub fn assert_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,
-    fut: impl Future<Output = T>,
+    fut: impl IntoFuture<Output = T>,
 ) -> Run<impl Future<Output = T>> {
     Run::__new(async move {
         let (out, verdict) = check_queries_match(matcher, count, false, fut).await;
@@ -214,7 +214,7 @@ pub fn assert_queries_match<T>(
 /// Rails `assert_no_queries_match(pattern) { .. }`.
 pub fn assert_no_queries_match<T>(
     matcher: impl QueryMatch,
-    fut: impl Future<Output = T>,
+    fut: impl IntoFuture<Output = T>,
 ) -> Run<impl Future<Output = T>> {
     Run::__new(async move { assert_queries_match(matcher, Some(0), fut).await })
 }

@@ -319,7 +319,8 @@ impl Callbacks for RrUserWithNotification {
         }
         match RrNotification::new()
             .set(RrNotification::message, "A new user has been created.")
-            .create(db)
+            .create()
+            .on(db)
             .await
         {
             Ok(_) | Err(Error::Suppressed { .. }) => Ok(()),

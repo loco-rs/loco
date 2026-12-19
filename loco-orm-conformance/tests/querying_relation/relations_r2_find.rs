@@ -24,9 +24,12 @@ fn queries(sql: &Sql) -> usize {
 async fn relations__test_find_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::query().find(1, &tx).await.map(|a| a.name);
+    let david = Author::query().find(1).on(&tx).await.map(|a| a.name);
     check("L816", &david.ok());
-    let r = Author::filter(Author::name.eq("lifo")).find(42, &tx).await;
+    let r = Author::filter(Author::name.eq("lifo"))
+        .find(42)
+        .on(&tx)
+        .await;
     check_err("L818", &r);
 }
 
@@ -36,7 +39,8 @@ async fn relations__test_find_in_empty_array() {
     let tx = cx.tx().await;
     let ids: Vec<Id<Author>> = Vec::new();
     let authors = Author::filter(Author::id.in_list(ids))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L837", &authors.is_empty());
@@ -46,9 +50,10 @@ async fn relations__test_find_in_empty_array() {
 async fn relations__test_where_with_ar_object() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::query().first(&tx).await.unwrap().unwrap();
+    let author = Author::query().first().on(&tx).await.unwrap().unwrap();
     let authors = Author::filter(Author::id.eq(author.id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L843", &i64::try_from(authors.len()).unwrap());
@@ -58,9 +63,10 @@ async fn relations__test_where_with_ar_object() {
 async fn relations__test_where_with_ar_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last = Post::query().last(&tx).await.unwrap().unwrap();
+    let last = Post::query().last().on(&tx).await.unwrap().unwrap();
     let posts = Post::filter(Post::author_id.eq(last.author_id.unwrap()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L849", &i64::try_from(posts.len()).unwrap());
@@ -75,7 +81,8 @@ async fn relations__test_reorder_with_first() {
         Post::query()
             .order(Post::title.asc())
             .unscope(Clause::Order)
-            .first(&tx),
+            .first()
+            .on(&tx),
     )
     .await;
     check("L2022", &post.unwrap());
@@ -95,7 +102,8 @@ async fn relations__test_reorder_with_take() {
         Post::query()
             .order(Post::title.asc())
             .unscope(Clause::Order)
-            .take(&tx),
+            .take()
+            .on(&tx),
     )
     .await;
     // `assert Post.order(:title).reorder(nil).take`: which row `take` returns is not defined
@@ -115,7 +123,7 @@ async fn relations__test_presence() {
     let tx = cx.tx().await;
     // `present?` loads the relation (one statement); after that nothing is sent: the reads of
     // a `Loaded` are plain methods, so the zero-statement blocks hold by type.
-    let (rows, sql) = capture(Post::query().load(&tx)).await;
+    let (rows, sql) = capture(Post::query().load().on(&tx)).await;
     let rows = rows.unwrap();
     check("L2037", &queries(&sql));
     check("L2041", &silent(rows.any()));
@@ -124,7 +132,7 @@ async fn relations__test_presence() {
     check("L2046", &silent(rows.records().len() == 11));
     check("L2047", &silent(rows.records().iter().count() == 11));
     // `count` always sends its `COUNT`.
-    let (count, sql) = capture(Post::query().count(&tx)).await;
+    let (count, sql) = capture(Post::query().count().on(&tx)).await;
     check(
         "L2050",
         &(if count.unwrap() == 11 {
@@ -139,16 +147,18 @@ async fn relations__test_presence() {
 async fn relations__test_delete_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = Post::query().count(&tx).await.unwrap();
+    let before = Post::query().count().on(&tx).await.unwrap();
     Post::filter(Post::author_id.eq(1))
         .filter(Post::body.eq("hello"))
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap();
-    let after = Post::query().count(&tx).await.unwrap();
+    let after = Post::query().count().on(&tx).await.unwrap();
     check("L2058", &(after - before));
     let deleted = Author::filter(Author::id.eq(Id::new(1)))
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
     check("L2061", &deleted.map(|n| i64::try_from(n).unwrap()));
 }
@@ -170,15 +180,16 @@ async fn relations__test_distinct() {
         ids.push(
             Tag::new()
                 .set(Tag::name, "Foo")
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap()
                 .id,
         );
     }
     let query = || Tag::filter(Tag::id.in_list(ids.clone())).select(Tag::name);
-    let names = query().all(&tx).await.unwrap();
+    let names = query().all().on(&tx).await.unwrap();
     check("L1855", &names);
-    let (_, sql) = capture(query().distinct().all(&tx)).await;
+    let (_, sql) = capture(query().distinct().all().on(&tx)).await;
     check_sql("L1856", &sql);
 }

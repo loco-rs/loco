@@ -16,7 +16,8 @@ async fn setup(tx: &Transaction<'_>) -> XiNsTagging {
         .set(XiNsPostFull::title, "Great stuff")
         .set(XiNsPostFull::body, "This is not")
         .set(XiNsPostFull::author_id, 1)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     XiNsTagging::new()
@@ -24,29 +25,34 @@ async fn setup(tx: &Transaction<'_>) -> XiNsTagging {
             XiNsTagging::taggable,
             XiNsTaggingTaggable::XiNsPostFull(post.id),
         )
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
 
 async fn plain(tx: &Transaction<'_>, short: bool) -> Option<XiNsTagging> {
     if short {
-        let post = XiNsPostShort::find_by(XiNsPostShort::title.eq("Great stuff"), tx)
+        let post = XiNsPostShort::find_by(XiNsPostShort::title.eq("Great stuff"))
+            .on(tx)
             .await
             .unwrap()
             .unwrap();
         post.related(XiNsPostShort::tagging)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .unwrap()
             .map(crate::common::model_of)
     } else {
-        let post = XiNsPostFull::find_by(XiNsPostFull::title.eq("Great stuff"), tx)
+        let post = XiNsPostFull::find_by(XiNsPostFull::title.eq("Great stuff"))
+            .on(tx)
             .await
             .unwrap()
             .unwrap();
         post.related(XiNsPostFull::tagging)
-            .first(tx)
+            .first()
+            .on(tx)
             .await
             .unwrap()
             .map(crate::common::model_of)
@@ -60,7 +66,8 @@ async fn loaded(tx: &Transaction<'_>, short: bool, eager: bool) -> Option<XiNsTa
                 $post::query()
                     .filter($post::title.eq("Great stuff"))
                     .eager_load($post::tagging)
-                    .first(tx)
+                    .first()
+                    .on(tx)
                     .await
                     .unwrap()
                     .unwrap()
@@ -71,7 +78,8 @@ async fn loaded(tx: &Transaction<'_>, short: bool, eager: bool) -> Option<XiNsTa
                 $post::query()
                     .filter($post::title.eq("Great stuff"))
                     .includes($post::tagging)
-                    .first(tx)
+                    .first()
+                    .on(tx)
                     .await
                     .unwrap()
                     .unwrap()
@@ -123,15 +131,14 @@ async fn associations__eager_load_includes_full_sti_class__test_class_names_with
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let post = XiNsPostFull::find_by(XiNsPostFull::title.eq("Great stuff"), &tx)
+    let post = XiNsPostFull::find_by(XiNsPostFull::title.eq("Great stuff"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let by = || {
-        XiNsTagging::find_by(
-            XiNsTagging::taggable.eq(XiNsTaggingTaggable::XiNsPostFull(post.id)),
-            &tx,
-        )
+        XiNsTagging::find_by(XiNsTagging::taggable.eq(XiNsTaggingTaggable::XiNsPostFull(post.id)))
+            .on(&tx)
     };
     check("L61", &by().await.unwrap());
     check("L64", &by().await.unwrap());
@@ -171,7 +178,8 @@ async fn associations__eager_load_includes_full_sti_class__test_class_names_with
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let post = XiNsPostFull::find_by(XiNsPostFull::title.eq("Great stuff"), &tx)
+    let post = XiNsPostFull::find_by(XiNsPostFull::title.eq("Great stuff"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -181,7 +189,7 @@ async fn associations__eager_load_includes_full_sti_class__test_class_names_with
         } else {
             XiNsTaggingTaggable::XiNsPostFull(post.id)
         };
-        XiNsTagging::find_by(XiNsTagging::taggable.eq(taggable), &tx)
+        XiNsTagging::find_by(XiNsTagging::taggable.eq(taggable)).on(&tx)
     };
     check("L133", &by(true).await.unwrap());
     check("L136", &by(false).await.unwrap());

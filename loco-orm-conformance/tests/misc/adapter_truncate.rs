@@ -25,9 +25,13 @@ async fn adapter__test_disable_referential_integrity() {
     let outcome: Result<Vec<i64>, loco_orm::Error> =
         disable_referential_integrity(db, async || {
             raw::execute("INSERT INTO fk_test_has_fk (fk_id) VALUES (0)")
-                .run(db)
+                .run()
+                .on(db)
                 .await?;
-            raw::execute("DELETE FROM fk_test_has_fk").run(db).await?;
+            raw::execute("DELETE FROM fk_test_has_fk")
+                .run()
+                .on(db)
+                .await?;
             Ok(Vec::new())
         })
         .await;
@@ -39,24 +43,30 @@ async fn adapter__test_disable_referential_integrity() {
 async fn adapter__test_truncate() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
-    check("L467", &Post::query().count(db).await.unwrap());
+    check("L467", &Post::query().count().on(db).await.unwrap());
     DatabaseTasks::truncate_model::<Post>(db).await.unwrap();
-    check("L471", &Post::query().count(db).await.unwrap());
+    check("L471", &Post::query().count().on(db).await.unwrap());
 }
 
 #[tokio::test]
 async fn adapter__test_truncate_tables() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
-    check("L490", &Post::query().count(db).await.unwrap());
-    check("L491", &Author::query().count(db).await.unwrap());
-    check("L492", &AuthorAddress::query().count(db).await.unwrap());
+    check("L490", &Post::query().count().on(db).await.unwrap());
+    check("L491", &Author::query().count().on(db).await.unwrap());
+    check(
+        "L492",
+        &AuthorAddress::query().count().on(db).await.unwrap(),
+    );
     DatabaseTasks::truncate_tables(db, &[AuthorAddress::TABLE, Author::TABLE, Post::TABLE])
         .await
         .unwrap();
-    check("L496", &Post::query().count(db).await.unwrap());
-    check("L497", &Author::query().count(db).await.unwrap());
-    check("L498", &AuthorAddress::query().count(db).await.unwrap());
+    check("L496", &Post::query().count().on(db).await.unwrap());
+    check("L497", &Author::query().count().on(db).await.unwrap());
+    check(
+        "L498",
+        &AuthorAddress::query().count().on(db).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -67,11 +77,12 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     // `Movie.delete_all`, then `reset_pk_sequence! "movies"`.
-    Movy::query().all_rows().delete_all(db).await.unwrap();
+    Movy::query().all_rows().delete_all().on(db).await.unwrap();
     db.schema().reset_pk_sequence("movies").await.unwrap();
     let movie = Movy::new()
         .set(Movy::name, "fight club")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     check("L528", &movie.movieid);
@@ -84,13 +95,19 @@ async fn adapter__test_reset_table_with_non_integer_pk() {
     }
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
-    Subscriber::query().all_rows().delete_all(db).await.unwrap();
+    Subscriber::query()
+        .all_rows()
+        .delete_all()
+        .on(db)
+        .await
+        .unwrap();
     db.schema().reset_pk_sequence("subscribers").await.unwrap();
     // `sub.id = "bob drake"; assert_nothing_raised { sub.save! }`: the key is the text `nick`.
     let saved = Subscriber::new()
         .set(Subscriber::nick, "bob drake")
         .set(Subscriber::name, "robert drake")
-        .create(db)
+        .create()
+        .on(db)
         .await;
     check("L536", &saved.is_ok());
 }
@@ -104,23 +121,29 @@ async fn adapter__test_truncate_with_query_cache() {
     let cx = Cx::isolated(FIXTURES).await;
     // `@connection.enable_query_cache!`
     let cache = Cached::new(cx.db());
-    check("L479", &Post::query().count(&cache).await.unwrap());
+    check("L479", &Post::query().count().on(&cache).await.unwrap());
     cache.truncate(Post::TABLE).await.unwrap();
-    check("L483", &Post::query().count(&cache).await.unwrap());
+    check("L483", &Post::query().count().on(&cache).await.unwrap());
 }
 
 #[tokio::test]
 async fn adapter__test_truncate_tables_with_query_cache() {
     let cx = Cx::isolated(FIXTURES).await;
     let cache = Cached::new(cx.db());
-    check("L506", &Post::query().count(&cache).await.unwrap());
-    check("L507", &Author::query().count(&cache).await.unwrap());
-    check("L508", &AuthorAddress::query().count(&cache).await.unwrap());
+    check("L506", &Post::query().count().on(&cache).await.unwrap());
+    check("L507", &Author::query().count().on(&cache).await.unwrap());
+    check(
+        "L508",
+        &AuthorAddress::query().count().on(&cache).await.unwrap(),
+    );
     cache
         .truncate_tables(&[AuthorAddress::TABLE, Author::TABLE, Post::TABLE])
         .await
         .unwrap();
-    check("L512", &Post::query().count(&cache).await.unwrap());
-    check("L513", &Author::query().count(&cache).await.unwrap());
-    check("L514", &AuthorAddress::query().count(&cache).await.unwrap());
+    check("L512", &Post::query().count().on(&cache).await.unwrap());
+    check("L513", &Author::query().count().on(&cache).await.unwrap());
+    check(
+        "L514",
+        &AuthorAddress::query().count().on(&cache).await.unwrap(),
+    );
 }

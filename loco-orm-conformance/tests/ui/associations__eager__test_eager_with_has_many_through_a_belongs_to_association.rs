@@ -24,7 +24,7 @@ pub struct AuthorFavorite {
 }
 
 async fn probe(db: &Db) -> Result<()> {
-    let a = Author::query().includes(Author::posts).first(db).await?.unwrap();
+    let a = Author::query().includes(Author::posts).first().on(db).await?.unwrap();
     let _ = a.author_favorites();
     Ok(())
 }

@@ -1,7 +1,7 @@
 error[E0277]: `essay::writer` is not a relation
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:20
    |
-19 |     Essay::query().eager_load(Essay::writer).all(db).await
+19 |     Essay::query().eager_load(Essay::writer).all().on(db).await
    |                    ^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `essay::writer`
@@ -23,8 +23,8 @@ help: the trait `loco_orm::query::EagerArg<S, L, ()>` is implemented for `()`
 error[E0277]: `essay::writer` is not a relation
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:5
    |
-19 |     Essay::query().eager_load(Essay::writer).all(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+19 |     Essay::query().eager_load(Essay::writer).all().on(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `essay::writer`
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
@@ -41,10 +41,30 @@ note: required by a bound in `Include`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `essay::writer` is not a relation
-  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:54
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:5
    |
-19 |     Essay::query().eager_load(Essay::writer).all(db).await
-   |                                                      ^^^^^ not a relation constant
+19 |     Essay::query().eager_load(Essay::writer).all().on(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `essay::writer`
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
+   |
+11 | #[model(table_name = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `essay::writer` is not a relation
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:59
+   |
+19 |     Essay::query().eager_load(Essay::writer).all().on(db).await
+   |                                                           ^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `essay::writer`
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
@@ -63,8 +83,8 @@ note: required by a bound in `Include`
 error[E0308]: mismatched types
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:5
    |
-19 |     Essay::query().eager_load(Essay::writer).all(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Essay>, Error>`, found `Result<Vec<LoadedEssay<(..., ())>>, ...>`
+19 |     Essay::query().eager_load(Essay::writer).all().on(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Essay>, Error>`, found `Result<Vec<LoadedEssay<(..., ())>>, ...>`
    |
    = note: expected enum `std::result::Result<Vec<Essay>, loco_orm::Error>`
               found enum `std::result::Result<Vec<LoadedEssay<(Include<essay::writer, _>, ())>>, loco_orm::Error>`

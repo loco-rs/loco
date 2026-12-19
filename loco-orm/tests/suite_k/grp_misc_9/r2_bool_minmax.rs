@@ -22,10 +22,12 @@ async fn pg_boolean_min_max_raise_undefined_function() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS r2_bool_flags")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE r2_bool_flags (id bigserial PRIMARY KEY, \"on\" boolean NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     Flag::new().set(Flag::on, true).create().on(&db).await?;
     Flag::new().set(Flag::on, false).create().on(&db).await?;
@@ -46,6 +48,9 @@ async fn pg_boolean_min_max_raise_undefined_function() -> Result<()> {
             other => panic!("{name} over a boolean must be a 42883 database error, got {other:?}"),
         }
     }
-    raw::execute("DROP TABLE r2_bool_flags").run().on(&db).await?;
+    raw::execute("DROP TABLE r2_bool_flags")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

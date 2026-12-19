@@ -23,7 +23,8 @@ macro_rules! with_unpersisted {
     ($tx:expr) => {{
         let author = AuthorI3::new()
             .set(AuthorI3::name, "Rafael")
-            .create($tx)
+            .create()
+            .on($tx)
             .await
             .unwrap();
         let mut books = author.assoc(AuthorI3::books).collection();
@@ -36,7 +37,8 @@ macro_rules! with_unpersisted {
 macro_rules! titles {
     ($books:expr, $tx:expr) => {{
         let mut names: Vec<String> = $books
-            .load($tx)
+            .load()
+            .on($tx)
             .await
             .unwrap()
             .iter()
@@ -148,11 +150,12 @@ async fn insert_all__test_insert_all_resets_relation() {
     let tx = cx.tx().await;
     let developer = BkDeveloper::new()
         .set(BkDeveloper::name, "Alyssa")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
-    logs.load(&tx).await.unwrap();
+    logs.load().on(&tx).await.unwrap();
     let from = logs.loaded();
     let write = logs.insert_all([BkAuditLog::new().set(BkAuditLog::message, "event")]);
     logs.write(write, &tx).await.unwrap();
@@ -168,11 +171,12 @@ async fn insert_all__test_upsert_all_resets_relation() {
     let tx = cx.tx().await;
     let developer = BkDeveloper::new()
         .set(BkDeveloper::name, "Alyssa")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
-    logs.load(&tx).await.unwrap();
+    logs.load().on(&tx).await.unwrap();
     let from = logs.loaded();
     let write = logs
         .upsert_all([BkAuditLog::new().set(BkAuditLog::message, "event")])

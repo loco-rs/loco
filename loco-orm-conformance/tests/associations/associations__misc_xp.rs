@@ -22,7 +22,8 @@ async fn associations__has_and_belongs_to_many_associations__test_join_middle_ta
     let projects = CProject::query()
         .eager_load(CProject::developers_projects)
         .filter(CDevelopersProject::joined_on.is_not_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L693", &(projects.len() as i64));
@@ -33,12 +34,13 @@ async fn associations__join_model__test_calculations_on_has_many_through_should_
 ) {
     let cx = Cx::new(&["authors", "categories", "categorizations"]).await;
     let tx = cx.tx().await;
-    let david = TAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david = TAuthor::find(Id::new(1)).on(&tx).await.unwrap();
     // `authors(:david).categories.maximum("categories.id")`
     let most = david
         .related(TAuthor::categories)
         .select(max(TCategory::id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check_holds("L638", most.is_ok());
 }
@@ -51,7 +53,8 @@ async fn associations__join_model__test_belongs_to_shared_parent() {
     // so comparing two comments' posts reads nothing (a loaded handle cannot send a statement).
     let comments = RComment::filter(condition("post_id = 1"))
         .includes(RComment::post)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let first = comments[0].post().cloned();
@@ -76,9 +79,9 @@ async fn associations__left_outer_join_association__test_does_not_override_selec
             ),
         ))
     };
-    check("L115", &authors().exists(&tx).await.unwrap());
+    check("L115", &authors().exists().on(&tx).await.unwrap());
     // `assert_respond_to authors.first, :addr_id`: the second select value is read.
-    let first = authors().first(&tx).await;
+    let first = authors().first().on(&tx).await;
     check_held(
         "L116",
         &["assert_respond_to"],
@@ -96,7 +99,8 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
     // which the people fixtures do not have, so the new id here is taken past every reader's.
     let past = F1Reader::query()
         .select(max(F1Reader::person_id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .flatten()
@@ -104,14 +108,16 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
     let gaga = F1Person::new()
         .set(F1Person::id, Id::new(past + 100))
         .set(F1Person::first_name, "Gaga")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Person.where(id:).where("readers.id = 1 or 1=1").references(:readers).includes(:posts)`
     let person = F1Person::filter(F1Person::id.eq(gaga.id))
         .eager_load(F1Person::posts)
         .filter(condition("readers.id = 1 or 1=1"))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -126,7 +132,7 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
 async fn associations__test_scoped_allows_conditions() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let david = TDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let david = TDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     // `developers(:david).projects.merge(where: "foo").to_sql.include?("foo")`
     let sql = david
         .related(TDeveloper::projects)
@@ -165,7 +171,7 @@ macro_rules! developers_with_joined_on {
 async fn associations__has_and_belongs_to_many_associations__test_join_table_alias() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let developers = developers_with_joined_on!().all(&tx).await.unwrap();
+    let developers = developers_with_joined_on!().all().on(&tx).await.unwrap();
     check("L700", &(developers.len() as i64));
 }
 
@@ -223,7 +229,8 @@ async fn associations__has_and_belongs_to_many_associations__test_join_with_grou
             TProject::firm_id,
             TProject::mentor_id,
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L713", &(developers.len() as i64));
@@ -233,13 +240,14 @@ async fn associations__has_and_belongs_to_many_associations__test_join_with_grou
 async fn associations__has_many_through_associations__test_select_chosen_fields_only() {
     let cx = Cx::new(&["authors", "posts", "comments"]).await;
     let tx = cx.tx().await;
-    let david = RAuthor::find(Id::new(1), &tx).await.unwrap();
+    let david = RAuthor::find(Id::new(1)).on(&tx).await.unwrap();
     // `authors(:david).comments.select("comments.body").first.attributes.keys.sort`: a partial
     // record keeps its key, as nil.
     let first = david
         .related(RAuthor::comments)
         .select_partial(RComment::body)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();

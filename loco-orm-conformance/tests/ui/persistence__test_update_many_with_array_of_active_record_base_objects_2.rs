@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn update(first_two: Vec<Topic>, db: &Db) -> Result<Vec<Topic>> {
-    Topic::find_many(first_two, db).await
+    Topic::find_many(first_two).on(db).await
 }
 
 fn main() {}

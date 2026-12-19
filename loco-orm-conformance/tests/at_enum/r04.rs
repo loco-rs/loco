@@ -92,7 +92,7 @@ async fn enum__test_find_via_where_with_values_to_s() {
     };
     let published = variant(&as_text(BStatus::Published));
     let written = variant(&as_text(BStatus::Written));
-    let first = |cond| async { EBook::filter(cond).first(&tx).await.unwrap() };
+    let first = |cond| async { EBook::filter(cond).first().on(&tx).await.unwrap() };
     check("L106", &first(EBook::status.eq(published)).await);
     check("L107", &first(EBook::status.eq(written)).await);
     check(
@@ -152,7 +152,7 @@ async fn enum__test_assign_false_value_to_a_field_defined_as_boolean() {
 async fn enum__test_attribute_before_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::find(books::AWDR as i32, &tx).await.unwrap();
+    let book = EBook::find(books::AWDR as i32).on(&tx).await.unwrap();
     // A record from the database keeps the stored integer as its text.
     let stored = Casted::from_database(
         book.status.map(|s| s.as_int()).unwrap().to_string(),
@@ -173,7 +173,8 @@ async fn enum__test_find_via_where_should_be_type_casted() {
     // `Book.enabled.create!`: the `enabled` boolean status.
     let book = EBook::new()
         .set(EBook::boolean_status, true)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L148", &(book.boolean_status == Some(true)));
@@ -183,7 +184,8 @@ async fn enum__test_find_via_where_should_be_type_casted() {
         "L151",
         &EBook::filter(EBook::boolean_status.eq(enabled))
             .order(EBook::id.desc())
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -193,14 +195,16 @@ async fn enum__test_find_via_where_should_be_type_casted() {
     check(
         "L152",
         &EBook::filter(EBook::cover.eq(soft))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
     check(
         "L153",
         &EBook::filter(EBook::cover.ne(hard))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );

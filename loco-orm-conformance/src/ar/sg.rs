@@ -61,7 +61,7 @@ crate::ser_model!(SgCallbackAccount);
 pub static FROM_CALLBACK: Mutex<Option<String>> = Mutex::new(None);
 
 impl Callbacks for SgCallbackAccount {
-    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op == Op::Create {
             let token = self.signed_id()?;
             *FROM_CALLBACK

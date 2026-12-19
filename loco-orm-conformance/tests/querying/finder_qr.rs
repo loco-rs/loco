@@ -31,11 +31,15 @@ async fn finder__test_find_by_one_attribute() {
     let tx = cx.tx().await;
     check(
         "L1667",
-        &Topic::find_by(Topic::title.eq("The First Topic"), &tx).await,
+        &Topic::find_by(Topic::title.eq("The First Topic"))
+            .on(&tx)
+            .await,
     );
     check(
         "L1668",
-        &Topic::find_by(Topic::title.eq("The First Topic!"), &tx).await,
+        &Topic::find_by(Topic::title.eq("The First Topic!"))
+            .on(&tx)
+            .await,
     );
 }
 
@@ -43,11 +47,13 @@ async fn finder__test_find_by_one_attribute() {
 async fn finder__test_find_by_one_attribute_bang() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let found = Topic::find_by(Topic::title.eq("The First Topic"), &tx)
+    let found = Topic::find_by(Topic::title.eq("The First Topic"))
+        .on(&tx)
         .await
         .required();
     check("L1672", &found);
-    let missing = Topic::find_by(Topic::title.eq("The First Topic!"), &tx)
+    let missing = Topic::find_by(Topic::title.eq("The First Topic!"))
+        .on(&tx)
         .await
         .required();
     check_err("L1673", &missing);
@@ -57,10 +63,15 @@ async fn finder__test_find_by_one_attribute_bang() {
 async fn finder__test_find_by_on_attribute_that_is_a_reserved_word() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    Dog::new().set(Dog::alias, "Dog").create(&tx).await.unwrap();
+    Dog::new()
+        .set(Dog::alias, "Dog")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L1682",
-        &Dog::find_by(Dog::alias.eq("Dog"), &tx).await.unwrap(),
+        &Dog::find_by(Dog::alias.eq("Dog")).on(&tx).await.unwrap(),
     );
 }
 
@@ -71,11 +82,15 @@ async fn finder__test_find_by_one_attribute_that_is_an_alias() {
     let tx = cx.tx().await;
     check(
         "L1686",
-        &Topic::find_by(Topic::title.eq("The First Topic"), &tx).await,
+        &Topic::find_by(Topic::title.eq("The First Topic"))
+            .on(&tx)
+            .await,
     );
     check(
         "L1687",
-        &Topic::find_by(Topic::title.eq("The First Topic!"), &tx).await,
+        &Topic::find_by(Topic::title.eq("The First Topic!"))
+            .on(&tx)
+            .await,
     );
 }
 
@@ -84,7 +99,8 @@ async fn finder__test_find_by_one_attribute_with_conditions() {
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
     let found = Account::filter(Account::firm_id.eq(6))
-        .find_by(Account::credit_limit.eq(50), &tx)
+        .find_by(Account::credit_limit.eq(50))
+        .on(&tx)
         .await;
     check("L1696", &recorded(&cx, found));
 }
@@ -95,11 +111,13 @@ async fn finder__test_dynamic_finder_on_one_attribute_with_conditions_returns_sa
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
     let first = Account::filter(Account::firm_id.eq(6))
-        .find_by(Account::credit_limit.eq(50), &tx)
+        .find_by(Account::credit_limit.eq(50))
+        .on(&tx)
         .await;
     let first = recorded(&cx, first);
     let again = Account::filter(Account::firm_id.eq(6))
-        .find_by(Account::credit_limit.eq(50), &tx)
+        .find_by(Account::credit_limit.eq(50))
+        .on(&tx)
         .await;
     let again = recorded(&cx, again);
     check("L1737", &(first == again).then_some(again));
@@ -112,7 +130,8 @@ async fn finder__test_find_by_one_attribute_with_several_options() {
     let found = Account::query()
         .order(Account::id.desc())
         .filter(Account::id.ne(Id::new(3)))
-        .find_by(Account::credit_limit.eq(50), &tx)
+        .find_by(Account::credit_limit.eq(50))
+        .on(&tx)
         .await;
     check("L1741", &recorded(&cx, found));
 }
@@ -122,13 +141,11 @@ async fn finder__test_find_by_two_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let both = |author| {
-        Topic::find_by(
-            Cond::all_of([
-                Topic::title.eq("The First Topic"),
-                Topic::author_name.eq(author),
-            ]),
-            &tx,
-        )
+        Topic::find_by(Cond::all_of([
+            Topic::title.eq("The First Topic"),
+            Topic::author_name.eq(author),
+        ]))
+        .on(&tx)
     };
     check("L1756", &both("David").await);
     check("L1757", &both("Mary").await);
@@ -138,7 +155,8 @@ async fn finder__test_find_by_two_attributes() {
 async fn finder__test_find_by_nil_attribute() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::find_by(Topic::last_read.is_null(), &tx)
+    let topic = Topic::find_by(Topic::last_read.is_null())
+        .on(&tx)
         .await
         .unwrap();
     // Rails asserts only that some row matched (`refute_nil`); which row a LIMIT 1 without
@@ -151,10 +169,11 @@ async fn finder__test_find_by_nil_attribute() {
 async fn finder__test_find_by_nil_and_not_nil_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::find_by(
-        Cond::all_of([Topic::last_read.is_null(), Topic::author_name.eq("Mary")]),
-        &tx,
-    )
+    let topic = Topic::find_by(Cond::all_of([
+        Topic::last_read.is_null(),
+        Topic::author_name.eq("Mary"),
+    ]))
+    .on(&tx)
     .await
     .unwrap();
     check("L1772", &topic.and_then(|t| t.author_name));
@@ -176,7 +195,7 @@ mod aggregate {
     }
 
     async fn david(tx: &Transaction<'_>) -> Customer {
-        Customer::find(Id::new(1), tx).await.unwrap()
+        Customer::find(Id::new(1)).on(tx).await.unwrap()
     }
 
     #[tokio::test]
@@ -185,7 +204,7 @@ mod aggregate {
         let tx = cx.tx().await;
         let address = Address::compose(&david(&tx).await);
         check("L1701", &kind(&address, "Address"));
-        let found = Customer::find_by(address.unwrap().matches(), &tx).await;
+        let found = Customer::find_by(address.unwrap().matches()).on(&tx).await;
         check("L1703", &found);
     }
 
@@ -210,9 +229,9 @@ mod aggregate {
             street: bump(&a.street),
             ..a.clone()
         };
-        check("L1710", &Customer::find_by(country.matches(), &tx).await);
-        check("L1712", &Customer::find_by(city.matches(), &tx).await);
-        check("L1714", &Customer::find_by(street.matches(), &tx).await);
+        check("L1710", &Customer::find_by(country.matches()).on(&tx).await);
+        check("L1712", &Customer::find_by(city.matches()).on(&tx).await);
+        check("L1714", &Customer::find_by(street.matches()).on(&tx).await);
     }
 
     #[tokio::test]
@@ -224,10 +243,11 @@ mod aggregate {
         let address = Address::compose(&row);
         check("L1720", &kind(&balance, "Money"));
         check("L1721", &kind(&address, "Address"));
-        let found = Customer::find_by(
-            Cond::all_of([balance.unwrap().matches(), address.unwrap().matches()]),
-            &tx,
-        )
+        let found = Customer::find_by(Cond::all_of([
+            balance.unwrap().matches(),
+            address.unwrap().matches(),
+        ]))
+        .on(&tx)
         .await;
         check("L1723", &found);
     }
@@ -239,13 +259,11 @@ mod aggregate {
         let row = david(&tx).await;
         let balance = Money::compose(&row);
         check("L1728", &kind(&balance, "Money"));
-        let found = Customer::find_by(
-            Cond::all_of([
-                balance.unwrap().matches(),
-                Customer::name.eq(row.name.clone().unwrap()),
-            ]),
-            &tx,
-        )
+        let found = Customer::find_by(Cond::all_of([
+            balance.unwrap().matches(),
+            Customer::name.eq(row.name.clone().unwrap()),
+        ]))
+        .on(&tx)
         .await;
         check("L1730", &found);
     }
@@ -260,10 +278,12 @@ async fn finder__test_find_by_one_attribute_bang_with_blank_defined() {
         .set(BlankTopic::title, "The Blank One")
         .set(BlankTopic::author_email_address, "test@test.com")
         .set(BlankTopic::written_on, tx.now().naive_utc())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let found = BlankTopic::find_by(BlankTopic::title.eq("The Blank One"), &tx)
+    let found = BlankTopic::find_by(BlankTopic::title.eq("The Blank One"))
+        .on(&tx)
         .await
         .required();
     check("L1692", &found);

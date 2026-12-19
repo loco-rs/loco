@@ -64,7 +64,7 @@ fn expires_at<E: Executor>(
 
 /// `signed_id`, `find_signed` and `find_signed!` (Rails `ActiveRecord::SignedId`). Implemented for
 /// every keyed model whose key travels as JSON (numbers, strings, composite tuples).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait SignedId: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
@@ -140,7 +140,7 @@ impl<M: crate::model::Model> crate::exec::SignedFamily for M {
 
 impl<M: Keyed> SignedId for M where M::Key: Serialize + DeserializeOwned {}
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> Query<M, S, L>
 where
     M::Key: Serialize + DeserializeOwned,
@@ -278,7 +278,7 @@ where
 
 /// `generate_token_for`, `find_by_token_for` and `find_by_token_for!` (Rails
 /// `ActiveRecord::TokenFor`).
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 pub trait GeneratesTokens: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
@@ -314,7 +314,7 @@ where
 
 impl<M: Keyed> GeneratesTokens for M where M::Key: Serialize + DeserializeOwned {}
 
-#[crate::terminals]
+#[loco_orm_macros::terminals]
 impl<M: Keyed, S> Query<M, S, ()>
 where
     M::Key: Serialize + DeserializeOwned,

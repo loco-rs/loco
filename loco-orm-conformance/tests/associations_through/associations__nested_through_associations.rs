@@ -71,7 +71,7 @@ const FOUNDING: i64 = 1;
 /// `.to_a.uniq`. Records `L665` (the statement count) and `L666` (the rows).
 macro_rules! includes_equal {
     ($tx:expr, $query:expr) => {{
-        let (rows, sql) = capture($query.all($tx)).await;
+        let (rows, sql) = capture($query.all().on($tx)).await;
         check("L668", &sql.statements.len());
         let mut rows: Vec<_> = rows.unwrap().iter().map(|r| (**r).clone()).collect();
         rows.dedup_by_key(|r| r.id);
@@ -81,7 +81,7 @@ macro_rules! includes_equal {
 
 macro_rules! joins_equal {
     ($tx:expr, $query:expr) => {{
-        let (rows, sql) = capture($query.all($tx)).await;
+        let (rows, sql) = capture($query.all().on($tx)).await;
         check("L665", &sql.statements.len());
         let mut rows = rows.unwrap();
         rows.dedup_by_key(|r| r.id);
@@ -93,7 +93,7 @@ macro_rules! joins_equal {
 /// (`join-alias-name`).
 macro_rules! joins_equal_alias {
     ($tx:expr, $query:expr) => {{
-        let (rows, sql) = capture($query.all($tx)).await;
+        let (rows, sql) = capture($query.all().on($tx)).await;
         check("L665", &sql.statements.len());
         // The join statement itself; the fixture accessors before it are setup.
         check_sql_tail("L665", &sql);
@@ -137,12 +137,17 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L61",
         &relation(
             "Tag",
-            &david.related(Author::tags).order(Tag::id).all(&tx).await,
+            &david
+                .related(Author::tags)
+                .order(Tag::id)
+                .all()
+                .on(&tx)
+                .await,
         ),
     );
 }
@@ -155,7 +160,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let author = Author::query()
         .includes(Author::tags)
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -190,11 +196,12 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     let subscribers = david
         .related(Author::subscribers)
         .order(Subscriber::nick)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L100", &relation("Subscriber", &subscribers));
 }
@@ -207,7 +214,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let author = Author::query()
         .includes(Author::subscribers)
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -240,7 +248,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    let groucho = Member::find(GROUCHO).on(&tx).await.unwrap();
     check(
         "L123",
         &relation(
@@ -248,7 +256,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
             &groucho
                 .related(Member::nested_member_types)
                 .order(MemberType::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -262,7 +271,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
     let member = Member::query()
         .includes(Member::nested_member_types)
         .order(Member::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -298,7 +308,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    let groucho = Member::find(GROUCHO).on(&tx).await.unwrap();
     check(
         "L145",
         &relation(
@@ -306,7 +316,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
             &groucho
                 .related(Member::nested_sponsors)
                 .order(Sponsor::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -320,7 +331,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
     let member = Member::query()
         .includes(Member::nested_sponsors)
         .order(Member::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -360,7 +372,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    let groucho = Member::find(GROUCHO).on(&tx).await.unwrap();
     check(
         "L169",
         &relation(
@@ -368,7 +380,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
             &groucho
                 .related(Member::organization_member_details)
                 .order(MemberDetail::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -382,7 +395,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
     let member = Member::query()
         .includes(Member::organization_member_details)
         .order(Member::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -415,7 +429,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
     let none = Member::query()
         .joins(Member::organization_member_details)
         .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(9)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     is_true(none.is_empty());
@@ -426,7 +441,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    let groucho = Member::find(GROUCHO).on(&tx).await.unwrap();
     check(
         "L199",
         &relation(
@@ -434,7 +449,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
             &groucho
                 .related(Member::organization_member_details_2)
                 .order(MemberDetail::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -448,7 +464,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
     let member = Member::query()
         .includes(Member::organization_member_details_2)
         .order(Member::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -481,7 +498,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
     let none = Member::query()
         .joins(Member::organization_member_details_2)
         .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(9)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     is_true(none.is_empty());
@@ -492,7 +510,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L313",
         &relation(
@@ -500,7 +518,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
             &david
                 .related(Author::tagging_tags)
                 .order(Tag::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -514,7 +533,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let author = Author::query()
         .includes(Author::tagging_tags)
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -551,11 +571,12 @@ async fn associations__nested_through_associations__test_has_many_through_belong
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let categorization = Categorization::find(1, &tx).await.unwrap();
+    let categorization = Categorization::find(1).on(&tx).await.unwrap();
     let taggings = categorization
         .related(Categorization::post_taggings)
         .order(PostTagging::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L349", &relation("Tagging", &taggings));
 }
@@ -568,7 +589,8 @@ async fn associations__nested_through_associations__test_has_many_through_belong
     let categorization = Categorization::query()
         .includes(Categorization::post_taggings)
         .order(Categorization::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -607,12 +629,13 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    let groucho = Member::find(GROUCHO).on(&tx).await.unwrap();
     check(
         "L373",
         &groucho
             .related(Member::nested_member_type)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap(),
     );
@@ -626,7 +649,8 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
     let member = Member::query()
         .includes(Member::nested_member_type)
         .order(Member::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -659,10 +683,14 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groucho = PkMember::find(GROUCHO, &tx).await.unwrap();
+    let groucho = PkMember::find(GROUCHO).on(&tx).await.unwrap();
     check(
         "L396",
-        &groucho.related(PkMember::club_category).first(&tx).await,
+        &groucho
+            .related(PkMember::club_category)
+            .first()
+            .on(&tx)
+            .await,
     );
 }
 
@@ -674,7 +702,8 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
     let member = PkMember::query()
         .includes(PkMember::club_category)
         .order(PkMember::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -690,7 +719,8 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
         .joins(PkMember::club_category)
         .filter(Category::id.eq(Id::<Category>::new(categories::TECHNOLOGY)))
         .order(PkMember::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L666", &blarpy);
@@ -703,7 +733,7 @@ async fn associations__nested_through_associations__test_distinct_has_many_throu
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     check(
         "L428",
         &relation(
@@ -711,7 +741,8 @@ async fn associations__nested_through_associations__test_distinct_has_many_throu
             &david
                 .related(Author::distinct_tags)
                 .order(Tag::name)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -722,11 +753,12 @@ async fn associations__nested_through_associations__test_distinct_has_many_throu
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
     let subscribers = david
         .related(Author::distinct_subscribers)
         .order(Subscriber::nick)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L433", &relation("Subscriber", &subscribers));
 }
@@ -736,12 +768,13 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let bob = PkAuthor::find(BOB, &tx).await.unwrap();
+    let bob = PkAuthor::find(BOB).on(&tx).await.unwrap();
     // `author.similar_posts.sort_by(&:id)`.
     let similar = bob
         .related(PkAuthor::similar_posts)
         .order(F1Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L439", &similar);
@@ -752,7 +785,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
         .distinct()
         .order(PkAuthor::id);
-    let authors = authors.all(&tx).await;
+    let authors = authors.all().on(&tx).await;
     let authors = authors.unwrap();
     check("L444", &authors);
 }
@@ -767,7 +800,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
         .distinct()
         .order(PkAuthor::id);
-    let authors = authors.all(&tx).await;
+    let authors = authors.all().on(&tx).await;
     let authors = authors.unwrap();
     check("L455", &authors);
 }
@@ -777,7 +810,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Person::find(people::DAVID, &tx).await.unwrap();
+    let david = Person::find(people::DAVID).on(&tx).await.unwrap();
     check(
         "L459",
         &relation(
@@ -785,11 +818,13 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
             &david
                 .related(Person::agents_posts)
                 .order(F1Post::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
-    let unicyclist = Reference::find(references::DAVID_UNICYCLIST, &tx)
+    let unicyclist = Reference::find(references::DAVID_UNICYCLIST)
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -799,7 +834,8 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
             &unicyclist
                 .related(Reference::agents_posts_authors)
                 .order(F1Author::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -807,7 +843,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
         .joins(Reference::agents_posts_authors)
         .filter(F1Author::id.eq(Id::<F1Author>::new(DAVID)))
         .order(Reference::id);
-    let references = references.all(&tx).await;
+    let references = references.all().on(&tx).await;
     check("L463", &relation("Reference", &references));
 }
 
@@ -816,7 +852,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let unicyclist = Job::find(jobs::UNICYCLIST, &tx).await.unwrap();
+    let unicyclist = Job::find(jobs::UNICYCLIST).on(&tx).await.unwrap();
     check(
         "L467",
         &relation(
@@ -824,13 +860,14 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
             &unicyclist
                 .related(Job::agents)
                 .order(Person::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
     // `Job.joins(:agents)`: one row per agent, the job twice.
     let joined = Job::query().joins(Job::agents).order(Job::id);
-    let joined = joined.all(&tx).await;
+    let joined = joined.all().on(&tx).await;
     check("L470", &relation("Job", &joined));
 }
 
@@ -841,14 +878,15 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let bob = Author::find(BOB, &tx).await.unwrap();
+    let bob = Author::find(BOB).on(&tx).await.unwrap();
     check(
         "L536",
         &relation(
             "Tag",
             &bob.related(Author::misc_post_first_blue_tags)
                 .order(Tag::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -861,14 +899,15 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     // on a table other than the target of the relation.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let bob = Author::find(BOB, &tx).await.unwrap();
+    let bob = Author::find(BOB).on(&tx).await.unwrap();
     check(
         "L559",
         &relation(
             "Tag",
             &bob.related(Author::misc_post_first_blue_tags_2)
                 .order(Tag::id)
-                .all(&tx)
+                .all()
+                .on(&tx)
                 .await,
         ),
     );
@@ -879,24 +918,30 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let nsa = Organization::find(organizations::NSA, &tx).await.unwrap();
+    let nsa = Organization::find(organizations::NSA)
+        .on(&tx)
+        .await
+        .unwrap();
     let general = Id::<Category>::new(categories::GENERAL);
     let categories = nsa
         .related(Organization::author_essay_categories)
         .order(Category::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L589", &relation("Category", &categories));
     let orgs = Organization::query()
         .joins(Organization::author_essay_categories)
         .filter(Category::id.eq(general))
         .order(Organization::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L593", &relation("Organization", &orgs));
     let owned = nsa
         .related(Organization::author_owned_essay_category)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L595", &owned);
@@ -904,7 +949,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .joins(Organization::author_owned_essay_category)
         .filter(Category::id.eq(general))
         .order(Organization::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L599", &relation("Organization", &orgs));
 }
@@ -913,24 +959,27 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 
 /// `CakeDesigner.create!(chef: Chef.new)` ... `Hotel.create!(departments: [department])`.
 async fn hotel(tx: &Transaction<'_>) -> (CakeDesigner, DrinkDesigner, Hotel) {
-    let cake = CakeDesigner::new().create(tx).await.unwrap();
-    let drink = DrinkDesigner::new().create(tx).await.unwrap();
-    let hotel = Hotel::new().create(tx).await.unwrap();
+    let cake = CakeDesigner::new().create().on(tx).await.unwrap();
+    let drink = DrinkDesigner::new().create().on(tx).await.unwrap();
+    let hotel = Hotel::new().create().on(tx).await.unwrap();
     let department = Department::new()
         .set(Department::hotel_id, hotel.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     Chef::new()
         .set(Chef::employable, Employable::from(cake.id))
         .set(Chef::department_id, department.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     Chef::new()
         .set(Chef::employable, Employable::from(drink.id))
         .set(Chef::department_id, department.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     (cake, drink, hotel)
@@ -945,7 +994,8 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
     let hotel = Hotel::query()
         .includes(Hotel::cake_designers)
         .includes(Hotel::drink_designers)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -969,7 +1019,8 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
         .includes(Hotel::chefs)
         .includes(Hotel::cake_designers)
         .includes(Hotel::drink_designers)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -995,7 +1046,8 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
         .joins(Hotel::cake_designers)
         .joins(Hotel::drink_designers)
         .order(Hotel::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L639", &found);
@@ -1006,35 +1058,45 @@ async fn associations__nested_through_associations__test_has_many_through_polymo
     // `authors_of_essays_named_bob`: through `essays` whose `writer_id` names `authors.name`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    SrNPost::query().all_rows().delete_all(&tx).await.unwrap();
+    SrNPost::query()
+        .all_rows()
+        .delete_all()
+        .on(&tx)
+        .await
+        .unwrap();
     let post = SrNPost::new()
         .set(SrNPost::title, "Catchy Title")
         .set(SrNPost::body, "Interesting body.")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let category = SrNCategory::new()
         .set(SrNCategory::name, "Anything")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     SrNCategoryPost::new()
         .set(SrNCategoryPost::category_id, category.id)
         .set(SrNCategoryPost::post_id, post.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     SrNEssay::new()
         .set(SrNEssay::writer_id, "Bob")
         .set(SrNEssay::writer_type, "Author")
         .set(SrNEssay::category_id, "Anything")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let (n, sql) = capture(async {
         SrNPost::query()
             .joins(SrNPost::authors_of_essays_named_bob)
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -1052,14 +1114,16 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
         .includes(Category::ordered_post_comments)
         .filter(Category::id.in_list([Id::<Category>::new(1), Id::<Category>::new(2)]))
         .order(Category::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let original = Category::find(2, &tx).await.unwrap();
+    let original = Category::find(2).on(&tx).await.unwrap();
     let ids = original
         .related(Category::ordered_post_comments)
         .order(Comment::id.desc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let last = preloaded.last().unwrap();
@@ -1081,11 +1145,12 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = AhPost::find(Id::new(STI_COMMENTS), &tx).await.unwrap();
+    let post = AhPost::find(Id::new(STI_COMMENTS)).on(&tx).await.unwrap();
     let ratings = post
         .related(AhPost::special_comments_ratings)
         .order(AhRating::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L475", &ratings);
@@ -1101,7 +1166,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
             .joins(AhSpecialComment::ratings)
             .filter(AhPost::id.eq(Id::<AhPost>::new(STI_COMMENTS)))
             .filter(AhSpecialComment::type_.eq(kind));
-        let (rows, sql) = capture(scope.all(&tx)).await;
+        let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
         // `assert_empty` for `Comment`, `assert_not_empty` for the two STI kinds.
         if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
@@ -1116,11 +1181,12 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = AhPost::find(Id::new(STI_COMMENTS), &tx).await.unwrap();
+    let post = AhPost::find(Id::new(STI_COMMENTS)).on(&tx).await.unwrap();
     let taggings = post
         .related(AhPost::special_comments_ratings_taggings)
         .order(AhTagging::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L486", &relation("Tagging", &loaded(&taggings)));
@@ -1134,7 +1200,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
             .joins(AhRating::taggings)
             .filter(AhPost::id.eq(Id::<AhPost>::new(STI_COMMENTS)))
             .filter(AhSpecialComment::type_.eq(kind));
-        let (rows, sql) = capture(scope.all(&tx)).await;
+        let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
         if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
             panic!("{key}: the STI join returned the wrong rows");
@@ -1153,7 +1219,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         Author::query()
             .includes(Author::misc_post_first_blue_tags_2)
             .order(Author::id)
-            .nth(2, &tx),
+            .nth(2)
+            .on(&tx),
     )
     .await;
     check("L563", &sql.statements.len());
@@ -1176,7 +1243,8 @@ async fn associations__nested_through_associations__test_through_association_pre
         .includes(Author::posts.includes(Post::first_blue_tags_2))
         .includes(Author::misc_post_first_blue_tags_2)
         .order(Author::id)
-        .nth(2, &tx)
+        .nth(2)
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -1224,7 +1292,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let none = Author::query()
         .joins(Author::misc_post_first_blue_tags)
         .filter(Tag::id.eq(Id::<Tag>::new(100)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     is_true(none.is_empty());
@@ -1232,7 +1301,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         Author::query()
             .includes(Author::misc_post_first_blue_tags)
             .order(Author::id)
-            .nth(2, &tx),
+            .nth(2)
+            .on(&tx),
     )
     .await;
     check("L542", &sql.statements.len());
@@ -1276,15 +1346,17 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let read = |c: &Categorization| {
         c.related(Categorization::post_taggings)
             .order(PostTagging::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     let before = shape()
         .related(Categorization::post_taggings)
         .order(PostTagging::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L606", &relation("Tagging", &before));
     // `c.save`: only the categorization is written; the taggings are neither written nor changed.
-    let saved = shape().create(&tx).await.unwrap();
+    let saved = shape().create().on(&tx).await.unwrap();
     check("L608", &relation("Tagging", &read(&saved).await));
 }

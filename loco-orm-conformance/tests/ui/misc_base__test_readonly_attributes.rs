@@ -9,7 +9,7 @@ async fn write(tx: &Transaction<'_>, post: ReadonlyTitlePost) {
     let _ = post
         .change()
         .set(ReadonlyTitlePost::title, "changed via assignment")
-        .update(tx)
+        .update().on(tx)
         .await;
 }
 

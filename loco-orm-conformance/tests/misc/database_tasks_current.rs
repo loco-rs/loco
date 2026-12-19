@@ -531,11 +531,13 @@ async fn truncated(tag: &str, env: &str, expect: &[&str]) -> bool {
             .await
             .unwrap();
         loco_orm::raw::execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         loco_orm::raw::execute("INSERT INTO t DEFAULT VALUES")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         db.close().await;
@@ -549,7 +551,8 @@ async fn truncated(tag: &str, env: &str, expect: &[&str]) -> bool {
             .await
             .unwrap();
         let (n,): (i64,) = loco_orm::raw::query("SELECT count(*) FROM t")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap();
         db.close().await;

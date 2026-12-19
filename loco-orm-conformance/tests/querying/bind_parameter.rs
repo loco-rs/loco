@@ -53,7 +53,8 @@ async fn bind_parameter__test_binds_are_logged() {
     let sql = format!("select * from topics where id = {marker}");
     loco_orm::raw::query::<(i64,)>(&sql.replace('*', "id"))
         .bind(1_i64)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // Copy out and release the lock before `check`, so a mismatch cannot poison it.
@@ -76,7 +77,7 @@ async fn bind_parameter__test_binds_are_logged() {
 async fn bind_parameter__test_find_one_uses_binds() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(Topic::find(Id::new(topics::FIRST), &tx)).await;
+    let (found, sql) = capture(Topic::find(Id::new(topics::FIRST)).on(&tx)).await;
     found.unwrap();
     check_sql("L151", &sql);
     // `message = calls.find { |args| args[4][:binds].any? { |attr| attr.value == 1 } }`:
@@ -93,7 +94,7 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
     let tx = cx.tx().await;
     let ids = [1_i64, 2, 3].map(Id::<Author>::new);
     let authors = Author::filter(Author::id.in_list(ids));
-    let (rows, sql) = capture(authors.all(&tx)).await;
+    let (rows, sql) = capture(authors.all().on(&tx)).await;
     check_sql("L231", &sql);
     rows.unwrap();
 }
@@ -108,7 +109,7 @@ async fn bind_parameter__test_bind_params_to_sql_with_unprepared_statements() {
     let authors = Author::filter(Author::id.in_list(ids));
     let (rows, sql) = cx
         .db()
-        .unprepared_statement(capture(authors.all(&tx)))
+        .unprepared_statement(capture(authors.all().on(&tx)))
         .await;
     check_sql("L231", &sql);
     rows.unwrap();
@@ -140,7 +141,7 @@ async fn bind_parameter__test_statement_cache() {
     cx.db().clear_statement_cache().await;
 
     let topics = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)));
-    let (rows, sql) = capture(topics.clone().all(&tx)).await;
+    let (rows, sql) = capture(topics.clone().all().on(&tx)).await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
     check("L41", &ids);
     check_match("L42", &registry(&cx), &key(sql.only()));
@@ -158,7 +159,7 @@ async fn bind_parameter__test_statement_cache_with_query_cache() {
     cx.db().clear_statement_cache().await;
 
     let topics = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)));
-    let (rows, sql) = capture(topics.clone().all(&cached)).await;
+    let (rows, sql) = capture(topics.clone().all().on(&cached)).await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
     check("L54", &ids);
     check_match("L55", &registry(&cx), &key(sql.only()));
@@ -171,9 +172,9 @@ async fn bind_parameter__test_statement_cache_with_find() {
     let tx = cx.tx().await;
     cx.db().clear_statement_cache().await;
 
-    let (found, topic_sql) = capture(Topic::find(Id::new(topics::FIRST), &tx)).await;
+    let (found, topic_sql) = capture(Topic::find(Id::new(topics::FIRST)).on(&tx)).await;
     check("L63", found.unwrap().id.get());
-    let (missing, reply_sql) = capture(MiSillyReply::find(Id::new(2), &tx)).await;
+    let (missing, reply_sql) = capture(MiSillyReply::find(Id::new(2)).on(&tx)).await;
     check_err("L64", &missing);
 
     check_match("L67", &registry(&cx), &key(topic_sql.only()));
@@ -182,7 +183,8 @@ async fn bind_parameter__test_statement_cache_with_find() {
     let (_, replies) = capture(
         MiSillyReply::filter(MiSillyReply::id.eq(Id::new(2)))
             .limit(1)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_match("L73", &registry(&cx), &key(replies.only()));
@@ -196,10 +198,10 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
     cx.db().clear_statement_cache().await;
 
     let (found, topic_sql) =
-        capture(Topic::find_by(Topic::id.eq(Id::new(topics::FIRST)), &tx)).await;
+        capture(Topic::find_by(Topic::id.eq(Id::new(topics::FIRST))).on(&tx)).await;
     check("L79", &found.unwrap().map(|t| *t.id.get()));
     let (missing, reply_sql) =
-        capture(MiSillyReply::find_by(MiSillyReply::id.eq(Id::new(2)), &tx)).await;
+        capture(MiSillyReply::find_by(MiSillyReply::id.eq(Id::new(2))).on(&tx)).await;
     // `find_by!`: the record, or `RecordNotFound`.
     let missing =
         missing.and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("SillyReply")));
@@ -210,7 +212,8 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
     let (_, replies) = capture(
         MiSillyReply::filter(MiSillyReply::id.eq(Id::new(2)))
             .limit(1)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check_match("L89", &registry(&cx), &key(replies.only()));
@@ -224,7 +227,7 @@ async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
     // `Topic.where("topics.id = ?", 1)` (unit XP, D3507): a raw condition with a bind is cached
     // like a typed one.
     let topics = Topic::filter(loco_orm::raw::condition("topics.id = ?").bind(1_i64));
-    let (rows, sql) = capture(topics.all(&tx)).await;
+    let (rows, sql) = capture(topics.all().on(&tx)).await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
     check("L104", &ids);
     check_match("L105", &registry(&cx), &key(sql.only()));
@@ -235,12 +238,14 @@ async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
 async fn too_many_binds(db: &impl loco_orm::Executor, len: i64, keys: [&str; 2]) {
     let ids: Vec<Id<Topic>> = (1..=len).map(Id::new).collect();
     let found = Topic::filter(Topic::id.in_list(ids.clone()))
-        .count(db)
+        .count()
+        .on(db)
         .await
         .unwrap();
     check(keys[0], &found);
     let others = Topic::filter(Topic::id.not_in_list(ids))
-        .count(db)
+        .count()
+        .on(db)
         .await
         .unwrap();
     check(keys[1], &others);
@@ -275,7 +280,8 @@ async fn bind_parameter__test_statement_cache_with_in_clause() {
     let (rows, sql) = capture(
         Topic::filter(Topic::id.in_list([Id::new(1), Id::new(3)]))
             .order(Topic::id)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
