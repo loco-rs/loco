@@ -9,25 +9,22 @@
 //! past its `expires_at` counts as missing, and every `sweep_every` writes the
 //! driver deletes a batch of expired rows.
 //!
-//! Every operation runs on a connection of its own, in autocommit: a cache
-//! write never commits or rolls back with the app's transaction block, and a
-//! failed cache statement never aborts it. Inside a block on the same database
-//! that takes a second connection; where one cannot work (a one-connection
-//! pool, or a write to `SQLite`, whose write lock the block holds) the call
-//! fails at once and says so.
+//! Cache statements run on the app's database like a model's, as Rails runs
+//! Solid Cache: inside a transaction block open on the same database they
+//! join it and commit or roll back with it (see `crate::db::own`).
 use std::{
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::Duration,
 };
 
 use async_trait::async_trait;
-use loco_orm::{raw, Connection, Db, Dialect};
+use loco_orm::{raw, Db, Dialect};
 
 use super::CacheDriver;
 use crate::cache::{CacheError, CacheResult};
 use crate::clock::Clock;
 use crate::config::DatabaseCacheConfig;
-use crate::db::own::{self, Access};
+use crate::db::own;
 
 /// Name of the table holding the cache entries.
 pub const TABLE: &str = "loco_cache";
@@ -117,42 +114,23 @@ impl Database {
         self.db.dialect() == Dialect::Postgres
     }
 
-    /// A connection of the cache's own for one operation, with the table
-    /// in place. Until the table is known to exist, every operation counts
-    /// as a write: it may have to create it.
-    async fn connection(&self, access: Access) -> CacheResult<Connection> {
-        let access = if self.ready.load(Ordering::Acquire) {
-            access
-        } else {
-            Access::Write
-        };
-        let conn = own::connection(&self.db, "the database cache", access).await?;
-        self.ensure_table(&conn).await?;
-        Ok(conn)
-    }
-
     /// Runs SQL written with `?` placeholders (numbered for Postgres).
-    async fn exec(&self, conn: &Connection, sql: &str, args: Vec<Arg>) -> CacheResult<u64> {
+    async fn exec(&self, sql: &str, args: Vec<Arg>) -> CacheResult<u64> {
         let stmt = args
             .into_iter()
             .fold(raw::execute(sql).portable(), |stmt, arg| arg.exec(stmt));
-        self.failed_if_err(stmt.run().on(conn).await)
+        self.failed_if_err(stmt.run().on(&self.db).await)
             .map_err(Into::into)
     }
 
     /// Fetches the `value` column of the first row, if any.
-    async fn fetch_value(
-        &self,
-        conn: &Connection,
-        sql: &str,
-        args: Vec<Arg>,
-    ) -> loco_orm::Result<Option<Vec<u8>>> {
+    async fn fetch_value(&self, sql: &str, args: Vec<Arg>) -> loco_orm::Result<Option<Vec<u8>>> {
         let stmt = args
             .into_iter()
             .fold(raw::query::<(Vec<u8>,)>(sql).portable(), |stmt, arg| {
                 arg.query(stmt)
             });
-        self.failed_if_err(stmt.first().on(conn).await)
+        self.failed_if_err(stmt.first().on(&self.db).await)
             .map(|row| row.map(|(value,)| value))
     }
 
@@ -174,10 +152,11 @@ impl Database {
     /// failed call; the statements are idempotent, so a race between two
     /// first calls is harmless.
     ///
-    /// `conn` is the cache's own connection in autocommit, never the app's
-    /// transaction, so once both statements return the table is committed
-    /// and `ready` cannot outlive it.
-    async fn ensure_table(&self, conn: &Connection) -> CacheResult<()> {
+    /// `ready` is set only for a `CREATE` that committed: run in autocommit,
+    /// outside every block. One that joined an app's transaction block may
+    /// still be rolled back with it, so the next call checks again (an
+    /// idempotent statement) rather than trust a table that may be gone.
+    async fn ensure_table(&self) -> CacheResult<()> {
         if self.ready.load(Ordering::Acquire) {
             return Ok(());
         }
@@ -187,22 +166,23 @@ impl Database {
              value {blob} NOT NULL, expires_at BIGINT, created_at BIGINT NOT NULL)"
         ))
         .run()
-        .on(conn)
+        .on(&self.db)
         .await?;
         raw::execute(&format!(
             "CREATE INDEX IF NOT EXISTS idx_{TABLE}_expires_at ON {TABLE} (expires_at)"
         ))
         .run()
-        .on(conn)
+        .on(&self.db)
         .await?;
-        self.ready.store(true, Ordering::Release);
+        if !own::in_block_on(&self.db) {
+            self.ready.store(true, Ordering::Release);
+        }
         Ok(())
     }
 
     async fn put(&self, key: &str, value: &str, expires_at: Option<i64>) -> CacheResult<()> {
-        let conn = self.connection(Access::Write).await?;
+        self.ensure_table().await?;
         self.exec(
-            &conn,
             &format!(
                 "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) VALUES (?, ?, ?, ?) \
                  ON CONFLICT (\"key\") DO UPDATE SET value = excluded.value, \
@@ -216,20 +196,25 @@ impl Database {
             ],
         )
         .await?;
-        self.sweep_if_due(&conn).await;
+        self.sweep_if_due().await;
         Ok(())
     }
     /// Sweeps when this write makes it due. The write that triggered it has
-    /// already been committed, so a failed sweep is logged, never returned:
+    /// already taken effect, so a failed sweep is logged, never returned
+    /// (inside an app's block it runs in a savepoint, so it cannot abort the
+    /// block either):
     /// reporting an error for a write that took effect would invite a retry
     /// (a double increment, a lock that is already held).
-    async fn sweep_if_due(&self, conn: &Connection) {
+    async fn sweep_if_due(&self) {
         if self.sweep_every == 0 {
             return;
         }
         let writes = self.writes.fetch_add(1, Ordering::Relaxed) + 1;
         if writes.is_multiple_of(self.sweep_every)
-            && let Err(err) = self.sweep_on(conn).await
+            && let Err(err) = own::contained(&self.db, "loco_cache_sweep", async || {
+                self.sweep_rows().await
+            })
+            .await
         {
             tracing::warn!(error = %err, "cache sweep of expired rows failed");
         }
@@ -241,14 +226,13 @@ impl Database {
     ///
     /// Returns a [`CacheError`] when the database fails.
     pub async fn sweep(&self) -> CacheResult<u64> {
-        let conn = self.connection(Access::Write).await?;
-        self.sweep_on(&conn).await
+        self.ensure_table().await?;
+        self.sweep_rows().await
     }
 
-    async fn sweep_on(&self, conn: &Connection) -> CacheResult<u64> {
+    async fn sweep_rows(&self) -> CacheResult<u64> {
         let limit = i64::try_from(self.sweep_batch).unwrap_or(i64::MAX);
         self.exec(
-            conn,
             &format!(
                 "DELETE FROM {TABLE} WHERE \"key\" IN (SELECT \"key\" FROM {TABLE} \
                  WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?)"
@@ -262,10 +246,10 @@ impl Database {
 #[async_trait]
 impl CacheDriver for Database {
     async fn ping(&self) -> CacheResult<()> {
-        // On the connection already held: `Db::ping` would take a second
-        // one, which a one-connection pool does not have.
-        let conn = self.connection(Access::Read).await?;
-        raw::query::<(i64,)>("SELECT 1").one().on(&conn).await?;
+        // Not `Db::ping`, which always takes a pooled connection: inside a
+        // block on a one-connection pool there is none to take.
+        self.ensure_table().await?;
+        raw::query::<(i64,)>("SELECT 1").one().on(&self.db).await?;
         Ok(())
     }
 
@@ -274,10 +258,9 @@ impl CacheDriver for Database {
     }
 
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        let conn = self.connection(Access::Read).await?;
+        self.ensure_table().await?;
         let value = self
             .fetch_value(
-                &conn,
                 &format!(
                     "SELECT value FROM {TABLE} WHERE \"key\" = ? \
                      AND (expires_at IS NULL OR expires_at > ?)"
@@ -308,9 +291,8 @@ impl CacheDriver for Database {
     }
 
     async fn remove(&self, key: &str) -> CacheResult<()> {
-        let conn = self.connection(Access::Write).await?;
+        self.ensure_table().await?;
         self.exec(
-            &conn,
             &format!("DELETE FROM {TABLE} WHERE \"key\" = ?"),
             vec![Arg::Text(key.to_string())],
         )
@@ -319,9 +301,8 @@ impl CacheDriver for Database {
     }
 
     async fn clear(&self) -> CacheResult<()> {
-        let conn = self.connection(Access::Write).await?;
-        self.exec(&conn, &format!("DELETE FROM {TABLE}"), vec![])
-            .await?;
+        self.ensure_table().await?;
+        self.exec(&format!("DELETE FROM {TABLE}"), vec![]).await?;
         Ok(())
     }
 
@@ -346,7 +327,7 @@ impl CacheDriver for Database {
         delta: i64,
         ttl_on_create: Option<Duration>,
     ) -> CacheResult<i64> {
-        let conn = self.connection(Access::Write).await?;
+        self.ensure_table().await?;
         let now = self.now_ms();
         let expires_at = ttl_on_create.map(|ttl| now.saturating_add(millis(ttl)));
         let expired = format!(
@@ -384,7 +365,6 @@ impl CacheDriver for Database {
         };
         let row = self
             .fetch_value(
-                &conn,
                 &format!(
                     "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                  VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
@@ -420,7 +400,7 @@ impl CacheDriver for Database {
             .and_then(|value| String::from_utf8(value).ok())
             .and_then(|text| text.parse::<i64>().ok())
             .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
-        self.sweep_if_due(&conn).await;
+        self.sweep_if_due().await;
         Ok(value)
     }
 
@@ -432,11 +412,10 @@ impl CacheDriver for Database {
     /// the single writer (`SQLite`) make this exclusive across every process
     /// that shares the database.
     async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
-        let conn = self.connection(Access::Write).await?;
+        self.ensure_table().await?;
         let now = self.now_ms();
         let acquired = self
             .exec(
-                &conn,
                 &format!(
                     "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                      VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
@@ -454,18 +433,17 @@ impl CacheDriver for Database {
             )
             .await?
             == 1;
-        self.sweep_if_due(&conn).await;
+        self.sweep_if_due().await;
         Ok(acquired)
     }
 
     /// Compare-and-expire in one `UPDATE`: the row changes only while it
     /// still holds this token and has not expired.
     async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
-        let conn = self.connection(Access::Write).await?;
+        self.ensure_table().await?;
         let now = self.now_ms();
         Ok(self
             .exec(
-                &conn,
                 &format!(
                     "UPDATE {TABLE} SET expires_at = ? \
                      WHERE \"key\" = ? AND value = ? AND expires_at > ?"
@@ -485,10 +463,9 @@ impl CacheDriver for Database {
     /// holds this token and has not expired, so a late release can never
     /// remove the lock of whoever took over.
     async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
-        let conn = self.connection(Access::Write).await?;
+        self.ensure_table().await?;
         Ok(self
             .exec(
-                &conn,
                 &format!("DELETE FROM {TABLE} WHERE \"key\" = ? AND value = ? AND expires_at > ?"),
                 vec![
                     Arg::Text(key.to_string()),

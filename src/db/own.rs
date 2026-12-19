@@ -1,31 +1,23 @@
 //! Statements the framework runs about its own tables (the database cache, the
-//! database session store) run on a connection of their own, in autocommit.
-//! They never join the app's transaction block, so they never commit or roll
-//! back with it, and a failure of theirs never aborts it.
+//! database session store) run on the app's database the way a model's do, as
+//! Rails runs Solid Cache and the session store: `.on(&db)`. Inside a
+//! transaction block open on the same database they join it, so they commit
+//! and roll back with it, and they need no second connection (a pool of one
+//! works). Outside a block each runs in autocommit.
 //!
-//! Inside a block on the same database, that takes a second connection. When a
-//! second connection cannot work, the call fails at once with a message that
-//! says why, instead of waiting out a timeout:
+//! Two consequences the callers handle:
 //!
-//! - the pool has one connection (`Db::supports_concurrent_connections` is
-//!   false), and the block holds it (the wait would end at `acquire_timeout`,
-//!   every time);
-//! - the statement writes `SQLite`, whose one write lock the block holds from
-//!   `BEGIN IMMEDIATE` (the wait would end at `busy_timeout` with "database is
-//!   locked").
+//! - A `CREATE` that joined a block is not known to stay: the block may roll it
+//!   back. [`in_block_on`] tells the cache not to take its table for granted.
+//! - A statement whose failure is logged and never returned (the cache's
+//!   sweep) goes through [`contained`], a savepoint inside a block, so its
+//!   failure cannot abort the app's transaction on Postgres.
 
-use loco_orm::{Connection, Current, Db, Dialect, Executor, Role};
-
-/// Whether the statements about to run write (DDL included).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Access {
-    Read,
-    Write,
-}
+use loco_orm::{raw, Current, Db, Executor, Role};
 
 /// Whether the current task is inside a transaction block on `db`'s pool, so
-/// that `.on(&db)` would join it.
-fn in_block_on(db: &Db) -> bool {
+/// that `.on(&db)` joins it. A task in no scope at all is not.
+pub(crate) fn in_block_on(db: &Db) -> bool {
     let Ok(current) = Current::get() else {
         return false;
     };
@@ -33,44 +25,31 @@ fn in_block_on(db: &Db) -> bool {
         && Current::db().is_some_and(|c| c.pool_id(Role::Writing) == db.pool_id(Role::Writing))
 }
 
-/// Why a second connection cannot serve `access` while a block holds one.
-fn second_connection_blocked(db: &Db, access: Access) -> Option<&'static str> {
-    if !db.supports_concurrent_connections() {
-        return Some(
-            "the pool has one connection (database.max_connections: 1, or an in-memory SQLite \
-             database) and the block holds it",
-        );
-    }
-    if access == Access::Write && db.dialect() == Dialect::Sqlite {
-        return Some("SQLite has one writer and the block holds its write lock");
-    }
-    None
-}
-
-/// Fails when `who` cannot run `access` statements on a connection of its own
-/// right now (see the module docs); `Ok` otherwise.
+/// Runs `f`, inside a savepoint named `name` when it joins a block on `db`:
+/// a failure of `f` rolls back to the savepoint and leaves the block usable
+/// (on Postgres a failed statement otherwise aborts the whole transaction).
+/// Outside a block `f` runs as is.
 ///
 /// # Errors
 ///
-/// `loco_orm::Error::Configuration` naming `who` and the reason.
-pub(crate) fn check(db: &Db, who: &str, access: Access) -> loco_orm::Result<()> {
-    if in_block_on(db)
-        && let Some(reason) = second_connection_blocked(db, access)
-    {
-        return Err(loco_orm::Error::Configuration(format!(
-            "{who} runs on its own connection and cannot run inside a transaction block on \
-             the same database: {reason}. Call it after the block."
-        )));
+/// `f`'s error, or the savepoint's own.
+pub(crate) async fn contained<T, E>(
+    db: &Db,
+    name: &str,
+    f: impl AsyncFnOnce() -> Result<T, E>,
+) -> Result<T, E>
+where
+    E: From<loco_orm::Error>,
+{
+    if !in_block_on(db) {
+        return f().await;
     }
-    Ok(())
-}
-
-/// A connection of `who`'s own, out of `db`'s pool, after [`check`].
-///
-/// # Errors
-///
-/// [`check`]'s error, or the pool's when no connection frees in time.
-pub(crate) async fn connection(db: &Db, who: &str, access: Access) -> loco_orm::Result<Connection> {
-    check(db, who, access)?;
-    db.acquire().await
+    let run = async |sql: String| raw::execute(&sql).run().on(db).await.map(|_| ());
+    run(format!("SAVEPOINT {name}")).await?;
+    let out = f().await;
+    if out.is_err() {
+        run(format!("ROLLBACK TO SAVEPOINT {name}")).await?;
+    }
+    run(format!("RELEASE SAVEPOINT {name}")).await?;
+    out
 }
