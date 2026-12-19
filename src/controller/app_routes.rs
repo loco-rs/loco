@@ -24,6 +24,7 @@ use crate::{
         route_table::{self, journal, HandlerId, RouteEntry, RouteTable},
         routes::Routes,
         scope,
+        scoped_body::{self, BodyScope},
     },
     Result,
 };
@@ -426,15 +427,29 @@ struct RequestScope {
 /// app's route table as the one [`path`](route_table::path) reads, and the
 /// app's database as the one loco-orm statements use when none is named
 /// (`loco_orm::Current`).
+///
+/// A streaming body (`Body::from_stream`, SSE) is polled after this returns;
+/// [`scoped_body::scope_body`] keeps the clock, route table and database in
+/// scope for it.
 async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
-    let (routes, errors) = (scope.routes, scope.errors);
-    let run = || scope::with_routes(routes, scope::with_errors(errors, next.run(req)));
+    let errors = scope.errors;
+    let run = || {
+        let routes = scope.routes.clone();
+        scope::with_routes(routes, scope::with_errors(errors, next.run(req)))
+    };
     // The handler's future is built inside the database scope, not moved into it.
     #[cfg(loco_db)]
     let run = scope.db.scope_with(run);
     #[cfg(not(loco_db))]
     let run = run();
-    scope.clock.scope(run).await
+    let response = scope.clock.scope(run).await;
+    let body_scope = BodyScope {
+        clock: scope.clock,
+        routes: scope.routes,
+        #[cfg(loco_db)]
+        db: scope.db,
+    };
+    scoped_body::scope_body(response, body_scope)
 }
 
 #[cfg(test)]

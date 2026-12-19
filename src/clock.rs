@@ -28,9 +28,11 @@
 //! sees the same travel. Each booted test app builds its own, so parallel
 //! tests do not see each other's travel.
 //!
-//! [`now`] reads the clock of the request being served: the router runs every
-//! request inside [`Clock::scope`] with the app's clock. Outside a scope (a
-//! task, a spawned job, a unit test) it is the wall clock; wrap the call in
+//! [`now`] reads the clock of the request, task or worker job being run: the
+//! router runs every request (its streaming body included), and boot runs
+//! every task and job, inside [`Clock::scope`] with the app's clock, and
+//! [`crate::spawn`] carries it into a spawned future. Outside a scope (a bare
+//! `tokio::spawn`, a unit test) it is the wall clock; wrap the call in
 //! [`Clock::scope`] to put it on a test clock.
 use std::{
     future::Future,
@@ -123,6 +125,13 @@ impl Clock {
     #[allow(clippy::future_not_send)]
     pub async fn scope<F: Future>(&self, future: F) -> F::Output {
         CURRENT.scope(self.clone(), future).await
+    }
+
+    /// Runs `f` with this clock as the one [`now`] reads: the synchronous
+    /// [`scope`](Self::scope), for code polled outside the request's future
+    /// (a streaming response body).
+    pub(crate) fn sync_scope<R>(&self, f: impl FnOnce() -> R) -> R {
+        CURRENT.sync_scope(self.clone(), f)
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<(DateTime<Utc>, Instant)>> {
