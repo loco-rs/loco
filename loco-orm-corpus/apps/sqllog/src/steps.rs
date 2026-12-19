@@ -71,23 +71,22 @@ fn mask(line: &str) -> String {
 fn rails_form(line: &str) -> String {
     // A bound array travels as text under a cast the driver needs; Rails sends the placeholder alone.
     let mut line = line.replace("(CAST($1 AS text[]))", "($1)");
-    if let (Some(from), Some(select)) = (line.find(" FROM "), line.find("SELECT \"")) {
-        if line[select..from].matches("\".\"").count() > 1
-            && !line.contains("SELECT 1")
-            && !line.contains("COUNT")
+    if let (Some(from), Some(select)) = (line.find(" FROM "), line.find("SELECT \""))
+        && line[select..from].matches("\".\"").count() > 1
+        && !line.contains("SELECT 1")
+        && !line.contains("COUNT")
+    {
+        let table = line[select + 8..]
+            .split('"')
+            .next()
+            .unwrap_or("")
+            .to_string();
+        if line[select..from].starts_with(&format!("SELECT \"{table}\".\""))
+            && line[select..from].contains(&format!("\"{table}\".\""))
+            && line[select..from].matches(&format!("\"{table}\"")).count()
+                == line[select..from].matches("\".\"").count()
         {
-            let table = line[select + 8..]
-                .split('"')
-                .next()
-                .unwrap_or("")
-                .to_string();
-            if line[select..from].starts_with(&format!("SELECT \"{table}\".\""))
-                && line[select..from].contains(&format!("\"{table}\".\""))
-                && line[select..from].matches(&format!("\"{table}\"")).count()
-                    == line[select..from].matches("\".\"").count()
-            {
-                line = format!("{}SELECT \"{table}\".*{}", &line[..select], &line[from..]);
-            }
+            line = format!("{}SELECT \"{table}\".*{}", &line[..select], &line[from..]);
         }
     }
     if let Some(at) = line.find(" RETURNING ") {

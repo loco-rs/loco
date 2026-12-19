@@ -220,7 +220,18 @@ async fn gd06(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let rows: [(i64, &str, &[&str], &[i32], &str, &str, &str, Value, Mood); 6] = [
+    type GeoRow = (
+        i64,
+        &'static str,
+        &'static [&'static str],
+        &'static [i32],
+        &'static str,
+        &'static str,
+        &'static str,
+        Value,
+        Mood,
+    );
+    let rows: [GeoRow; 6] = [
         (
             1,
             "gate",

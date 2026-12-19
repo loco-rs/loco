@@ -93,7 +93,7 @@ async fn settle(_db: &Db) -> i64 {
         .update_all()
         .await
         .unwrap();
-    i64::try_from(moved).unwrap()
+    moved
 }
 
 macro_rules! new_member {

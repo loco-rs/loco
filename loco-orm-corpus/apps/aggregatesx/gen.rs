@@ -26,7 +26,17 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     // (id, grp, sub, qty, price, ratio, born, label)
-    let rows: [(i64, &str, &str, Option<i64>, &str, f64, &str, Option<&str>); 8] = [
+    type SaleRow = (
+        i64,
+        &'static str,
+        &'static str,
+        Option<i64>,
+        &'static str,
+        f64,
+        &'static str,
+        Option<&'static str>,
+    );
+    let rows: [SaleRow; 8] = [
         (1, "a", "x", Some(10), "1.50", 0.5, "2026-01-01", Some("p")),
         (2, "a", "x", Some(20), "2.25", 1.5, "2026-01-02", Some("q")),
         (3, "a", "y", None, "3.00", 2.5, "2026-01-03", None),
