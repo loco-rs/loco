@@ -400,11 +400,13 @@ fn other_prec<D: SqlDialect>(node: &Node) -> Prec {
     }
 }
 
-/// `|x| * 10^digits`.
+/// `|x| * 10^digits`; on SQLite rounded to nine places, so a double's error (19.99 * 100 is
+/// 1998.9999999999998) does not put it below the integer or the tie it stands for.
 fn scaled_abs<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R {
-    out.push("(ABS(");
+    let sqlite = D::DIALECT == Dialect::Sqlite;
+    out.push(["(ABS(", "ROUND(ABS("][usize::from(sqlite)]);
     expr::<D, S>(x, out)?;
-    out.push(&format!(") * {scale})"));
+    out.push(&format!(") * {scale}{})", ["", ", 9"][usize::from(sqlite)]));
     Ok(())
 }
 
@@ -421,8 +423,7 @@ fn scaled_floor<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R
 
 /// [`Func::RoundMode`] (D1551): rounding modes built from `ROUND` (half away from zero), `ABS`
 /// and `CASE`, which both dialects share, on the magnitude and with the sign put back. Exact on
-/// PostgreSQL `numeric`; on SQLite the value is a double, so a tie that is not exact in binary
-/// (2.675) is not seen as a tie.
+/// PostgreSQL `numeric`; on SQLite to the nine places [`scaled_abs`] keeps.
 fn render_round_mode<D: SqlDialect, S: Sink>(
     mode: RoundMode,
     digits: i32,

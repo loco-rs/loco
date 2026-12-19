@@ -15,10 +15,11 @@ pub struct Amt {
     pub v: Decimal,
 }
 
-// Ties are exact in binary, so SQLite's double sees them as ties.
-const VALUES: [&str; 14] = [
+// The last five are not exact in binary: 19.99 * 100 is 1998.9999999999998 as a double, and
+// 2.675 * 100 is 267.49999999999997, which SQLite must still floor to 1999 and see as a tie.
+const VALUES: [&str; 19] = [
     "0", "0.5", "1.5", "2.5", "3.5", "-0.5", "-1.5", "-2.5", "0.125", "0.375", "-0.125", "2.25",
-    "0.3", "-7.6",
+    "0.3", "-7.6", "19.99", "-19.99", "2.675", "-2.675", "12.345",
 ];
 
 async fn check(db: &Db) -> Result<()> {
