@@ -19,8 +19,8 @@ use std::future::Future;
 ///
 /// ```rust,ignore
 /// loco_rs::spawn(async move {
-///     let db = Current::get()?; // the spawning handler's database, not the default
-///     let post = Post::find(id, &db).await?;
+///     // runs on the spawning handler's database, not the default
+///     let post = Post::find(id).await?;
 ///     notify(&post).await
 /// });
 /// ```
