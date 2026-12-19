@@ -460,11 +460,11 @@ record" and `UnknownPrimaryKey` do not compile.
 # let user: User = any();
 purpose!(pub Invite = "invite");                          // a purpose is a type
 
-let token = user.signed_id(db)?;
+let token = user.signed_id()?;
 User::find_signed(&token).on(db).await?;                     // Option<User>: None for a bad, expired or deleted one
 User::find_signed_or_fail(&token).on(db).await?;             // find_signed!: InvalidSignature / NotFound
 
-let invite = user.signed_id_with(db, Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
+let invite = user.signed_id_with(Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
 User::find_signed_with(&invite, Signing::new().purpose::<Invite>()).on(db).await?;
 User::query().filter(User::active.eq(true)).find_signed(&token).on(db).await?;   // the relation form
 # Ok(()) }
@@ -495,7 +495,7 @@ token_for!(pub Login for User = "login");
 token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
     data = |user| -> Option<String> { user.digest.clone() });
 
-let token = user.generate_token_for::<PasswordReset, _>(db)?;
+let token = user.generate_token_for::<PasswordReset>()?;
 User::find_by_token_for::<PasswordReset>(&token).on(db).await?;          // Option<User>
 User::find_by_token_for_or_fail::<PasswordReset>(&token).on(db).await?;  // find_by_token_for!
 User::query().filter(User::active.eq(true)).find_by_token_for::<Login>(&token).on(db).await?;
@@ -1284,8 +1284,8 @@ from them:
 # pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
-Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
+Note::query().cache_key().on(db).await?;              // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+Note::query().cache_key_with(Note::created_at).on(db).await?;   // another timestamp column of this model
 let rows = Note::query().load_keyed().on(db).await?;
 rows.cache_key();                                      // no statement
 # Ok(()) }
@@ -1868,7 +1868,7 @@ SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.r
 
 ## 545. The password reset token (XB, D2107)
 
-Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
+Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 525. Time-zone-aware attributes (XG, D1838)
 

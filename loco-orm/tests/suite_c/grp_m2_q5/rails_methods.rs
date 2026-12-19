@@ -309,7 +309,7 @@ async fn locks(db: &Db, log: &Log) -> Result<()> {
         .await?;
     take(log);
     let tx = db.begin().await?;
-    let locked = post.lock(&tx).await?;
+    let locked = post.lock().on(&tx).await?;
     assert_eq!(locked.id, post.id);
     let select = take(log)
         .into_iter()

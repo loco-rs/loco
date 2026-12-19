@@ -179,7 +179,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Rows in hand, one relation: one statement, the order given, no read of `pl_posts`.
     let held = vec![p_bob.clone(), p_ann.clone()];
-    let loaded = Preloader::on(held).includes(Post::author).run(db).await?;
+    let loaded = Preloader::on(held)
+        .includes(Post::author)
+        .run()
+        .on(db)
+        .await?;
     let sql = take(&log);
     assert_eq!(sql.len(), 1);
     assert!(sql[0].contains("pl_authors") && !sql[0].contains("FROM \"pl_posts\""));
@@ -189,7 +193,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // No rows: no statement.
     let none = Preloader::on(Vec::<Post>::new())
         .includes(Post::author)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert!(none.is_empty());
     assert!(take(&log).is_empty());
@@ -200,7 +205,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     local.name = "Ann (held)".into();
     let covered = Preloader::on(vec![p_ann.clone()])
         .includes(Post::author.available([local.clone()]))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert!(take(&log).is_empty());
     assert_eq!(covered[0].author().name, "Ann (held)");
@@ -208,7 +214,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A pool that covers some keys: one statement for the others only.
     let mixed = Preloader::on(vec![p_ann.clone(), p_bob.clone(), p_cy.clone()])
         .includes(Post::author.available([local.clone()]))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sql = take(&log);
     assert_eq!(sql.len(), 1);
@@ -220,7 +227,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A pool of other rows covers nothing: the statement is sent for the key.
     let other = Preloader::on(vec![p_ann.clone()])
         .includes(Post::author.available([bob.clone()]))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(other[0].author().name, "Ann");
@@ -232,7 +240,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .filter(Author::name.eq("Ann"))
                 .available([local.clone()]),
         )
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(scoped[0].author().name, "Ann");
@@ -240,7 +249,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A has_many reads: it has no pool (`available` does not compile on it: see the ui probe).
     let with_comments = Preloader::on(vec![p_ann.clone()])
         .includes(Post::comments)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(with_comments[0].comments().len(), 1);
@@ -249,7 +259,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (books, posts) = Preloader::on(vec![b_ann.clone(), b_cy.clone()])
         .includes(Book::author)
         .also(Preloader::on(vec![p_ann.clone(), p_bob.clone()]).includes(Post::author))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sql = take(&log);
     assert_eq!(sql.len(), 1);
@@ -266,7 +277,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Preloader::on(vec![Comment::query().first().on(db).await?.unwrap()])
                 .includes(Comment::post),
         )
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(take(&log).len(), 3);
     assert_eq!(posts[0].author().name, "Ann");
@@ -276,7 +288,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (books, posts) = Preloader::on(vec![b_ann.clone()])
         .includes(Book::author.available([local.clone()]))
         .also(Preloader::on(vec![p_bob.clone()]).includes(Post::author))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sql = take(&log);
     assert_eq!(sql.len(), 1);
@@ -439,7 +452,8 @@ async fn guide_preloader_page(db: &Db) -> Result<()> {
     let posts = Preloader::on(posts)
         .includes(Post::author.available(authors))
         .includes(Post::comments)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(posts[0].author().name, "Ann");
     let (books, posts) = Preloader::on(books)
@@ -448,7 +462,8 @@ async fn guide_preloader_page(db: &Db) -> Result<()> {
             Preloader::on(posts.into_iter().map(|p| p.into_model()).collect())
                 .includes(Post::author),
         )
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(books[0].author().name, "Ann");
     assert_eq!(posts.len(), 2);

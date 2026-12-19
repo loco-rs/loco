@@ -956,7 +956,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
-    /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts, db)`.
+    /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts)`.
     /// `Post::comments.filter(..)` counts a subset. The same count `with_count` loads, for rows
     /// that were read without it.
     fn count_for<'a, A, I, E>(
@@ -973,7 +973,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// [`Model::count_for`] keyed by the parents' key instead of aligned to the list (D1347):
-    /// `Post::count_for_keyed(Post::comments, &posts, db)` is a `HashMap<Id<Post>, i64>`. A
+    /// `Post::count_for_keyed(Post::comments, &posts)` is a `HashMap<Id<Post>, i64>`. A
     /// composite key is a tuple; a parent without a key has no entry.
     fn count_for_keyed<'a, A, I, E>(
         relation: A,
@@ -2482,7 +2482,7 @@ impl<M: FoundRow> Required<M> for Result<Option<M>> {
 /// Operations on one stored record.
 #[crate::terminals]
 pub trait Record: Keyed {
-    /// The writer proxy of an association (`post.assoc(Post::comments).create(new, &db)`).
+    /// The writer proxy of an association (`post.assoc(Post::comments).create(new).on(&db)`).
     fn assoc<R: crate::write::Assoc<Source = Self>>(&self, _relation: R) -> R::Proxy<'_>
     where
         Self: Sized,
@@ -2722,7 +2722,7 @@ pub trait Record: Keyed {
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
         let key = self.key();
-        async move { Query::<Self>::new().lock().find(key, db).await }
+        async move { Query::<Self>::new().lock().__in_find(key, db).await }
     }
 
     /// Rails `record.with_lock { .. }`: begin a transaction, re-read this row `FOR UPDATE`
@@ -3459,7 +3459,7 @@ where
 {
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
-            let locked = Query::<M>::new().lock().find(record.key(), sp).await?;
+            let locked = Query::<M>::new().lock().__in_find(record.key(), sp).await?;
             f(sp, locked).await
         },
         depth,

@@ -194,6 +194,8 @@ pub struct AnyExec;
 /// [`Run`]'s marker for a write of kind `W`: only an executor that [`Suits`](super::Suits) it
 /// runs it (a `Connection` takes only one-statement writes).
 pub struct PrimaryOnly<W = super::SingleStatement>(PhantomData<W>);
+/// [`Run`]'s marker for a row-locking read: only a [`Lockable`](crate::Lockable) executor runs it.
+pub struct Locking;
 
 impl<F: Future, K> Run<F, K> {
     #[doc(hidden)]
@@ -223,6 +225,17 @@ impl<F: Future, W> Run<F, PrimaryOnly<W>> {
         self,
         on: &E,
     ) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, PrimaryOnly<W>> {
+        self.scoped(on.__share())
+    }
+}
+
+impl<F: Future> Run<F, Locking> {
+    /// Run on `on` instead of the executor in scope; `on` must be able to take row locks.
+    #[allow(private_interfaces)] // the scope's slot type; callers never name it
+    pub fn on<E: crate::Lockable>(
+        self,
+        on: &E,
+    ) -> Run<TaskLocalFuture<Arc<dyn DynExec>, F>, Locking> {
         self.scoped(on.__share())
     }
 }

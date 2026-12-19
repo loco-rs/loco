@@ -4402,8 +4402,8 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 
     /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
-    /// nested entries for the relation (D459). `create(new, db)` and
-    /// `find_or_create_by(cond, new, db)` write the row and its children in one transaction.
+    /// nested entries for the relation (D459). `create(new)` and
+    /// `find_or_create_by(cond, new)` write the row and its children in one transaction.
     pub fn create_with_nested<R, N>(
         self,
         relation: R,
@@ -4846,7 +4846,7 @@ impl crate::exec::Db {
         let tx = self.begin_planned(&options, true).await?;
         let locked = match crate::query::Query::<M>::new()
             .lock()
-            .find(record.key(), &tx)
+            .__in_find(record.key(), &tx)
             .await
         {
             Ok(locked) => locked,
@@ -4937,11 +4937,13 @@ fn bind_of_other(value: &crate::types::Value) -> Option<crate::types::Bind> {
 ///
 /// # Errors
 /// A collected bound `NULL` or array (its type is not kept), or the database's.
-pub async fn explain_collected<E: crate::exec::Executor>(
+pub fn explain_collected(
     registry: &crate::exec::ExplainRegistry,
-    db: &E,
-) -> Result<String> {
-    explain_collected_with(registry, db, &crate::exec::ExplainOptions::new()).await
+) -> crate::exec::Run<impl std::future::Future<Output = Result<String>> + Send + '_> {
+    crate::exec::Run::__new(async move {
+        let db = crate::exec::Current::get()?;
+        explain_in(registry, &db, &crate::exec::ExplainOptions::new()).await
+    })
 }
 
 /// [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
@@ -4949,7 +4951,17 @@ pub async fn explain_collected<E: crate::exec::Executor>(
 ///
 /// # Errors
 /// As [`explain_collected`].
-pub async fn explain_collected_with<E: crate::exec::Executor>(
+pub fn explain_collected_with<'a>(
+    registry: &'a crate::exec::ExplainRegistry,
+    options: &'a crate::exec::ExplainOptions,
+) -> crate::exec::Run<impl std::future::Future<Output = Result<String>> + Send + 'a> {
+    crate::exec::Run::__new(async move {
+        let db = crate::exec::Current::get()?;
+        explain_in(registry, &db, options).await
+    })
+}
+
+async fn explain_in<E: crate::exec::Executor>(
     registry: &crate::exec::ExplainRegistry,
     db: &E,
     options: &crate::exec::ExplainOptions,

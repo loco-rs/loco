@@ -1146,7 +1146,7 @@ where
 /// `Model.create_with(children_attributes: [..]).create!`, D459): the query's scope fills the
 /// row, the nested entries ride along, and `create` writes both in one transaction.
 /// Build it with [`Query::create_with_nested`](crate::query::Query::create_with_nested).
-#[must_use = "a scoped graph does nothing until `.create(new, db)` is awaited"]
+#[must_use = "a scoped graph does nothing until `.create(new)` is awaited"]
 pub struct ScopedGraph<M: Keyed + Writable, S, K> {
     query: crate::query::Query<M, S, ()>,
     graph: Graph<M, K>,
@@ -1192,9 +1192,14 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     ///
     /// # Errors
     /// As [`Graph::save`].
-    pub async fn create<E, N>(self, new: N, db: &E) -> Result<M>
+    pub fn create<N>(
+        self,
+        new: N,
+    ) -> crate::exec::Run<
+        impl std::future::Future<Output = Result<M>>,
+        crate::exec::PrimaryOnly<crate::exec::MultiStatement>,
+    >
     where
-        E: Executor + crate::exec::Suits<crate::exec::MultiStatement> + crate::exec::Transact,
         N: super::PartialRow<M>,
     {
         let mut given = new.__partial();
@@ -1204,7 +1209,7 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
             }
         }
         super::sti_default::<M>(&mut given);
-        self.graph.reshaped(given).__in_save(db).await
+        self.graph.reshaped(given).save()
     }
 
     /// The first row matching `condition`, else the row `new` creates with the nested entries;
@@ -1213,22 +1218,25 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     ///
     /// # Errors
     /// As [`Graph::save`], or the read's.
-    pub async fn find_or_create_by<E, N, C, I>(
+    pub fn find_or_create_by<N, C, I>(
         self,
         condition: C,
         new: N,
-        db: &E,
-    ) -> Result<(M, bool)>
+    ) -> crate::exec::Run<
+        impl std::future::Future<Output = Result<(M, bool)>>,
+        crate::exec::PrimaryOnly<crate::exec::MultiStatement>,
+    >
     where
-        E: Executor + crate::exec::Suits<crate::exec::MultiStatement> + crate::exec::Transact,
         C: crate::expr::IntoCond<S, I>,
         N: super::PartialRow<M>,
     {
         let scoped = self.filter(condition);
-        if let Some(found) = scoped.query.clone().__in_first(db).await? {
-            return Ok((found, false));
-        }
-        scoped.create(new, db).await.map(|made| (made, true))
+        crate::exec::Run::__new(async move {
+            if let Some(found) = scoped.query.clone().first().await? {
+                return Ok((found, false));
+            }
+            scoped.create(new).await.map(|made| (made, true))
+        })
     }
 }
 

@@ -95,6 +95,8 @@ struct Terminal {
     output: Type,
     sends: bool,
     write: bool,
+    /// A `Lockable` bound: `.on` takes only an executor that can take row locks.
+    lock: bool,
     carried: Vec<TypeParamBound>,
 }
 
@@ -149,11 +151,12 @@ impl Terminal {
                 GenericParam::Type(t) if t.ident != ty => t.bounds.iter().any(|b| mentions(b, &ty)),
                 _ => false,
             });
-        let exec = |n: &String| matches!(n.as_str(), "Executor" | "Primary" | "Writes" | "Suits");
+        let exec = |n: &String| matches!(n.as_str(), "Executor" | "Primary" | "Writes" | "Suits" | "Lockable");
         let known = names.iter().all(|n| exec(n) || n == "Send" || n == "Sync");
         if elsewhere || !known || !names.iter().any(exec) || !is_result(&output) {
             return None;
         }
+        let lock = names.iter().any(|n| n == "Lockable");
         let write = names
             .iter()
             .any(|n| n != "Executor" && n != "Send" && n != "Sync");
@@ -169,6 +172,7 @@ impl Terminal {
             output,
             sends,
             write,
+            lock,
             carried,
         })
     }
@@ -246,6 +250,7 @@ impl Terminal {
         let send = self.sends.then(|| quote!(+ Send));
         let kind = match self.carried.first().and_then(|b| write_kind(b, p)) {
             Some(w) => quote!(PrimaryOnly<#w>),
+            None if self.lock => quote!(Locking),
             None if self.write => quote!(PrimaryOnly),
             None => quote!(AnyExec),
         };

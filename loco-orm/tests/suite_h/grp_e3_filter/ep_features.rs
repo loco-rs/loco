@@ -376,7 +376,8 @@ async fn hop_by_hop(db: &Db) -> Result<()> {
     let loaded = Preloader::on(vec![north])
         .includes(Shop::north_tags)
         .includes(Shop::tags)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 3, "{sent:?}");
@@ -407,7 +408,8 @@ async fn hop_sql(db: &Db) -> Result<()> {
     std::mem::take(&mut *log.lock().unwrap());
     Preloader::on(vec![shop])
         .includes(Shop::tags)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     let sent: Vec<String> = sent

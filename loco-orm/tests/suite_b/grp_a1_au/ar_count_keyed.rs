@@ -117,7 +117,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Repeated parents collapse to one entry; the relation form is the same call.
     let shuffled = vec![authors[0].clone(), authors[0].clone(), authors[1].clone()];
-    let counts = Author::books.count_for_keyed(&shuffled, db).await?;
+    let counts = Author::books.count_for_keyed(&shuffled).on(db).await?;
     assert_eq!(counts.len(), 2);
     assert_eq!(counts[&ann.id], 2);
     // It agrees with the aligned form.

@@ -2778,7 +2778,7 @@ impl<T: Model> Entry<T> {
     }
 }
 
-/// A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`.
+/// A collection read into memory on purpose: `post.assoc(Post::comments).load().await?`.
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
 /// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
 /// `reload` reads them again (Rails `reset`, `reload`, `loaded?`, `size`).
@@ -3154,7 +3154,12 @@ where
 /// `first_or_create` and `find_or_create_by` of a collection proxy: the first target (matching `condition`), or a
 /// new one made from `new` (with its join row on a `through` collection). `true` when it was created.
 macro_rules! or_create {
-    ({$($bound:tt)+}, $new:ident) => {
+    ($proxy:ident {$($where:tt)+} {$($bound:tt)+} $new:ident) => {
+        #[crate::terminals]
+        impl<R> $proxy<'_, R>
+        where
+            $($where)+
+        {
         /// The first target, or a new one made from `new` (`comments.first_or_create`).
         pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
         where
@@ -3186,12 +3191,14 @@ macro_rules! or_create {
                 None => Ok((self.__in_create(new, db).await?, true)),
             }
         }
+        }
     };
 }
 
 /// The read side of a collection proxy, the same for `has_many` and `has_many … through`.
 macro_rules! collection_reads {
     ($proxy:ident) => {
+        #[crate::terminals]
         impl<R> $proxy<'_, R>
         where
             R: Relation,
@@ -3276,8 +3283,6 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    or_create!({Executor + Suits<<R::Target as Model>::Write>}, PartialRow);
-
     /// Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
     /// `Delete` destroys each child through its own delete, `DeleteAll` deletes the rows,
     /// `Nullify` (and `Restrict`) clears the key. Answers how many children there were.
@@ -3318,6 +3323,8 @@ where
     }
 }
 
+or_create!(HasManyOf { R: Owns, R::Source: Keyed + Writable, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write>} PartialRow);
+
 #[crate::terminals]
 impl<R> ThroughManyOf<'_, R>
 where
@@ -3357,8 +3364,6 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    or_create!({Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>}, NewRow);
-
     /// Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
     /// rows are destroyed (`Delete`), deleted (`DeleteAll`) or have their target key cleared
     /// (`Nullify`). Answers how many join rows.
@@ -3369,6 +3374,8 @@ where
         self.unlink(db, None, Some(how)).await
     }
 }
+
+or_create!(ThroughManyOf { R: ThroughJoin, R::Via: ThroughSource, R::Source: Keyed + Writable, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>} NewRow);
 
 // ---- has_and_belongs_to_many (D128) -------------------------------------------------------------
 
@@ -3839,9 +3846,9 @@ where
             rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
         self.__in_replace(&rows, db).await
     }
-
-    or_create!({Executor + Suits<<R::Target as Model>::Write>}, PartialRow);
 }
+
+or_create!(HabtmOf { R: crate::load::Habtm, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write>} PartialRow);
 
 // ---- set_ids inside a graph's transaction (HC, D223) ----------------------------------------------
 

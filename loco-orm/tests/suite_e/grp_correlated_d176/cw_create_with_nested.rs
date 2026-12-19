@@ -40,7 +40,8 @@ async fn guide_create_with_nested(db: &Db) -> Result<()> {
     let crew = Crew::query()
         .filter(Crew::name.eq("Red"))
         .create_with_nested(Crew::sailors, params)
-        .create(Crew::new(), db)
+        .create(Crew::new())
+        .on(db)
         .await?;
     assert_eq!(crew.name.as_deref(), Some("Red"));
     assert_eq!(Sailor::query().count().on(db).await?, 1);
@@ -56,11 +57,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for expected in [2, 2] {
         let (_, _) = Crew::query()
             .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Bo")])
-            .find_or_create_by(
-                Crew::name.eq("Blue"),
-                Crew::new().set(Crew::name, "Blue"),
-                db,
-            )
+            .find_or_create_by(Crew::name.eq("Blue"), Crew::new().set(Crew::name, "Blue"))
+            .on(db)
             .await?;
         assert_eq!(Sailor::query().count().on(db).await?, expected);
     }

@@ -100,17 +100,13 @@ pub trait ResetsPassword: SecurePassword {
     ///
     /// # Errors
     /// `Error::Configuration` when no message verifier is set.
-    fn reset_token<E: crate::exec::Executor>(
-        self,
-        record: &Self::Model,
-        db: &E,
-    ) -> crate::error::Result<String>
+    fn reset_token(self, record: &Self::Model) -> crate::error::Result<String>
     where
         Self: 'static,
         Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
         <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
     {
-        crate::model::GeneratesTokens::generate_token_for::<ResetToken<Self>, E>(record, db)
+        crate::model::GeneratesTokens::generate_token_for::<ResetToken<Self>>(record)
     }
 
     /// Rails `Model.find_by_password_reset_token(token)`: the record, or `None` for a bad,
@@ -150,7 +146,7 @@ pub trait ResetsPassword: SecurePassword {
 
 /// The password-reset token of a [`ResetsPassword`] column: a signed token that carries the last ten
 /// characters of the digest's salt, so changing the password ends it. Also usable as a token
-/// purpose: `user.generate_token_for::<ResetToken<User::password_digest>, _>(db)`.
+/// purpose: `user.generate_token_for::<ResetToken<User::password_digest>>()`.
 pub struct ResetToken<C>(std::marker::PhantomData<fn() -> C>);
 
 impl<C: ResetsPassword> crate::model::TokenFor<C::Model> for ResetToken<C>

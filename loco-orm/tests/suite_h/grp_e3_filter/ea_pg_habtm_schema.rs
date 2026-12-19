@@ -55,15 +55,18 @@ async fn habtm_join_table_in_a_schema() -> Result<()> {
         .create(Album::new())
         .on(&db)
         .await?;
-    assert!(song.assoc(Song::albums).contains(&album, &db).await?);
-    assert_eq!(song.assoc(Song::albums).ids(&db).await?, vec![album.id]);
+    assert!(song.assoc(Song::albums).contains(&album).on(&db).await?);
+    assert_eq!(
+        song.assoc(Song::albums).ids().on(&db).await?,
+        vec![album.id]
+    );
     // The other side reads the same join row.
     let other = Album::query()
         .filter(Album::id.eq(album.id))
         .sole()
         .on(&db)
         .await?;
-    assert!(other.assoc(Album::songs).contains(&song, &db).await?);
+    assert!(other.assoc(Album::songs).contains(&song).on(&db).await?);
     assert_eq!(other.related(Album::songs).count().on(&db).await?, 1);
     // The join row landed in the schema's table.
     let n: (i64,) = raw::query("SELECT count(*) FROM ea_music.albums_songs")

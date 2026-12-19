@@ -120,7 +120,10 @@ where
     Er: From<Error> + AsDbError,
 {
     let conn = db.acquire().await?;
-    disable_referential_integrity::<_, _, Er, _>(&conn, async || f(&conn).await).await
+    disable_referential_integrity::<_, _, Er, _>(&conn, async || {
+        crate::exec::scoped(&conn, f(&conn)).await
+    })
+    .await
 }
 
 /// Fail if any row of any table breaks a foreign key

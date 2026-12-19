@@ -153,9 +153,9 @@ async fn transfers_conserve_total_under_deadlocks() {
             db.transaction_with(
                 TxOptions::new().retry(Retry::times(10)),
                 async |tx| -> Result<()> {
-                    let a = Wallet::query().lock().find(from, tx).await?;
+                    let a = Wallet::query().lock().find(from).on(tx).await?;
                     tokio::task::yield_now().await;
-                    let b = Wallet::query().lock().find(to, tx).await?;
+                    let b = Wallet::query().lock().find(to).on(tx).await?;
                     let (ab, bb) = (a.balance, b.balance);
                     a.change()
                         .set(Wallet::balance, ab - 10)
@@ -348,7 +348,7 @@ async fn dropped_transaction_releases_locks() {
         .unwrap();
     let held = tokio::time::timeout(std::time::Duration::from_millis(200), async {
         db.transaction(async |tx| -> Result<()> {
-            Wallet::query().lock().find(1, tx).await?;
+            Wallet::query().lock().find(1).on(tx).await?;
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
             Ok(())
         })
@@ -359,7 +359,7 @@ async fn dropped_transaction_releases_locks() {
     let next = tokio::time::timeout(
         std::time::Duration::from_secs(3),
         db.transaction(async |tx| -> Result<i64> {
-            Ok(Wallet::query().lock().find(1, tx).await?.balance)
+            Ok(Wallet::query().lock().find(1).on(tx).await?.balance)
         }),
     )
     .await;

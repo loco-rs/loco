@@ -185,9 +185,9 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
             ph(3)
         )]
     );
-    assert!(post.assoc(Post::tags).contains(&rails, db).await?);
-    assert!(!post.assoc(Post::tags).contains(&rust, db).await?);
-    assert!(!other.assoc(Post::tags).contains(&rails, db).await?);
+    assert!(post.assoc(Post::tags).contains(&rails).on(db).await?);
+    assert!(!post.assoc(Post::tags).contains(&rust).on(db).await?);
+    assert!(!other.assoc(Post::tags).contains(&rails).on(db).await?);
     take(&log);
 
     let created = post

@@ -735,7 +735,7 @@ A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `a
 # async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Frog {
     async fn after_write_in<E: Primary + Lockable>(&self, _op: Op, db: &E) -> Result<()> {
-        Self::query().lock().find(self.id, db).await?;
+        Self::query().lock().find(self.id).on(db).await?;
         Ok(())
     }
 }

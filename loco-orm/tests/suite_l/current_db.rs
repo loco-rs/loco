@@ -236,3 +236,87 @@ async fn on_joins_only_its_own_pg_db() {
     };
     on_joins_only_its_own_db(a, b).await;
 }
+
+/// A transaction on a routed handle that prevents writes is the ambient executor inside its block,
+/// guard included: a write that names no executor is refused there, not sent around the guard.
+async fn guarded_transaction_is_ambient(db: Db) {
+    use loco_orm::{Base, Registry, Scope, ShardKey};
+    raw::execute("CREATE TABLE cur_guard (n INTEGER)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let registry = Registry::new().connect(Base("primary"), ShardKey::DEFAULT, db.clone());
+    let prevented = registry
+        .route(Base("primary"), &Scope::new().preventing_writes(true))
+        .unwrap();
+    let out: Result<(), Error> = prevented
+        .transaction(async |_tx| {
+            assert_eq!(count("cur_guard").await?, 0);
+            raw::execute("INSERT INTO cur_guard VALUES (1)").run().await?;
+            Ok(())
+        })
+        .await;
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM cur_guard")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn guarded_transaction_is_ambient_sqlite() {
+    guarded_transaction_is_ambient(common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn guarded_transaction_is_ambient_pg() {
+    let Some(db) = common::pg("cur_guard").await else {
+        return;
+    };
+    guarded_transaction_is_ambient(db).await;
+}
+
+/// `db.cached(..)` and `disable_referential_integrity_pinned(..)` make their handle the ambient
+/// executor: a repeated read naming no executor is answered from the cache, and a statement naming
+/// none runs on the pinned connection (it sees that connection's temporary table).
+async fn cached_and_pinned_are_ambient(db: Db) {
+    raw::execute("CREATE TABLE cur_cache (n INTEGER)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    db.cached(async |cache| {
+        assert_eq!(count("cur_cache").await.unwrap(), 0);
+        assert_eq!(count("cur_cache").await.unwrap(), 0);
+        assert_eq!(cache.stats().hits, 1, "{:?}", cache.stats());
+    })
+    .await;
+
+    let out: Result<i64, Error> =
+        loco_orm::integrity::disable_referential_integrity_pinned(&db, async |conn| {
+            raw::execute("CREATE TEMPORARY TABLE cur_pinned (n INTEGER)")
+                .run()
+                .on(conn)
+                .await?;
+            raw::execute("INSERT INTO cur_pinned VALUES (1)").run().await?;
+            count("cur_pinned").await
+        })
+        .await;
+    assert_eq!(out.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn cached_and_pinned_are_ambient_sqlite() {
+    cached_and_pinned_are_ambient(common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn cached_and_pinned_are_ambient_pg() {
+    let Some(db) = common::pg("cur_cache").await else {
+        return;
+    };
+    cached_and_pinned_are_ambient(db).await;
+}

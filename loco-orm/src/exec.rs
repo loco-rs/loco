@@ -45,7 +45,7 @@ pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub(crate) use erased::Erased;
-pub use erased::{AnyExec, Current, PrimaryOnly, Run};
+pub use erased::{AnyExec, Current, Locking, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
@@ -1012,7 +1012,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     {
         async move {
             let cache = Cached::new(self);
-            let out = f(&cache).await;
+            let out = scoped(&cache, f(&cache)).await;
             cache.clear();
             out
         }
@@ -1425,6 +1425,15 @@ impl<E: Primary> RawConnection<'_, E> {
 
 // The executor of the enclosing [`Db::scope`] or transaction block (D3822).
 tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }
+
+/// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
+/// unnamed statements on that handle, guards and cache included.
+pub(crate) fn scoped<E: Executor, F: Future>(
+    on: &E,
+    fut: F,
+) -> tokio::task::futures::TaskLocalFuture<Arc<dyn DynExec>, F> {
+    SCOPED.scope(on.__share().0, fut)
+}
 
 /// The process default database (D3822): the first pool opened, or [`Db::set_default`]'s.
 static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);
@@ -4698,7 +4707,7 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        let out = Box::pin(f(&savepoint)).await;
+        let out = Box::pin(scoped(&savepoint, f(&savepoint))).await;
         end_savepoint(savepoint, out.is_ok()).await?;
         out
     }
@@ -5168,6 +5177,14 @@ pub enum TxRef<'a> {
 }
 
 impl TxRef<'_> {
+    /// Run `f` after the transaction (or the one around the savepoint) commits.
+    pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
+        match self {
+            Self::Tx(t) => t.after_commit(f),
+            Self::Savepoint(s) => s.after_commit(f),
+        }
+    }
+
     /// Rails `current_transaction.joinable?` of the transaction or savepoint this is.
     #[must_use]
     pub fn is_joinable(&self) -> bool {

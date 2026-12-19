@@ -607,14 +607,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .limit(1)
                 .lock()
                 .skip_locked()
-                .first(tx)
+                .first()
+                .on(tx)
                 .await
         })
         .await;
     // SQLite renders no lock clause (SPEC §4.9), so the statement still runs.
     assert_eq!(claimed?.map(|b| b.title), Some("Earthsea".into()));
     let shared = db
-        .transaction(async |tx| Author::query().for_share().find(authors[1].id, tx).await)
+        .transaction(async |tx| Author::query().for_share().find(authors[1].id).on(tx).await)
         .await;
     assert_eq!(shared?, authors[1]);
     Ok(())

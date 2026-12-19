@@ -817,7 +817,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
-    let book = Book::filter(Book::id.eq(id)).lock().one(tx).await?;
+    let book = Book::filter(Book::id.eq(id)).lock().one().on(tx).await?;
     book.change().set(Book::views, Book::views + 1).update().on(tx).await?;
     Ok(())
 }).await?;
@@ -829,7 +829,7 @@ let claimed = db.transaction(async |tx| {
         .limit(1)
         .lock()
         .skip_locked()
-        .first(tx)
+        .first().on(tx)
         .await
 }).await?;
 # let _ = claimed;

@@ -429,7 +429,8 @@ async fn e_lock_timeout() {
             db.transaction(async |holder| -> Result<()> {
                 Item::filter(Item::id.eq(held.id))
                     .lock()
-                    .one(holder)
+                    .one()
+                    .on(holder)
                     .await?;
                 // Contend from a second, explicitly checked-out connection: `.on(db)` inside
                 // the block would join `holder` and never wait.
@@ -452,7 +453,8 @@ async fn e_lock_timeout() {
                     "read for update",
                     Item::filter(Item::id.eq(held.id))
                         .lock()
-                        .first(db)
+                        .first()
+                        .on(db)
                         .await
                         .map(|_| ()),
                     200,
@@ -464,7 +466,8 @@ async fn e_lock_timeout() {
                     Item::filter(Item::id.eq(held.id))
                         .lock()
                         .nowait()
-                        .first(db)
+                        .first()
+                        .on(db)
                         .await
                         .map(|_| ()),
                     0,
@@ -551,7 +554,8 @@ async fn e_stmt_timeout() {
             db.transaction(async |holder| -> Result<()> {
                 Item::filter(Item::id.eq(held.id))
                     .lock()
-                    .one(holder)
+                    .one()
+                    .on(holder)
                     .await?;
                 // Contend from a second, explicitly checked-out connection: `.on(db)` inside
                 // the block would join `holder` and never wait.
@@ -579,7 +583,8 @@ async fn e_stmt_timeout() {
                     "read",
                     Item::filter(Item::id.eq(held.id))
                         .lock()
-                        .first(db)
+                        .first()
+                        .on(db)
                         .await
                         .map(|_| ()),
                 );
@@ -1598,7 +1603,8 @@ async fn e_race_lost_update() {
                                     db.transaction(async |tx| -> Result<()> {
                                         let row = Item::filter(Item::id.eq(counter))
                                             .lock()
-                                            .one(tx)
+                                            .one()
+                                            .on(tx)
                                             .await?;
                                         let n = row.n;
                                         row.change().set(Item::n, n + 1).update().on(tx).await?;
@@ -1659,7 +1665,8 @@ async fn e_race_double_claim() {
                                         .order(Job::id)
                                         .lock()
                                         .skip_locked()
-                                        .first(tx)
+                                        .first()
+                                        .on(tx)
                                         .await?
                                     else {
                                         return Ok(None);

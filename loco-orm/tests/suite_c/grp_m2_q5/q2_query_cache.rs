@@ -250,8 +250,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     // A locking read is neither answered from the cache nor remembered.
     let cache = Cached::new(&db);
-    Note::query().lock().all(&cache).await?;
-    Note::query().lock().all(&cache).await?;
+    Note::query().lock().all().on(&cache).await?;
+    Note::query().lock().all().on(&cache).await?;
     assert_eq!(cache.stats(), stats(0, 0, 0, 0));
     raw::execute("DROP TABLE q2_notes").run().on(&db).await?;
     Ok(())

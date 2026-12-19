@@ -625,7 +625,8 @@ async fn postgres() -> Result<()> {
     Item::query()
         .filter(Item::id.eq(held.id))
         .lock()
-        .all(&blocker)
+        .all()
+        .on(&blocker)
         .await?;
     let started = std::time::Instant::now();
     let waited: Result<(), Error> = db
@@ -635,7 +636,8 @@ async fn postgres() -> Result<()> {
                 Item::query()
                     .filter(Item::id.eq(held.id))
                     .lock()
-                    .all(tx)
+                    .all()
+                    .on(tx)
                     .await?;
                 Ok(())
             },

@@ -165,7 +165,7 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 | `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all().on(db)` |
 | `books.empty?`, `books.exists?`, `books.size` | `.exists().on(db)`, `.count().on(db)` |
 | `books.find(id)`, `books.where(..)` | `.find(id).on(db)`, `.filter(..)` |
-| `book_ids`, `book_ids = [..]` | `.ids(db)`; `author.assoc(Author::books).set_ids(ids).on(db)` for the assignment (querying.md §49) |
+| `book_ids`, `book_ids = [..]` | `.ids().on(db)`; `author.assoc(Author::books).set_ids(ids).on(db)` for the assignment (querying.md §49) |
 | `books.reload` | run the query again |
 
 ### 2.4 `has_many … through`

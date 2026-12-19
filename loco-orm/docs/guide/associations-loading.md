@@ -502,13 +502,13 @@ books.create(Book::new().set(Book::title, "One")).on(db).await?;
 
 let n = author.related(Author::books).count().on(db).await?;   // `size` of an unloaded collection: a COUNT
 let any = author.related(Author::books).exists().on(db).await?; // `any?` / `exists?`
-let ids = books.ids(db).await?;                // `book_ids`
-let (first, _created) = books.first_or_create(Book::new().set(Book::title, "Fallback"), db).await?;
-let (made, _created) = books.find_or_create_by(Book::title.eq("Two"), Book::new().set(Book::title, "Two"), db).await?;
-let inside = books.contains(&made, db).await?; // `include?`: one SELECT by key within the owner
+let ids = books.ids().on(db).await?;                // `book_ids`
+let (first, _created) = books.first_or_create(Book::new().set(Book::title, "Fallback")).on(db).await?;
+let (made, _created) = books.find_or_create_by(Book::title.eq("Two"), Book::new().set(Book::title, "Two")).on(db).await?;
+let inside = books.contains(&made).on(db).await?; // `include?`: one SELECT by key within the owner
 
 // A loaded collection is a value, a snapshot: it never refreshes itself.
-let mut loaded = books.load(db).await?;        // `load_target`
+let mut loaded = books.load().on(db).await?;        // `load_target`
 loaded.append(books.create(Book::new().set(Book::title, "Three")).on(db).await?);
 let size = loaded.size().on(db).await?;             // from memory: no statement
 loaded.reset();                                // `reset`: forget the rows
@@ -529,12 +529,12 @@ books.delete_all(Dependent::Delete).on(db).await?;
   exist on every keyed query: key
   order, `WHERE key > last LIMIT n` per batch, the query's own order ignored (Rails does the same).
 - **`Collection<R>`**: `loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
-  `size(db)` (memory when loaded, a `COUNT` otherwise), `load(db)`, `reload(db)`, `reset`,
+  `size()` (memory when loaded, a `COUNT` otherwise), `load()`, `reload()`, `reset`,
   `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
   `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
-- **Writes added**: `first_or_create(new, db)`, `find_or_create_by(condition, new, db)` (the
+- **Writes added**: `first_or_create(new)`, `find_or_create_by(condition, new)` (the
   condition is a typed filter, the shape is separate; both answer `(row, created)`),
-  `delete_all(Dependent::.., db)`. The through and habtm proxies have `first_or_create` and
+  `delete_all(Dependent::..)`. The through and habtm proxies have `first_or_create` and
   `find_or_create_by`; the through proxy `delete_all` over the join rows.
 - **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
@@ -781,7 +781,7 @@ Shop::find(id).on(db).await?;
 for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
 // Or send `EXPLAIN` for every collected statement (Rails `Shop.all.explain.count`):
 registry.set_collect(false);
-let plan = loco_orm::explain_collected(&registry, db).await?;
+let plan = loco_orm::explain_collected(&registry).on(db).await?;
 # Ok(()) }
 ```
 
@@ -1586,7 +1586,7 @@ pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String
 let posts = Preloader::on(posts)                              // rows you hold
     .includes(Post::author.available(authors))                    // authors you already hold: no statement for their keys
     .includes(Post::comments)
-    .run(db).await?;
+    .run().on(db).await?;
 posts[0].author();                                            // the loaded rows come back in the order given
 # Ok(()) }
 ```
@@ -1606,7 +1606,7 @@ Rows of several models load together with `also`: includes that read the same ta
 # async fn run(db: &Db, books: Vec<Book>, posts: Vec<Post>) -> Result<()> {
 let (books, posts) = Preloader::on(books).includes(Book::author)
     .also(Preloader::on(posts).includes(Post::author))
-    .run(db).await?;                                          // one statement for the authors of both
+    .run().on(db).await?;                                          // one statement for the authors of both
 # let _ = (books, posts);
 # Ok(()) }
 ```
@@ -2382,7 +2382,7 @@ over such a morph, and `From` conversions of the target models into the key enum
 let bob_row = Post::query().includes(Post::author).sole().on(db).await?;
 let rows = Preloader::spec(Post::author)
     .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])
-    .run(&tx)
+    .run().on(&tx)
     .await?;
 # Ok(()) }
 ```
@@ -2414,19 +2414,19 @@ preload; a loaded middle level of a through chain is not supported.
 let crew = Crew::query()
     .filter(Crew::name.eq("Red"))
     .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
-    .create(Crew::new(), db)
-    .await?;
+    .create(Crew::new())
+    .on(db).await?;
 let (crew, created) = Crew::query()
     .create_with_nested(Crew::sailors, params)
-    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().set(Crew::name, "Blue"), db)
-    .await?;
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().set(Crew::name, "Blue"))
+    .on(db).await?;
 # Ok(()) }
 ```
 
 Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
 relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
 relations, `.create(new).on(db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
-saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
+saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new).on(db)` runs the lookup first, so
 a hit saves nothing and returns `(row, false)`.
 
 ## 159. Reading a built row (`Built::read`, CW, D459)
@@ -2933,11 +2933,11 @@ rows are `Readonly`; its terminals are `Query`'s, wrapped.
 //     scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
 // #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
 let authors: Vec<Author> = any();
-let loaded = Preloader::on(authors).includes(Author::posts_mentioning_author).run(db).await?;
+let loaded = Preloader::on(authors).includes(Author::posts_mentioning_author).run().on(db).await?;
 # Ok(()) }
 ```
 
-`Preloader::on(authors).includes(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+`Preloader::on(authors).includes(Author::posts_mentioning_author).run().on(&tx)` reads **one statement per distinct
 scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
 each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
 the chain in one statement (3 statements for two scopes). Rails does the same count.
@@ -3241,12 +3241,12 @@ pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: Str
 let posts = Post::query().all().on(db).await?;
 // SELECT id, (SELECT COUNT(*) FROM cc_comments WHERE post_id = cc_posts.id) FROM cc_posts WHERE id IN (..)
 let counts = Post::count_for(Post::comments, &posts).on(db).await?;     // [2, 0, 5]: one value per post
-let same = Post::comments.count_for(&posts, db).await?;              // the relation form
+let same = Post::comments.count_for(&posts).on(db).await?;              // the relation form
 let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts).on(db).await?;
 // The keyed form answers a `HashMap` from the parent's key to its count: one statement, repeated
 // parents collapse to one entry, a parent with no related row is present as `0`.
 let by_key = Post::count_for_keyed(Post::comments, &posts).on(db).await?;   // HashMap<Id<Post>, i64>
-let same_key = Post::comments.count_for_keyed(&posts, db).await?;        // the relation form
+let same_key = Post::comments.count_for_keyed(&posts).on(db).await?;        // the relation form
 # let _ = (counts, same, approved, by_key, same_key);
 # Ok(()) }
 ```
@@ -3532,11 +3532,11 @@ SQLite and PostgreSQL. What they added:
 
 ## 527. Association extensions through the proxy, `size` of any collection (XG, D1927)
 
-A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
 
 ## 556. `reload` keeps strict loading (XB, D2111)
 
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in §560. `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in §560. `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 560. Turning strict loading off, and `strict_loading_mode` (XB, D2114)
 
@@ -3544,7 +3544,7 @@ A record read through `strict_loading()` (a relation or `record.strict_loading()
 
 The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)` is the `n_plus_one_only` one (the inherent method shadows `Record::related`; `related_unscoped(..)` and `related_through(..)` stay the plain ones). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
 
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 567. `counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)
 

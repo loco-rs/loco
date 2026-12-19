@@ -128,7 +128,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Author::count_for(Author::reviews, &authors).on(db).await?,
         [3, 0, 0]
     );
-    assert_eq!(Author::reviews.count_for(&authors, db).await?, [3, 0, 0]);
+    assert_eq!(Author::reviews.count_for(&authors).on(db).await?, [3, 0, 0]);
     // No parents: no statement.
     seen.lock().unwrap().clear();
     assert!(Author::count_for(Author::books, &[])

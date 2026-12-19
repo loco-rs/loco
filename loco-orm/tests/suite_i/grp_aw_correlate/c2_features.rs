@@ -194,8 +194,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     projects.push_all(&[p2.clone(), p2.clone()]).on(db).await?;
     assert_eq!(seen.take().len(), 1);
     assert_eq!(ann.related(Dev::projects).count().on(db).await?, 3);
-    assert!(projects.contains(&p2, db).await?);
-    assert!(!projects.contains(&p3, db).await?);
+    assert!(projects.contains(&p2).on(db).await?);
+    assert!(!projects.contains(&p3).on(db).await?);
     seen.take();
     // `delete` removes every join row of the pair and leaves the target.
     assert_eq!(projects.delete(&p2).on(db).await?, 2);
@@ -211,8 +211,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     assert_eq!(made.name, "made");
-    assert_eq!(projects.ids(db).await?.len(), 2);
-    assert!(made.assoc(Project::devs).contains(&ann, db).await?);
+    assert_eq!(projects.ids().on(db).await?.len(), 2);
+    assert!(made.assoc(Project::devs).contains(&ann).on(db).await?);
 
     // `replace`: only the difference is written.
     seen.take();
@@ -220,7 +220,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let statements = seen.take();
     assert_eq!(statements.len(), 3, "{statements:?}"); // read, delete, insert
     let mut names: Vec<String> = projects
-        .load(db)
+        .load()
+        .on(db)
         .await?
         .iter()
         .map(|p| p.name.clone())
@@ -236,7 +237,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     ));
     assert_eq!(ann.related(Dev::projects).count().on(db).await?, 2);
     projects.set_ids([p2.id]).on(db).await?;
-    assert_eq!(projects.ids(db).await?, vec![p2.id]);
+    assert_eq!(projects.ids().on(db).await?, vec![p2.id]);
 
     // The other owner is untouched; `clear` takes the links and keep the rows.
     bob.assoc(Dev::projects).push(&p1).on(db).await?;
@@ -376,7 +377,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     members.replace(std::slice::from_ref(&ann)).on(db).await?;
     assert_eq!(club.related(Club::members).count().on(db).await?, 2);
     members.replace(std::slice::from_ref(&bob)).on(db).await?;
-    assert_eq!(members.ids(db).await?, vec![bob.id]);
+    assert_eq!(members.ids().on(db).await?, vec![bob.id]);
     members.clear().on(db).await?;
     assert!(!club.related(Club::members).exists().on(db).await?);
 
@@ -416,7 +417,7 @@ async fn guide_example(db: &Db) -> Result<()> {
         .on(db)
         .await?; // `dev.projects.create(name: "c")`
     projects.replace(std::slice::from_ref(&b)).on(db).await?; // `dev.projects = [b]`
-    assert_eq!(projects.ids(db).await?, vec![b.id]);
+    assert_eq!(projects.ids().on(db).await?, vec![b.id]);
     projects.set_ids([a.id, b.id]).on(db).await?; // `dev.project_ids = [..]`
     assert_eq!(dev.related(Dev::projects).count().on(db).await?, 2);
     Ok(())

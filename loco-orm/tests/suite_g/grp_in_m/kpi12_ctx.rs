@@ -245,10 +245,10 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
     drop(rows);
     assert_eq!(streamed, 4);
     // lock.lock, for_share, skip_locked, nowait (SQLite renders no lock)
-    assert_eq!(mine().lock().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_share().all(ex).await?.len(), 4);
-    assert_eq!(mine().lock().skip_locked().all(ex).await?.len(), 4);
-    assert_eq!(mine().lock().nowait().all(ex).await?.len(), 4);
+    assert_eq!(mine().lock().all().on(ex).await?.len(), 4);
+    assert_eq!(mine().for_share().all().on(ex).await?.len(), 4);
+    assert_eq!(mine().lock().skip_locked().all().on(ex).await?.len(), 4);
+    assert_eq!(mine().lock().nowait().all().on(ex).await?.len(), 4);
     // conn.raw_query, conn.raw_execute
     let (one,) = raw::query::<(i64,)>("SELECT 1")
         .first()

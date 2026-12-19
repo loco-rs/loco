@@ -888,7 +888,7 @@ impl<R: Relation<Target = F1Comment>> CommentsCollectionExtension for loco_orm::
         content: &str,
         db: &E,
     ) -> loco_orm::Result<Option<loco_orm::write::TargetMember<'_, F1Comment>>> {
-        self.load(db).await?;
+        self.load().on(db).await?;
         Ok(self.target().find(|member| match member {
             loco_orm::write::TargetMember::Stored(c) => c.body == content,
             loco_orm::write::TargetMember::Built(b) => {

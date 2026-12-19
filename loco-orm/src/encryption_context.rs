@@ -19,7 +19,6 @@
 //! ```
 
 use std::cell::RefCell;
-use std::future::Future;
 use std::sync::Arc;
 
 use crate::crypto::{EncryptionError, ErrorKind, Res};

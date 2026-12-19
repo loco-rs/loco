@@ -813,7 +813,7 @@ impl Routed {
             .await?;
         let outcome = {
             let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
-            f(&guard).await
+            super::scoped(&guard, f(&guard)).await
         };
         match outcome {
             Ok(value) => {

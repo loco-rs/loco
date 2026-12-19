@@ -2516,7 +2516,7 @@ pub(crate) fn plan_statements<M: Model>(
 /// A bulk insert, from `Post::insert_all(rows)`: the rows go out in as few
 /// statements as the bind limit allows, which is why it runs only inside a
 /// transaction. Managed timestamps are set; hooks do not run (SPEC §6.2).
-#[must_use = "an insert does nothing until `.run(tx)` or `.returning(tx)` is awaited"]
+#[must_use = "an insert does nothing until `.run()` or `.returning()` is awaited"]
 pub struct InsertMany<M> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     ignore_conflicts: bool,

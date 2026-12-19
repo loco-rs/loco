@@ -373,6 +373,7 @@ impl IntoIterator for Values {
     }
 }
 
+#[crate::terminals]
 impl Fixtures {
     /// No tables yet.
     #[must_use]
@@ -381,7 +382,7 @@ impl Fixtures {
     }
 
     /// Run `hook` once after the fixtures' transaction commits ([`load_atomic`](Self::load_atomic),
-    /// or [`load_in`](Self::load_in) when the caller's transaction does). It does not run when
+    /// its own or the caller's it joins). It does not run when
     /// the load fails or the transaction rolls back. Rails: `after_commit` callbacks of the
     /// records a fixture load touches fire once, after the outer transaction.
     #[must_use]
@@ -391,25 +392,28 @@ impl Fixtures {
         self
     }
 
-    /// Load every table inside one transaction of its own, then fire the
-    /// [`after_commit`](Self::after_commit) hooks once. A failed load rolls back everything
-    /// and fires nothing.
-    pub async fn load_atomic(&self, db: &crate::exec::Db) -> Result<usize> {
-        let tx = db.begin().await?;
-        let count = self.load_in(&tx).await?;
-        tx.commit().await?;
-        Ok(count)
-    }
-
-    /// Load inside the caller's transaction; the [`after_commit`](Self::after_commit) hooks
-    /// are queued on it and run once when it commits.
-    pub async fn load_in(&self, tx: &crate::exec::Transaction<'_>) -> Result<usize> {
-        let count = self.load(tx).await?;
-        for hook in &self.commit_hooks {
-            let hook = hook.0.clone();
-            tx.after_commit(move || hook());
-        }
-        Ok(count)
+    /// Load every table inside one transaction (its own, or the open one it joins), then fire
+    /// the [`after_commit`](Self::after_commit) hooks once when that transaction commits. A
+    /// failed load rolls back everything and fires nothing.
+    pub fn load_atomic(
+        &self,
+    ) -> crate::exec::Run<
+        impl std::future::Future<Output = Result<usize>> + Send + '_,
+        crate::exec::PrimaryOnly<crate::exec::MultiStatement>,
+    > {
+        crate::exec::Run::__new(async move {
+            crate::exec::transaction(async |tx: &crate::exec::Current| {
+                let count = self.__in_load(tx).await?;
+                if let Some(tx) = tx.__tx_ref() {
+                    for hook in &self.commit_hooks {
+                        let hook = hook.0.clone();
+                        tx.after_commit(move || hook());
+                    }
+                }
+                Ok(count)
+            })
+            .await
+        })
     }
 
     /// Rails runs fixture files through ERB before reading the YAML. Here, every `<%= expression
@@ -1262,7 +1266,7 @@ impl Fixtures {
     {
         let mut out = Vec::with_capacity(labels.len());
         for label in labels {
-            out.push(self.get::<M, E>(label, db).await?);
+            out.push(self.__in_get::<M, E>(label, db).await?);
         }
         Ok(out)
     }
@@ -1275,7 +1279,7 @@ impl Fixtures {
     {
         let labels: Vec<String> = self.labels::<M>().into_iter().map(String::from).collect();
         let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        self.get_all::<M, E>(&refs, db).await
+        self.__in_get_all::<M, E>(&refs, db).await
     }
 }
 
@@ -1301,7 +1305,7 @@ impl Fixtures {
     ) -> Result<Vec<(&'a str, usize)>> {
         let mut out = Vec::with_capacity(dbs.len());
         for (name, db) in dbs {
-            let count = self.load_atomic(db).await.map_err(|e| match e {
+            let count = self.load_atomic().on(*db).await.map_err(|e| match e {
                 Error::Configuration(m) => Error::Configuration(format!("[{name}] {m}")),
                 other => other,
             })?;
@@ -1373,7 +1377,7 @@ impl FixtureSets {
                 .find(|(n, _)| n == name)
                 .map(|(_, db)| *db)
                 .expect("checked above");
-            let count = fixtures.load_atomic(db).await?;
+            let count = fixtures.load_atomic().on(db).await?;
             out.push((name.clone(), count));
         }
         Ok(out)
@@ -1392,6 +1396,7 @@ pub struct FixtureCache {
     loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
 }
 
+#[crate::terminals]
 impl FixtureCache {
     /// An empty cache.
     #[must_use]
@@ -1406,8 +1411,8 @@ impl FixtureCache {
         if self.lock().contains(&key) {
             return Ok(None);
         }
-        fixtures.clear(db).await?;
-        let count = fixtures.load(db).await?;
+        fixtures.__in_clear(db).await?;
+        let count = fixtures.__in_load(db).await?;
         // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
         {
             let mut loaded = self.lock();

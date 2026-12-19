@@ -215,7 +215,7 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     // A collection: one statement, "<name>/query-<md5>-<size>-<timestamp>".
     Note::new().set(Note::title, "b").create().on(db).await?;
     take(&log);
-    let key = Note::query().cache_key(db).await?;
+    let key = Note::query().cache_key().on(db).await?;
     let sent = take(&log);
     assert_eq!(sent.len(), 1);
     assert!(
@@ -236,24 +236,30 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let windowed = Note::query()
         .order(Note::id.desc())
         .limit(1)
-        .cache_key(db)
+        .cache_key()
+        .on(db)
         .await?;
     assert!(take(&log)[0].contains("subquery_for_cache_key"));
     assert!(windowed.contains("-1-"), "{windowed}");
     let empty = Note::query()
         .filter(Note::title.eq("none"))
-        .cache_key(db)
+        .cache_key()
+        .on(db)
         .await?;
     assert!(empty.ends_with("-0"), "{empty}");
 
     // `collection_cache_versioning`: a stable key and no statement; the version is the size and time.
     take(&log);
-    let stable = VersionedNote::query().cache_key(db).await?;
+    let stable = VersionedNote::query().cache_key().on(db).await?;
     assert!(take(&log).is_empty());
     assert!(!stable.contains("-2"), "{stable}");
-    let version = VersionedNote::query().cache_version(db).await?.unwrap();
+    let version = VersionedNote::query()
+        .cache_version()
+        .on(db)
+        .await?
+        .unwrap();
     assert!(version.starts_with("2-"), "{version}");
-    assert_eq!(Note::query().cache_version(db).await?, None);
+    assert_eq!(Note::query().cache_version().on(db).await?, None);
 
     // A loaded query answers from its rows.
     let loaded = Note::query()
@@ -268,7 +274,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         loaded_key,
         Note::query()
             .filter(Note::title.ne("zzz"))
-            .cache_key(db)
+            .cache_key()
+            .on(db)
             .await?
     );
 
