@@ -132,6 +132,15 @@ async fn associations__eager__test_loading_with_one_association() {
         .unwrap();
     let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
     check("L73", &post.comments().len());
+    // `assert_includes post.comments, comments(:greetings)` records the collection (unordered: by id).
+    let by_id = |mut rows: Vec<Comment>| {
+        rows.sort_by_key(|c| *c.id.get());
+        rows
+    };
+    check(
+        "L74",
+        &relation("Comment", &Ok(by_id(post.comments().to_vec()))),
+    );
     let by_title = Post::query()
         .filter(Post::title.eq("Welcome to the weblog"))
         .includes(Post::comments)
@@ -141,6 +150,10 @@ async fn associations__eager__test_loading_with_one_association() {
         .unwrap()
         .unwrap();
     check("L77", &by_title.comments().len());
+    check(
+        "L78",
+        &relation("Comment", &Ok(by_id(by_title.comments().to_vec()))),
+    );
 }
 
 #[tokio::test]
