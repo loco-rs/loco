@@ -849,19 +849,31 @@ fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, 
 }
 
 /// A scaffold with a `user:references` field checks ownership on update and
-/// remove, not only that a JWT is present.
+/// remove (403), and scopes reads to the owner (404), not only that a JWT is
+/// present.
 #[test]
 fn scaffold_with_an_owner_checks_ownership() {
     let (controller, _, _) =
         scaffold_with_request_tests(&[("title", "string"), ("user", "references")], true);
     assert_eq!(
         controller.matches("JWTWithUser<User>").count(),
-        3,
+        5,
         "{controller}"
     );
     assert_eq!(
         controller.matches("StatusCode::FORBIDDEN").count(),
         2,
+        "{controller}"
+    );
+    // Reads answer 404 for someone else's row, and the list only holds the
+    // caller's rows.
+    assert_eq!(
+        controller.matches("return not_found();").count(),
+        1,
+        "{controller}"
+    );
+    assert!(
+        controller.contains(".filter(Post::user_id.eq(auth.user.id))"),
         "{controller}"
     );
 }
@@ -884,4 +896,94 @@ fn scaffold_writes_a_request_test() {
     let (_, public, _) = scaffold_with_request_tests(&[("title", "string")], false);
     assert!(public.contains("create_show_update_and_remove"), "{public}");
     assert!(!public.contains("requires_a_token"), "{public}");
+}
+
+/// Scaffold `name` (singular) into a tree whose `tests/mod.rs` is `tests_mod`
+/// (when given) and which has the given model files.
+fn scaffold_named(
+    name: &str,
+    fields: &[(&str, &str)],
+    tests_mod: Option<&str>,
+) -> (String, std::path::PathBuf, tree_fs::Tree) {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let mut builder = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("src/dtos/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/app.rs", APP_ROUTS);
+    if let Some(content) = tests_mod {
+        builder = builder.add("tests/mod.rs", content);
+    }
+    let tree_fs = builder.create().unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Scaffold {
+            name: name.to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
+                .collect(),
+            frontend: false,
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let root = tree_fs.root.clone();
+    let controller = fs::read_to_string(root.join(format!("src/controllers/{name}s.rs"))).unwrap();
+    (controller, root, tree_fs)
+}
+
+/// `cargo fmt` sorts a `use` tree, so the generated imports must already be in
+/// that order: `comments` sorts before `common`, `widgets` after `users`.
+#[test]
+fn scaffold_imports_are_in_rustfmt_order() {
+    let (controller, _, _tree) = scaffold_named("comment", &[("user", "references")], None);
+    let dtos = controller.find("comments::{").expect("comments dto import");
+    let common = controller.find("common::Page").expect("common import");
+    assert!(dtos < common, "{controller}");
+
+    let (controller, _, _tree) = scaffold_named("widget", &[("user", "references")], None);
+    let users = controller
+        .find("models::users::User")
+        .expect("users import");
+    let widgets = controller.find("models::widgets::").expect("model import");
+    assert!(users < widgets, "{controller}");
+
+    let (controller, _, _tree) = scaffold_named("post", &[("user", "references")], None);
+    assert!(
+        controller.find("common::Page").unwrap() < controller.find("posts::{").unwrap(),
+        "{controller}"
+    );
+    assert!(
+        controller.find("models::posts::Post").unwrap()
+            < controller.find("models::users::User").unwrap(),
+        "{controller}"
+    );
+}
+
+/// An app written before request tests existed has `tests/mod.rs` without
+/// `mod requests;`; the scaffold adds it, once.
+#[test]
+fn scaffold_declares_the_requests_module_in_an_older_app() {
+    let (_, root, _tree) = scaffold_named("post", &[("title", "string")], Some("mod models;\n"));
+    let tests_mod = fs::read_to_string(root.join("tests/mod.rs")).unwrap();
+    assert_eq!(tests_mod, "mod models;\nmod requests;\n");
+
+    let (_, root, _tree) = scaffold_named(
+        "post",
+        &[("title", "string")],
+        Some("mod models;\nmod requests;\n"),
+    );
+    let tests_mod = fs::read_to_string(root.join("tests/mod.rs")).unwrap();
+    assert_eq!(tests_mod.matches("mod requests;").count(), 1, "{tests_mod}");
 }

@@ -15,9 +15,9 @@ injections:
   content: "#[has_many({{plural_snake}}: crate::models::{{plural_snake}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
 {% endfor -%}
 ---
-{%- for r in references | sort(attribute="module") %}{% if r.module != plural_snake %}
-use super::{{r.module}}::{{r.model}};
-{%- endif %}{% endfor %}
+{%- for i in imports %}
+use super::{{i.module}}::{{i.model}};
+{%- endfor %}
 use loco_rs::prelude::*;
 {%- for e in enums %}
 
@@ -31,7 +31,9 @@ pub enum {{e.enum_name}} {
 {%- endfor %}
 
 #[model(crate = loco_rs::orm{% if with_tz %}, timestamps{% endif %})]
+{%- if not morphs %}
 #[derive(serde::Deserialize)]
+{%- endif %}
 {%- for r in references %}
 #[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %})]
 {%- endfor %}
@@ -48,5 +50,14 @@ pub struct {{model}} {
     #[column(default)]
     {%- endif %}
     pub {{c.name}}: {{c.rust_type}},
+    {%- endfor %}
+    {%- for m in morphs %}
+    {%- if m.todo %}
+    // TODO: name the models `{{m.name}}` can belong to, e.g. `#[polymorphic(Post, Article)]`.
+    #[polymorphic()]
+    {%- else %}
+    #[polymorphic({% for t in m.targets %}{{t.model}}{% if not loop.last %}, {% endif %}{% endfor %})]
+    {%- endif %}
+    pub {{m.name}}: {{m.enum_name}},
     {%- endfor %}
 }

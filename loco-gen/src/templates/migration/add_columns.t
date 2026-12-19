@@ -24,5 +24,8 @@ impl Change for Migration {
         {%- for r in references %}
         s.add_reference("{{plural_snake}}", "{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %};
         {%- endfor %}
+        {%- for m in morphs %}
+        s.add_morph("{{plural_snake}}", "{{m.name}}", |_| {});
+        {%- endfor %}
     }
 }

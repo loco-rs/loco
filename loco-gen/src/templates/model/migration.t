@@ -23,6 +23,9 @@ impl Change for Migration {
             {%- for r in references %}
             t.references("{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %};
             {%- endfor %}
+            {%- for m in morphs %}
+            t.morph("{{m.name}}");
+            {%- endfor %}
             {%- if with_tz %}
             t.timestamps();
             {%- endif %}

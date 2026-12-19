@@ -71,10 +71,82 @@ pub fn get_columns_and_references(fields: &[(String, String)]) -> Result<(Vec<Va
             ColumnKind::Reference { target, fk_field } => {
                 references.push(reference_vars(&col, target, fk_field.as_deref()));
             }
+            ColumnKind::Morph { .. } => {}
             _ => columns.push(column_vars(&col)),
         }
     }
     Ok((columns, references))
+}
+
+/// The polymorphic references among the DSL fields, as template vars: the field `name`, its
+/// generated enum (`commentable` is a `Commentable`), and the `targets` (model and module);
+/// `todo` when the DSL gave none (`references{polymorphic}`).
+pub fn morph_vars(fields: &[(String, String)]) -> Result<Vec<Value>> {
+    let mut morphs = Vec::new();
+    for col in column::columns_from_fields(fields)? {
+        let ColumnKind::Morph { targets } = &col.kind else {
+            continue;
+        };
+        let targets: Vec<Value> = targets
+            .iter()
+            .map(|t| json!({"model": t, "module": to_snake_case(&t.to_plural())}))
+            .collect();
+        morphs.push(json!({
+            "name": col.name,
+            "enum_name": col.name.to_upper_camel_case(),
+            "todo": targets.is_empty(),
+            "targets": targets,
+        }));
+    }
+    Ok(morphs)
+}
+
+/// The `use super::<module>::<Model>;` lines of a model: its reference and polymorphic targets
+/// (other than itself), deduplicated and ordered by module so the file is already rustfmt-sorted.
+fn model_imports(self_module: &str, references: &[Value], morphs: &[Value]) -> Vec<Value> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    let mut add = |module: &Value, model: &Value| {
+        let (module, model) = (
+            module.as_str().unwrap_or_default(),
+            model.as_str().unwrap_or_default(),
+        );
+        if module != self_module && !found.iter().any(|(m, _)| m == module) {
+            found.push((module.to_string(), model.to_string()));
+        }
+    };
+    for r in references {
+        add(&r["module"], &r["model"]);
+    }
+    for t in morphs
+        .iter()
+        .flat_map(|m| m["targets"].as_array().into_iter().flatten())
+    {
+        add(&t["module"], &t["model"]);
+    }
+    found.sort();
+    found
+        .into_iter()
+        .map(|(module, model)| json!({"module": module, "model": model}))
+        .collect()
+}
+
+/// A polymorphic target must be a model of the app (the model is imported by it).
+fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> Result<()> {
+    for m in morphs {
+        for t in m["targets"].as_array().into_iter().flatten() {
+            let module = t["module"].as_str().unwrap_or_default();
+            if module == self_module || rrgen.exists(&format!("src/models/{module}.rs")) {
+                continue;
+            }
+            return Err(crate::Error::Message(format!(
+                "`{}:morph{{..}}` names `{}`, but there is no model `src/models/{module}.rs`. \
+                 Generate it first (`generate model {module} ...`)",
+                m["name"].as_str().unwrap_or_default(),
+                t["model"].as_str().unwrap_or_default(),
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// The references whose target model file exists in the app: those models
@@ -138,7 +210,10 @@ pub fn generate(
     }
     let module = to_snake_case(&name.to_plural());
     require_reference_targets(rrgen, &module, &references)?;
+    let morphs = morph_vars(fields)?;
+    require_morph_targets(rrgen, &module, &morphs)?;
     let targets = has_many_targets(rrgen, &module, &references);
+    let imports = model_imports(&module, &references, &morphs);
     let enums: Vec<&Value> = columns
         .iter()
         .filter(|c| !c["enum_name"].is_null())
@@ -151,6 +226,8 @@ pub fn generate(
         "pkg_name": pkg_name,
         "columns": columns,
         "references": references,
+        "morphs": morphs,
+        "imports": imports,
         "has_many_targets": targets,
         "enums": enums,
     });
