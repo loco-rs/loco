@@ -1113,12 +1113,12 @@ impl Hop {
 
     /// The `from` columns of `table` as one expression: the column, or the row `(a, b)`.
     pub(crate) fn source_node(&self, table: &'static str) -> Node {
-        cols_node(table, &self.source_cols())
+        crate::model::key_columns_node(table, &self.source_cols())
     }
 
     /// The `to` columns of `table` as one expression.
     pub(crate) fn to_node(&self, table: &'static str) -> Node {
-        cols_node(table, &self.to_cols())
+        crate::model::key_columns_node(table, &self.to_cols())
     }
 
     /// `(to column, value)` for each component of `key` (a bound key, a row when composite).
@@ -1169,14 +1169,6 @@ impl Hop {
             };
         }
         on
-    }
-}
-
-/// `columns` of `table` as one expression: the column, or the row `(a, b)`.
-fn cols_node(table: &'static str, columns: &[&'static str]) -> Node {
-    match columns {
-        [one] => Node::column(table, one),
-        many => Node::Row(many.iter().map(|c| Node::column(table, c)).collect()),
     }
 }
 
