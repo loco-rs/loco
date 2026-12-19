@@ -561,3 +561,12 @@ How to read the SQLite columns: loco-orm uses its own direct SQLite driver (`loc
 
 - Size: migrate/schema.rs `singular()` (about 100 lines) replaced by `loco_inflector::singularize` (`0e15dcbb0`, F6 -99). The old rules gave `statu_id`, `bu_id`, `analysi_id`; Rails gives `status_id`, `bus_id`... i.e. the shared inflector is the Rails-correct one. No corpus app, template or generator output relied on the old forms (grep for the 10 affected stems found none).
 - SQLITE through/decode (f60b1f3e): walks keep keys by position (no per-level bind clones), fetched chunks spliced, sqlite getters inlined. Callgrind Ir/op vs base (floor): c2 411.6M → 377.9M per 2 runs, −8.2% (266.0M); c3 217.5M → 210.2M, −3.4% (150.1M); c5 185.5M → 179.0M, −3.5% (165.0M); b2 532.3k → 511.9k/op, −3.8%. Wall, 10 paired runs, taskset cpu 0, median loco/floor: c2 1.67 → 1.52, c3 1.54 → 1.57 (noise, range 1.16–2.03), c5 1.47 → 1.52 (noise, range 1.25–2.05), b2 1.42 → 1.43. F6 net 0.
+
+## PostgreSQL N1-N3 client CPU (dc6148f8, 19 Dec)
+
+Callgrind per-op Ir (base → after), 10 paired wall-clock runs `taskset -c 0`, median of paired ratios after/base:
+
+- N2/N1 int decode: `get_i64`/`get_i32`/`get_i16` and `get_key` read int2/int4/int8 straight from the binary cell (one `binary_cell`, no sqlx `try_get` type check, no uppercase type-name alloc). b2 476,392 → 464,728 Ir (−2.4%), b5 5,470,945 → 5,363,507 (−2.0%). Wall: b2 0.969 (9/10 faster), b5 0.926 (9/10).
+- Bind buffer: `prepare` reserves `PgArguments` for the bind count and size before encoding. b3 29,863 → 29,179 Ir (−2.3%), b4 28,251 → 27,676 (−2.0%). Wall b3 0.976, b4 1.024: inside noise, both server/network-bound.
+- Combined: b2 −2.4%, b3 −2.1%, b4 −1.9%, b5 −2.2% Ir. `binary_cell` itself is at its floor: sqlx `try_get_raw` clones the column type info and offers no borrow-only path.
+- N3 `format_inner` on the PostgreSQL update path is the bench's own seeding `format!`, not ORM SQL building; nothing to cut in `render/`.

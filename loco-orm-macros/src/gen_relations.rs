@@ -71,70 +71,49 @@ impl<'a> Generator<'a> {
                     }
                 };
                 let via = quote!(<#through_ty::Target>::#source_name);
-                let (last, check) = if let Some(source_type) = &relation.source_type {
-                    // A `#[polymorphic]` source reaches one row, so a `has_one` only needs
-                    // its `through` to be single (T1).
-                    let single = (relation.kind == RelationKind::HasOne)
-                        .then(|| quote! { #p::check_single(#through); });
+                // A `#[polymorphic]` source reaches one row, so a `has_one` only needs
+                // its `through` to be single (T1).
+                let single = (relation.kind == RelationKind::HasOne)
+                    .then(|| quote! { #p::check_single(#through); });
+                let (last, check, uses, via_chain) = if let Some(source_type) =
+                    &relation.source_type
+                {
                     (
                         quote!(#p::morph_source_hop::<#source_type, _>(#via)),
                         quote!(#p::check_through_morph::<#target, _, _>(#through, #via); #single),
+                        quote!(#p::uses_inside(#through, __context)),
+                        quote!(),
                     )
                 } else {
-                    let single = (relation.kind == RelationKind::HasOne).then(|| {
-                        quote! { #p::check_single(#through); }
-                    });
+                    assoc_pk = quote!(#p::association_primary_key_of(#via));
                     (
                         quote!(#p::hops_of(#via)),
                         quote!(#p::check_through::<#target, _, _>(#through, #via); #single),
-                    )
-                };
-                nested = if relation.source_type.is_some() {
-                    quote! {
-                        fn nested_uses(
-                            __outer: ::core::option::Option<#p::UseContext>,
-                        ) -> ::std::vec::Vec<#p::AssociationUse> {
-                            let __context = __outer.unwrap_or(#p::UseContext::Through {
-                                association: #relation_name,
-                                model: <#model as #p::Model>::NAME,
-                            });
-                            #p::uses_inside(#through, __context)
-                        }
-                    }
-                } else {
-                    quote! {
-                        fn nested_uses(
-                            __outer: ::core::option::Option<#p::UseContext>,
-                        ) -> ::std::vec::Vec<#p::AssociationUse> {
-                            let __context = __outer.unwrap_or(#p::UseContext::Through {
-                                association: #relation_name,
-                                model: <#model as #p::Model>::NAME,
-                            });
+                        quote! {
                             let mut __uses = #p::uses_inside(#through, __context);
                             __uses.extend(#p::uses_inside(#via, __context));
                             __uses
-                        }
+                        },
+                        quote!(__chain.extend(#p::chain_of(#via).into_iter().skip(1));),
+                    )
+                };
+                nested = quote! {
+                    fn nested_uses(
+                        __outer: ::core::option::Option<#p::UseContext>,
+                    ) -> ::std::vec::Vec<#p::AssociationUse> {
+                        let __context = __outer.unwrap_or(#p::UseContext::Through {
+                            association: #relation_name,
+                            model: <#model as #p::Model>::NAME,
+                        });
+                        #uses
                     }
                 };
-                if relation.source_type.is_none() {
-                    assoc_pk = quote!(#p::association_primary_key_of(#via));
-                }
-                chain_fn = if relation.source_type.is_none() {
-                    quote! {
-                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
-                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
-                            __chain.extend(#p::chain_of(#via).into_iter().skip(1));
-                            __chain.extend(#p::chain_of(#through));
-                            __chain
-                        }
-                    }
-                } else {
-                    quote! {
-                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
-                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
-                            __chain.extend(#p::chain_of(#through));
-                            __chain
-                        }
+                chain_fn = quote! {
+                    fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                        let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                        #via_chain
+                        __chain.extend(#p::chain_of(#through));
+                        __chain
                     }
                 };
                 let last = if relation.source_type.is_some() {

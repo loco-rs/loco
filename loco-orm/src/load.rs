@@ -6684,8 +6684,8 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
 
 /// A polymorphic key's row: moved out when each key was asked for once (the flag), else cloned.
 #[doc(hidden)]
-pub fn morph_take<K: Hash + Eq, M: Clone>(
-    (once, rows): &mut (bool, crate::error::fx::FxHashMap<K, M>),
+pub fn morph_take<K: Hash + Eq, M: Clone, S: std::hash::BuildHasher>(
+    (once, rows): &mut (bool, std::collections::HashMap<K, M, S>),
     key: &K,
 ) -> Option<M> {
     if *once {
