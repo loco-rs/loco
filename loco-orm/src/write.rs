@@ -406,12 +406,76 @@ where
             insert_in::<M, _>(given, pool).await
         }
         Some(pool) => {
-            let row =
-                Box::pin(pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)).await?;
+            let mut body = (Some(given), None::<M>);
+            in_transaction(pool, &mut body).await?;
             probe::probed::<M>(Op::Create);
-            Ok(row)
+            committed(body.1)
         }
         None => insert_in::<M, E>(given, db).await,
+    }
+}
+
+/// The future of a [`TxBody`] and of [`in_transaction`].
+type TxFuture<'t> = std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 't>>;
+
+/// A write run in [`in_transaction`]: its row goes to a slot, not through the transaction.
+trait TxBody: Send {
+    /// Called at most once: `Db::transaction` takes an `AsyncFnOnce` and never retries it.
+    fn run<'t>(&'t mut self, tx: &'t Erased<'t>) -> TxFuture<'t>;
+}
+
+/// `body` in a pool transaction: one non-generic copy of `Db::transaction` for every write.
+fn in_transaction<'a>(pool: &'a crate::exec::Db, body: &'a mut dyn TxBody) -> TxFuture<'a> {
+    Box::pin(async move {
+        pool.transaction(async |tx| body.run(&Erased::new(tx)).await)
+            .await
+    })
+}
+
+/// The row a [`TxBody`] that succeeded left in its slot.
+fn committed<T>(out: Option<T>) -> Result<T> {
+    out.ok_or_else(|| Error::Configuration("a write's transaction left no row".into()))
+}
+
+/// [`insert_in`]: the row to insert, and the slot for the stored one.
+impl<M: Model> TxBody for (Option<Vec<(&'static str, Bind)>>, Option<M>) {
+    fn run<'t>(&'t mut self, tx: &'t Erased<'t>) -> TxFuture<'t> {
+        Box::pin(async move {
+            if let Some(given) = self.0.take() {
+                if tx.__suppressed(M::TABLE) {
+                    return Err(Error::Suppressed { model: M::NAME });
+                }
+                let kids = &mut callbacks::NoKids;
+                self.1 = Some(insert_in_with::<M, _, callbacks::NoKids>(given, tx, kids).await?);
+            }
+            Ok(())
+        })
+    }
+}
+
+/// [`Changes::update_in`]: the changeset, `track`, and the slot for the result.
+impl<M: Keyed + Writable> TxBody for UpdateTx<M> {
+    fn run<'t>(&'t mut self, tx: &'t Erased<'t>) -> TxFuture<'t> {
+        Box::pin(async move {
+            if let Some(changes) = self.0.take() {
+                let kids = &mut callbacks::NoKids;
+                self.2 = Some(changes.update_in_with(tx, kids, self.1).await?);
+            }
+            Ok(())
+        })
+    }
+}
+
+type UpdateTx<M> = (
+    Option<Changes<M, OneRow>>,
+    bool,
+    Option<(M, Vec<AttributeChange<M>>)>,
+);
+
+/// [`delete_in`]: the record, `force` and `assoc`.
+impl<M: Keyed> TxBody for (&M, bool, Option<bool>) {
+    fn run<'t>(&'t mut self, tx: &'t Erased<'t>) -> TxFuture<'t> {
+        Box::pin(delete_in::<M>(self.0, tx, self.1, self.2))
     }
 }
 
@@ -3174,12 +3238,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 Box::pin(self.update_in(pool, track)).await?
             }
             Some(pool) => {
-                // Boxed: the transaction's future is ~10 KB, and a plain update (no pool
-                // transaction, no hooks) should not carry it.
-                let done =
-                    Box::pin(pool.transaction(async |tx| self.update_in(tx, track).await)).await?;
+                let mut body: UpdateTx<M> = (Some(self), track, None);
+                in_transaction(pool, &mut body).await?;
                 probe::probed::<M>(Op::Update);
-                done
+                committed(body.2)?
             }
             // A hooked update inside an open transaction runs in a savepoint, so a
             // `before_save_in` that wrote a row and then aborted takes that row back
@@ -4235,12 +4297,7 @@ async fn delete_erased<M: Keyed>(
 ) -> Result<()> {
     let db = &db;
     match pool_of::<M, Erased<'_>>(db) {
-        Some(pool) => {
-            pool.transaction(async |tx| {
-                Box::pin(delete_in::<M>(record, &Erased::new(tx), force, assoc)).await
-            })
-            .await
-        }
+        Some(pool) => in_transaction(pool, &mut (record, force, assoc)).await,
         // A delete that runs dependents is several statements: inside an open transaction it
         // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
         // (Rails' `destroy` returns false and leaves every row as it was).
