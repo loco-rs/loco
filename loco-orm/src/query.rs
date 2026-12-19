@@ -2859,7 +2859,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         };
         walk.in_batches()
             .load(!eager)
-            .__in_each(db, async |batch| {
+            .drive(db, async |batch| {
                 if eager {
                     // A joined load reads the batch's rows again, through the batch's relation.
                     let mut relation = Query::<M, S, L> {
@@ -2870,17 +2870,19 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     };
                     // The batch is handed over in key order, as the walk reads it.
                     default_order::<M>(&mut relation.ast);
-                    return each(relation.__in_all(db).await?).await;
+                    let rows = relation.__in_all(db).await?;
+                    crate::exec::in_caller(each(rows)).await?;
+                    return Ok(true);
                 }
                 let rows = batch.__in_all(db).await?;
                 let values = loads.load_together(&rows, db).await?;
-                each(
-                    rows.into_iter()
-                        .zip(values)
-                        .map(|(m, v)| L::wrap(m, v))
-                        .collect(),
-                )
-                .await
+                let rows = rows
+                    .into_iter()
+                    .zip(values)
+                    .map(|(m, v)| L::wrap(m, v))
+                    .collect();
+                crate::exec::in_caller(each(rows)).await?;
+                Ok(true)
             })
             .await
     }

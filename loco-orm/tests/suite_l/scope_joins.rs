@@ -1,0 +1,271 @@
+//! Statements that name no executor stay in the transaction they run under, and a callback
+//! handed to a statement run with `.on(&e)` runs where its caller does. Every case runs on a
+//! SQLite file (a pool of several connections) and, with `ORM_PG_URL` set, on PostgreSQL.
+#![allow(clippy::unwrap_used)]
+
+use crate::{common, scratch};
+use loco_orm::prelude::*;
+use loco_orm::{raw, Db, Error, TxOptions};
+
+#[model(table_name = "sj_items")]
+pub struct SjItem {
+    pub id: Id<SjItem>,
+    pub n: i64,
+}
+
+async fn setup(db: &Db) {
+    for sql in [
+        "CREATE TABLE sj_items (id BIGINT PRIMARY KEY, n BIGINT NOT NULL)",
+        "CREATE TABLE sj_log (n BIGINT)",
+        "INSERT INTO sj_items VALUES (1, 1), (2, 2)",
+    ] {
+        raw::execute(sql).run().on(db).await.unwrap();
+    }
+}
+
+async fn logged(db: &Db) -> i64 {
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM sj_log")
+        .one()
+        .on(db)
+        .await
+        .unwrap();
+    n
+}
+
+async fn log() -> loco_orm::Result<()> {
+    raw::execute("INSERT INTO sj_log VALUES (1)").run().await?;
+    Ok(())
+}
+
+async fn sqlite_pair(tag: &str) -> (Db, Db, [scratch::Scratch; 2]) {
+    let pid = std::process::id();
+    let paths = ["a", "b"].map(|n| scratch::path(format!("loco-orm-sj-{tag}-{n}-{pid}.db")));
+    let url = |p: &scratch::Scratch| format!("sqlite://{}", p.display());
+    let a = Db::connect(&url(&paths[0])).await.unwrap();
+    let b = Db::connect(&url(&paths[1])).await.unwrap();
+    (a, b, paths)
+}
+
+/// `find_each(..).on(&b)` inside `a`'s scope: the rows come from `b`, the callback's own
+/// statements go to `a`, as every statement the caller runs does.
+async fn callbacks_run_in_the_callers_scope(a: Db, b: Db) {
+    setup(&a).await;
+    setup(&b).await;
+    a.scope(async {
+        let n = SjItem::query()
+            .find_each(async |_item| log().await)
+            .on(&b)
+            .await
+            .unwrap();
+        assert_eq!(n, 2);
+        SjItem::query()
+            .find_in_batches(async |_rows| log().await)
+            .on(&b)
+            .await
+            .unwrap();
+        SjItem::query()
+            .in_batches()
+            .each(async |_batch| log().await)
+            .on(&b)
+            .await
+            .unwrap();
+        SjItem::query()
+            .in_batches()
+            .each_record(async |_item| log().await)
+            .on(&b)
+            .await
+            .unwrap();
+    })
+    .await;
+    assert_eq!(logged(&a).await, 6);
+    assert_eq!(logged(&b).await, 0);
+}
+
+#[tokio::test]
+async fn callbacks_run_in_the_callers_scope_sqlite() {
+    let (a, b, _paths) = sqlite_pair("cb").await;
+    callbacks_run_in_the_callers_scope(a, b).await;
+}
+
+#[tokio::test]
+async fn callbacks_run_in_the_callers_scope_pg() {
+    let (Some(a), Some(b)) = (common::pg("sj_cb_a").await, common::pg("sj_cb_b").await) else {
+        return;
+    };
+    callbacks_run_in_the_callers_scope(a, b).await;
+}
+
+/// `db.scope(..)` / `scope_with(..)` inside a transaction block on `db` joins the block: its
+/// writes roll back with it.
+async fn scope_inside_a_transaction_joins_it(db: Db) {
+    setup(&db).await;
+    let out: Result<(), Error> = db
+        .transaction(async |_tx| {
+            log().await?;
+            db.scope(log()).await?;
+            db.scope_with(log).await?;
+            Err(Error::RolledBack)
+        })
+        .await;
+    assert!(matches!(out, Err(Error::RolledBack)), "{out:?}");
+    assert_eq!(logged(&db).await, 0);
+}
+
+#[tokio::test]
+async fn scope_inside_a_transaction_joins_it_sqlite() {
+    let (a, _b, _paths) = sqlite_pair("sc").await;
+    scope_inside_a_transaction_joins_it(a).await;
+}
+
+#[tokio::test]
+async fn scope_inside_a_transaction_joins_it_pg() {
+    let Some(db) = common::pg("sj_sc").await else {
+        return;
+    };
+    scope_inside_a_transaction_joins_it(db).await;
+}
+
+/// `db.transaction(..)` nested in an open block on `db` joins it (Rails): one connection, and
+/// the outer block's rollback takes the inner block's rows. Under a `joinable(false)` block it
+/// is a savepoint: its own error undoes only its rows.
+async fn nested_transaction_joins(db: Db) {
+    setup(&db).await;
+    let out: Result<(), Error> = db
+        .transaction(async |outer| {
+            log().await?;
+            db.transaction(async |inner| {
+                assert_eq!(inner.transaction_uuid(), outer.transaction_uuid());
+                log().await
+            })
+            .await?;
+            db.transaction_with(TxOptions::new(), async |_| log().await)
+                .await?;
+            Err(Error::RolledBack)
+        })
+        .await;
+    assert!(matches!(out, Err(Error::RolledBack)), "{out:?}");
+    assert_eq!(logged(&db).await, 0);
+
+    db.transaction_with(TxOptions::new().joinable(false), async |_outer| {
+        log().await?;
+        let inner: Result<(), Error> = db
+            .transaction(async |_| {
+                log().await?;
+                Err(Error::RolledBack)
+            })
+            .await;
+        assert!(matches!(inner, Err(Error::RolledBack)), "{inner:?}");
+        db.transaction(async |inner| {
+            log().await?;
+            inner.set_rollback_only();
+            Ok::<_, Error>(())
+        })
+        .await?;
+        db.transaction(async |_| log().await).await
+    })
+    .await
+    .unwrap();
+    assert_eq!(logged(&db).await, 2);
+}
+
+#[tokio::test]
+async fn nested_transaction_joins_sqlite() {
+    let (a, _b, _paths) = sqlite_pair("tx").await;
+    nested_transaction_joins(a).await;
+}
+
+#[tokio::test]
+async fn nested_transaction_joins_pg() {
+    let Some(db) = common::pg("sj_tx").await else {
+        return;
+    };
+    nested_transaction_joins(db).await;
+}
+
+#[model(table_name = "sj_hooked", callbacks)]
+pub struct SjHooked {
+    pub id: Id<SjHooked>,
+    pub n: i64,
+}
+
+impl Callbacks for SjHooked {
+    fn after_write<E: Executor>(
+        &self,
+        op: Op,
+        _db: &E,
+    ) -> impl Future<Output = loco_orm::Result<()>> + Send {
+        async move { Err(Error::aborted::<Self>(op)) }
+    }
+}
+
+/// The write guarantees hold for statements that name no executor: a prelude `transaction`
+/// inside a write-preventing block stays guarded; a replica refuses `INSERT .. RETURNING`; a
+/// hooked create on a held connection with no transaction open is refused, not half-written.
+async fn writes_keep_their_guarantees(db: Db) {
+    use loco_orm::{Base, Registry, Scope, ShardKey};
+    setup(&db).await;
+    raw::execute("CREATE TABLE sj_hooked (id BIGINT PRIMARY KEY, n BIGINT NOT NULL)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+
+    let registry = Registry::new().connect(Base("primary"), ShardKey::DEFAULT, db.clone());
+    let prevented = registry
+        .route(Base("primary"), &Scope::new().preventing_writes(true))
+        .unwrap();
+    let out: Result<(), Error> = prevented
+        .transaction(async |_| loco_orm::transaction(async |_| log().await).await)
+        .await;
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
+
+    let out: Result<(i64,), Error> = raw::query("INSERT INTO sj_log VALUES (1) RETURNING n")
+        .one()
+        .on(&db.replica())
+        .await;
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
+    assert_eq!(logged(&db).await, 0);
+
+    let out: Result<(), Error> =
+        loco_orm::integrity::disable_referential_integrity_pinned(&db, async |_conn| {
+            SjHooked::new()
+                .set(SjHooked::id, Id::new(1))
+                .set(SjHooked::n, 1)
+                .create()
+                .await?;
+            Ok(())
+        })
+        .await;
+    assert!(out.is_err(), "{out:?}");
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM sj_hooked")
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[tokio::test]
+async fn writes_keep_their_guarantees_sqlite() {
+    let (a, _b, _paths) = sqlite_pair("wg").await;
+    writes_keep_their_guarantees(a).await;
+}
+
+#[tokio::test]
+async fn writes_keep_their_guarantees_pg() {
+    let Some(db) = common::pg("sj_wg").await else {
+        return;
+    };
+    writes_keep_their_guarantees(db).await;
+}
+
+/// With several databases open and none set as the default, a statement that names no executor
+/// says so and points at `Db::set_default`.
+#[tokio::test]
+async fn several_open_pools_name_set_default() {
+    let (_a, _b, _paths) = sqlite_pair("df").await;
+    let outside = tokio::spawn(async { Current::get().err().map(|e| e.to_string()) });
+    if let Some(message) = outside.await.unwrap() {
+        assert!(message.contains("set_default"), "{message}");
+    }
+}

@@ -57,9 +57,11 @@ async fn transaction_isolation__test_read_uncommitted() {
     }
     let cx = Cx::isolated(NONE).await;
     let db = cx.db();
+    // `Tag2`: the same table on a connection of its own. `.on(db)` in the block would join it.
+    let tag2 = db.acquire().await.unwrap();
     db.transaction_with(level(Isolation::ReadUncommitted), async |tx| {
         check("L54", &tags(tx).await?);
-        Tag::new().create().on(db).await?;
+        Tag::new().create().on(&tag2).await?;
         check("L56", &tags(tx).await?);
         Ok::<_, Error>(())
     })
@@ -74,10 +76,12 @@ async fn transaction_isolation__test_read_committed() {
     }
     let cx = Cx::isolated(NONE).await;
     let db = cx.db();
+    let tag2 = db.acquire().await.unwrap();
     db.transaction_with(level(Isolation::ReadCommitted), async |tx| {
         check("L64", &tags(tx).await?);
         // `Tag2.transaction { Tag2.create; Tag.count }`: another connection, not yet committed.
-        db.transaction::<_, _, Error>(async |other| {
+        // A `db.transaction` here would join this block.
+        tag2.transaction(async |other| {
             Tag::new().create().on(other).await?;
             check("L68", &tags(tx).await?);
             Ok(())
@@ -168,8 +172,13 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
             check("L135", &tx.isolation());
             Tag::new().set(Tag::name, "jon").create().on(tx).await?;
             // `Dog.create!` on the other pool: its implicit transaction takes that pool's default.
+            // Both handles share one pool here, so `.on(&dog_pool)` in this task would join the
+            // block; another task has no open block and takes a connection of its own.
             check("L136", &dog_pool.default_isolation());
-            Dog::new().create().on(&dog_pool).await?;
+            let dog_pool = dog_pool.clone();
+            tokio::spawn(async move { Dog::new().create().on(&dog_pool).await })
+                .await
+                .unwrap()?;
             Ok(())
         })
         .await
@@ -272,13 +281,19 @@ async fn transaction_isolation__test_repeatable_read() {
         .unwrap();
     db.transaction_with(level(Isolation::RepeatableRead), async |tx| {
         Tag::find(tag.id).on(tx).await?;
-        let other = Tag::find(tag.id).on(db).await?;
-        other
-            .change()
-            .set(Tag::name, "emily")
-            .update()
-            .on(db)
-            .await?;
+        // `Tag2`, the same table on its own connection: another task, which has no open block to
+        // join.
+        let other = db.clone();
+        tokio::spawn(async move {
+            let row = Tag::find(tag.id).on(&other).await?;
+            row.change()
+                .set(Tag::name, "emily")
+                .update()
+                .on(&other)
+                .await
+        })
+        .await
+        .unwrap()?;
         let seen = Tag::find(tag.id).on(tx).await?;
         check("L236", &seen.name);
         Ok::<_, Error>(())

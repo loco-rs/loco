@@ -80,22 +80,28 @@ async fn reads_another_transactions_uncommitted_row_and_resets() {
                 .run()
                 .on(tx)
                 .await?;
-            // A second connection with read_uncommitted sees the open transaction's row.
-            let seen: Result<(i64, i64), Error> = db
-                .transaction_with(
-                    TxOptions::new()
-                        .isolation(Isolation::ReadUncommitted)
-                        .deferred(),
-                    async |inner| {
-                        let n = raw::query::<(i64,)>("SELECT COUNT(*) FROM notes")
-                            .one()
-                            .on(inner)
-                            .await?
-                            .0;
-                        Ok((n, read_uncommitted(inner).await))
-                    },
-                )
-                .await;
+            // A second connection with read_uncommitted sees the open transaction's row. It is
+            // another task's: a `db.transaction` in this one would join the open block.
+            let other = db.clone();
+            let seen: Result<(i64, i64), Error> = tokio::spawn(async move {
+                other
+                    .transaction_with(
+                        TxOptions::new()
+                            .isolation(Isolation::ReadUncommitted)
+                            .deferred(),
+                        async |inner| {
+                            let n = raw::query::<(i64,)>("SELECT COUNT(*) FROM notes")
+                                .one()
+                                .on(inner)
+                                .await?
+                                .0;
+                            Ok((n, read_uncommitted(inner).await))
+                        },
+                    )
+                    .await
+            })
+            .await
+            .unwrap();
             assert_eq!(seen?, (1, 1));
             Ok(())
         })

@@ -399,7 +399,7 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
-    match pool_of::<M, E>(db) {
+    match pool_of::<M, E>(db)? {
         // Nothing after the statement can fail it or wait for a commit: one statement, no
         // transaction (P9).
         Some(pool) if probe::bare::<M, E>(db, Op::Create).is_some() => {
@@ -626,12 +626,21 @@ where
 
 /// The pool to open a transaction on: a multi-statement write on a pool (D87). A write
 /// of one statement is atomic already.
-fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
-    if <M::Write as crate::exec::WriteKind>::MULTI || M::QUERY_RULES {
-        db.__pool()
-    } else {
-        None
+/// A multi-statement write on a held connection with no transaction open is refused: nothing
+/// could take back a statement that ran before a later one (or a callback) failed.
+fn pool_of<M: Model, E: Executor>(db: &E) -> Result<Option<&crate::exec::Db>> {
+    if !(<M::Write as crate::exec::WriteKind>::MULTI || M::QUERY_RULES) {
+        return Ok(None);
     }
+    if db.__bare_conn() {
+        return Err(Error::Configuration(format!(
+            "{} writes several statements (callbacks or rules), and a held connection with no \
+             transaction open cannot take them back: call conn.begin_transaction() first, or \
+             write through the pool",
+            M::NAME
+        )));
+    }
+    Ok(db.__pool())
 }
 
 /// The marker a create shape's `skip_validation()` leaves among its values (never a column).
@@ -3167,7 +3176,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        Ok(match pool_of::<M, E>(db) {
+        Ok(match pool_of::<M, E>(db)? {
             // Nothing after the statement can fail it or wait for a commit (P9).
             Some(pool) if probe::bare::<M, E>(db, Op::Update).is_some() => {
                 Box::pin(self.update_in(pool, track)).await?
@@ -4231,7 +4240,7 @@ async fn delete_erased<M: Keyed>(
     assoc: Option<bool>,
 ) -> Result<()> {
     let db = &db;
-    match pool_of::<M, Erased<'_>>(db) {
+    match pool_of::<M, Erased<'_>>(db)? {
         Some(pool) => {
             pool.transaction(async |tx| {
                 Box::pin(delete_in::<M>(record, &Erased::new(tx), force, assoc)).await
