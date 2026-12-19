@@ -136,18 +136,26 @@ def ar_env(target=""):
     else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
 
-def same(a, b):
-    """Equality where two floats agree to a relative 1e-12: an average near 1e9 has no digits left past that,
-    and the two sides convert the same double differently in the last place."""
-    if isinstance(a, float) or isinstance(b, float):
-        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
-            return abs(a - b) <= 1e-12 * max(abs(a), abs(b), 1.0)
-        return False
+def same(a, b, tol=0.0):
+    """Equality; with tol, two floats agree to a relative tol (an average near 1e9 has no digits left past 1e-12,
+    and the two sides convert the same double differently in the last place). Everything else is exact."""
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if tol and isinstance(a, float) and isinstance(b, float):
+        return abs(a - b) <= tol * max(abs(a), abs(b))
     if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+        return a.keys() == b.keys() and all(same(a[k], b[k], tol) for k in a)
     if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
-        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(same(x, y, tol) for x, y in zip(a, b))
     return a == b
+
+def avgtol(t):
+    return 1e-12 if t.get("op") in ("agg", "gagg") and t.get("fn") == "avg" else 0.0
+
+def check_same():
+    assert same(178956991.12180, 178956991.12179, 1e-12)
+    assert not same(178956991.1218, 178956991.1228, 1e-12)
+    assert not same(178956991.12180, 178956991.12179)  # exact without the tolerance
+    assert not same({"ok": None}, {"ok": 1.0}, 1e-12)
 
 def canon(v, seq):
     if isinstance(v, dict) and "ok" in v and isinstance(v["ok"], list) and not seq:
@@ -284,7 +292,7 @@ def evaluate(trees, db):
         per.setdefault(i, {})[role] = a
         if role in ("base", "all", "p", "notp", "nullc"):
             seq = total(tr) if role == "base" else False
-            if not same(canon(a, seq), canon(b, seq)) and not (("err" in a) and ("err" in b)):
+            if not same(canon(a, seq), canon(b, seq), avgtol(tr)) and not (("err" in a) and ("err" in b)):
                 fails.append({"kind": "qgen-ar", "tree": tr, "loco": a, "ar": b})
     if XDB:  # cross-dialect: the same trees through Loco on the other dialect's copy of the data
         other = run_side(loco_cmd(), XDB, list(trees))
@@ -292,7 +300,7 @@ def evaluate(trees, db):
             a, b = per[i]["base"], other[i]
             rule, seq = cross_rule(t)
             if rule and seq is None: continue
-            if not same(canon(a, seq), canon(b, seq)) and not (("err" in a) and ("err" in b)):
+            if not same(canon(a, seq), canon(b, seq), avgtol(t)) and not (("err" in a) and ("err" in b)):
                 fails.append({"kind": "qgen-dialect", "tree": t, "loco": a, "other": b})
     for i, res in per.items():
         m = check_meta(trees[i], res)
@@ -380,6 +388,7 @@ def cmd_replay(a):
     return 1 if bad else 0
 
 if __name__ == "__main__":
+    check_same()
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run"); p.add_argument("--seed", type=int, required=True); p.add_argument("--n", type=int, default=1000); p.add_argument("--batch", type=int, default=500); p.set_defaults(f=cmd_run)
     p = sub.add_parser("replay"); p.add_argument("files", nargs="*"); p.set_defaults(f=cmd_replay)
