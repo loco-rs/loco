@@ -89,13 +89,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<A>, I>,
     {
-        self.ast.joins.push(JoinAst {
-            alias: Some(A::NAME),
-            ..plain_join(
-                <A::Model as Model>::TABLE,
-                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
-            )
-        });
+        self.ast.joins.push(aliased_on::<A>(condition.node()));
         self.rescope()
     }
 
@@ -109,11 +103,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: true,
-            alias: Some(A::NAME),
-            ..plain_join(
-                <A::Model as Model>::TABLE,
-                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
-            )
+            ..aliased_on::<A>(condition.node())
         });
         self.rescope()
     }
@@ -129,11 +119,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             right: true,
-            alias: Some(A::NAME),
-            ..plain_join(
-                <A::Model as Model>::TABLE,
-                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
-            )
+            ..aliased_on::<A>(condition.node())
         });
         self.rescope()
     }
@@ -148,11 +134,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             full: true,
-            alias: Some(A::NAME),
-            ..plain_join(
-                <A::Model as Model>::TABLE,
-                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
-            )
+            ..aliased_on::<A>(condition.node())
         });
         self.rescope()
     }
@@ -262,6 +244,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         alias_join::<R>(&mut self.ast, F::NAME, A::NAME, true);
         self.rescope()
+    }
+}
+
+/// The inner join of the alias's table under its name, on `on` (plus the model's soft-delete term).
+fn aliased_on<A: TableAlias>(on: Node) -> JoinAst {
+    JoinAst {
+        alias: Some(A::NAME),
+        ..plain_join(
+            <A::Model as Model>::TABLE,
+            crate::query::with_soft_term::<A::Model>(on, A::NAME),
+        )
     }
 }
 

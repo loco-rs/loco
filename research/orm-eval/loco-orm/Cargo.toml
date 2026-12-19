@@ -27,3 +27,7 @@ path = "src/bin/scope_bench.rs"
 [[bin]]
 name = "scope_cg"
 path = "src/bin/scope_cg.rs"
+
+[[bin]]
+name = "ext_cg"
+path = "src/bin/ext_cg.rs"

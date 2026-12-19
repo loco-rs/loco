@@ -870,6 +870,11 @@ where
             a.key().cmp(&b.key())
         }
     });
+    slices(rows, of)
+}
+
+/// `rows` cut into slices of `of` (at least one row each).
+fn slices<M>(rows: Vec<M>, of: u64) -> Vec<Vec<M>> {
     let of = usize::try_from(of.max(1)).unwrap_or(usize::MAX);
     let mut out = Vec::new();
     let mut it = rows.into_iter().peekable();
@@ -942,13 +947,7 @@ pub fn loaded_batches_by<M: Keyed>(
             && finish.is_none_or(|f| walk(&key, f) != Ordering::Greater)
     });
     rows.sort_by(|a, b| walk(&a.key(), &b.key()));
-    let of = usize::try_from(of.max(1)).unwrap_or(usize::MAX);
-    let mut out = Vec::new();
-    let mut it = rows.into_iter().peekable();
-    while it.peek().is_some() {
-        out.push(it.by_ref().take(of).collect());
-    }
-    out
+    slices(rows, of)
 }
 
 /// A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is

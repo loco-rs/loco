@@ -65,6 +65,29 @@ pub(crate) fn chunk_of(width: usize) -> usize {
     (30_000 / width.max(1)).clamp(1, BIND_CHUNK)
 }
 
+/// `slot AND node` (just `node` when the slot is empty).
+fn and_in(slot: &mut Option<Node>, node: Node) {
+    *slot = Some(match slot.take() {
+        Some(held) => held.and(node),
+        None => node,
+    });
+}
+
+/// `a AND b` of two optional conditions: whichever is there when only one is.
+fn and_opts(a: Option<Node>, b: Option<Node>) -> Option<Node> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.and(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+/// `list` with `item` pushed unless it is there already.
+fn push_new<T: PartialEq>(list: &mut Vec<T>, item: T) {
+    if !list.contains(&item) {
+        list.push(item);
+    }
+}
+
 /// The statements a batch of preloaders sends, merged by shape (D207): includes whose
 /// statement differs only in its key list are one entry with the union of their keys.
 #[doc(hidden)]
@@ -90,7 +113,7 @@ struct PlanEntry {
     tag: String,
     shape: SelectAst,
     keys: Vec<Bind>,
-    seen: crate::error::fx::FxHashSet<BindKey>,
+    seen: FxHashSet<BindKey>,
     build: BuildFn,
     /// Sent already: a later ask for the same shape is a new statement.
     ran: bool,
@@ -765,10 +788,7 @@ pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
         hop.scope.filter = hop.scope.filter.take().and_then(|f| f.without_term(&live));
         if deleted == Deleted::Only {
             let marked = Node::IsNotNull(Box::new(Node::column(hop.to_table, column)));
-            hop.scope.filter = Some(match hop.scope.filter.take() {
-                Some(f) => f.and(marked),
-                None => marked,
-            });
+            and_in(&mut hop.scope.filter, marked);
         }
     }
 }
@@ -826,10 +846,10 @@ impl HopScope {
     }
 
     fn merge_filter(&mut self, other: Option<Node>, replace: bool) {
-        self.filter = match (self.filter.take(), other) {
-            (a, b) if replace => crate::query::merge_terms(a, b),
-            (Some(a), Some(b)) => Some(a.and(b)),
-            (a, b) => a.or(b),
+        self.filter = if replace {
+            crate::query::merge_terms(self.filter.take(), other)
+        } else {
+            and_opts(self.filter.take(), other)
         };
     }
 
@@ -847,23 +867,16 @@ impl HopScope {
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
         for text in other.raw_joins {
-            if !self.raw_joins.contains(&text) {
-                self.raw_joins.push(text);
-            }
+            push_new(&mut self.raw_joins, text);
         }
         self.group_by.extend(other.group_by);
-        self.having = match (self.having.take(), other.having) {
-            (Some(a), Some(b)) => Some(a.and(b)),
-            (a, b) => a.or(b),
-        };
+        self.having = and_opts(self.having.take(), other.having);
         self.unorders |= other.unorders;
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
         for name in other.references {
-            if !self.references.contains(&name) {
-                self.references.push(name);
-            }
+            push_new(&mut self.references, name);
         }
     }
 }
@@ -1054,22 +1067,15 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         if at + 1 == hops.len() {
             ast.distinct |= hop.scope.distinct;
             for name in &hop.scope.references {
-                if !ast.references.contains(name) {
-                    ast.references.push(name.clone());
-                }
+                push_new(&mut ast.references, name.clone());
             }
         }
         ast.group_by.extend(hop.scope.group_by.iter().cloned());
         if let Some(having) = &hop.scope.having {
-            ast.having = Some(match ast.having.take() {
-                Some(h) => h.and(having.clone()),
-                None => having.clone(),
-            });
+            and_in(&mut ast.having, having.clone());
         }
         for text in &hop.scope.raw_joins {
-            if !ast.raw_joins.contains(text) {
-                ast.raw_joins.push(text.clone());
-            }
+            push_new(&mut ast.raw_joins, text.clone());
         }
         for note in &hop.scope.annotations {
             ast.annotate(note);
@@ -1119,12 +1125,12 @@ impl Hop {
 
     /// The `from` columns of `table` as one expression: the column, or the row `(a, b)`.
     pub(crate) fn source_node(&self, table: &'static str) -> Node {
-        cols_node(table, &self.source_cols())
+        crate::model::key_columns_node(table, &self.source_cols())
     }
 
     /// The `to` columns of `table` as one expression.
     pub(crate) fn to_node(&self, table: &'static str) -> Node {
-        cols_node(table, &self.to_cols())
+        crate::model::key_columns_node(table, &self.to_cols())
     }
 
     /// `(to column, value)` for each component of `key` (a bound key, a row when composite).
@@ -1175,14 +1181,6 @@ impl Hop {
             };
         }
         on
-    }
-}
-
-/// `columns` of `table` as one expression: the column, or the row `(a, b)`.
-fn cols_node(table: &'static str, columns: &[&'static str]) -> Node {
-    match columns {
-        [one] => Node::column(table, one),
-        many => Node::Row(many.iter().map(|c| Node::column(table, c)).collect()),
     }
 }
 
@@ -1487,15 +1485,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
             tail
         } else {
             for text in &hop.scope.raw_joins {
-                if !ast.raw_joins.contains(text) {
-                    ast.raw_joins.push(text.clone());
-                }
+                push_new(&mut ast.raw_joins, text.clone());
             }
             if let Some(extra) = tail {
-                ast.filter = Some(match ast.filter.take() {
-                    Some(f) => f.and(extra),
-                    None => extra,
-                });
+                and_in(&mut ast.filter, extra);
             }
             None
         };
@@ -1579,10 +1572,7 @@ fn scope_join_on(
             if own {
                 on = on.and(term);
             } else {
-                others = Some(match others {
-                    Some(o) => o.and(term),
-                    None => term,
-                });
+                and_in(&mut others, term);
             }
         }
     }
@@ -1643,10 +1633,7 @@ pub(crate) fn aliased_link(
             if own {
                 on = on.and(term);
             } else {
-                tail = Some(match tail {
-                    Some(t) => t.and(term),
-                    None => term,
-                });
+                and_in(&mut tail, term);
             }
         }
     }
@@ -1784,12 +1771,7 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
     let mut links = Vec::with_capacity(hops.len());
     for (at, hop) in hops.iter().enumerate() {
         let mut filter: Option<Node> = None;
-        let mut and = |node: Node| {
-            filter = Some(match filter.take() {
-                Some(f) => f.and(node),
-                None => node,
-            });
-        };
+        let mut and = |node: Node| and_in(&mut filter, node);
         // A polymorphic link tests the type column of the table it holds: the reached table
         // here, the table it starts from in the statement of the link before.
         if let Some(extra) = hop.extra
@@ -1924,9 +1906,7 @@ pub(crate) fn chain_select_in(
             Err(why) => ast.pending = Some(why),
         }
         for text in &hop.scope.raw_joins {
-            if !ast.raw_joins.contains(text) {
-                ast.raw_joins.push(text.clone());
-            }
+            push_new(&mut ast.raw_joins, text.clone());
         }
     }
     let first = hops
@@ -1964,11 +1944,69 @@ pub type CollectionHook<S, T> =
     fn(crate::write::Owner<'_, S>, crate::write::Member<'_, T>) -> Result<()>;
 
 /// A relation's target rows, each with the key of its owner.
+/// A target row of `R` with the inverse seeded from `parent` and its nested loads `nested`.
+fn reached<R: Relation, N: LoadSet<R::Target>>(
+    target: R::Target,
+    parent: &R::Source,
+    nested: N::Values,
+) -> Reached<R, N> {
+    <R::Inv as Inverse<R>>::found(&target, parent);
+    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+        target,
+        <R::Inv as Inverse<R>>::values::<N>(parent, nested),
+    )
+}
+
+/// [`reached`] for a row another parent still needs: the inverse is seeded on `target`, a clone
+/// is wrapped.
+fn reached_ref<R: Relation, N: LoadSet<R::Target>>(
+    target: &R::Target,
+    parent: &R::Source,
+    nested: N::Values,
+) -> Reached<R, N> {
+    <R::Inv as Inverse<R>>::found(target, parent);
+    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+        target.clone(),
+        <R::Inv as Inverse<R>>::values::<N>(parent, nested),
+    )
+}
+
+/// Keeps the first row read for each owner (a relation that reaches one row).
+fn first_per_owner<T, K: Clone + Eq + std::hash::Hash>(rows: &mut Vec<(T, Option<K>)>) {
+    let mut seen = FxHashSet::default();
+    rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+}
+
+/// The pooled rows as owned targets, each under the key it stands in for.
+fn pooled_rows<R: Relation>(pooled: FxHashMap<R::Key, R::Target>) -> OwnedTargets<R> {
+    pooled
+        .into_iter()
+        .map(|(key, target)| (target, Some(key)))
+        .collect()
+}
+
+/// Each parent's key as a bind (`None` for a parent without one).
+fn bind_keys<R: Relation>(parents: &[R::Source]) -> Vec<Option<Bind>> {
+    parents
+        .iter()
+        .map(|parent| R::source_key(parent).map(|key| key.to_bind()))
+        .collect()
+}
+
+/// The distinct keys of `parents` as binds, in order.
+fn distinct_binds<R: Relation>(parents: &[R::Source]) -> Vec<Bind> {
+    let binds = parents
+        .iter()
+        .filter_map(R::source_key)
+        .map(|key| key.to_bind());
+    distinct_by(binds, bkey)
+}
+
 type OwnedTargets<R> = Vec<(<R as Relation>::Target, Option<<R as Relation>::Key>)>;
 
 /// Targets by key, and the distinct keys in order.
 type Pooled<R> = (
-    crate::error::fx::FxHashMap<<R as Relation>::Key, <R as Relation>::Target>,
+    FxHashMap<<R as Relation>::Key, <R as Relation>::Target>,
     Vec<<R as Relation>::Key>,
 );
 
@@ -2641,17 +2679,13 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
             let hops = R::hops();
             let first = hops.first().ok_or_else(no_decoder)?;
             let decode = first.key.ok_or_else(no_decoder)?;
-            let keys: Vec<Option<BindKey>> = parents
+            let keys: Vec<Option<BindKey>> = bind_keys::<R>(parents)
                 .iter()
-                .map(|parent| R::source_key(parent).map(|key| bkey(&key.to_bind())))
+                .map(|key| key.as_ref().map(bkey))
                 .collect();
-            let binds = parents
-                .iter()
-                .filter_map(R::source_key)
-                .map(|key| key.to_bind());
-            let unique = distinct_by(binds, bkey);
+            let unique = distinct_binds::<R>(parents);
             let width = first.source_cols().len();
-            let mut counts: crate::error::fx::FxHashMap<BindKey, i64> = Default::default();
+            let mut counts: FxHashMap<BindKey, i64> = Default::default();
             for chunk in unique.chunks(chunk_of(width)) {
                 let from = first.source_node(first.from_table);
                 let mut columns = flat_columns(from.clone());
@@ -2743,18 +2777,46 @@ impl<M: Model> Load<M> for LooseMark {
     }
 }
 
-impl<M: Model, Mk> MarkHead<M, Mk> for LooseMark {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
-    }
+/// `MarkHead` for heads with nothing nested: the mark passes them by.
+macro_rules! mark_unchanged {
+    ($([$($g:tt)*] $m:ty, $t:ty;)+) => {$(
+        impl<$($g)*, Mk> MarkHead<$m, Mk> for $t {
+            type Out = Self;
+            fn mark_head(self, _mark: &Mk) -> Self {
+                self
+            }
+        }
+    )+};
 }
 
-impl<M: Model, X: Load<M>> AdoptHead<M, X> for LooseMark {
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
-    }
+/// `AdoptHead` for heads an added head passes through unchanged.
+macro_rules! adopt_unchanged {
+    ($([$($g:tt)*] $m:ty, $t:ty $(, where [$($w:tt)*])?;)+) => {$(
+        impl<$($g)*, X: Load<$m>> AdoptHead<$m, X> for $t $(where $($w)*)? {
+            type Out = X;
+            fn adopt(&self, added: X) -> X {
+                added
+            }
+        }
+    )+};
+}
+
+mark_unchanged! {
+    [M: Model] M, LooseMark;
+    [M: Model] M, StrictMark;
+    [R: Relation, A: 'static] R::Source, WithCount<R, A>;
+    [I: Relation] I::Source, Seeded<I>;
+}
+
+adopt_unchanged! {
+    [M: Model] M, LooseMark;
+    [R: Relation, N] R::Source, Include<R, N>, where [Include<R, N>: Load<R::Source>];
+    [R: Relation, N] R::Source, JoinedNested<Include<R, N>>,
+        where [JoinedNested<Include<R, N>>: Load<R::Source>];
+    [R: Relation, A: 'static] R::Source, WithCount<R, A>;
+    [P: MorphSeed<S>, S: Model] P::Target, SeededMorph<P, S>;
+    [I: Relation] I::Source, Seeded<I>;
+    [M: Model, B: Load<M>, N: UnderSet<B::Value>] M, MorphWith<B, N>, where [B::Value: Sync];
 }
 
 /// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
@@ -2790,27 +2852,6 @@ where
     type Out = (H::Out, T::Out);
     fn mark_set(self, mark: &Mk) -> Self::Out {
         (self.0.mark_head(mark), self.1.mark_set(mark))
-    }
-}
-
-impl<M: Model, Mk> MarkHead<M, Mk> for StrictMark {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
-    }
-}
-
-impl<R: Relation, A: 'static, Mk> MarkHead<R::Source, Mk> for WithCount<R, A> {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
-    }
-}
-
-impl<I: Relation, Mk> MarkHead<I::Source, Mk> for Seeded<I> {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
     }
 }
 
@@ -2905,61 +2946,6 @@ impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
     type Out = X::Out;
     fn adopt(&self, added: X) -> X::Out {
         added.mark_head(&StrictMark)
-    }
-}
-
-impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for Include<R, N>
-where
-    Include<R, N>: Load<R::Source>,
-{
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
-    }
-}
-
-impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for JoinedNested<Include<R, N>>
-where
-    JoinedNested<Include<R, N>>: Load<R::Source>,
-{
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
-    }
-}
-
-impl<R: Relation, A: 'static, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R, A> {
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
-    }
-}
-
-impl<P: MorphSeed<S>, S: Model, X: Load<P::Target>> AdoptHead<P::Target, X> for SeededMorph<P, S> {
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
-    }
-}
-
-impl<I: Relation, X: Load<I::Source>> AdoptHead<I::Source, X> for Seeded<I> {
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
-    }
-}
-
-impl<M, B, N, X> AdoptHead<M, X> for MorphWith<B, N>
-where
-    M: Model,
-    X: Load<M>,
-    B: Load<M>,
-    B::Value: Sync,
-    N: UnderSet<B::Value>,
-{
-    type Out = X;
-    fn adopt(&self, added: X) -> X {
-        added
     }
 }
 
@@ -4079,11 +4065,7 @@ impl<R: Relation, N> Include<R, N> {
     where
         C: IntoCond<R::Target, I>,
     {
-        let node = condition.into_cond_node();
-        self.filter = Some(match self.filter.take() {
-            Some(existing) => existing.and(node),
-            None => node,
-        });
+        and_in(&mut self.filter, condition.into_cond_node());
         self
     }
 
@@ -4516,7 +4498,7 @@ async fn read_links<E: Executor>(
     stamps: &[SelectAst],
     keys: &[Option<Bind>],
     db: &E,
-) -> Result<(crate::error::fx::FxHashMap<BindKey, Vec<Bind>>, Vec<Bind>)> {
+) -> Result<(FxHashMap<BindKey, Vec<Bind>>, Vec<Bind>)> {
     let decode_match = hops[0].key.ok_or_else(no_decoder)?;
     let decode_next = hops[1].key.ok_or_else(no_decoder)?;
     let mut first = hops.to_vec();
@@ -4543,7 +4525,7 @@ async fn read_links<E: Executor>(
         }
     }
     let key_width = hops[0].to_cols().len();
-    let mut links: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
+    let mut links: FxHashMap<BindKey, Vec<Bind>> = Default::default();
     let mut next: Vec<Bind> = Vec::new();
     for (head, binds) in &groups {
         let stamp = &stamps[*head];
@@ -4559,7 +4541,7 @@ async fn read_links<E: Executor>(
             order.append(&mut ast.order);
             ast.order = order;
             let statement = crate::render::select(&ast, db.dialect())?;
-            let mut taken = crate::error::fx::FxHashSet::default();
+            let mut taken = FxHashSet::default();
             for row in &db.__fetch(statement).await? {
                 // The link table is read as `t.*` (D542): its keys are found by name.
                 let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
@@ -5007,7 +4989,7 @@ where
         if !covered {
             return None;
         }
-        let mut seen = crate::error::fx::FxHashSet::default();
+        let mut seen = FxHashSet::default();
         let keys = pairs
             .iter()
             .filter(|(k, _)| owners.iter().any(|o| bkey(o) == bkey(k)))
@@ -5043,13 +5025,7 @@ where
             for (parent, count) in parents.iter().zip(counts) {
                 let mut items: Vec<Reached<R, N>> = Vec::with_capacity(count);
                 for target in flat.by_ref().take(count) {
-                    <R::Inv as Inverse<R>>::found(&target, parent);
-                    items.push(
-                        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
-                            target,
-                            <R::Inv as Inverse<R>>::values::<N>(parent, values[at].clone()),
-                        ),
-                    );
+                    items.push(reached::<R, N>(target, parent, values[at].clone()));
                     at += 1;
                 }
                 out.push(<R::Card as Cardinality>::collect(
@@ -5097,16 +5073,12 @@ where
                 };
                 stamps.push(stamp);
             }
-            let keys: Vec<Option<Bind>> = parents
-                .iter()
-                .map(|parent| R::source_key(parent).map(|key| key.to_bind()))
-                .collect();
+            let keys = bind_keys::<R>(parents);
             let target = TargetMeta::of::<R::Target>();
             let (links, next) =
                 read_links(target, &hops, &stamps, &keys, &crate::exec::Erased::new(db)).await?;
             let rest = hops[1..].to_vec();
-            let mut reached: crate::error::fx::FxHashMap<BindKey, Vec<R::Target>> =
-                Default::default();
+            let mut reached: FxHashMap<BindKey, Vec<R::Target>> = Default::default();
             for (key, row) in read_reached(
                 target,
                 &rest,
@@ -5143,16 +5115,12 @@ where
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
-        let binds = parents
-            .iter()
-            .filter_map(R::source_key)
-            .map(|key| key.to_bind());
-        let owners = distinct_by(binds, bkey);
+        let owners = distinct_binds::<R>(parents);
         if owners.is_empty() {
             return;
         }
         let pooled = self.pool_by_key(&hops[hops.len() - 1]);
-        let pool_keys: crate::error::fx::FxHashSet<BindKey> = pooled.keys().cloned().collect();
+        let pool_keys: FxHashSet<BindKey> = pooled.keys().cloned().collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.unwrap_or((0, owners));
         let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
@@ -5257,8 +5225,7 @@ where
         let pooled = pooled.into_iter().map(|(key, target)| (target, Some(key)));
         rows.splice(..0, pooled);
         if <R::Card as Cardinality>::SINGLE {
-            let mut seen = FxHashSet::default();
-            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+            first_per_owner(&mut rows);
         }
         Ok(rows)
     }
@@ -5360,32 +5327,40 @@ where
     fn planned_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, unique) = self.split_pool(parents);
         let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
-        let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
-            .into_iter()
-            .map(|(key, target)| (target, Some(key)))
-            .collect();
-        let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
+        let mut rows = pooled_rows::<R>(pooled);
+        self.push_wanted(&mut rows, fetched, &unique, width)?;
+        if <R::Card as Cardinality>::SINGLE {
+            first_per_owner(&mut rows);
+        }
+        Ok(rows)
+    }
+
+    /// Pushes the rows of `fetched` that belong to one of the `unique` owner keys.
+    fn push_wanted(
+        &self,
+        rows: &mut OwnedTargets<R>,
+        fetched: &Fetched,
+        unique: &[R::Key],
+        width: usize,
+    ) -> Result<()> {
+        let wanted: FxHashSet<&R::Key> = unique.iter().collect();
         for row in fetched.rows(&self.shape()) {
             let owner = <R::Key as SqlType>::decode(row, width)?;
             if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
                 rows.push((<R::Target as Model>::__found(row, 0)?, owner));
             }
         }
-        if <R::Card as Cardinality>::SINGLE {
-            let mut seen = FxHashSet::default();
-            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
-        }
-        Ok(rows)
+        Ok(())
     }
 
     fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
-        let mut seen = crate::error::fx::FxHashSet::default();
+        let mut seen = FxHashSet::default();
         let mut unique: Vec<R::Key> = parents
             .iter()
             .filter_map(R::source_key)
             .filter(|k| seen.insert(k.clone()))
             .collect();
-        let mut pooled: crate::error::fx::FxHashMap<R::Key, R::Target> = Default::default();
+        let mut pooled: FxHashMap<R::Key, R::Target> = Default::default();
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
@@ -5466,10 +5441,7 @@ where
                     .iter()
                     .map(|parent| owner_stamp(crate::query::owner_scope_ast::<R>(parent)))
                     .collect();
-                let keys: Vec<Option<Bind>> = parents
-                    .iter()
-                    .map(|parent| R::source_key(parent).map(|key| key.to_bind()))
-                    .collect();
+                let keys = bind_keys::<R>(parents);
                 let shared = share_groups(&scopes, &keys);
                 let mut read: Vec<(Vec<usize>, OwnedTargets<R>)> = Vec::new();
                 let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
@@ -5529,10 +5501,7 @@ where
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let (pooled, unique) = self.split_pool(parents);
             let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
-            let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
-                .into_iter()
-                .map(|(key, target)| (target, Some(key)))
-                .collect();
+            let mut rows = pooled_rows::<R>(pooled);
             // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
             // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
             // link hands one row per owner on and the statement count is Rails' (D1860).
@@ -5564,13 +5533,7 @@ where
             } else if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.
-                let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
-                for row in fetched.rows(&self.shape()) {
-                    let owner = <R::Key as SqlType>::decode(row, width)?;
-                    if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
-                        rows.push((<R::Target as Model>::__found(row, 0)?, owner));
-                    }
-                }
+                self.push_wanted(&mut rows, fetched, &unique, width)?;
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
@@ -5589,8 +5552,7 @@ where
             // first row read for each owner, so the nested loads read that row's relations
             // only (Rails instantiates no record the `has_one` did not pick).
             if <R::Card as Cardinality>::SINGLE {
-                let mut seen = crate::error::fx::FxHashSet::default();
-                rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+                first_per_owner(&mut rows);
             }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = match planned {
@@ -5599,7 +5561,7 @@ where
                 }
                 _ => self.nested.load(&targets, db).await?,
             };
-            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
+            let mut groups: FxHashMap<R::Key, Grouped<R, N>> = Default::default();
             // Each owner's rows start at the average size, so a group is not grown 4, 8, 16, ...
             let average = (targets.len() / keys.len().max(1)).max(1);
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
@@ -5612,7 +5574,7 @@ where
             }
             // The last parent that holds a key takes its rows by move; only a key two parents
             // share is cloned (every cloned row costs an allocation per `String` in it).
-            let mut last: crate::error::fx::FxHashMap<&R::Key, usize> = Default::default();
+            let mut last: FxHashMap<&R::Key, usize> = Default::default();
             for (at, key) in keys.iter().enumerate() {
                 if let Some(key) = key {
                     last.insert(key, at);
@@ -5627,13 +5589,7 @@ where
                         .remove(key)
                         .map(|rows| {
                             rows.into_iter()
-                                .map(|(target, nested)| {
-                                    <R::Inv as Inverse<R>>::found(&target, parent);
-                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
-                                        target,
-                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested),
-                                    )
-                                })
+                                .map(|(target, nested)| reached::<R, N>(target, parent, nested))
                                 .collect()
                         })
                         .unwrap_or_default(),
@@ -5642,11 +5598,7 @@ where
                         .map(|rows| {
                             rows.iter()
                                 .map(|(target, nested)| {
-                                    <R::Inv as Inverse<R>>::found(target, parent);
-                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
-                                        target.clone(),
-                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested.clone()),
-                                    )
+                                    reached_ref::<R, N>(target, parent, nested.clone())
                                 })
                                 .collect()
                         })
@@ -6715,7 +6667,7 @@ pub struct There<I>(PhantomData<fn() -> I>);
 pub async fn load_by_keys<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     db: &E,
-) -> Result<crate::error::fx::FxHashMap<M::Key, M>> {
+) -> Result<FxHashMap<M::Key, M>> {
     load_by_keys_scoped::<M, E>(keys, |q| q, db).await
 }
 
@@ -6734,9 +6686,9 @@ pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     scope: fn(Query<M>) -> Query<M>,
     db: &E,
-) -> Result<crate::error::fx::FxHashMap<M::Key, M>> {
+) -> Result<FxHashMap<M::Key, M>> {
     let unique = distinct_by(keys, M::Key::clone);
-    let mut out = crate::error::fx::FxHashMap::default();
+    let mut out = FxHashMap::default();
     if unique.is_empty() {
         return Ok(out);
     }
@@ -6759,9 +6711,9 @@ pub async fn load_by_column<M: Model, E: Executor>(
     value_of: fn(&M) -> String,
     keys: Vec<String>,
     db: &E,
-) -> Result<crate::error::fx::FxHashMap<String, M>> {
+) -> Result<FxHashMap<String, M>> {
     let unique = distinct_by(keys, String::clone);
-    let mut out = crate::error::fx::FxHashMap::default();
+    let mut out = FxHashMap::default();
     for chunk in unique.chunks(chunk_of(1)) {
         let mut ast = Query::<M>::new().into_ast();
         ast.and_filter(Node::In {
