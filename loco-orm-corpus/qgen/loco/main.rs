@@ -381,7 +381,8 @@ macro_rules! exec {
         let q = $q;
         match $op {
             "rows" => Ok(Value::Array(
-                q.all().on($db)
+                q.all()
+                    .on($db)
                     .await
                     .map_err(|e| e.to_string())?
                     .iter()
@@ -389,7 +390,8 @@ macro_rules! exec {
                     .collect(),
             )),
             "ids" => Ok(Value::Array(
-                q.all().on($db)
+                q.all()
+                    .on($db)
                     .await
                     .map_err(|e| e.to_string())?
                     .iter()
@@ -596,7 +598,8 @@ macro_rules! agg_plain {
             "min" => Ok(json!(Flat::flat($q.minimum($c).on($db).await.map_err(e)?))),
             "max" => Ok(json!(Flat::flat($q.maximum($c).on($db).await.map_err(e)?))),
             "avg" => Ok($q
-                .average($c).on($db)
+                .average($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .map_or(Value::Null, r6)),
@@ -609,28 +612,32 @@ macro_rules! agg_grouped {
         let e = |e: loco_orm::Error| e.to_string();
         let mut v: Vec<Value> = match $f {
             "sum" => $g
-                .sum($c).on($db)
+                .sum($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
                 .map(|(k, n)| json!([kj(&k), n]))
                 .collect(),
             "min" => $g
-                .minimum($c).on($db)
+                .minimum($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
                 .map(|(k, n)| json!([kj(&k), Flat::flat(n)]))
                 .collect(),
             "max" => $g
-                .maximum($c).on($db)
+                .maximum($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
                 .map(|(k, n)| json!([kj(&k), Flat::flat(n)]))
                 .collect(),
             "avg" => $g
-                .average($c).on($db)
+                .average($c)
+                .on($db)
                 .await
                 .map_err(e)?
                 .into_iter()
@@ -685,7 +692,12 @@ macro_rules! group_arm {
     ($q:expr, $db:expr, $c:expr, $k:ident, $m:expr) => {{
         let g = $q.group($c);
         let counts = match $m {
-            Some(n) => g.having(loco_orm::expr::count().ge(n)).count().on($db).await,
+            Some(n) => {
+                g.having(loco_orm::expr::count().ge(n))
+                    .count()
+                    .on($db)
+                    .await
+            }
             None => g.count().on($db).await,
         }
         .map_err(|e| e.to_string())?;
@@ -778,13 +790,15 @@ where
     let to = idv(&s["to"], made)?;
     let rows = Post::filter(posts::filter_of(&s["where"])?)
         .order(Post::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .map_err(|e| e.to_string())?;
     for r in &rows {
         r.change()
             .set(Post::author_id, Id::<Author>::from(to))
-            .update().on(db)
+            .update()
+            .on(db)
             .await
             .map_err(|e| e.to_string())?;
     }
