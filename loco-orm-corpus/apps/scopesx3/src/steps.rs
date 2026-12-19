@@ -19,7 +19,7 @@ macro_rules! steps {
 
 steps! { "V01" => v01, "V02" => v02, "V03" => v03, "V04" => v04 }
 
-async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
+async fn titles(q: Query<Post>, _db: &Db) -> Vec<String> {
     q.all()
         .await
         .unwrap()
@@ -28,7 +28,7 @@ async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
         .collect()
 }
 
-async fn bodies<S, L>(q: Query<Comment, S, L>, db: &Db) -> Vec<String>
+async fn bodies<S, L>(q: Query<Comment, S, L>, _db: &Db) -> Vec<String>
 where
     L: loco_orm::load::LoadSet<Comment, Output = Comment>,
 {

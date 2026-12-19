@@ -111,7 +111,7 @@ fn page_json(id: i64, path: &str, title: &str) -> Value {
 // ---------------------------------------------------------------- reads
 
 /// cms.01 page_by_path.
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let inputs = [
         "/about/team",
         "/caf\u{e9}",
@@ -139,7 +139,7 @@ async fn s01(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn breadcrumb(db: &Db, id: i64) -> Vec<Value> {
+async fn breadcrumb(_db: &Db, id: i64) -> Vec<Value> {
     Query::<Page>::ancestors_of(Page::id, Page::parent_id, Id::<Page>::new(id))
         .order((Page::depth, Page::id))
         .all()
@@ -180,7 +180,7 @@ async fn s03(db: &Db) -> Value {
 }
 
 /// cms.04 navigation_tree: three queries, preloaded level by level.
-async fn s04(db: &Db) -> Value {
+async fn s04(_db: &Db) -> Value {
     let nav = |p: &Page| p.metadata.0.get("nav") != Some(&Value::Bool(false));
     let live = || Page::site_id.eq(1i64) & Page::status.eq("published");
     let mut levels: Vec<Vec<Page>> = Vec::new();
@@ -221,7 +221,7 @@ async fn s04(db: &Db) -> Value {
 }
 
 /// cms.05 post_index_with_tags.
-async fn s05(db: &Db) -> Value {
+async fn s05(_db: &Db) -> Value {
     let live = || Post::site_id.eq(1i64) & Post::status.eq("published");
     let total = Post::filter(live()).count().await.unwrap();
     let posts = Post::filter(live())
@@ -280,7 +280,7 @@ async fn s05(db: &Db) -> Value {
 }
 
 /// cms.06 comment_thread.
-async fn s06(db: &Db) -> Value {
+async fn s06(_db: &Db) -> Value {
     let rows = Comment::filter(
         Comment::commentable_type.eq("Post")
             & Comment::commentable_id.eq(1i64)
@@ -301,7 +301,7 @@ async fn s06(db: &Db) -> Value {
     Value::Array(build(&rows, None))
 }
 
-async fn tagged_ids<M: 'static>(db: &Db, tag: i64, ty: &str) -> Vec<Id<M>> {
+async fn tagged_ids<M: 'static>(_db: &Db, tag: i64, ty: &str) -> Vec<Id<M>> {
     Tagging::filter(Tagging::tag_id.eq(tag) & Tagging::taggable_type.eq(ty))
         .select(Tagging::taggable_id)
         .all()
@@ -357,7 +357,7 @@ async fn s07(db: &Db) -> Value {
 }
 
 /// cms.08 tag_cloud.
-async fn s08(db: &Db) -> Value {
+async fn s08(_db: &Db) -> Value {
     let rows = Tag::filter(Tag::site_id.eq(1i64) & Tag::taggings_count.gt(0))
         .order((Tag::taggings_count.desc(), Tag::slug, Tag::id))
         .all()
@@ -371,7 +371,7 @@ async fn s08(db: &Db) -> Value {
 }
 
 /// cms.09 featured_posts_json (SQLite JSON form).
-async fn s09(db: &Db) -> Value {
+async fn s09(_db: &Db) -> Value {
     let rows = Post::filter(Post::site_id.eq(1) & Post::metadata.bool_at(&["featured"]).eq(true))
         .order(Post::id)
         .all()
@@ -381,7 +381,7 @@ async fn s09(db: &Db) -> Value {
 }
 
 /// cms.10 json_null_vs_sql_null.
-async fn s10(db: &Db) -> Value {
+async fn s10(_db: &Db) -> Value {
     let posts = Post::all().await.unwrap();
     let sql_null = posts.iter().filter(|p| p.metadata.is_none()).count();
     let json_null = posts
@@ -393,7 +393,7 @@ async fn s10(db: &Db) -> Value {
 }
 
 /// cms.11 series_lookup_json.
-async fn s11(db: &Db) -> Value {
+async fn s11(_db: &Db) -> Value {
     let rows = Post::filter(Post::metadata.text_at(&["series", "name"]).eq("Counters"))
         .order(Post::id)
         .all()
@@ -413,7 +413,7 @@ async fn s11(db: &Db) -> Value {
 }
 
 /// cms.12 version_history_digest.
-async fn s12(db: &Db) -> Value {
+async fn s12(_db: &Db) -> Value {
     let rows = PageVersion::filter(PageVersion::page_id.eq(12i64))
         .order(PageVersion::version_number)
         .all()
@@ -427,7 +427,7 @@ async fn s12(db: &Db) -> Value {
 }
 
 /// cms.13 moderation_queue: the polymorphic join is two typed LEFT JOINs, each guarded by the type column.
-async fn s13(db: &Db) -> Value {
+async fn s13(_db: &Db) -> Value {
     let rows = Comment::filter(Comment::status.eq(0i16))
         .left_join_on::<Post, _, _>(
             Comment::commentable_type.eq("Post")
@@ -459,7 +459,7 @@ async fn s13(db: &Db) -> Value {
 }
 
 /// cms.14 attachment_search_like.
-async fn s14(db: &Db) -> Value {
+async fn s14(_db: &Db) -> Value {
     let rows =
         Attachment::filter(Attachment::site_id.eq(1i64) & Attachment::filename.contains("100%_"))
             .order(Attachment::id)
@@ -474,7 +474,7 @@ async fn s14(db: &Db) -> Value {
 }
 
 /// cms.15 attachment_blobs.
-async fn s15(db: &Db) -> Value {
+async fn s15(_db: &Db) -> Value {
     let rows = Attachment::filter(Attachment::id.in_list([1i64, 2, 3, 4, 5].map(Id::new)))
         .order(Attachment::id)
         .all()
@@ -488,7 +488,7 @@ async fn s15(db: &Db) -> Value {
 }
 
 /// cms.16 orphan_attachment_bytes.
-async fn s16(db: &Db) -> Value {
+async fn s16(_db: &Db) -> Value {
     let orphans = || Attachment::filter(Attachment::attachable_type.is_null());
     let by_site = orphans()
         .order(Attachment::site_id)
@@ -509,7 +509,7 @@ async fn s16(db: &Db) -> Value {
 }
 
 /// cms.17 resolve_redirects.
-async fn s17(db: &Db) -> Value {
+async fn s17(_db: &Db) -> Value {
     let mut out = Vec::new();
     for input in ["/a", "/old-about", "/loop1", "/none"] {
         let mut path = nfc(input);
@@ -546,7 +546,7 @@ async fn s17(db: &Db) -> Value {
 }
 
 /// cms.18 top_posts_per_author.
-async fn s18(db: &Db) -> Value {
+async fn s18(_db: &Db) -> Value {
     let ranked = Query::<RankedPost>::cte(
         Post::filter(
             Post::site_id.eq(1i64) & Post::status.eq("published") & Post::author_id.is_not_null(),
@@ -577,7 +577,7 @@ async fn s18(db: &Db) -> Value {
 }
 
 /// cms.19 due_for_publishing.
-async fn s19(db: &Db) -> Value {
+async fn s19(_db: &Db) -> Value {
     let pages = Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
         .order((Page::publish_at, Page::id))
         .all()
@@ -595,7 +595,7 @@ async fn s19(db: &Db) -> Value {
 }
 
 /// cms.20 page_children_counts.
-async fn s20(db: &Db) -> Value {
+async fn s20(_db: &Db) -> Value {
     let children = count_of(Child::col(Page::id));
     let rows = Page::filter(Page::site_id.eq(1i64))
         .left_join_as::<Child, _, _>(Child::col(Page::parent_id).eq(Page::id))
@@ -895,7 +895,7 @@ async fn s27(db: &Db) -> Value {
 }
 
 /// cms.28 delete_page_with_children.
-async fn s28(db: &Db) -> Value {
+async fn s28(_db: &Db) -> Value {
     match Page::filter(Page::id.eq(Id::<Page>::new(2)))
         .delete_all()
         .await
@@ -1586,7 +1586,7 @@ async fn s37(db: &Db) -> Value {
 }
 
 /// cms.42 concurrent_redirect_hits.
-async fn s42(db: &Db) -> Value {
+async fn s42(_db: &Db) -> Value {
     let id = Id::<Redirect>::new(7);
     let results = together(32, async |_| {
         for _ in 0..10 {

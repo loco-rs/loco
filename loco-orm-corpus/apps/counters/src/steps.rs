@@ -34,7 +34,7 @@ fn seed_stamp() -> Timestamp {
 
 /// The step's value plus every counter afterwards: `[topic id, replies, notes, comments, touched]`
 /// per topic, `[photo id, comments]` per photo.
-async fn wrap(step: impl IntoFuture<Output = Value>, db: &Db) -> Value {
+async fn wrap(step: impl IntoFuture<Output = Value>, _db: &Db) -> Value {
     let value = step.await;
     let topics = Topic::query().order(Topic::id).all().await.unwrap();
     let photos = Photo::query().order(Photo::id).all().await.unwrap();
@@ -48,7 +48,7 @@ fn t(n: i64) -> Id<Topic> {
     Id::new(n)
 }
 
-async fn reply(db: &Db, topic: i64, body: &str) -> Reply {
+async fn reply(_db: &Db, topic: i64, body: &str) -> Reply {
     Reply::new()
         .set(Reply::topic_id, t(topic))
         .set(Reply::body, body)
@@ -66,7 +66,7 @@ async fn k01(db: &Db) -> Value {
 }
 
 /// K02 `destroy` of a reply moves the counter down.
-async fn k02(db: &Db) -> Value {
+async fn k02(_db: &Db) -> Value {
     let r = Reply::filter(Reply::body.eq("r3"))
         .first()
         .await
@@ -77,7 +77,7 @@ async fn k02(db: &Db) -> Value {
 }
 
 /// K03 a reply moved to another topic: the old owner counts one less, the new one one more.
-async fn k03(db: &Db) -> Value {
+async fn k03(_db: &Db) -> Value {
     let r = Reply::filter(Reply::body.eq("r2"))
         .first()
         .await
@@ -123,7 +123,7 @@ async fn k06(db: &Db) -> Value {
 }
 
 /// K07 notes: a custom counter column (`notes_total`) and `touch: true` on the owner.
-async fn k07(db: &Db) -> Value {
+async fn k07(_db: &Db) -> Value {
     Note::new()
         .set(Note::topic_id, t(1))
         .set(Note::body, "n1")
@@ -140,7 +140,7 @@ async fn k07(db: &Db) -> Value {
 }
 
 /// K08 a note destroyed: counted down, the owner touched.
-async fn k08(db: &Db) -> Value {
+async fn k08(_db: &Db) -> Value {
     let n = Note::filter(Note::body.eq("n2"))
         .first()
         .await
@@ -151,7 +151,7 @@ async fn k08(db: &Db) -> Value {
 }
 
 /// K09 polymorphic comments on a topic and on a photo.
-async fn k09(db: &Db) -> Value {
+async fn k09(_db: &Db) -> Value {
     Comment::new()
         .set(Comment::commentable, t(1))
         .set(Comment::body, "c1")
@@ -174,7 +174,7 @@ async fn k09(db: &Db) -> Value {
 }
 
 /// K10 a comment moved from a topic to a photo: the topic counts one less, the photo one more.
-async fn k10(db: &Db) -> Value {
+async fn k10(_db: &Db) -> Value {
     let c = Comment::filter(Comment::body.eq("c2"))
         .first()
         .await
@@ -189,7 +189,7 @@ async fn k10(db: &Db) -> Value {
 }
 
 /// K11 a polymorphic comment destroyed.
-async fn k11(db: &Db) -> Value {
+async fn k11(_db: &Db) -> Value {
     let c = Comment::filter(Comment::body.eq("c3"))
         .first()
         .await
@@ -201,7 +201,7 @@ async fn k11(db: &Db) -> Value {
 
 /// K12 `reset_counters`: a counter knocked out of step is set back to the live row count, for a plain
 /// and for a polymorphic association.
-async fn k12(db: &Db) -> Value {
+async fn k12(_db: &Db) -> Value {
     Topic::counters([t(1)])
         .add(Topic::replies_count, 40)
         .add(Topic::comments_count, 50)
@@ -222,7 +222,7 @@ async fn k12(db: &Db) -> Value {
 }
 
 /// K13 `update_counters` on two columns at once, and with `touch: true`.
-async fn k13(db: &Db) -> Value {
+async fn k13(_db: &Db) -> Value {
     let a = Topic::counters([t(2)])
         .add(Topic::replies_count, 3)
         .add(Topic::notes_total, 2)
@@ -239,7 +239,7 @@ async fn k13(db: &Db) -> Value {
 }
 
 /// K14 `increment_counter` / `decrement_counter` on rows that exist and on one that does not.
-async fn k14(db: &Db) -> Value {
+async fn k14(_db: &Db) -> Value {
     let up = Topic::counters([t(1)])
         .add(Topic::comments_count, 1)
         .update()
@@ -259,7 +259,7 @@ async fn k14(db: &Db) -> Value {
 }
 
 /// K15 a counter taken below zero is stored as given.
-async fn k15(db: &Db) -> Value {
+async fn k15(_db: &Db) -> Value {
     Topic::counters([t(2)])
         .add(Topic::notes_total, -10)
         .update()
@@ -269,7 +269,7 @@ async fn k15(db: &Db) -> Value {
 }
 
 /// K16 a reply for a topic that does not exist: the foreign key refuses, no counter moves.
-async fn k16(db: &Db) -> Value {
+async fn k16(_db: &Db) -> Value {
     let r = Reply::new()
         .set(Reply::topic_id, t(999))
         .set(Reply::body, "orphan")
@@ -294,7 +294,7 @@ async fn k17(db: &Db) -> Value {
 }
 
 /// K18 reset every counter of both topics from the live rows.
-async fn k18(db: &Db) -> Value {
+async fn k18(_db: &Db) -> Value {
     Topic::counters([t(1), t(2)])
         .reset((Topic::replies, Topic::notes, Topic::comments))
         .update()

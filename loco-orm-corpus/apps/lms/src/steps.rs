@@ -42,7 +42,7 @@ fn mid(n: i64) -> Id<Module> {
     Id::new(n)
 }
 
-async fn slugs(db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
+async fn slugs(_db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
     Course::filter(Course::id.in_list(ids))
         .order(Course::id)
         .select(Course::slug)
@@ -52,7 +52,7 @@ async fn slugs(db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
 }
 
 /// L01 catalogue: every course with its prerequisite slug, module count and total points.
-async fn l01(db: &Db) -> Value {
+async fn l01(_db: &Db) -> Value {
     let courses = Course::query().order(Course::id).all().await.unwrap();
     let agg: Vec<(Id<Course>, i64, Option<i64>)> = Module::query()
         .group(Module::course_id)
@@ -79,7 +79,7 @@ async fn l01(db: &Db) -> Value {
 }
 
 /// L02 enroll: a new enrollment, the same pair again, an unknown user.
-async fn l02(db: &Db) -> Value {
+async fn l02(_db: &Db) -> Value {
     let make = |user: i64| {
         Enrollment::new()
             .set(Enrollment::user_id, Id::new(user))
@@ -103,7 +103,7 @@ async fn l02(db: &Db) -> Value {
     ])
 }
 
-async fn progress_of(db: &Db, enrollment: i64) -> Value {
+async fn progress_of(_db: &Db, enrollment: i64) -> Value {
     let rows: Vec<(Id<Module>, i32, i32)> =
         Progress::filter(Progress::enrollment_id.eq(eid(enrollment)))
             .order(Progress::module_id)
@@ -176,7 +176,7 @@ fn grade(answers: &Value) -> i32 {
 }
 
 /// L06 quiz_attempts: JSON answers written, read back, graded and aggregated.
-async fn l06(db: &Db) -> Value {
+async fn l06(_db: &Db) -> Value {
     for (e, m, doc) in [
         (5, 1, json!({"q1": "b", "q2": "z", "q3": "a"})),
         (
@@ -218,7 +218,7 @@ async fn l06(db: &Db) -> Value {
 }
 
 /// L07 leaderboard: course 1 totals with rank and dense_rank over the totals.
-async fn l07(db: &Db) -> Value {
+async fn l07(_db: &Db) -> Value {
     let in_course = Progress::enrollment_id
         .in_query(Enrollment::filter(Enrollment::course_id.eq(cid(1))).select(Enrollment::id));
     let by_total = || Window::new().order(sum(Progress::points).desc());
@@ -239,7 +239,7 @@ async fn l07(db: &Db) -> Value {
 }
 
 /// L08 top_per_module: the best two scores of each module of course 1 (row_number per partition).
-async fn l08(db: &Db) -> Value {
+async fn l08(_db: &Db) -> Value {
     type Row = (Id<Module>, Id<Enrollment>, i32, i64);
     let rows: Vec<Row> = Progress::filter(Progress::module_id.in_list([mid(1), mid(2), mid(3)]))
         .select((
@@ -356,7 +356,7 @@ async fn l10(db: &Db) -> Value {
     json!({"error": attempt.err().map(|e| e.label()), "status": e.status, "completed_at": e.completed_at.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()), "certificates": n})
 }
 
-async fn chain(db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Course>> {
+async fn chain(_db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Course>> {
     let base =
         || Course::filter(Course::id.eq(cid(start))).select((Course::id, Course::prerequisite_id));
     macro_rules! walk {
@@ -430,7 +430,7 @@ async fn l13(db: &Db) -> Value {
 }
 
 /// L14 completion_stats: enrollments per course, with conditional counts.
-async fn l14(db: &Db) -> Value {
+async fn l14(_db: &Db) -> Value {
     type Row = (Id<Course>, i64, i64, i64);
     let rows: Vec<Row> = Enrollment::query()
         .group(Enrollment::course_id)

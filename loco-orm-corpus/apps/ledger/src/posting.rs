@@ -40,7 +40,7 @@ pub struct Posted {
 }
 
 /// Sum of the active holds on an account.
-pub async fn held<E: Executor>(db: &E, account: i64) -> Result<Decimal> {
+pub async fn held<E: Executor>(_db: &E, account: i64) -> Result<Decimal> {
     Ok(
         Hold::filter(Hold::account_id.eq(account) & Hold::status.eq("active"))
             .sum(Hold::amount)

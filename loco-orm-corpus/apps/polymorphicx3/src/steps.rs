@@ -19,7 +19,7 @@ macro_rules! steps {
 
 steps! { "Q01" => q01, "Q02" => q02, "Q03" => q03, "Q04" => q04, "Q05" => q05, "Q06" => q06 }
 
-async fn stored(db: &Db) -> Value {
+async fn stored(_db: &Db) -> Value {
     let rows: Vec<(i64, String, i64, i64)> = loco_orm::raw::query::<(i64, String, i64, i64)>(
         "SELECT id, holder_kind, holder_ref, user_id FROM comments ORDER BY id",
     )
@@ -30,7 +30,7 @@ async fn stored(db: &Db) -> Value {
 }
 
 /// Q01 `post.commenters`: users through the post's polymorphic comments (one per comment, repeats kept).
-async fn q01(db: &Db) -> Value {
+async fn q01(_db: &Db) -> Value {
     let p = Post::find(Id::new(1)).await.unwrap();
     let all: Vec<String> = p
         .related(Post::commenters)
@@ -64,7 +64,7 @@ async fn q02(db: &Db) -> Value {
 }
 
 /// Q03 `joins(:commenters)` with a condition on the joined user, distinct and counted.
-async fn q03(db: &Db) -> Value {
+async fn q03(_db: &Db) -> Value {
     let titles: Vec<String> = Post::query()
         .joins(Post::commenters)
         .filter(User::name.eq("cy"))
@@ -83,7 +83,7 @@ async fn q03(db: &Db) -> Value {
 }
 
 /// Q04 comments with a condition, the holder preloaded across types.
-async fn q04(db: &Db) -> Value {
+async fn q04(_db: &Db) -> Value {
     let rows = Comment::query()
         .filter(Comment::body.ne("again"))
         .includes(Comment::holder)
@@ -102,7 +102,7 @@ async fn q04(db: &Db) -> Value {
 }
 
 /// Q05 `where(holder: [record, record])` with a mixed array and its negation.
-async fn q05(db: &Db) -> Value {
+async fn q05(_db: &Db) -> Value {
     use crate::schema::Holder;
     let any = Comment::query()
         .filter(Comment::holder.any_of([Holder::Post(Id::new(2)), Holder::Page(Id::new(1))]))

@@ -43,7 +43,7 @@ fn val(text: loco_orm::Result<String>) -> Value {
 }
 
 /// J01 `as_json` of whole rows: every column, NULLs, decimal, timestamp, boolean, a JSON column.
-async fn j01(db: &Db) -> Value {
+async fn j01(_db: &Db) -> Value {
     let posts = Post::query().order(Post::id).all().await.unwrap();
     let authors = Author::query().order(Author::id).all().await.unwrap();
     json!({
@@ -53,7 +53,7 @@ async fn j01(db: &Db) -> Value {
 }
 
 /// J02 `only:`, J03 `except:`, `only` beats `except`.
-async fn j02(db: &Db) -> Value {
+async fn j02(_db: &Db) -> Value {
     let post = Post::find(Id::new(1)).await.unwrap();
     json!({
         "only": val(Serializable::new(&post).only(Post::id).only(Post::title).to_json()),
@@ -63,7 +63,7 @@ async fn j02(db: &Db) -> Value {
 }
 
 /// J03 `methods:` computed keys, with `only`.
-async fn j03(db: &Db) -> Value {
+async fn j03(_db: &Db) -> Value {
     let post = Post::find(Id::new(1)).await.unwrap();
     let words = |p: &Post| {
         p.body
@@ -86,7 +86,7 @@ async fn j03(db: &Db) -> Value {
 }
 
 /// J04 `include:` of a belongs_to and a has_many, each with its own only/except.
-async fn j04(db: &Db) -> Value {
+async fn j04(_db: &Db) -> Value {
     let post = Post::query()
         .includes(Post::author)
         .includes(Post::comments)
@@ -105,7 +105,7 @@ async fn j04(db: &Db) -> Value {
 }
 
 /// J05 nested `include:` (author -> posts -> comments).
-async fn j05(db: &Db) -> Value {
+async fn j05(_db: &Db) -> Value {
     let author = Author::query()
         .includes(Author::posts.includes(Post::comments))
         .find(Id::new(1))
@@ -126,7 +126,7 @@ async fn j05(db: &Db) -> Value {
 
 /// J06 nil handling: a post without an author (`null`), an author without posts (`[]`), NULL
 /// columns, a comment without an author.
-async fn j06(db: &Db) -> Value {
+async fn j06(_db: &Db) -> Value {
     let orphan = Post::query()
         .includes(Post::author)
         .includes(Post::comments)
@@ -193,7 +193,7 @@ async fn j07(db: &Db) -> Value {
 }
 
 /// J08 `root:` (`include_root_in_json`) on one record and a list.
-async fn j08(db: &Db) -> Value {
+async fn j08(_db: &Db) -> Value {
     let posts = Post::query().order(Post::id).limit(2).all().await.unwrap();
     let spec = Spec::<Post>::new().only(Post::id).only(Post::title);
     json!({
@@ -204,7 +204,7 @@ async fn j08(db: &Db) -> Value {
 }
 
 /// J09 a list with includes: every author, their posts' titles.
-async fn j09(db: &Db) -> Value {
+async fn j09(_db: &Db) -> Value {
     let authors = Author::query()
         .order(Author::id)
         .includes(Author::posts)
@@ -220,7 +220,7 @@ async fn j09(db: &Db) -> Value {
 
 /// J10 `serializable_hash` of `except` on every level of an include, and an unknown-free empty
 /// `only` list (Rails: no `only` means every column).
-async fn j10(db: &Db) -> Value {
+async fn j10(_db: &Db) -> Value {
     let p = Post::query()
         .includes(Post::comments)
         .find(Id::new(1))
@@ -238,7 +238,7 @@ async fn j10(db: &Db) -> Value {
 }
 
 /// J11 (PostgreSQL) a jsonb document: write, read, and serialize it.
-async fn j11(db: &Db) -> Value {
+async fn j11(_db: &Db) -> Value {
     if !pg() {
         return json!({"skipped": "postgres-only"});
     }
@@ -254,7 +254,7 @@ async fn j11(db: &Db) -> Value {
 }
 
 /// J12 `methods:` inside an `include:` entry, on a has_many and a belongs_to, with `only`.
-async fn j12(db: &Db) -> Value {
+async fn j12(_db: &Db) -> Value {
     let post = Post::query()
         .includes(Post::author)
         .includes(Post::comments)

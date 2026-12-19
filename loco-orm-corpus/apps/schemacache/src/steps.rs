@@ -152,7 +152,7 @@ async fn k07(db: &Db) -> Value {
 }
 
 /// K08 `attribute_names`.
-async fn k08(db: &Db) -> Value {
+async fn k08(_db: &Db) -> Value {
     let new: Vec<&str> = Item::COLUMNS.iter().map(|c| c.name).collect();
     let loaded: Vec<&str> = Item::COLUMNS.iter().map(|c| c.name).collect();
     let narrowed = Item::query()

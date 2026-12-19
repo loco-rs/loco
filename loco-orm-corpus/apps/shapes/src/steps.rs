@@ -60,7 +60,7 @@ fn bits(f: f64) -> String {
     format!("{:016x}", f.to_bits())
 }
 
-async fn word(db: &Db, name: &str, alt: Option<&str>, body: Option<&str>) -> Id<Word> {
+async fn word(_db: &Db, name: &str, alt: Option<&str>, body: Option<&str>) -> Id<Word> {
     Word::new()
         .set(Word::name, name)
         .set(Word::alt, alt.map(str::to_string))
@@ -415,7 +415,7 @@ async fn h06(db: &Db) -> Value {
 }
 
 /// H07 decimals at the precision limit, rounding, exactness of sums.
-async fn h07(db: &Db) -> Value {
+async fn h07(_db: &Db) -> Value {
     let amts = [
         "999999999999.999999",
         "-999999999999.999999",
@@ -488,7 +488,7 @@ async fn h07(db: &Db) -> Value {
 }
 
 /// H08 floating point bit patterns.
-async fn h08(db: &Db) -> Value {
+async fn h08(_db: &Db) -> Value {
     let ds = [
         0.1 + 0.2,
         1e308,
@@ -534,7 +534,7 @@ async fn h08(db: &Db) -> Value {
 }
 
 /// H09 instants across DST, offsets, epoch edges, far past and future, sub-microsecond.
-async fn h09(db: &Db) -> Value {
+async fn h09(_db: &Db) -> Value {
     let stamps = [
         "2026-03-08T01:59:59.999999-05:00",
         "2026-03-08T03:00:00-04:00",
@@ -600,7 +600,7 @@ async fn h09(db: &Db) -> Value {
 }
 
 /// H10 wall-clock datetimes (including a skipped local time), dates at the calendar's ends, times.
-async fn h10(db: &Db) -> Value {
+async fn h10(_db: &Db) -> Value {
     let locals = [
         "2026-03-08 02:30:00",
         "2026-11-01 01:30:00",
@@ -755,7 +755,7 @@ async fn h11(db: &Db) -> Value {
 }
 
 /// H12 NULL in numbers: aggregates, arithmetic, IN lists, empty IN, NOT IN with NULLs.
-async fn h12(db: &Db) -> Value {
+async fn h12(_db: &Db) -> Value {
     let mut ids = vec![];
     for m in [Some(1), None, Some(3), None, Some(-5)] {
         let mut n = num!("nul");
@@ -810,7 +810,7 @@ async fn h12(db: &Db) -> Value {
 }
 
 /// H13 limit and offset at the edges.
-async fn h13(db: &Db) -> Value {
+async fn h13(_db: &Db) -> Value {
     let mut ids = vec![];
     for i in 0..5 {
         ids.push(num!("page").set(Num::mid, i).create().await.unwrap().id);

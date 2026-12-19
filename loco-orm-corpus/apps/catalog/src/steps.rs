@@ -69,13 +69,13 @@ fn ids<T>(v: Vec<Id<T>>) -> Vec<i64> {
     v.into_iter().map(Id::into_inner).collect()
 }
 
-async fn family(db: &Db) -> Vec<AnyProduct> {
+async fn family(_db: &Db) -> Vec<AnyProduct> {
     AnyProduct::all(Product::query().order(Product::id))
         .await
         .unwrap()
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({"departments": Department::query().count().await.unwrap(),
            "products": Product::query().count().await.unwrap(),
            "reviews": Review::query().count().await.unwrap(),
@@ -83,7 +83,7 @@ async fn counts(db: &Db) -> Value {
            "taggings": Tagging::query().count().await.unwrap()})
 }
 
-async fn dept_state(db: &Db, id: i64) -> Value {
+async fn dept_state(_db: &Db, id: i64) -> Value {
     let d = Department::find(id).await.unwrap();
     json!([
         d.products_count,
@@ -93,7 +93,7 @@ async fn dept_state(db: &Db, id: i64) -> Value {
     ])
 }
 
-async fn prod_state(db: &Db, id: i64) -> Value {
+async fn prod_state(_db: &Db, id: i64) -> Value {
     let p = Product::find(id).await.unwrap();
     json!([
         p.reviews_count,
@@ -104,7 +104,7 @@ async fn prod_state(db: &Db, id: i64) -> Value {
 }
 
 /// catalog.01 counts at every level of the hierarchy.
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     let kinds: Vec<Value> = Product::filter(Product::kind.is_not_null())
         .order(Product::kind)
         .group(Product::kind)
@@ -230,7 +230,7 @@ trait CloneFamily {
     async fn clone_family(&self, db: &Db) -> AnyProduct;
 }
 impl CloneFamily for AnyProduct {
-    async fn clone_family(&self, db: &Db) -> AnyProduct {
+    async fn clone_family(&self, _db: &Db) -> AnyProduct {
         // `Product.find(3)` answers the row's own class: read it through the family.
         let id = match self {
             AnyProduct::Product(p) => p.id,
@@ -246,7 +246,7 @@ impl CloneFamily for AnyProduct {
 }
 
 /// catalog.03 has_many to subclasses of an STI table.
-async fn c03(db: &Db) -> Value {
+async fn c03(_db: &Db) -> Value {
     let d1 = Department::find(1).await.unwrap();
     let d2 = Department::find(2).await.unwrap();
     let names = |v: Vec<String>| v;
@@ -352,7 +352,7 @@ fn reviewable_class(r: &ReviewReviewableRecord) -> (&'static str, String) {
 }
 
 /// catalog.04 polymorphic belongs_to over an STI base and a plain model.
-async fn c04(db: &Db) -> Value {
+async fn c04(_db: &Db) -> Value {
     let loaded = Review::query()
         .order(Review::id)
         .includes(Review::reviewable)
@@ -467,7 +467,7 @@ async fn c05(db: &Db) -> Value {
            "phones": phones})
 }
 
-async fn dune_reviews_as_book(db: &Db) -> Vec<String> {
+async fn dune_reviews_as_book(_db: &Db) -> Vec<String> {
     Book::find(3)
         .await
         .unwrap()
@@ -479,7 +479,7 @@ async fn dune_reviews_as_book(db: &Db) -> Vec<String> {
         .unwrap()
 }
 
-async fn media_reviews(db: &Db) -> Vec<Value> {
+async fn media_reviews(_db: &Db) -> Vec<Value> {
     Media::query()
         .joins(Media::reviews)
         .order(Media::name)
@@ -494,7 +494,7 @@ async fn media_reviews(db: &Db) -> Vec<Value> {
 }
 
 /// catalog.06 has_many through a polymorphic source (`source_type`).
-async fn c06(db: &Db) -> Value {
+async fn c06(_db: &Db) -> Value {
     let gadget = Tag::find(3).await.unwrap();
     let products: Vec<Product> = gadget
         .related(Tag::products)
@@ -583,7 +583,7 @@ async fn c06(db: &Db) -> Value {
 }
 
 /// catalog.07 queries over the STI levels.
-async fn c07(db: &Db) -> Value {
+async fn c07(_db: &Db) -> Value {
     let low_stock: Vec<String> = Media::filter(Media::stock.le(5))
         .order(Media::id)
         .select(Media::name)
@@ -721,7 +721,7 @@ async fn c08(db: &Db) -> Value {
 }
 
 /// catalog.09 becomes and becomes!.
-async fn c09(db: &Db) -> Value {
+async fn c09(_db: &Db) -> Value {
     let b = Book::find(3).await.unwrap();
     let as_film: Film = b.becomes().unwrap();
     let bang: Film = b.becomes_as().unwrap();
@@ -820,7 +820,7 @@ async fn c11(db: &Db) -> Value {
            "review": review, "count": Review::query().count().await.unwrap()})
 }
 
-async fn tagged(db: &Db, tag: i64) -> Vec<Value> {
+async fn tagged(_db: &Db, tag: i64) -> Vec<Value> {
     Tagging::filter(Tagging::tag_id.eq(Id::<Tag>::new(tag)))
         .order(Tagging::id)
         .all()

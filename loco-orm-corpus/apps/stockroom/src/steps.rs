@@ -60,7 +60,7 @@ fn item_json(i: &Item) -> Value {
 }
 
 /// stockroom.01 json_reads: key reads, numeric and boolean paths, a replaced document.
-async fn i01(db: &Db) -> Value {
+async fn i01(_db: &Db) -> Value {
     let grey: Vec<String> = Item::filter(json_text(Item::attrs, "color").eq("grey"))
         .order(Item::sku)
         .select(Item::sku)
@@ -110,7 +110,7 @@ pub struct Tree {
 }
 
 /// stockroom.02 recursive_cte: every location under the warehouse with its depth.
-async fn i02(db: &Db) -> Value {
+async fn i02(_db: &Db) -> Value {
     let root = Location::filter(Location::name.eq("Warehouse"))
         .sole()
         .await
@@ -142,7 +142,7 @@ pub struct ItemTotal {
 }
 
 /// stockroom.03 cte_join: per-item move totals as a CTE, joined back to items.
-async fn i03(db: &Db) -> Value {
+async fn i03(_db: &Db) -> Value {
     let totals = Query::<ItemTotal>::cte(StockMove::query().group(StockMove::item_id).select((
         StockMove::item_id,
         sum(StockMove::delta),
@@ -160,7 +160,7 @@ async fn i03(db: &Db) -> Value {
     json!({"rows": rows})
 }
 /// stockroom.04 windows: running sum, lag, row_number, ntile, first_value, moving sum.
-async fn i04(db: &Db) -> Value {
+async fn i04(_db: &Db) -> Value {
     macro_rules! per_item {
         () => {
             Window::new()
@@ -281,7 +281,7 @@ async fn i05(db: &Db) -> Value {
            "total": Item::query().count().await.unwrap()})
 }
 /// stockroom.06 upsert_many_returning: one existing sku is updated, one is new.
-async fn i06(db: &Db) -> Value {
+async fn i06(_db: &Db) -> Value {
     let rows = [
         Item::new()
             .set(Item::sku, "HAM-1")
@@ -311,7 +311,7 @@ async fn i06(db: &Db) -> Value {
 }
 /// stockroom.07 joined_writes: a joined update_all copying a column, a joined delete_all, an
 /// expression update_all.
-async fn i07(db: &Db) -> Value {
+async fn i07(_db: &Db) -> Value {
     let repriced = StockMove::query()
         .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Packaging))
@@ -429,7 +429,7 @@ async fn i08(db: &Db) -> Value {
            "saw_qty": saw_after, "saw_moves": saw_moves})
 }
 /// stockroom.09 enums: filter, IN list, grouped counts, a change, an ordered read.
-async fn i09(db: &Db) -> Value {
+async fn i09(_db: &Db) -> Value {
     let tools: Vec<String> = Item::filter(Item::kind.eq(Kind::Tool))
         .order(Item::sku)
         .select(Item::sku)
@@ -472,7 +472,7 @@ async fn i09(db: &Db) -> Value {
 }
 /// stockroom.10 decimals: grouped sums of price * qty, averages, and exact client-side
 /// arithmetic with half-away-from-zero rounding.
-async fn i10(db: &Db) -> Value {
+async fn i10(_db: &Db) -> Value {
     let by_kind: Vec<(Kind, Option<Decimal>)> = Item::query()
         .group(Item::kind)
         .order(Item::kind)

@@ -43,7 +43,7 @@ fn dec(d: Decimal, scale: u32) -> String {
 }
 
 /// T01 inventory: seat counts by event and status.
-async fn t01(db: &Db) -> Value {
+async fn t01(_db: &Db) -> Value {
     let rows: Vec<(Id<Event>, String, i64)> = Seat::query()
         .group((Seat::event_id, Seat::status))
         .select((Seat::event_id, Seat::status, count()))
@@ -59,7 +59,7 @@ async fn t01(db: &Db) -> Value {
 }
 
 /// T02 price rank of the open seats of event 1 inside each section (rank, dense_rank, row_number gaps).
-async fn t02(db: &Db) -> Value {
+async fn t02(_db: &Db) -> Value {
     let by_price = Window::new()
         .partition_by(Seat::section_id)
         .order(Seat::price.desc());
@@ -86,7 +86,7 @@ async fn t02(db: &Db) -> Value {
 }
 
 /// T03 running revenue of all orders by id, with the previous order's total.
-async fn t03(db: &Db) -> Value {
+async fn t03(_db: &Db) -> Value {
     let w = Window::new().order(Order::id);
     type Row = (Id<Order>, Decimal, Option<Decimal>, Option<Decimal>);
     let rows: Vec<Row> = Order::query()
@@ -112,7 +112,7 @@ async fn t03(db: &Db) -> Value {
 }
 
 /// T04 spend per customer: group, having, exact average.
-async fn t04(db: &Db) -> Value {
+async fn t04(_db: &Db) -> Value {
     let rows: Vec<(String, Option<Decimal>, i64)> = Order::query()
         .joins(Order::customer)
         .group(Customer::name)
@@ -140,7 +140,7 @@ fn noteable_json(n: &Noteable) -> Value {
 }
 
 /// T05 polymorphic notes: create on three target types, filter by type, by exact target, preload.
-async fn t05(db: &Db) -> Value {
+async fn t05(_db: &Db) -> Value {
     Note::new()
         .set(Note::noteable, Id::<Event>::new(2))
         .set(Note::body, "Sound check at 5")
@@ -183,7 +183,7 @@ async fn t05(db: &Db) -> Value {
 }
 
 /// T06 the owning side of `as =`: related notes of an event, a customer and an order.
-async fn t06(db: &Db) -> Value {
+async fn t06(_db: &Db) -> Value {
     let ev = Event::find(Id::new(1)).await.unwrap();
     let cu = Customer::find(Id::new(1)).await.unwrap();
     let or = Order::find(Id::new(1)).await.unwrap();
@@ -219,7 +219,7 @@ async fn t06(db: &Db) -> Value {
 }
 
 /// T07 through associations: tickets of a customer and of an event, and a join over the through.
-async fn t07(db: &Db) -> Value {
+async fn t07(_db: &Db) -> Value {
     let ann = Customer::find(Id::new(1)).await.unwrap();
     let t: Vec<i64> = ann
         .related(Customer::tickets)
@@ -267,7 +267,7 @@ async fn t07(db: &Db) -> Value {
 }
 
 /// T08 JSON columns: typed read, replace the document, optional JSON set and cleared.
-async fn t08(db: &Db) -> Value {
+async fn t08(_db: &Db) -> Value {
     let ev = Event::find(Id::new(3)).await.unwrap();
     let before = ev.meta.0.clone();
     let ev = ev
@@ -310,7 +310,7 @@ async fn t08(db: &Db) -> Value {
 }
 
 /// T09 upserts: counter bump, insert, ignore, many.
-async fn t09(db: &Db) -> Value {
+async fn t09(_db: &Db) -> Value {
     let mk = |e: i64, s: i64, v: i32| {
         SectionStat::new()
             .set(SectionStat::event_id, Id::<Event>::new(e))
@@ -537,7 +537,7 @@ async fn t11(db: &Db) -> Value {
 async fn t12(db: &Db) -> Value {
     let gate = Arc::new(Barrier::new(2));
     let local = tokio::task::LocalSet::new();
-    let edit = |db: Db, gate: Arc<Barrier>| async move {
+    let edit = |_db: Db, gate: Arc<Barrier>| async move {
         let ev = Event::find(Id::new(2)).await.unwrap();
         gate.wait().await;
         let mut tries = 0;
@@ -576,7 +576,7 @@ async fn t13(db: &Db) -> Value {
     let local = tokio::task::LocalSet::new();
     let hs: Vec<_> = (0..8)
         .map(|_| {
-            let (db, gate) = (db.clone(), gate.clone());
+            let (_db, gate) = (db.clone(), gate.clone());
             local.spawn_local(async move {
                 gate.wait().await;
                 let mut tries = 0;
@@ -623,7 +623,7 @@ async fn t13(db: &Db) -> Value {
 }
 
 /// T14 reconciliation: sold_count against tickets, per event.
-async fn t14(db: &Db) -> Value {
+async fn t14(_db: &Db) -> Value {
     let evs = Event::query().order(Event::id).all().await.unwrap();
     let mut out = vec![];
     for e in evs {

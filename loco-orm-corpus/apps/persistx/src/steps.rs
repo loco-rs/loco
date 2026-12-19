@@ -58,7 +58,7 @@ fn view(p: &Post) -> Value {
            "created": iso(&p.created_at), "updated": iso(&p.updated_at)})
 }
 
-async fn find(db: &Db, id: i64) -> Post {
+async fn find(_db: &Db, id: i64) -> Post {
     Post::find(id).await.unwrap()
 }
 
@@ -66,7 +66,7 @@ async fn row(db: &Db, id: i64) -> Value {
     view(&find(db, id).await)
 }
 
-async fn external(db: &Db, sql: &str) {
+async fn external(_db: &Db, sql: &str) {
     raw::execute(sql).run().await.unwrap();
 }
 

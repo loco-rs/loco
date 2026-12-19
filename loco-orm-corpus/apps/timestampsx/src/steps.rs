@@ -70,7 +70,7 @@ fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
     json!(a)
 }
 
-async fn by_title(db: &Db, title: &str) -> Entry {
+async fn by_title(_db: &Db, title: &str) -> Entry {
     Entry::filter(Entry::title.eq(title)).sole().await.unwrap()
 }
 
@@ -181,7 +181,7 @@ async fn s06(_: &Db) -> Value {
 }
 
 /// S07 every row, in id order.
-async fn s07(db: &Db) -> Value {
+async fn s07(_db: &Db) -> Value {
     let rows = Entry::query().order(Entry::id.asc()).all().await.unwrap();
     json!(rows
         .iter()

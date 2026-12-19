@@ -31,7 +31,7 @@ steps! {
 const COLOR: Key<Profile, Settings, Option<String>> =
     Key::text_json(Profile::settings, |s| s.color.clone());
 
-async fn named(db: &Db, name: &str) -> Profile {
+async fn named(_db: &Db, name: &str) -> Profile {
     Profile::filter(Profile::name.eq(name))
         .first()
         .await
@@ -39,7 +39,7 @@ async fn named(db: &Db, name: &str) -> Profile {
         .unwrap()
 }
 
-async fn raw(db: &Db, id: Id<Profile>) -> Raw {
+async fn raw(_db: &Db, id: Id<Profile>) -> Raw {
     Raw::query()
         .all()
         .await

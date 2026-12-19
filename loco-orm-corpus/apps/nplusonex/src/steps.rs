@@ -42,7 +42,7 @@ fn outcome<T>(r: Result<T>) -> Value {
 }
 
 /// N01 the exact text of the violation, for each kind of lazy read.
-async fn n01(db: &Db) -> Value {
+async fn n01(_db: &Db) -> Value {
     let book = Book::query()
         .strict_loading()
         .first()
@@ -63,7 +63,7 @@ async fn n01(db: &Db) -> Value {
 }
 
 /// N02 reload keeps the mark; a plain record marked later.
-async fn n02(db: &Db) -> Value {
+async fn n02(_db: &Db) -> Value {
     let book = Book::query()
         .strict_loading()
         .first()
@@ -80,7 +80,7 @@ async fn n02(db: &Db) -> Value {
 }
 
 /// N03 every finder of a strict relation marks its rows.
-async fn n03(db: &Db) -> Value {
+async fn n03(_db: &Db) -> Value {
     let rel = || Book::query().strict_loading();
     let first = rel().first().await.unwrap().unwrap().is_strict_loading();
     let last = rel()
@@ -140,7 +140,7 @@ async fn n03(db: &Db) -> Value {
 }
 
 /// N04 a model that is strict by default: every row, however it is read.
-async fn n04(db: &Db) -> Value {
+async fn n04(_db: &Db) -> Value {
     let all: Vec<bool> = Tag::query()
         .all()
         .await
@@ -155,7 +155,7 @@ async fn n04(db: &Db) -> Value {
 }
 
 /// N05 a strict record reads what was preloaded.
-async fn n05(db: &Db) -> Value {
+async fn n05(_db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::books)
         .strict_loading()
@@ -172,7 +172,7 @@ async fn n05(db: &Db) -> Value {
 }
 
 /// N06 `strict_loading!(false)` on a record, `strict_loading(false)` on a relation, and the class-level mode.
-async fn n06(db: &Db) -> Value {
+async fn n06(_db: &Db) -> Value {
     let tag = Tag::query().first().await.unwrap().unwrap();
     let tag_before = tag.is_strict_loading();
     let tag = tag.strict_loading_off();

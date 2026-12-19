@@ -28,7 +28,7 @@ steps! {
     "Y05" => y05, "Y06" => y06, "Y07" => y07, "Y08" => y08,
 }
 
-async fn state(db: &Db) -> Value {
+async fn state(_db: &Db) -> Value {
     let captains = Captain::query().order(Captain::id).all().await.unwrap();
     let birds = Bird::query().order(Bird::id).all().await.unwrap();
     let toys = Toy::query().order(Toy::id).all().await.unwrap();
@@ -43,7 +43,7 @@ async fn state(db: &Db) -> Value {
     })
 }
 
-async fn hook(db: &Db) -> Captain {
+async fn hook(_db: &Db) -> Captain {
     Captain::filter(Captain::name.eq("Hook"))
         .first()
         .await

@@ -40,7 +40,7 @@ fn class_of(v: &AnyVehicle) -> (&'static str, i64, String) {
     }
 }
 
-async fn classes(db: &Db) -> Vec<Value> {
+async fn classes(_db: &Db) -> Vec<Value> {
     AnyVehicle::all(Vehicle::query().order(Vehicle::id))
         .await
         .unwrap()
@@ -53,7 +53,7 @@ async fn classes(db: &Db) -> Vec<Value> {
 }
 
 /// The stored `type` values by id.
-async fn stored(db: &Db) -> Vec<Value> {
+async fn stored(_db: &Db) -> Vec<Value> {
     let rows: Vec<(Id<Vehicle>, Option<Kind>)> = Vehicle::query()
         .order(Vehicle::id)
         .select((Vehicle::id, Vehicle::r#type))
@@ -84,7 +84,7 @@ async fn st01(db: &Db) -> Value {
 }
 
 /// ST02: counts per class.
-async fn st02(db: &Db) -> Value {
+async fn st02(_db: &Db) -> Value {
     json!({"vehicle": Vehicle::query().count().await.unwrap(), "car": Car::query().count().await.unwrap(),
            "sports_car": SportsCar::query().count().await.unwrap(), "truck": Truck::query().count().await.unwrap()})
 }
@@ -116,7 +116,7 @@ async fn st03(db: &Db) -> Value {
 }
 
 /// ST04: scopes.
-async fn st04(db: &Db) -> Value {
+async fn st04(_db: &Db) -> Value {
     let fast: Vec<String> = Car::query()
         .filter(Car::speed.ge(110))
         .order(Car::id)
@@ -141,7 +141,7 @@ async fn st04(db: &Db) -> Value {
 }
 
 /// ST05: validations.
-async fn st05(db: &Db) -> Value {
+async fn st05(_db: &Db) -> Value {
     json!({"car_no_doors": outcome(&Car::new().set(Car::name, "x").create().await),
            "truck_no_payload": outcome(&Truck::new().set(Truck::name, "x").create().await),
            "truck_zero_payload": outcome(&Truck::new().set(Truck::name, "x").set(Truck::payload, Some(0)).create().await),
@@ -210,13 +210,13 @@ async fn st09(db: &Db) -> Value {
 
 /// ST10: an abstract class in the middle. Loco has no such class (a Rust family has no abstract member): Truck is a subtype of the base
 /// directly, and refusing to instantiate Machine is a compile-time fact (nothing to call).
-async fn st10(db: &Db) -> Value {
+async fn st10(_db: &Db) -> Value {
     json!({"truck_count": Truck::query().count().await.unwrap(), "machine_instantiation_refused": true,
            "base_sees_trucks": Vehicle::filter(Vehicle::r#type.eq(Kind::Truck)).count().await.unwrap()})
 }
 
 /// ST11: insert_all and the type column.
-async fn st11(db: &Db) -> Value {
+async fn st11(_db: &Db) -> Value {
     Car::insert_all([Car::new()
         .set(Car::name, "bulk-car")
         .set(Car::doors, Some(5))])
@@ -251,7 +251,7 @@ async fn st11(db: &Db) -> Value {
 }
 
 /// ST12: bulk writes through a subclass.
-async fn st12(db: &Db) -> Value {
+async fn st12(_db: &Db) -> Value {
     let n = Car::query()
         .change()
         .set(Car::speed, Some(111))
@@ -288,7 +288,7 @@ async fn st13(db: &Db) -> Value {
 }
 
 /// ST14: where(type:) is exact; a subclass query is not.
-async fn st14(db: &Db) -> Value {
+async fn st14(_db: &Db) -> Value {
     let exact = Vehicle::filter(Vehicle::r#type.eq(Kind::Car))
         .count()
         .await
@@ -297,7 +297,7 @@ async fn st14(db: &Db) -> Value {
 }
 
 /// ST15: group by type.
-async fn st15(db: &Db) -> Value {
+async fn st15(_db: &Db) -> Value {
     let rows: Vec<(Option<Kind>, i64)> = Vehicle::query()
         .group(Vehicle::r#type)
         .select((Vehicle::r#type, count()))

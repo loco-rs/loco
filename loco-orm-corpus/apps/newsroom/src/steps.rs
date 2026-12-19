@@ -50,7 +50,7 @@ fn label(e: &Error) -> String {
 }
 
 /// N01 published articles per section (zero-filled), by section name.
-async fn n01(db: &Db) -> Value {
+async fn n01(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Article::query()
         .joins(Article::section)
         .filter(Article::status.eq("published") & Article::published_at.le(now()))
@@ -70,7 +70,7 @@ async fn n01(db: &Db) -> Value {
 }
 
 /// N02 scheduled articles whose `publish_at` has passed (inclusive of NOW), then the ones still waiting.
-async fn n02(db: &Db) -> Value {
+async fn n02(_db: &Db) -> Value {
     let due = Article::filter(Article::status.eq("scheduled") & Article::publish_at.le(now()))
         .order(Article::publish_at)
         .order(Article::id)
@@ -91,7 +91,7 @@ async fn n03(db: &Db) -> Value {
     front_page(db).await
 }
 
-async fn front_page(db: &Db) -> Value {
+async fn front_page(_db: &Db) -> Value {
     let rows: Vec<(Id<Article>, String, String, Option<Timestamp>)> = Article::query()
         .joins(Article::author)
         .filter(Article::status.eq("published") & Article::published_at.le(now()))
@@ -114,7 +114,7 @@ async fn front_page(db: &Db) -> Value {
 }
 
 /// Tag cloud rows: (tag, published articles tagged), count desc then name; `section` narrows it.
-async fn cloud(db: &Db, section: Option<i64>) -> Value {
+async fn cloud(_db: &Db, section: Option<i64>) -> Value {
     let mut cond = Article::status.eq("published") & Article::published_at.le(now());
     if let Some(s) = section {
         cond = cond & Article::section_id.eq(Id::new(s));
@@ -160,7 +160,7 @@ async fn n05(db: &Db) -> Value {
 }
 
 /// N06 articles per author with at least one published (zero-filled), views summed.
-async fn n06(db: &Db) -> Value {
+async fn n06(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Article::query()
         .joins(Article::author)
         .filter(Article::status.eq("published"))
@@ -186,7 +186,7 @@ async fn n06(db: &Db) -> Value {
 }
 
 /// N07 pages of 3 over the published stream, page 2 and a page past the end.
-async fn n07(db: &Db) -> Value {
+async fn n07(_db: &Db) -> Value {
     let q = || {
         Article::filter(Article::status.eq("published"))
             .order(Article::published_at.desc().nulls_last())
@@ -202,7 +202,7 @@ async fn n07(db: &Db) -> Value {
 /// Search published articles. PostgreSQL: ranked full text (`websearch_to_tsquery`, `ts_rank` over the
 /// weighted tsvector, GIN-backed) through `raw::query` (SPEC gap G1: no typed match/rank form).
 /// SQLite: every term (or the quoted phrase) must appear in title or body, typed `LIKE`, by id.
-async fn search(db: &Db, q: &str) -> Value {
+async fn search(_db: &Db, q: &str) -> Value {
     if PG.load(Ordering::Relaxed) {
         let doc = to_tsvector("english", Article::title)
             .set_weight(Weight::A)
@@ -268,7 +268,7 @@ async fn n10(db: &Db) -> Value {
 }
 
 /// N11 revision history of article 1, oldest first.
-async fn n11(db: &Db) -> Value {
+async fn n11(_db: &Db) -> Value {
     let revs = Revision::filter(Revision::article_id.eq(Id::new(1)))
         .order(Revision::number)
         .all()
@@ -282,7 +282,7 @@ async fn n11(db: &Db) -> Value {
 
 /// N12 which revisions changed `status`: a typed JSON key read on both dialects, and jsonb
 /// containment (`@>`) on PostgreSQL, `unsupported` on SQLite.
-async fn n12(db: &Db) -> Value {
+async fn n12(_db: &Db) -> Value {
     let with_status = Revision::filter(Revision::diff.text_at(&["status", "to"]).is_not_null())
         .order(Revision::id)
         .all()
@@ -300,7 +300,7 @@ async fn n12(db: &Db) -> Value {
 }
 
 /// N13 constraint errors: duplicate slug, unknown status, delete of a section that has articles.
-async fn n13(db: &Db) -> Value {
+async fn n13(_db: &Db) -> Value {
     let dup = Article::new()
         .set(Article::section_id, Id::new(1))
         .set(Article::author_id, Id::new(1))

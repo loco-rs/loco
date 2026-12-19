@@ -60,13 +60,13 @@ fn ids<T: AsRef<[i64]>>(v: T) -> Value {
     json!(v.as_ref())
 }
 
-async fn listing_ids(db: &Db, q: Query<Listing>) -> Value {
+async fn listing_ids(_db: &Db, q: Query<Listing>) -> Value {
     let rows = q.order(Listing::id).all().await.unwrap();
     ids(rows.iter().map(|l| *l.id.get()).collect::<Vec<i64>>())
 }
 
 /// M01 per seller: count, sum, min, max (scale 2) and avg (scale 4) of price.
-async fn m01(db: &Db) -> Value {
+async fn m01(_db: &Db) -> Value {
     type Row = (
         Id<Seller>,
         i64,
@@ -126,7 +126,7 @@ async fn m04(db: &Db) -> Value {
 }
 
 /// M05 a three-digit decimal: `weight >= 1.5`, with the weights.
-async fn m05(db: &Db) -> Value {
+async fn m05(_db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::filter(Listing::weight.ge(d("1.5")))
         .select((Listing::id, Listing::weight))
         .order(Listing::id)
@@ -140,7 +140,7 @@ async fn m05(db: &Db) -> Value {
 }
 
 /// M06 sales per listing: count, sum and avg of the total, sum of the unit prices.
-async fn m06(db: &Db) -> Value {
+async fn m06(_db: &Db) -> Value {
     type Row = (
         Id<Listing>,
         i64,
@@ -168,7 +168,7 @@ async fn m06(db: &Db) -> Value {
 }
 
 /// M07 gross sales per seller over a join.
-async fn m07(db: &Db) -> Value {
+async fn m07(_db: &Db) -> Value {
     let rows: Vec<(Id<Seller>, Option<Decimal>)> = Order::query()
         .join_on::<Listing, _, _>(Listing::id.eq(Order::listing_id))
         .group(Listing::seller_id)
@@ -183,7 +183,7 @@ async fn m07(db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn new_listing(db: &Db, title: &str, price: &str, weight: &str) -> Listing {
+async fn new_listing(_db: &Db, title: &str, price: &str, weight: &str) -> Listing {
     Listing::new()
         .set(Listing::seller_id, Id::new(1))
         .set(Listing::title, title)
@@ -216,7 +216,7 @@ async fn m08(db: &Db) -> Value {
 }
 
 /// M09 rounding on update through a record.
-async fn m09(db: &Db) -> Value {
+async fn m09(_db: &Db) -> Value {
     let l = Listing::find(Id::new(1)).await.unwrap();
     l.change()
         .set(Listing::price, d("3.455"))
@@ -229,7 +229,7 @@ async fn m09(db: &Db) -> Value {
 
 /// M10 `update_all price = price * 1.1` for one seller: the product is computed by the
 /// database and stored at the column's scale.
-async fn m10(db: &Db) -> Value {
+async fn m10(_db: &Db) -> Value {
     let n = Listing::filter(Listing::seller_id.eq(Id::new(3)))
         .change()
         .set(Listing::price, Listing::price * d("1.1"))
@@ -246,7 +246,7 @@ async fn m10(db: &Db) -> Value {
 
 /// M11 recompute every order total in the application (`qty * unit * (1 - discount)`, cents half
 /// away) and write it back; the SQL sum equals the sum of the written totals.
-async fn m11(db: &Db) -> Value {
+async fn m11(_db: &Db) -> Value {
     let orders = Order::query().order(Order::id).all().await.unwrap();
     let mut written = Decimal::ZERO;
     let mut out = Vec::new();
@@ -263,7 +263,7 @@ async fn m11(db: &Db) -> Value {
 }
 
 /// M12 an integer column averaged as a decimal (scale 4) and summed.
-async fn m12(db: &Db) -> Value {
+async fn m12(_db: &Db) -> Value {
     let (s, a): (Option<i64>, Option<Decimal>) = Listing::query()
         .select((sum(Listing::stock), avg_decimal(Listing::stock)))
         .first()
@@ -275,7 +275,7 @@ async fn m12(db: &Db) -> Value {
 
 /// M13 aggregates over no rows: sum, avg, min and max are NULL (a sum prints `0.00`, as
 /// ActiveRecord's `sum` does), count is 0.
-async fn m13(db: &Db) -> Value {
+async fn m13(_db: &Db) -> Value {
     let (c, s, a, lo, hi): (
         i64,
         Option<Decimal>,
@@ -300,7 +300,7 @@ async fn m13(db: &Db) -> Value {
 
 /// M14 payout per seller: fee = gross x fee_rate rounded to cents half away from zero and half to
 /// even, net = gross - fee.
-async fn m14(db: &Db) -> Value {
+async fn m14(_db: &Db) -> Value {
     let sellers = Seller::query().order(Seller::id).all().await.unwrap();
     let mut out = Vec::new();
     for s in sellers {
@@ -327,7 +327,7 @@ async fn m14(db: &Db) -> Value {
 }
 
 /// M15 the three most expensive listings (price descending, id ascending).
-async fn m15(db: &Db) -> Value {
+async fn m15(_db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::query()
         .select((Listing::id, Listing::price))
         .order((Listing::price.desc(), Listing::id.asc()))
@@ -342,7 +342,7 @@ async fn m15(db: &Db) -> Value {
 }
 
 /// M16 a value that does not fit `decimal(12,2)`: PostgreSQL refuses it, SQLite stores it.
-async fn m16(db: &Db) -> Value {
+async fn m16(_db: &Db) -> Value {
     let made = Listing::new()
         .set(Listing::seller_id, Id::new(1))
         .set(Listing::title, "huge")
@@ -360,7 +360,7 @@ async fn m16(db: &Db) -> Value {
 }
 
 /// M17 the CHECK `price >= 0`.
-async fn m17(db: &Db) -> Value {
+async fn m17(_db: &Db) -> Value {
     let made = Listing::new()
         .set(Listing::seller_id, Id::new(1))
         .set(Listing::title, "negative")
@@ -374,7 +374,7 @@ async fn m17(db: &Db) -> Value {
 }
 
 /// M18 tax: `round(price * tax_rate, 2)` in SQL for the seeded listings; avg and sum of the rates.
-async fn m18(db: &Db) -> Value {
+async fn m18(_db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::filter(Listing::id.le(Id::new(9)))
         .select((Listing::id, round(Listing::price * Listing::tax_rate, 2)))
         .order(Listing::id)
@@ -393,7 +393,7 @@ async fn m18(db: &Db) -> Value {
 
 /// M19 numeric ordering: ascending price, ties by id (`0.01 < 0.10 < 0.99 < 10.10 < 1234.56`,
 /// never the text order).
-async fn m19(db: &Db) -> Value {
+async fn m19(_db: &Db) -> Value {
     let rows = Listing::query()
         .order((Listing::price.asc(), Listing::id.asc()))
         .limit(40)
@@ -407,7 +407,7 @@ async fn m19(db: &Db) -> Value {
 }
 
 /// M20 delete the orders under one currency unit and read what is left.
-async fn m20(db: &Db) -> Value {
+async fn m20(_db: &Db) -> Value {
     let gone = Order::filter(Order::total.lt(d("1")))
         .delete_all()
         .await
@@ -418,7 +418,7 @@ async fn m20(db: &Db) -> Value {
 }
 
 /// M21 a product of two decimal columns compared with a third: `unit_price * discount < total`, with the product.
-async fn m21(db: &Db) -> Value {
+async fn m21(_db: &Db) -> Value {
     let rows: Vec<(Id<Order>, Decimal)> =
         Order::filter((Order::unit_price * Order::discount).lt(Order::total))
             .select((Order::id, round(Order::unit_price * Order::discount, 4)))
@@ -433,7 +433,7 @@ async fn m21(db: &Db) -> Value {
 }
 
 /// M22 an average that does not terminate (weights, scale 3, over 9+ rows): printed at scale 6.
-async fn m22(db: &Db) -> Value {
+async fn m22(_db: &Db) -> Value {
     let (a,): (Option<Decimal>,) = Listing::filter(Listing::id.le(Id::new(9)))
         .select((avg_decimal(Listing::weight),))
         .first()

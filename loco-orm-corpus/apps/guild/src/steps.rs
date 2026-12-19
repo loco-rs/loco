@@ -45,7 +45,7 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
     v
 }
 
-async fn names(q: Query<Member>, db: &Db) -> Vec<String> {
+async fn names(q: Query<Member>, _db: &Db) -> Vec<String> {
     q.order(Member::id)
         .select(Member::name)
         .all()
@@ -53,11 +53,11 @@ async fn names(q: Query<Member>, db: &Db) -> Vec<String> {
         .unwrap()
 }
 
-async fn skill_ids(m: &Member, db: &Db) -> Vec<i64> {
+async fn skill_ids(m: &Member, _db: &Db) -> Vec<i64> {
     ids(m.related(Member::skills).ids().await.unwrap())
 }
 
-async fn join_rows(db: &Db) -> i64 {
+async fn join_rows(_db: &Db) -> i64 {
     // The join table has no model: count the (member, skill) pairs by joining from the member side.
     Member::query().joins(Member::skills).count().await.unwrap()
 }
@@ -125,7 +125,7 @@ async fn g02(db: &Db) -> Value {
 }
 
 /// G03 has_many through three hops.
-async fn g03(db: &Db) -> Value {
+async fn g03(_db: &Db) -> Value {
     let mut per = Vec::new();
     for g in Guild::query().order(Guild::id).all().await.unwrap() {
         let worked: Vec<String> = g
@@ -159,7 +159,7 @@ async fn g03(db: &Db) -> Value {
 }
 
 /// G04 nested preload through associations.
-async fn g04(db: &Db) -> Value {
+async fn g04(_db: &Db) -> Value {
     let gs = Guild::query()
         .order(Guild::id)
         .includes(Guild::quests_worked)
@@ -259,7 +259,7 @@ async fn g05(db: &Db) -> Value {
 }
 
 /// G06 through a habtm and through a self-reference.
-async fn g06(db: &Db) -> Value {
+async fn g06(_db: &Db) -> Value {
     let m1 = Member::find(1).await.unwrap();
     let e = Member::find(5).await.unwrap();
     let pre = Member::query()
@@ -293,7 +293,7 @@ async fn g06(db: &Db) -> Value {
 }
 
 /// G07 scoped associations.
-async fn g07(db: &Db) -> Value {
+async fn g07(_db: &Db) -> Value {
     let g = Guild::find(1).await.unwrap();
     let pre = Guild::query()
         .order(Guild::id)
@@ -338,7 +338,7 @@ async fn g07(db: &Db) -> Value {
 }
 
 /// G08 inverse_of: a loaded child carries its parent.
-async fn g08(db: &Db) -> Value {
+async fn g08(_db: &Db) -> Value {
     let gs = Guild::query()
         .order(Guild::id)
         .includes(Guild::members)
@@ -357,7 +357,7 @@ async fn g08(db: &Db) -> Value {
 }
 
 /// G09 exists, empty and size over associations; missing.
-async fn g09(db: &Db) -> Value {
+async fn g09(_db: &Db) -> Value {
     let m = Member::find(9).await.unwrap();
     let e = Member::find(1).await.unwrap();
     let g1 = Guild::find(1).await.unwrap();
@@ -376,7 +376,7 @@ async fn g09(db: &Db) -> Value {
 }
 
 /// G10 aggregates across joined associations.
-async fn g10(db: &Db) -> Value {
+async fn g10(_db: &Db) -> Value {
     let hours: Vec<(String, Option<i64>)> = Quest::query()
         .joins(Quest::assignments)
         .group(Quest::title)
@@ -410,7 +410,7 @@ async fn g10(db: &Db) -> Value {
 }
 
 /// G11 filter through a join chain.
-async fn g11(db: &Db) -> Value {
+async fn g11(_db: &Db) -> Value {
     json!({
         "open_work": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all().await.unwrap(),
         "smith_guilds": Guild::query().joins(Guild::skills).filter(Skill::name.eq("smithing")).distinct().order(Guild::name).select(Guild::name).all().await.unwrap(),
@@ -421,7 +421,7 @@ async fn g11(db: &Db) -> Value {
 }
 
 /// G12 find through an association; not_found outside it.
-async fn g12(db: &Db) -> Value {
+async fn g12(_db: &Db) -> Value {
     let g = Guild::find(1).await.unwrap();
     let other = match g.related(Guild::members).find(5).await {
         Ok(m) => json!(m.name),
@@ -516,7 +516,7 @@ async fn g14(db: &Db) -> Value {
 }
 
 /// G15 has_one replace with dependent destroy, and destroy of the owner.
-async fn g15(db: &Db) -> Value {
+async fn g15(_db: &Db) -> Value {
     let m = Member::new()
         .set(Member::guild_id, Id::<Guild>::new(3))
         .set(Member::name, "Nova")
@@ -561,7 +561,7 @@ async fn g15(db: &Db) -> Value {
     })
 }
 
-async fn assignment_rows(db: &Db) -> Vec<(i64, i32)> {
+async fn assignment_rows(_db: &Db) -> Vec<(i64, i32)> {
     let rows: Vec<(Id<Quest>, i32)> =
         Assignment::filter(Assignment::member_id.eq(Id::<Member>::new(9)))
             .order(Assignment::quest_id)

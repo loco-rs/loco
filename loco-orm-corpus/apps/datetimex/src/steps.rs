@@ -46,7 +46,7 @@ fn tod(t: &Option<Time>) -> Value {
         .map_or(Value::Null, |t| json!(t.format("%H:%M:%S.%6f").to_string()))
 }
 
-async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
+async fn raw_cols(_db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
     let mut out = Vec::new();
     for c in cols {
         let (v,) = raw::query::<(Option<String>,)>(&format!(
@@ -60,7 +60,7 @@ async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
     out
 }
 
-async fn names(db: &Db, cond: Cond<Stamp>) -> Value {
+async fn names(_db: &Db, cond: Cond<Stamp>) -> Value {
     json!(Stamp::filter(cond)
         .order(Stamp::id)
         .select(Stamp::name)

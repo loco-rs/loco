@@ -42,7 +42,7 @@ fn row(u: &User) -> Value {
 }
 
 /// N01 every normalizer runs on create (several attributes, nullable ones included).
-async fn n01(db: &Db) -> Value {
+async fn n01(_db: &Db) -> Value {
     let u = User::new()
         .set(User::email, "  Grace@Example.ORG ")
         .set(User::name, "  Grace   Brewster\tHopper ")
@@ -67,7 +67,7 @@ async fn n01(db: &Db) -> Value {
 }
 
 /// N02 a changeset normalizes; writing a value that normalizes to the stored one changes nothing.
-async fn n02(db: &Db) -> Value {
+async fn n02(_db: &Db) -> Value {
     let ada = User::find(Id::new(1)).await.unwrap();
     let same = ada
         .change()
@@ -85,7 +85,7 @@ async fn n02(db: &Db) -> Value {
 }
 
 /// N03 finders compare with the normalized value.
-async fn n03(db: &Db) -> Value {
+async fn n03(_db: &Db) -> Value {
     let by_find = User::find_by(User::email.eq("  LINUS@Example.org"))
         .await
         .unwrap()
@@ -120,7 +120,7 @@ async fn n04(_db: &Db) -> Value {
 }
 
 /// N05 uniqueness is checked on the normalized value; a row nobody normalized is not matched.
-async fn n05(db: &Db) -> Value {
+async fn n05(_db: &Db) -> Value {
     let dup = User::new()
         .set(User::email, " ADA@example.org")
         .set(User::name, "x")
@@ -143,7 +143,7 @@ async fn n05(db: &Db) -> Value {
 }
 
 /// N06 bulk writes normalize too (Rails' normalizes decorates the attribute type).
-async fn n06(db: &Db) -> Value {
+async fn n06(_db: &Db) -> Value {
     let n = User::filter(User::id.eq(Id::new(3)))
         .change()
         .set(User::country, "  de ")
@@ -168,7 +168,7 @@ async fn n06(db: &Db) -> Value {
 }
 
 /// N07 rows read from the database are not normalized.
-async fn n07(db: &Db) -> Value {
+async fn n07(_db: &Db) -> Value {
     let legacy = User::find(Id::new(2)).await.unwrap();
     let miss = User::find_by(User::email.eq(" Legacy@Example.org "))
         .await
@@ -179,7 +179,7 @@ async fn n07(db: &Db) -> Value {
 
 /// N09 `encrypts :tax_id, deterministic: true` with `normalizes`: the normalized value is encrypted,
 /// so a differently written equal value finds the row and the stored text is one ciphertext.
-async fn n09(db: &Db) -> Value {
+async fn n09(_db: &Db) -> Value {
     let a = User::new()
         .set(User::email, "tax1@example.org")
         .set(User::name, "t")
@@ -220,7 +220,7 @@ async fn n09(db: &Db) -> Value {
 }
 
 /// N08 `apply_to_nil: true`: an explicit nil goes through the normalizer, an unset attribute does not.
-async fn n08(db: &Db) -> Value {
+async fn n08(_db: &Db) -> Value {
     let base = || {
         User::new()
             .set(User::name, "n")

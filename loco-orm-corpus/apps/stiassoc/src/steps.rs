@@ -26,7 +26,7 @@ fn kind_of(a: &Animal) -> Value {
     json!(a.kind.map(|k| format!("{k:?}")))
 }
 
-async fn animal_rows(db: &Db) -> Value {
+async fn animal_rows(_db: &Db) -> Value {
     let rows = loco_orm::raw::query::<(i64, Option<String>, String, Option<i64>)>(
         "SELECT id, kind, name, keeper_id FROM animals ORDER BY id",
     )
@@ -36,7 +36,7 @@ async fn animal_rows(db: &Db) -> Value {
     json!(rows)
 }
 
-async fn toy_rows(db: &Db) -> Value {
+async fn toy_rows(_db: &Db) -> Value {
     let rows = loco_orm::raw::query::<(i64, String, String, i64)>(
         "SELECT id, name, owner_type, owner_id FROM toys ORDER BY id",
     )
@@ -46,7 +46,7 @@ async fn toy_rows(db: &Db) -> Value {
     json!(rows)
 }
 
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let k = Keeper::find(Id::new(1)).await.unwrap();
     let animals = k
         .related(Keeper::animals)
@@ -65,7 +65,7 @@ async fn s01(db: &Db) -> Value {
 }
 
 /// S02 preload across subclasses: `Keeper.includes(:animals, :dogs, :cats)`, each animal as its subclass.
-async fn s02(db: &Db) -> Value {
+async fn s02(_db: &Db) -> Value {
     let keepers = Keeper::query()
         .includes(Keeper::animals)
         .includes(Keeper::dogs)
@@ -109,7 +109,7 @@ async fn s03(db: &Db) -> Value {
 }
 
 /// S04 has_many through an STI model: `keeper.bones` through `dogs`.
-async fn s04(db: &Db) -> Value {
+async fn s04(_db: &Db) -> Value {
     let k1 = Keeper::find(Id::new(1)).await.unwrap();
     let k2 = Keeper::find(Id::new(2)).await.unwrap();
     let k3 = Keeper::find(Id::new(3)).await.unwrap();
@@ -153,7 +153,7 @@ async fn s05(db: &Db) -> Value {
 }
 
 /// S06 joins across STI links: only the links' own kinds are joined.
-async fn s06(db: &Db) -> Value {
+async fn s06(_db: &Db) -> Value {
     let with_dogs = Keeper::query().joins(Keeper::dogs).count().await.unwrap();
     let with_cats = Keeper::query().joins(Keeper::cats).count().await.unwrap();
     let with_animals = Keeper::query()
@@ -169,7 +169,7 @@ async fn s06(db: &Db) -> Value {
 }
 
 /// S07 the polymorphic owner preloaded as its subclass, and a subclass reading the base's toys.
-async fn s07(db: &Db) -> Value {
+async fn s07(_db: &Db) -> Value {
     let toys = Toy::query()
         .includes(Toy::owner)
         .order(Toy::id)

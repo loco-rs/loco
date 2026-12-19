@@ -136,7 +136,7 @@ fn visits_in_r() -> Query<Visit> {
 }
 
 /// analytics.01 overview.
-async fn a01(db: &impl Executor) -> Value {
+async fn a01(_db: &impl Executor) -> Value {
     let pageviews = events_in_r()
         .filter(Event::name.eq("pageview"))
         .count()
@@ -165,7 +165,7 @@ async fn a01(db: &impl Executor) -> Value {
 }
 
 /// analytics.02 pageviews_by_day: typed `date()` group-by (D941).
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let rows: Vec<(Date, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
         .group(date(Event::occurred_at))
@@ -186,7 +186,7 @@ async fn a02(db: &Db) -> Value {
 }
 
 /// analytics.07 top_pages.
-async fn a07(db: &Db) -> Value {
+async fn a07(_db: &Db) -> Value {
     let rows: Vec<(String, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
         .group(Event::path)
@@ -204,7 +204,7 @@ async fn a07(db: &Db) -> Value {
 }
 
 /// analytics.08 top_referrers.
-async fn a08(db: &Db) -> Value {
+async fn a08(_db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> = visits_in_r()
         .group(Visit::referrer_host)
         .select((Visit::referrer_host, count()))
@@ -220,7 +220,7 @@ async fn a08(db: &Db) -> Value {
 }
 
 /// analytics.09 utm_breakdown.
-async fn a09(db: &Db) -> Value {
+async fn a09(_db: &Db) -> Value {
     type UtmRow = (Option<String>, Option<String>, Option<String>, i64);
     let rows: Vec<UtmRow> = visits_in_r()
         .group((Visit::utm_source, Visit::utm_medium, Visit::utm_campaign))
@@ -248,7 +248,7 @@ async fn a09(db: &Db) -> Value {
 
 /// analytics.23 json_property_filter: events whose `properties` has a string value for a key;
 /// the dotted key `a.b` is one key (D945 `json_text`).
-async fn a23(db: &Db) -> Value {
+async fn a23(_db: &Db) -> Value {
     let plan = Event::filter(json_text(Event::properties, "plan").eq("pro"))
         .count()
         .await
@@ -262,7 +262,7 @@ async fn a23(db: &Db) -> Value {
 
 /// analytics.24 exists_and_count.
 async fn a24(db: &Db) -> Value {
-    async fn one(db: &Db, property: i64) -> Value {
+    async fn one(_db: &Db, property: i64) -> Value {
         let any = Event::filter(Event::property_id.eq(property))
             .exists()
             .await
@@ -278,7 +278,7 @@ async fn a24(db: &Db) -> Value {
 }
 
 /// analytics.25 distinct_paths_large.
-async fn a25(db: &Db) -> Value {
+async fn a25(_db: &Db) -> Value {
     let distinct: i64 = Event::filter(Event::property_id.eq(1))
         .select(count_distinct(Event::path))
         .one()
@@ -296,7 +296,7 @@ async fn a25(db: &Db) -> Value {
 }
 
 /// analytics.17 goal_conversion_rates.
-async fn a17(db: &Db) -> Value {
+async fn a17(_db: &Db) -> Value {
     let goals: Vec<Goal> = Goal::filter(Goal::property_id.eq(1))
         .order(Goal::id)
         .all()
@@ -316,7 +316,7 @@ async fn a17(db: &Db) -> Value {
 }
 
 /// analytics.18 promo_goal_like_escape: goal 4's pattern with `ESCAPE '\\'`.
-async fn a18(db: &Db) -> Value {
+async fn a18(_db: &Db) -> Value {
     let pattern = Goal::filter(Goal::id.eq(Id::new(4)))
         .select(Goal::path_pattern)
         .first()
@@ -342,7 +342,7 @@ async fn a18(db: &Db) -> Value {
 }
 
 /// analytics.12 visit_gaps: LAG over visitor 1's visits; the gap is computed in the application.
-async fn a12(db: &Db) -> Value {
+async fn a12(_db: &Db) -> Value {
     let rows: Vec<(Id<Visit>, Timestamp, Option<Timestamp>)> =
         Visit::filter(Visit::visitor_id.eq(Id::new(1)))
             .select((
@@ -365,7 +365,7 @@ async fn a12(db: &Db) -> Value {
 }
 
 /// analytics.13 running_revenue: `SUM(SUM(revenue)) OVER (ORDER BY day)`.
-async fn a13(db: &Db) -> Value {
+async fn a13(_db: &Db) -> Value {
     let rows: Vec<(Date, Option<Decimal>, Option<Decimal>)> = events_in_r()
         .filter(Event::revenue.is_not_null())
         .group(date(Event::occurred_at))
@@ -390,7 +390,7 @@ async fn a13(db: &Db) -> Value {
 }
 
 /// analytics.14 page_rank_dense: DENSE_RANK over page counts, ranks <= 5 kept by a derived table.
-async fn a14(db: &Db) -> Value {
+async fn a14(_db: &Db) -> Value {
     let ranked = Query::<RankedPath>::derived(
         events_in_r()
             .filter(Event::name.eq("pageview"))
@@ -418,7 +418,7 @@ async fn a14(db: &Db) -> Value {
 }
 
 /// analytics.15 median_duration: ROW_NUMBER picks the middle row(s); the mean is in the app.
-async fn a15(db: &Db) -> Value {
+async fn a15(_db: &Db) -> Value {
     let closed = || visits_in_r().filter(Visit::ended_at.is_not_null());
     let n = closed().count().await.unwrap() as i64;
     if n == 0 {
@@ -450,7 +450,7 @@ async fn a15(db: &Db) -> Value {
 }
 
 /// analytics.26 float_roundtrip.
-async fn a26(db: &Db) -> Value {
+async fn a26(_db: &Db) -> Value {
     let rows: Vec<(Id<Visitor>, Option<f64>)> = Visitor::filter(Visitor::id.le(Id::new(6)))
         .order(Visitor::id)
         .select((Visitor::id, Visitor::screen_scale))
@@ -465,7 +465,7 @@ async fn a26(db: &Db) -> Value {
 }
 
 /// analytics.27 device_mix_with_nulls: visitors with a visit in R by device and country known.
-async fn a27(db: &Db) -> Value {
+async fn a27(_db: &Db) -> Value {
     let rows: Vec<(String, Option<bool>, i64)> =
         Visitor::filter(Visitor::id.in_query(visits_in_r().select(Visit::visitor_id)))
             .group((Visitor::device, Visitor::country_code.is_not_null()))
@@ -493,7 +493,7 @@ async fn a27(db: &Db) -> Value {
 }
 
 /// analytics.28 latest_event_per_visitor: ROW_NUMBER = 1 through a derived table.
-async fn a28(db: &Db) -> Value {
+async fn a28(_db: &Db) -> Value {
     let latest = Query::<LatestEvent>::derived(
         Event::filter(Event::property_id.eq(1)).select((
             Event::id.as_(LatestEvent::event_id),
@@ -528,7 +528,7 @@ async fn a28(db: &Db) -> Value {
 }
 
 /// analytics.29 rollup_vs_raw: the 7 UTC days before NOW's day.
-async fn a29(db: &Db) -> Value {
+async fn a29(_db: &Db) -> Value {
     let mut out = Vec::new();
     for back in (1..=7).rev() {
         let day = now().date_naive() - chrono::Duration::days(back);
@@ -553,7 +553,7 @@ async fn a29(db: &Db) -> Value {
 }
 
 /// analytics.30 visitors_by_ids_in_list: empty, single, over the bind limit, and uuid strings.
-async fn a30(db: &Db) -> Value {
+async fn a30(_db: &Db) -> Value {
     let by_ids = |ids: Vec<i64>| async move {
         Visitor::filter(Visitor::id.in_list(ids.into_iter().map(Id::new).collect::<Vec<_>>()))
             .count()
@@ -576,7 +576,7 @@ async fn a30(db: &Db) -> Value {
 /// analytics.05 local_day_buckets. America/Los_Angeles bounds are fixed in UTC (no tz crate):
 /// 2024-11-02 and 11-03 start at 07:00Z (PDT, -7); 2024-11-03 ends at 08:00Z next day (PST, -8),
 /// so it lasts 25 hours.
-async fn a05(db: &Db) -> Value {
+async fn a05(_db: &Db) -> Value {
     let days = [
         ("2024-11-02", (2024, 11, 2, 7), (2024, 11, 3, 7)),
         ("2024-11-03", (2024, 11, 3, 7), (2024, 11, 4, 8)),
@@ -602,7 +602,7 @@ async fn a05(db: &Db) -> Value {
 }
 
 /// analytics.10 first_touch_attribution.
-async fn a10(db: &Db) -> Value {
+async fn a10(_db: &Db) -> Value {
     let convs: Vec<(Id<Visit>, Option<Decimal>)> =
         GoalConversion::filter(GoalConversion::goal_id.eq(2))
             .filter(GoalConversion::converted_at.ge(r_start()))
@@ -646,7 +646,7 @@ async fn a10(db: &Db) -> Value {
 }
 
 /// analytics.11 retention_cohorts.
-async fn a11(db: &Db) -> Value {
+async fn a11(_db: &Db) -> Value {
     let month = |y: i32, m: u32| {
         Utc.with_ymd_and_hms(y + (m as i32 - 1) / 12, (m - 1) % 12 + 1, 1, 0, 0, 0)
             .unwrap()
@@ -685,7 +685,7 @@ async fn a11(db: &Db) -> Value {
 }
 
 /// analytics.16 funnel_conversion.
-async fn a16(db: &Db) -> Value {
+async fn a16(_db: &Db) -> Value {
     use crate::schema::{Funnel, FunnelStep};
     let window = Funnel::filter(Funnel::id.eq(Id::new(1)))
         .select(Funnel::window_minutes)
@@ -896,7 +896,7 @@ pub struct DaySeries {
 
 /// analytics.03 gap_filled_series: a typed recursive CTE generates the days (`add_days`, D948),
 /// LEFT JOINed to the events with the filters in the ON clause; empty days give 0.
-async fn a03(db: &Db) -> Value {
+async fn a03(_db: &Db) -> Value {
     let days = Query::<DaySeries>::recursive_cte(select(val(r_start().date_naive())), |d| {
         d.filter(DaySeries::day.lt(now().date_naive()))
             .select(add_days(DaySeries::day, 1))
@@ -928,7 +928,7 @@ async fn a03(db: &Db) -> Value {
 }
 
 /// analytics.04 hourly_buckets: grouped by UTC day and hour (`date_trunc` hour bucket).
-async fn a04(db: &Db) -> Value {
+async fn a04(_db: &Db) -> Value {
     let from = Utc.with_ymd_and_hms(2024, 12, 31, 0, 0, 0).unwrap();
     let rows: Vec<(Timestamp, i64)> = Event::filter(Event::property_id.eq(1))
         .filter(Event::is_bot.eq(false))
@@ -949,7 +949,7 @@ async fn a04(db: &Db) -> Value {
 
 /// analytics.06 iso_week_buckets. The week is computed in the application (the SPEC allows it):
 /// pageviews are counted per UTC day in SQL, then folded into ISO weeks.
-async fn a06(db: &Db) -> Value {
+async fn a06(_db: &Db) -> Value {
     let from = Utc.with_ymd_and_hms(2024, 12, 16, 0, 0, 0).unwrap();
     let to = Utc.with_ymd_and_hms(2025, 1, 6, 0, 0, 0).unwrap();
     let rows: Vec<(Date, i64)> = Event::filter(Event::property_id.eq(1))
@@ -1163,7 +1163,7 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
     Ok((deleted, inserted))
 }
 
-async fn bump(db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<(), E> {
+async fn bump(_db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<(), E> {
     Rollup::upsert(
         Rollup::new()
             .set(Rollup::property_id, 1)
@@ -1184,7 +1184,7 @@ async fn bump(db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<()
     Ok(())
 }
 
-async fn rollup_value(db: &Db, day: Date, metric: &str, dim: &str) -> Option<i64> {
+async fn rollup_value(_db: &Db, day: Date, metric: &str, dim: &str) -> Option<i64> {
     Rollup::filter(Rollup::property_id.eq(1))
         .filter(Rollup::day.eq(day))
         .filter(Rollup::metric.eq(metric))
@@ -1196,7 +1196,7 @@ async fn rollup_value(db: &Db, day: Date, metric: &str, dim: &str) -> Option<i64
 }
 
 /// analytics.32 visitor_upsert.
-async fn a32(db: &Db) -> Value {
+async fn a32(_db: &Db) -> Value {
     let ids: Vec<String> = (1..=20).map(anon).collect();
     let existing = Visitor::filter(Visitor::property_id.eq(1))
         .filter(Visitor::anonymous_id.in_list(ids.clone()))
@@ -1411,7 +1411,7 @@ async fn a44(db: &Db) -> Value {
     json!({"events_deleted": events, "visitors_deleted": visitors})
 }
 
-async fn funnel_steps(db: &Db) -> Value {
+async fn funnel_steps(_db: &Db) -> Value {
     let rows: Vec<(i32, i64)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
         .order(FunnelStep::position)
         .select((FunnelStep::position, FunnelStep::goal_id))
@@ -1477,7 +1477,7 @@ async fn a46(db: &Db) -> Value {
 }
 
 /// analytics.47 ingest_float_specials: NaN and +inf are rejected before the database.
-async fn a47(db: &Db) -> Value {
+async fn a47(_db: &Db) -> Value {
     let mut out = Vec::new();
     for v in [f64::NAN, f64::INFINITY, 1e-320] {
         // The application's own rule (SPEC): non-finite floats never reach the database.
@@ -1507,7 +1507,7 @@ async fn a47(db: &Db) -> Value {
 
 /// analytics.36 close_stale_visits: one UPDATE closes open visits whose last event is over 30 minutes
 /// before NOW; `ended_at` is the correlated MAX, `duration_s` the whole seconds since the start.
-async fn a36(db: &Db) -> Value {
+async fn a36(_db: &Db) -> Value {
     let last_event = || {
         Event::query()
             .correlate::<Visit>()

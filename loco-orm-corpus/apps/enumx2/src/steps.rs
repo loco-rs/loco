@@ -33,15 +33,15 @@ fn s(v: &Option<impl EnumLabels>) -> String {
     v.as_ref().map_or(String::new(), |e| e.label().to_owned())
 }
 
-async fn titles(db: &Db, q: Query<Post>) -> Value {
+async fn titles(_db: &Db, q: Query<Post>) -> Value {
     json!(q.order(Post::id).select(Post::title).all().await.unwrap())
 }
 
-async fn by_id(db: &Db, id: i64) -> Post {
+async fn by_id(_db: &Db, id: i64) -> Post {
     Post::find(Id::new(id)).await.unwrap()
 }
 
-async fn rows4(db: &Db, sql: &str) -> Vec<(String, Option<i64>, Option<String>, Option<String>)> {
+async fn rows4(_db: &Db, sql: &str) -> Vec<(String, Option<i64>, Option<String>, Option<String>)> {
     raw::query::<(String, Option<i64>, Option<String>, Option<String>)>(sql)
         .all()
         .await
@@ -140,7 +140,7 @@ async fn x03(db: &Db) -> Value {
 }
 
 /// X04 in_order_of over an enum column keeps the rows named, in the order named.
-async fn x04(db: &Db) -> Value {
+async fn x04(_db: &Db) -> Value {
     let two = Post::query()
         .in_order_of(Post::state, [Some(State::Archived), Some(State::Draft)])
         .select(Post::title)
@@ -172,7 +172,7 @@ async fn x04(db: &Db) -> Value {
 }
 
 /// X05 find_or_create_by and create_with take labels.
-async fn x05(db: &Db) -> Value {
+async fn x05(_db: &Db) -> Value {
     let (a, ca) = Post::query()
         .find_or_create_by(
             Post::title.eq("alpha") & Post::state.eq(State::Archived),
@@ -275,7 +275,7 @@ async fn x08(_db: &Db) -> Value {
 }
 
 /// X09 grouping, having and ordering by an enum column.
-async fn x09(db: &Db) -> Value {
+async fn x09(_db: &Db) -> Value {
     let grouped: Vec<(Option<State>, i64)> = Post::query()
         .group(Post::state)
         .select((Post::state, count()))
@@ -316,7 +316,7 @@ async fn x09(db: &Db) -> Value {
 }
 
 /// X10 an explicit nil is stored as NULL, the default only fills what was not given.
-async fn x10(db: &Db) -> Value {
+async fn x10(_db: &Db) -> Value {
     let a = Post::new().set(Post::title, "x10a").create().await.unwrap();
     let b = Post::new()
         .set(Post::title, "x10b")
@@ -335,7 +335,7 @@ async fn x10(db: &Db) -> Value {
 }
 
 /// X11 finders and counts by label.
-async fn x11(db: &Db) -> Value {
+async fn x11(_db: &Db) -> Value {
     let find_by = Post::filter(Post::state.eq(State::Published))
         .first()
         .await
@@ -407,7 +407,7 @@ async fn x13(db: &Db) -> Value {
 }
 
 /// X14 distinct and pluck of two enum columns.
-async fn x14(db: &Db) -> Value {
+async fn x14(_db: &Db) -> Value {
     let pairs: Vec<(Option<State>, Option<Kind>)> = Post::query()
         .distinct()
         .select((Post::state, Post::kind))
@@ -446,7 +446,7 @@ async fn x14(db: &Db) -> Value {
 }
 
 /// X15 a scope builds with its label, a negative scope does not.
-async fn x15(db: &Db) -> Value {
+async fn x15(_db: &Db) -> Value {
     let published = || Post::filter(Post::state.eq(State::Published));
     let a = published().build(Post::new());
     let b = Post::filter(Post::state.ne(State::Published)).build(Post::new());

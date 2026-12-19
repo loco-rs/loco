@@ -52,7 +52,7 @@ fn ids(rows: &[Doc]) -> Vec<i64> {
     rows.iter().map(|d| d.id.into_inner()).collect()
 }
 
-async fn put(db: &Db, title: &str, body: String, data: Option<Vec<u8>>) -> Doc {
+async fn put(_db: &Db, title: &str, body: String, data: Option<Vec<u8>>) -> Doc {
     Doc::new()
         .set(Doc::title, title)
         .set(Doc::body, body)
@@ -132,7 +132,7 @@ async fn d03(db: &Db) -> Value {
 }
 
 /// D04 unicode in `where`, LIKE and `length`: emoji, combining marks, CJK, a zero-width space.
-async fn d04(db: &Db) -> Value {
+async fn d04(_db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in [
         "😀", "e\u{301}", "é", "日本", "ÄÖÜ", "ß", "\u{200b}", "🇵🇹", "zèbre",
@@ -157,7 +157,7 @@ async fn d04(db: &Db) -> Value {
 }
 
 /// D05 ordering of mixed-script titles: the adapter's default collation and a lowercased key.
-async fn d05(db: &Db) -> Value {
+async fn d05(_db: &Db) -> Value {
     let default = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
         .order(Doc::title)
@@ -177,7 +177,7 @@ async fn d05(db: &Db) -> Value {
 
 /// D06 `like` on a pattern that differs from the stored text only in ASCII case: Rails'
 /// `matches(pattern, nil, true)` (case-sensitive: `GLOB` on SQLite, `LIKE` on PostgreSQL), D49.
-async fn d06(db: &Db) -> Value {
+async fn d06(_db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe"] {
         let hits =
@@ -192,7 +192,7 @@ async fn d06(db: &Db) -> Value {
 }
 
 /// D07 the case-insensitive match (Rails `matches`: `ILIKE` on PostgreSQL, `LIKE` on SQLite).
-async fn d07(db: &Db) -> Value {
+async fn d07(_db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in [
         "alpha", "ALPHA", "lPh", "STRASSE", "straSSe", "é", "É", "ä", "Ä",

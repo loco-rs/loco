@@ -57,7 +57,7 @@ fn outcome<T>(r: &Result<T, Error>) -> &'static str {
     }
 }
 
-async fn table_counts(db: &Db) -> Value {
+async fn table_counts(_db: &Db) -> Value {
     json!({
         "galleries": Gallery::query().count().await.unwrap(),
         "artworks": Artwork::query().count().await.unwrap(),
@@ -67,7 +67,7 @@ async fn table_counts(db: &Db) -> Value {
 }
 
 /// museum.01 polymorphic: notes on two target types, filtered, loaded, read from the owning side.
-async fn m01(db: &Db) -> Value {
+async fn m01(_db: &Db) -> Value {
     Note::new()
         .set(Note::noteable, Id::<Gallery>::new(3))
         .set(Note::body, "Empty for now")
@@ -117,7 +117,7 @@ async fn m01(db: &Db) -> Value {
 }
 
 /// museum.02 single table inheritance: subtype queries, kind written on create, the closed family, `becomes`.
-async fn m02(db: &Db) -> Value {
+async fn m02(_db: &Db) -> Value {
     let per_kind: Vec<(Option<Kind>, i64, Option<i64>)> = Artwork::query()
         .order(Artwork::kind)
         .group(Artwork::kind)
@@ -163,7 +163,7 @@ async fn m02(db: &Db) -> Value {
 }
 
 /// museum.03 enum: grouped by status, a transition, negation and a list over the enum.
-async fn m03(db: &Db) -> Value {
+async fn m03(_db: &Db) -> Value {
     let by: Vec<(Status, i64, Option<i64>)> = Artwork::query()
         .order(Artwork::status)
         .group(Artwork::status)
@@ -196,7 +196,7 @@ async fn m03(db: &Db) -> Value {
 }
 
 /// museum.04 optimistic locking: the second writer of a stale copy loses, on update and on delete.
-async fn m04(db: &Db) -> Value {
+async fn m04(_db: &Db) -> Value {
     let mine = Artwork::find(4).await.unwrap();
     let theirs = Artwork::find(4).await.unwrap();
     let first = mine
@@ -218,7 +218,7 @@ async fn m04(db: &Db) -> Value {
 }
 
 /// museum.05 scopes with arguments, composed.
-async fn m05(db: &Db) -> Value {
+async fn m05(_db: &Db) -> Value {
     let a: Vec<i64> = Painting::filter(Painting::year.lt(1920) & Painting::value.ge(100))
         .order(Painting::id)
         .select(Painting::id)
@@ -301,7 +301,7 @@ async fn m07(db: &Db) -> Value {
 }
 
 /// museum.08 touch: a child create, a child update and `touch` itself reach the parent's updated_at.
-async fn m08(db: &Db) -> Value {
+async fn m08(_db: &Db) -> Value {
     let made = Painting::new()
         .set(Painting::gallery_id, Id::new(3))
         .set(Painting::title, "Fresco")
@@ -347,7 +347,7 @@ async fn m09(db: &Db) -> Value {
 }
 
 /// museum.10 joins over the associations: per-gallery sums, polymorphic join counts, exists.
-async fn m10(db: &Db) -> Value {
+async fn m10(_db: &Db) -> Value {
     let sums: Vec<(String, i64, Option<i64>)> = Gallery::query()
         .left_joins(Gallery::artworks)
         .order(Gallery::name)

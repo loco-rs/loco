@@ -192,7 +192,7 @@ fn closed_json(r: Result<Closed, loco_orm::Error>) -> Value {
 }
 
 /// P01 roster: head count per department, and the inactive employees.
-async fn p01(db: &Db) -> Value {
+async fn p01(_db: &Db) -> Value {
     let by_dept: Vec<(String, i64)> = Employee::query()
         .order(Employee::dept)
         .group(Employee::dept)
@@ -232,7 +232,7 @@ async fn p02(db: &Db) -> Value {
 
 /// P03 rounding in SQL: a 15% raise rounded to cents (half away from zero) per employee,
 /// and the department mean rate rounded to cents.
-async fn p03(db: &Db) -> Value {
+async fn p03(_db: &Db) -> Value {
     let raise: Vec<(String, Decimal)> = Employee::filter(Employee::id.le(Id::new(8)))
         .select((
             Employee::code,
@@ -391,7 +391,7 @@ async fn p07(db: &Db) -> Value {
 }
 
 /// P08 org-chart rollup (recursive CTE): payslips of period 2 per depth under employee 1.
-async fn p08(db: &Db) -> Value {
+async fn p08(_db: &Db) -> Value {
     let tree = || {
         Query::<OrgNode>::recursive_cte(
             Employee::filter(Employee::id.eq(Id::new(1))).select((Employee::id, val(0_i32))),
@@ -425,7 +425,7 @@ async fn p08(db: &Db) -> Value {
 }
 
 /// P09 hours per day of period 5 over a generated day series (days without hours give 0).
-async fn p09(db: &Db) -> Value {
+async fn p09(_db: &Db) -> Value {
     let days = Query::<DaySeries>::recursive_cte(select(val(day("2026-02-02"))), |d| {
         d.filter(DaySeries::day.lt(day("2026-02-15")))
             .select(add_days(DaySeries::day, 1))
@@ -452,7 +452,7 @@ async fn p09(db: &Db) -> Value {
 }
 
 /// P10 ranking inside each department by period-2 net: rank, dense_rank, running total, previous net.
-async fn p10(db: &Db) -> Value {
+async fn p10(_db: &Db) -> Value {
     let w = || {
         Window::new()
             .partition_by(Employee::dept)
@@ -495,7 +495,7 @@ async fn p10(db: &Db) -> Value {
 }
 
 /// P11 audit: recompute each closed payslip's deductions from its stored gross and compare.
-async fn p11(db: &Db) -> Value {
+async fn p11(_db: &Db) -> Value {
     let slips = Payslip::query()
         .order((Payslip::period_id, Payslip::employee_id))
         .all()
@@ -530,7 +530,7 @@ async fn p11(db: &Db) -> Value {
 }
 
 /// P12 year-to-date net per employee with a named window over the closed periods.
-async fn p12(db: &Db) -> Value {
+async fn p12(_db: &Db) -> Value {
     type Row = (i64, String, Decimal, Option<Decimal>, Option<Decimal>);
     let rows: Vec<Row> = Payslip::query()
         .join_on::<PayPeriod, _, _>(Payslip::period_id.eq(PayPeriod::id.raw()))
@@ -654,7 +654,7 @@ pub struct DeptPeak {
 }
 
 /// P15 top earner per department in period 2 (non-recursive CTE joined to payslips).
-async fn p15(db: &Db) -> Value {
+async fn p15(_db: &Db) -> Value {
     let peaks = Query::<DeptPeak>::cte(
         Payslip::query()
             .join_on::<Employee, _, _>(Payslip::employee_id.eq(Employee::id.raw()))

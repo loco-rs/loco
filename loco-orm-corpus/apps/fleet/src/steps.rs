@@ -87,7 +87,7 @@ fn pieces(m: &PgMultirange<Timestamp>) -> Value {
 }
 
 /// F01 stats of the active vehicles per class.
-async fn f01(db: &Db) -> Value {
+async fn f01(_db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
     let rows: Vec<Row> = Vehicle::filter(Vehicle::status.eq("active"))
         .group(Vehicle::category)
@@ -110,7 +110,7 @@ async fn f01(db: &Db) -> Value {
 
 /// F02 vehicle specs: the JSON document read at a path (both dialects) and `@>` (PostgreSQL).
 async fn f02(db: &Db) -> Value {
-    async fn pick(db: &Db, c: Cond<Vehicle>) -> Result<Vec<i64>, loco_orm::Error> {
+    async fn pick(_db: &Db, c: Cond<Vehicle>) -> Result<Vec<i64>, loco_orm::Error> {
         let v: Vec<Id<Vehicle>> = Vehicle::filter(c)
             .order(Vehicle::id)
             .select(Vehicle::id)
@@ -194,7 +194,7 @@ async fn f03(db: &Db) -> Value {
 }
 
 /// F04 reservation totals per customer, cancelled ones left out.
-async fn f04(db: &Db) -> Value {
+async fn f04(_db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, i64, Option<i64>)> =
         Reservation::filter(Reservation::status.ne("cancelled"))
             .group(Reservation::customer_id)
@@ -257,7 +257,7 @@ async fn f06(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    async fn pick(db: &Db, c: Cond<VehicleWindows>) -> Vec<i64> {
+    async fn pick(_db: &Db, c: Cond<VehicleWindows>) -> Vec<i64> {
         let v: Vec<Id<Vehicle>> = VehicleWindows::filter(c)
             .order(VehicleWindows::vehicle_id)
             .select(VehicleWindows::vehicle_id)
@@ -324,7 +324,7 @@ async fn f08(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    async fn book(db: &Db, v: i64, c: i64, a: &str, b: &str) -> Value {
+    async fn book(_db: &Db, v: i64, c: i64, a: &str, b: &str) -> Value {
         match Booking::new()
             .set(Booking::vehicle_id, vid(v))
             .set(Booking::customer_id, Id::new(c))
@@ -376,7 +376,7 @@ async fn f09(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    async fn pick(db: &Db, c: Cond<Booking>) -> Vec<(i64, i64)> {
+    async fn pick(_db: &Db, c: Cond<Booking>) -> Vec<(i64, i64)> {
         let v: Vec<(Id<Vehicle>, Id<Customer>)> = Booking::filter(c)
             .order((Booking::vehicle_id, Booking::customer_id))
             .select((Booking::vehicle_id, Booking::customer_id))
@@ -515,7 +515,7 @@ async fn f11(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    async fn pick(db: &Db, c: Cond<VehicleProfile>) -> Vec<i64> {
+    async fn pick(_db: &Db, c: Cond<VehicleProfile>) -> Vec<i64> {
         let v: Vec<Id<Vehicle>> = VehicleProfile::filter(c)
             .order(VehicleProfile::vehicle_id)
             .select(VehicleProfile::vehicle_id)

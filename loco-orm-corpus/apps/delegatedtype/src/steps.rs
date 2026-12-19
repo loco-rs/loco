@@ -22,7 +22,7 @@ macro_rules! steps {
 
 steps! { "T01" => t01, "T02" => t02, "T03" => t03, "T04" => t04, "T05" => t05, "T06" => t06, "T07" => t07, "T08" => t08 }
 
-async fn entries(db: &Db) -> Vec<Entry> {
+async fn entries(_db: &Db) -> Vec<Entry> {
     Entry::query().order(Entry::id).all().await.unwrap()
 }
 
@@ -40,7 +40,7 @@ async fn t01(db: &Db) -> Value {
 }
 
 /// T02 the scopes `Entry.messages`, `Entry.comments` (and `posts` of the second declaration).
-async fn t02(db: &Db) -> Value {
+async fn t02(_db: &Db) -> Value {
     let ids = |v: Vec<Entry>| v.into_iter().map(|e| *e.id.get()).collect::<Vec<_>>();
     json!({"messages": ids(Entry::messages().order(Entry::id).all().await.unwrap()),
            "comments": ids(Entry::comments().order(Entry::id).all().await.unwrap()),
@@ -78,7 +78,7 @@ async fn t05(_db: &Db) -> Value {
 }
 
 /// T06 creating entries through each delegate: the stored type and key.
-async fn t06(db: &Db) -> Value {
+async fn t06(_db: &Db) -> Value {
     let m = Message::new()
         .set(Message::subject, "new msg")
         .create()
@@ -105,7 +105,7 @@ async fn t06(db: &Db) -> Value {
 }
 
 /// T07 deleting an entry leaves its delegate (no `dependent:`), and a delegate can be deleted under an entry.
-async fn t07(db: &Db) -> Value {
+async fn t07(_db: &Db) -> Value {
     let e = Entry::filter(Entry::id.eq(Id::<Entry>::new(1)))
         .first()
         .await
@@ -117,7 +117,7 @@ async fn t07(db: &Db) -> Value {
 }
 
 /// T08 `delegated_type .., dependent: :destroy`: destroying the receipt destroys its message, not the other one.
-async fn t08(db: &Db) -> Value {
+async fn t08(_db: &Db) -> Value {
     let r = Receipt::filter(Receipt::id.eq(Id::<Receipt>::new(1)))
         .first()
         .await

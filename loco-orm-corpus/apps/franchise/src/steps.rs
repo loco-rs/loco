@@ -44,7 +44,7 @@ fn sorted<T: Ord>(mut v: Vec<T>) -> Vec<T> {
 }
 
 /// franchise.01 find, find_many, exists, ids and find_by over a composite key.
-async fn f01(db: &Db) -> Value {
+async fn f01(_db: &Db) -> Value {
     let find = Store::find((1, 2)).await.unwrap().name;
     let many: Vec<String> = Store::find_many([(2, 1), (1, 1)])
         .await
@@ -87,7 +87,7 @@ async fn f01(db: &Db) -> Value {
 }
 
 /// franchise.02 has_many over a composite foreign key.
-async fn f02(db: &Db) -> Value {
+async fn f02(_db: &Db) -> Value {
     let s = Store::find((1, 1)).await.unwrap();
     let emps: Vec<String> = s
         .related(Store::employees)
@@ -140,7 +140,7 @@ async fn f02(db: &Db) -> Value {
 }
 
 /// franchise.03 belongs_to over a composite foreign key.
-async fn f03(db: &Db) -> Value {
+async fn f03(_db: &Db) -> Value {
     let emp = Employee::find(4).await.unwrap();
     let emp_store = emp
         .related(Employee::store)
@@ -198,7 +198,7 @@ async fn f03(db: &Db) -> Value {
 }
 
 /// franchise.04 preload of has_many and belongs_to over composite links.
-async fn f04(db: &Db) -> Value {
+async fn f04(_db: &Db) -> Value {
     let stores: Vec<Value> = by_key()
         .includes(Store::employees)
         .all()
@@ -232,7 +232,7 @@ async fn f04(db: &Db) -> Value {
 }
 
 /// franchise.05 eager_load with a filter on the child, preload of a subset, nested.
-async fn f05(db: &Db) -> Value {
+async fn f05(_db: &Db) -> Value {
     let cut: Vec<Value> = by_key()
         .distinct()
         .joins(Store::sales)
@@ -282,7 +282,7 @@ async fn f05(db: &Db) -> Value {
 }
 
 /// franchise.06 joins over composite links, calculations over them.
-async fn f06(db: &Db) -> Value {
+async fn f06(_db: &Db) -> Value {
     let managers: Vec<String> = by_key()
         .joins(Store::employees)
         .filter(Employee::role.eq("manager"))
@@ -350,7 +350,7 @@ async fn f06(db: &Db) -> Value {
 }
 
 /// franchise.07 missing / associated over composite links.
-async fn f07(db: &Db) -> Value {
+async fn f07(_db: &Db) -> Value {
     let no_employees: Vec<String> = Store::filter(Store::employees.missing())
         .order(Store::franchise_id)
         .order(Store::number)
@@ -389,7 +389,7 @@ async fn f07(db: &Db) -> Value {
 }
 
 /// franchise.08 has_many through a composite link.
-async fn f08(db: &Db) -> Value {
+async fn f08(_db: &Db) -> Value {
     let s = Store::find((1, 1)).await.unwrap();
     let skus: Vec<String> = s
         .related(Store::sale_items)
@@ -445,7 +445,7 @@ async fn f08(db: &Db) -> Value {
 }
 
 /// franchise.09 a nested preload down three composite links.
-async fn f09(db: &Db) -> Value {
+async fn f09(_db: &Db) -> Value {
     let fs = Franchise::query()
         .order(Franchise::id)
         .includes(
@@ -474,7 +474,7 @@ async fn f09(db: &Db) -> Value {
     json!({"tree": tree})
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({"stores": Store::query().count().await.unwrap(),
            "employees": Employee::query().count().await.unwrap(),
            "sales": Sale::query().count().await.unwrap(),
@@ -483,7 +483,7 @@ async fn counts(db: &Db) -> Value {
 }
 
 /// franchise.10 create over a composite key, through an association, a duplicate key, the counter cache.
-async fn f10(db: &Db) -> Value {
+async fn f10(_db: &Db) -> Value {
     let s = Store::new()
         .set(Store::franchise_id, 2)
         .set(Store::number, 3)
@@ -541,7 +541,7 @@ async fn f10(db: &Db) -> Value {
 }
 
 /// franchise.11 update over a composite key: record, bulk, a changed key component.
-async fn f11(db: &Db) -> Value {
+async fn f11(_db: &Db) -> Value {
     Store::find((1, 2))
         .await
         .unwrap()
@@ -663,7 +663,7 @@ async fn f12(db: &Db) -> Value {
 }
 
 /// franchise.13 where over key tuples.
-async fn f13(db: &Db) -> Value {
+async fn f13(_db: &Db) -> Value {
     let names = |q: Query<Store>| {
         q.order(Store::franchise_id)
             .order(Store::number)
@@ -716,7 +716,7 @@ async fn f13(db: &Db) -> Value {
 }
 
 /// franchise.14 calculations on composite-keyed tables.
-async fn f14(db: &Db) -> Value {
+async fn f14(_db: &Db) -> Value {
     let by_franchise: Vec<Value> = Sale::query()
         .order(Sale::franchise_id)
         .group(Sale::franchise_id)
@@ -781,7 +781,7 @@ async fn f14(db: &Db) -> Value {
 }
 
 /// franchise.15 moving rows between stores: both columns follow, counters and touch move with them.
-async fn f15(db: &Db) -> Value {
+async fn f15(_db: &Db) -> Value {
     let e = Employee::find(1).await.unwrap();
     let harbor = Store::find((1, 2)).await.unwrap();
     e.assoc(Employee::store).set(&harbor).await.unwrap();
@@ -820,7 +820,7 @@ async fn f15(db: &Db) -> Value {
 }
 
 /// franchise.16 insert_many and upsert_many over a composite key, and query_constraints on update and destroy.
-async fn f16(db: &Db) -> Value {
+async fn f16(_db: &Db) -> Value {
     let a = Store::insert_all([
         Store::new()
             .set(Store::franchise_id, 3)

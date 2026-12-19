@@ -19,7 +19,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("D06", |db| Box::pin(d06(db))),
 ];
 
-async fn count(table: &str, db: &Db) -> i64 {
+async fn count(table: &str, _db: &Db) -> i64 {
     let (n,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM {table}"))
         .one()
         .await

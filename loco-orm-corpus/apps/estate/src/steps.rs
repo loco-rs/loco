@@ -33,7 +33,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("E18", |db| Box::pin(e18(db))),
 ];
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({
         "estates": Estate::query().count().await.unwrap(),
         "parcels": Parcel::query().count().await.unwrap(),
@@ -67,7 +67,7 @@ fn messages(e: &Error) -> Vec<String> {
     m
 }
 
-async fn orphans(db: &Db) -> Vec<String> {
+async fn orphans(_db: &Db) -> Vec<String> {
     Note::filter(Note::estate_id.is_null())
         .order(Note::id)
         .select(Note::body)
@@ -91,7 +91,7 @@ async fn e02(db: &Db) -> Value {
 }
 
 /// E03 restrict_with_error: a tenant with leases is refused with an error on base, one without goes.
-async fn e03(db: &Db) -> Value {
+async fn e03(_db: &Db) -> Value {
     let refused = Tenant::find(3).await.unwrap().destroy().await;
     let dot = Tenant::find(4).await.unwrap().destroy().await;
     json!({
@@ -111,7 +111,7 @@ async fn e04(db: &Db) -> Value {
 }
 
 /// E05 direct destroy of a locked lease aborts; delete_all skips callbacks.
-async fn e05(db: &Db) -> Value {
+async fn e05(_db: &Db) -> Value {
     let r = outcome(Lease::find(6).await.unwrap().destroy().await);
     let log = take_history();
     let removed = Lease::filter(Lease::id.eq(Id::<Lease>::new(6)))
@@ -134,7 +134,7 @@ async fn e06(db: &Db) -> Value {
 }
 
 /// E07 destroying a parcel directly: its leases are destroyed by the association, the parcel is not.
-async fn e07(db: &Db) -> Value {
+async fn e07(_db: &Db) -> Value {
     let r = outcome(Parcel::find(3).await.unwrap().destroy().await);
     json!({
         "result": r,
@@ -323,7 +323,7 @@ async fn e14(db: &Db) -> Value {
 }
 
 /// E15 replacing a has_one destroys the old one first (dependent destroy, callbacks run).
-async fn e15(db: &Db) -> Value {
+async fn e15(_db: &Db) -> Value {
     let e = Estate::find(2).await.unwrap();
     e.assoc(Estate::deed)
         .set_new(Deed::new().set(Deed::title, "Second deed"))
@@ -336,7 +336,7 @@ async fn e15(db: &Db) -> Value {
 }
 
 /// E16 clearing a nullify has_many keeps the rows.
-async fn e16(db: &Db) -> Value {
+async fn e16(_db: &Db) -> Value {
     let e = Estate::find(2).await.unwrap();
     let before = e.related(Estate::notes).count().await.unwrap();
     e.assoc(Estate::notes).clear().await.unwrap();
@@ -348,7 +348,7 @@ async fn e16(db: &Db) -> Value {
 }
 
 /// E17 destroy_all runs the callbacks, delete_all does not.
-async fn e17(db: &Db) -> Value {
+async fn e17(_db: &Db) -> Value {
     let e = Estate::find(2).await.unwrap();
     for a in [7, 8] {
         Lien::new()

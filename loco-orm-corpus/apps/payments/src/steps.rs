@@ -75,7 +75,7 @@ macro_rules! usd {
 }
 
 /// P01 per currency: count, sum, min, max, avg.
-async fn p01(db: &Db) -> Value {
+async fn p01(_db: &Db) -> Value {
     type Row = (
         String,
         i64,
@@ -112,7 +112,7 @@ async fn p01(db: &Db) -> Value {
 }
 
 /// The newest rate on or before `date` for every currency: `row_number() = 1` in a derived table.
-async fn latest(db: &Db, date: &str) -> Vec<Latest> {
+async fn latest(_db: &Db, date: &str) -> Vec<Latest> {
     Query::<Latest>::derived(
         FxRate::filter(FxRate::as_of.le(day(date))).select((
             FxRate::currency.as_(Latest::currency),
@@ -152,7 +152,7 @@ async fn p02(db: &Db) -> Value {
 
 /// P03 each payment converted at the 02-27 rate: the exact product, then rounded to cents three
 /// ways in SQL (half away, half even, floor).
-async fn p03(db: &Db) -> Value {
+async fn p03(_db: &Db) -> Value {
     let rows: Vec<(String, Decimal, Decimal, Decimal, Decimal)> = priced!("2026-02-27")
         .select((
             Payment::reference,
@@ -173,7 +173,7 @@ async fn p03(db: &Db) -> Value {
 
 /// P04 every payment rounded one digit short of its currency's exponent (JPY 0, KWD 2, the rest
 /// 1, so the .x5 amounts are ties): half away vs half even vs toward zero.
-async fn p04(db: &Db) -> Value {
+async fn p04(_db: &Db) -> Value {
     let mut out = Vec::new();
     for c in Currency::query().order(Currency::code).all().await.unwrap() {
         let digits = (c.exponent - 1).max(0);
@@ -201,7 +201,7 @@ async fn p04(db: &Db) -> Value {
 }
 
 /// P05 rounding drift: the sum of rounded lines against the rounded sum, in cents.
-async fn p05(db: &Db) -> Value {
+async fn p05(_db: &Db) -> Value {
     let (lines, whole, even): (Option<Decimal>, Option<Decimal>, Option<Decimal>) =
         priced!("2026-02-27")
             .select((
@@ -218,7 +218,7 @@ async fn p05(db: &Db) -> Value {
            "sum_of_half_even": odec(even, 2), "drift": odec(drift, 2)})
 }
 
-async fn payment(db: &Db, reference: &str) -> Payment {
+async fn payment(_db: &Db, reference: &str) -> Payment {
     Payment::query()
         .filter(Payment::reference.eq(reference))
         .first()
@@ -336,7 +336,7 @@ async fn p08(db: &Db) -> Value {
 }
 
 /// P09 status transitions in bulk: part-captured payments are `partial`, a full one `captured`.
-async fn p09(db: &Db) -> Value {
+async fn p09(_db: &Db) -> Value {
     Payment::filter(Payment::captured.gt(Decimal::ZERO) & Payment::captured.lt(Payment::amount))
         .change()
         .set(Payment::status, "partial")
@@ -367,7 +367,7 @@ async fn p09(db: &Db) -> Value {
 }
 
 /// P10 running captured total per payment, in capture order.
-async fn p10(db: &Db) -> Value {
+async fn p10(_db: &Db) -> Value {
     type Row = (Id<Payment>, Id<Capture>, Decimal, Option<Decimal>);
     let rows: Vec<Row> = Capture::query()
         .select((
@@ -396,7 +396,7 @@ async fn p10(db: &Db) -> Value {
 }
 
 /// P11 a payment in a currency with no rate converts to NULL, never to zero (a LEFT JOIN).
-async fn p11(db: &Db) -> Value {
+async fn p11(_db: &Db) -> Value {
     Currency::new()
         .set(Currency::code, "CHF")
         .set(Currency::exponent, 2)

@@ -62,7 +62,7 @@ fn a(id: i64) -> Id<Author> {
 }
 
 /// whereassoc.01 associated / missing over belongs_to and has_many.
-async fn w01(db: &Db) -> Value {
+async fn w01(_db: &Db) -> Value {
     let associated = titles!(Book::filter(Book::author.exists()), db);
     let missing_publisher = titles!(Book::filter(Book::publisher.missing()), db);
     let associated_publisher = titles!(Book::filter(Book::publisher.exists()), db);
@@ -83,7 +83,7 @@ async fn w01(db: &Db) -> Value {
 }
 
 /// whereassoc.02 several associations at once, chained, with other conditions.
-async fn w02(db: &Db) -> Value {
+async fn w02(_db: &Db) -> Value {
     let both = titles!(
         Book::filter(Book::publisher.exists() & Book::reviews.exists()).distinct(),
         db
@@ -110,7 +110,7 @@ async fn w02(db: &Db) -> Value {
 }
 
 /// whereassoc.03 has_many, has_many through, has_one.
-async fn w03(db: &Db) -> Value {
+async fn w03(_db: &Db) -> Value {
     let authors_with_books = names!(Author::filter(Author::books.exists()).distinct(), db);
     let authors_without = names!(Author::filter(Author::books.missing()), db);
     let through_associated = names!(Author::filter(Author::reviews.exists()).distinct(), db);
@@ -131,7 +131,7 @@ async fn w03(db: &Db) -> Value {
 }
 
 /// whereassoc.04 nested joins: missing and present at the second level.
-async fn w04(db: &Db) -> Value {
+async fn w04(_db: &Db) -> Value {
     let nested_missing = names!(
         Author::query()
             .distinct()
@@ -180,7 +180,7 @@ async fn w04(db: &Db) -> Value {
 }
 
 /// whereassoc.05 joins with conditions on the associated tables.
-async fn w05(db: &Db) -> Value {
+async fn w05(_db: &Db) -> Value {
     let us = titles!(
         Book::query()
             .joins(Book::author)
@@ -230,7 +230,7 @@ async fn w05(db: &Db) -> Value {
 }
 
 /// whereassoc.06 merge of an association's scope.
-async fn w06(db: &Db) -> Value {
+async fn w06(_db: &Db) -> Value {
     let author = titles!(
         Book::query()
             .joins(Book::author)
@@ -281,7 +281,7 @@ async fn w06(db: &Db) -> Value {
 }
 
 /// whereassoc.07 `where(author: record)` and the forms around it on a belongs_to.
-async fn w07(db: &Db) -> Value {
+async fn w07(_db: &Db) -> Value {
     let record = titles!(Book::filter(Book::author_id.eq(a(1))), db);
     let records = titles!(Book::filter(Book::author_id.in_list([a(1), a(2)])), db);
     let ids = titles!(Book::filter(Book::author_id.in_list([a(1), a(3)])), db);
@@ -312,7 +312,7 @@ async fn w07(db: &Db) -> Value {
            "nil": nil, "publisher": publisher, "publishers": publishers, "empty": empty, "mixed_nil": mixed_nil})
 }
 
-async fn bodies(cond: Cond<Comment>, db: &Db) -> Vec<String> {
+async fn bodies(cond: Cond<Comment>, _db: &Db) -> Vec<String> {
     Comment::filter(cond)
         .order(Comment::id)
         .select(Comment::body)
@@ -382,7 +382,7 @@ async fn w08(db: &Db) -> Value {
 }
 
 /// whereassoc.09 `exists?` through associations.
-async fn w09(db: &Db) -> Value {
+async fn w09(_db: &Db) -> Value {
     let ada = Author::find(1).await.unwrap();
     let author_books = ada
         .related(Author::books)
@@ -472,7 +472,7 @@ async fn w09(db: &Db) -> Value {
 }
 
 /// whereassoc.10 has_one.
-async fn w10(db: &Db) -> Value {
+async fn w10(_db: &Db) -> Value {
     let with_profile = names!(
         Author::query()
             .joins(Author::profile)
@@ -521,7 +521,7 @@ async fn w10(db: &Db) -> Value {
 }
 
 /// whereassoc.11 grouping over associated tables.
-async fn w11(db: &Db) -> Value {
+async fn w11(_db: &Db) -> Value {
     let grouped: Vec<Value> = Book::filter(Book::reviews.exists())
         .order(Book::status)
         .group(Book::status)
@@ -582,7 +582,7 @@ async fn w11(db: &Db) -> Value {
 }
 
 /// whereassoc.12 combinations and subqueries.
-async fn w12(db: &Db) -> Value {
+async fn w12(_db: &Db) -> Value {
     let or_missing = titles!(
         Book::filter(Book::publisher.missing() | Book::status.eq("draft")),
         db
@@ -659,7 +659,7 @@ async fn w13(db: &Db) -> Value {
 }
 
 /// whereassoc.14 after deletes and updates.
-async fn w14(db: &Db) -> Value {
+async fn w14(_db: &Db) -> Value {
     Review::filter(Review::book_id.eq(Id::<Book>::new(4)))
         .delete_all()
         .await
@@ -691,7 +691,7 @@ async fn w14(db: &Db) -> Value {
 }
 
 /// whereassoc.15 preloading what the conditions selected.
-async fn w15(db: &Db) -> Value {
+async fn w15(_db: &Db) -> Value {
     let authors = Author::filter(Author::books.exists())
         .distinct()
         .order(Author::id)
@@ -754,7 +754,7 @@ async fn w15(db: &Db) -> Value {
 }
 
 /// whereassoc.16 destroying through a polymorphic condition.
-async fn w16(db: &Db) -> Value {
+async fn w16(_db: &Db) -> Value {
     let ada = a(1);
     let found = Comment::filter(Comment::commentable.eq(ada))
         .all()

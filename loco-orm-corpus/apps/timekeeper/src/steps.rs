@@ -188,7 +188,7 @@ async fn tk06(db: &Db) -> Value {
 }
 
 /// TK07: date column.
-async fn tk07(db: &Db) -> Value {
+async fn tk07(_db: &Db) -> Value {
     let d = |s: &str| s.parse::<Date>().unwrap();
     for (n, day) in [
         ("d1", "2026-12-05"),
@@ -231,7 +231,7 @@ fn tm(t: &Option<Time>) -> Value {
 }
 
 /// TK08: time-only column.
-async fn tk08(db: &Db) -> Value {
+async fn tk08(_db: &Db) -> Value {
     let t = |s: &str| s.parse::<Time>().unwrap();
     for (n, s) in [
         ("t1", "23:59:59"),
@@ -267,7 +267,7 @@ async fn tk08(db: &Db) -> Value {
            "morning": morning.iter().map(|i| i.into_inner()).collect::<Vec<_>>(), "min": tm(&min), "max": tm(&max)})
 }
 
-async fn ids_in(db: &Db, c: Cond<Event>) -> Vec<i64> {
+async fn ids_in(_db: &Db, c: Cond<Event>) -> Vec<i64> {
     let v: Vec<Id<Event>> = Event::filter(c)
         .order(Event::id)
         .select(Event::id)
@@ -292,7 +292,7 @@ async fn tk09(db: &Db) -> Value {
 }
 
 /// TK10: microsecond ordering.
-async fn tk10(db: &Db) -> Value {
+async fn tk10(_db: &Db) -> Value {
     let rows: Vec<(Id<Event>, Timestamp)> = Event::filter(Event::id.le(Id::<Event>::new(3)))
         .order((Event::starts_at.desc(), Event::id.asc()))
         .select((Event::id, Event::starts_at))
@@ -304,7 +304,7 @@ async fn tk10(db: &Db) -> Value {
 }
 
 /// TK11: touch_all.
-async fn tk11(db: &Db) -> Value {
+async fn tk11(_db: &Db) -> Value {
     let later = at(300).await;
     let n = Event::filter(Event::id.le(Id::<Event>::new(3)))
         .change()
@@ -321,7 +321,7 @@ async fn tk11(db: &Db) -> Value {
 }
 
 /// TK12: record_timestamps = false.
-async fn tk12(db: &Db) -> Value {
+async fn tk12(_db: &Db) -> Value {
     let l = Log::new().set(Log::msg, "hello").create().await.unwrap();
     let l = l.change().set(Log::msg, "again").update().await.unwrap();
     let r = Log::find(l.id).await.unwrap();
@@ -357,7 +357,7 @@ async fn tk14(db: &Db) -> Value {
 }
 
 /// TK15: group by the date of a timestamp.
-async fn tk15(db: &Db) -> Value {
+async fn tk15(_db: &Db) -> Value {
     let rows: Vec<(Date, i64)> = Event::filter(
         Event::starts_at.ge(at_s("2026-12-05T00:00:00Z"))
             & Event::starts_at.lt(at_s("2026-12-12T00:00:00Z")),
@@ -375,7 +375,7 @@ async fn tk15(db: &Db) -> Value {
 }
 
 /// TK16: final tallies.
-async fn tk16(db: &Db) -> Value {
+async fn tk16(_db: &Db) -> Value {
     json!({"events": Event::query().count().await.unwrap(), "projects": Project::query().count().await.unwrap(),
            "tasks": Task::query().count().await.unwrap(), "comments": Comment::query().count().await.unwrap(),
            "logs": Log::query().count().await.unwrap()})

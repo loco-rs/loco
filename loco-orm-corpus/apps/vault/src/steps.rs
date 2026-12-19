@@ -65,7 +65,7 @@ async fn seen(db: &Db, m: &Member) -> Value {
     v
 }
 
-async fn by_handle(db: &Db, handle: &str) -> Member {
+async fn by_handle(_db: &Db, handle: &str) -> Member {
     Member::filter(Member::handle.eq(handle))
         .first()
         .await
@@ -73,7 +73,7 @@ async fn by_handle(db: &Db, handle: &str) -> Member {
         .unwrap()
 }
 
-async fn stored(db: &Db, handle: &str) -> Stored {
+async fn stored(_db: &Db, handle: &str) -> Stored {
     Stored::filter(Stored::handle.eq(handle))
         .first()
         .await
@@ -82,7 +82,7 @@ async fn stored(db: &Db, handle: &str) -> Stored {
 }
 
 async fn add(
-    db: &Db,
+    _db: &Db,
     handle: &str,
     email: &str,
     ssn: &str,
@@ -108,14 +108,14 @@ fn handles(rows: &[Member]) -> Vec<String> {
     h
 }
 
-async fn by_ssn(db: &Db, ssn: &str) -> Vec<Member> {
+async fn by_ssn(_db: &Db, ssn: &str) -> Vec<Member> {
     Member::filter(Member::ssn.in_list(Encrypted::<Ssn>::candidates(ssn)))
         .all()
         .await
         .unwrap()
 }
 
-async fn by_email(db: &Db, email: &str) -> Vec<Member> {
+async fn by_email(_db: &Db, email: &str) -> Vec<Member> {
     Member::filter(Member::email.in_list(Email::queries(email)))
         .all()
         .await

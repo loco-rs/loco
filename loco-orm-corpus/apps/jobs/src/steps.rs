@@ -68,7 +68,7 @@ fn now() -> NaiveDateTime {
 }
 
 /// J08 stale_workers: heartbeat older than NOW - 5 min, by name.
-async fn j08(db: &Db) -> Value {
+async fn j08(_db: &Db) -> Value {
     let cutoff = now() - chrono::Duration::minutes(5);
     let rows = Worker::filter(Worker::last_heartbeat_at.lt(cutoff))
         .order(Worker::name)
@@ -109,7 +109,7 @@ async fn j01(db: &Db) -> Value {
 }
 
 impl Queue {
-    async fn all_ordered(db: &Db) -> Vec<Queue> {
+    async fn all_ordered(_db: &Db) -> Vec<Queue> {
         let mut v = Queue::all().await.unwrap();
         v.sort_by(|a, b| a.name.cmp(&b.name));
         v
@@ -117,7 +117,7 @@ impl Queue {
 }
 
 /// J02 status_histogram: statuses with at least one job.
-async fn j02(db: &Db) -> Value {
+async fn j02(_db: &Db) -> Value {
     let mut out = Vec::new();
     for st in [
         "blocked",
@@ -141,7 +141,7 @@ async fn j02(db: &Db) -> Value {
 }
 
 /// J03 peek_next: next 20 ready-to-claim jobs in `default`, claim order.
-async fn j03(db: &Db) -> Value {
+async fn j03(_db: &Db) -> Value {
     let q = Queue::filter(Queue::name.eq("default".to_string()))
         .first()
         .await
@@ -185,7 +185,7 @@ async fn j04(db: &Db) -> Value {
 }
 
 /// J05 failed_page: page 3 of failed jobs, 25 per page.
-async fn j05(db: &Db) -> Value {
+async fn j05(_db: &Db) -> Value {
     let total = Job::filter(Job::status.eq("failed".to_string()))
         .count()
         .await
@@ -212,7 +212,7 @@ async fn j05(db: &Db) -> Value {
 }
 
 /// J06 job_detail: anchor:retried-3 in mailers with its executions.
-async fn j06(db: &Db) -> Value {
+async fn j06(_db: &Db) -> Value {
     let q = Queue::filter(Queue::name.eq("mailers".to_string()))
         .first()
         .await
@@ -236,7 +236,7 @@ async fn j06(db: &Db) -> Value {
 }
 
 /// J07 batch_progress_literal_prefix: labels starting with the literal `nightly_`.
-async fn j07(db: &Db) -> Value {
+async fn j07(_db: &Db) -> Value {
     let rows = Batch::filter(Batch::label.starts_with("nightly_"))
         .order((Batch::label, Batch::id))
         .all()
@@ -254,7 +254,7 @@ async fn j07(db: &Db) -> Value {
 
 /// J09 jobs_for_tenant: ready/scheduled webhooks jobs whose args.tenant_id equals the JSON number 42
 /// (typed `number_at`: the string "42" reads as NULL, 42.0 matches, D643).
-async fn j09(db: &Db) -> Value {
+async fn j09(_db: &Db) -> Value {
     let q = Queue::filter(Queue::name.eq("webhooks".to_string()))
         .first()
         .await
@@ -275,7 +275,7 @@ async fn j09(db: &Db) -> Value {
 }
 
 /// J10 class_failure_counts: failed jobs whose class starts with the literal `Billing::`.
-async fn j10(db: &Db) -> Value {
+async fn j10(_db: &Db) -> Value {
     let rows = Job::filter(Job::status.eq("failed".to_string()))
         .filter(Job::job_class.starts_with("Billing::"))
         .order(Job::job_class)
@@ -292,7 +292,7 @@ async fn j10(db: &Db) -> Value {
 }
 
 /// J12 chain_walk: follow parent_job_id from anchor:chain-50 to the root.
-async fn j12(db: &Db) -> Value {
+async fn j12(_db: &Db) -> Value {
     let mut cur = Job::filter(Job::idempotency_key.eq("anchor:chain-50".to_string()))
         .first()
         .await
@@ -310,7 +310,7 @@ async fn j12(db: &Db) -> Value {
 }
 
 /// J13 worker_load: claimed jobs per worker name.
-async fn j13(db: &Db) -> Value {
+async fn j13(_db: &Db) -> Value {
     let mut ws = Worker::all().await.unwrap();
     ws.sort_by(|a, b| a.name.cmp(&b.name));
     let mut out = Vec::new();
@@ -326,7 +326,7 @@ async fn j13(db: &Db) -> Value {
 }
 
 /// J15 recurring_due_at_tick: enabled tasks with no execution at the tick (12:00).
-async fn j15(db: &Db) -> Value {
+async fn j15(_db: &Db) -> Value {
     let ticked = RecurringExecution::filter(RecurringExecution::scheduled_at.eq(now()))
         .select(RecurringExecution::recurring_task_id);
     let keys = RecurringTask::filter(RecurringTask::enabled.eq(true))
@@ -340,7 +340,7 @@ async fn j15(db: &Db) -> Value {
 }
 
 /// J16 orphan_locks: claimed jobs whose locked_by names no worker (NULL counts as orphan).
-async fn j16(db: &Db) -> Value {
+async fn j16(_db: &Db) -> Value {
     let names = Worker::query().select(Worker::name);
     let rows = Job::filter(Job::status.eq("claimed".to_string()))
         .filter(Cond::any_of([
@@ -354,7 +354,7 @@ async fn j16(db: &Db) -> Value {
     json!(rows.iter().map(jid).collect::<Vec<_>>())
 }
 
-async fn qid<E: Primary>(db: &E, name: &str) -> i64 {
+async fn qid<E: Primary>(_db: &E, name: &str) -> i64 {
     *Queue::filter(Queue::name.eq(name.to_string()))
         .first()
         .await
@@ -370,7 +370,7 @@ fn job_json(j: &Job) -> Value {
 }
 
 /// J11 ids_in_lists: empty, single and 70,000-element `IN` lists.
-async fn j11(db: &Db) -> Value {
+async fn j11(_db: &Db) -> Value {
     let empty = Job::filter(Job::id.in_list(Vec::<Id<Job>>::new()))
         .order(Job::id)
         .all()
@@ -602,7 +602,7 @@ async fn j21(db: &Db) -> Value {
 }
 
 /// J22 promote_scheduled.
-async fn j22(db: &Db) -> Value {
+async fn j22(_db: &Db) -> Value {
     let n = Job::filter(Job::status.eq("scheduled".to_string()))
         .filter(Job::run_at.le(now()))
         .change()
@@ -615,7 +615,7 @@ async fn j22(db: &Db) -> Value {
 }
 
 /// J23 unblock_children: parent succeeded -> child ready at NOW.
-async fn j23(db: &Db) -> Value {
+async fn j23(_db: &Db) -> Value {
     let done = Job::filter(Job::status.eq("succeeded".to_string())).select(Job::id);
     let blocked = Job::filter(Job::status.eq("blocked".to_string()))
         .filter(Job::parent_job_id.in_query(done));
@@ -643,7 +643,7 @@ fn ms(from: NaiveDateTime) -> i32 {
     (now() - from).num_milliseconds() as i32
 }
 
-async fn find_job<E: Primary>(db: &E, key: &str) -> Job {
+async fn find_job<E: Primary>(_db: &E, key: &str) -> Job {
     Job::filter(Job::idempotency_key.eq(key.to_string()))
         .first()
         .await
@@ -654,7 +654,7 @@ async fn find_job<E: Primary>(db: &E, key: &str) -> Job {
 /// Claim up to `limit` ready jobs of unpaused `queues` for `worker`, in claim order, honouring
 /// each queue's `max_concurrency` (the caller's transaction makes check and claim atomic on SQLite).
 async fn claim<E: Primary>(
-    db: &E,
+    _db: &E,
     worker: &str,
     queues: &[&str],
     limit: usize,
@@ -766,7 +766,7 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
 
 /// Finish the running execution of `job` with `outcome` (and error), return it.
 async fn end_execution<E: Primary>(
-    db: &E,
+    _db: &E,
     job: &Job,
     outcome: &str,
     err: Option<(&str, &str)>,
@@ -1110,7 +1110,7 @@ async fn j35(db: &Db) -> Value {
 }
 
 /// J36 delete_queue_restrict.
-async fn j36(db: &Db) -> Value {
+async fn j36(_db: &Db) -> Value {
     let mut out = Vec::new();
     for name in ["reports", "unused"] {
         let q = Queue::filter(Queue::name.eq(name.to_string()))

@@ -66,7 +66,7 @@ fn ids(rows: &[Thing]) -> Vec<i64> {
 }
 
 /// NR01: reads through `none` send nothing and answer the empty values.
-async fn nr01(db: &Db) -> Value {
+async fn nr01(_db: &Db) -> Value {
     let all = ids(&none().all().await.unwrap());
     let count = none().count().await.unwrap();
     let sum = none().sum(Thing::qty).await.unwrap().unwrap_or(0);
@@ -89,7 +89,7 @@ async fn nr01(db: &Db) -> Value {
 }
 
 /// NR02: chaining on `none` keeps it empty and sends nothing.
-async fn nr02(db: &Db) -> Value {
+async fn nr02(_db: &Db) -> Value {
     let a = none()
         .filter(Thing::qty.eq(3))
         .order(Thing::id)
@@ -104,7 +104,7 @@ async fn nr02(db: &Db) -> Value {
 }
 
 /// NR03: `or` with `none` is the other side.
-async fn nr03(db: &Db) -> Value {
+async fn nr03(_db: &Db) -> Value {
     let left = none()
         .or(Thing::filter(Thing::qty.eq(3)))
         .order(Thing::id)
@@ -169,7 +169,7 @@ async fn nr06(db: &Db) -> Value {
 }
 
 /// NR07: grouped counts and pluck of pairs through `none`.
-async fn nr07(db: &Db) -> Value {
+async fn nr07(_db: &Db) -> Value {
     let pairs = none()
         .select((Thing::name, Thing::qty))
         .all()
@@ -185,7 +185,7 @@ async fn nr07(db: &Db) -> Value {
 }
 
 /// NR08: the table.
-async fn nr08(db: &Db) -> Value {
+async fn nr08(_db: &Db) -> Value {
     let rows = Thing::query().order(Thing::id).all().await.unwrap();
     json!(rows
         .iter()

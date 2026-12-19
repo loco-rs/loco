@@ -26,7 +26,7 @@ fn nums(ids: Vec<Id<Item>>) -> Vec<i64> {
     ids.iter().map(|i| *i.get()).collect()
 }
 
-async fn paged(db: &Db, limit: Option<u64>, offset: Option<u64>) -> Vec<i64> {
+async fn paged(_db: &Db, limit: Option<u64>, offset: Option<u64>) -> Vec<i64> {
     let mut q = Item::query().order(Item::id);
     if let Some(l) = limit {
         q = q.limit(l);
@@ -45,7 +45,7 @@ async fn p01(db: &Db) -> Value {
 }
 
 /// P02 limit(0).
-async fn p02(db: &Db) -> Value {
+async fn p02(_db: &Db) -> Value {
     let r = || Item::query().order(Item::id).limit(0);
     json!({"rows": nums(r().ids().await.unwrap()), "load_size": r().all().await.unwrap().len(),
            "count": r().count().await.unwrap(), "exists": r().exists().await.unwrap(),
@@ -66,7 +66,7 @@ async fn p04(db: &Db) -> Value {
 }
 
 /// P05 keyset pages.
-async fn p05(db: &Db) -> Value {
+async fn p05(_db: &Db) -> Value {
     let mut asc = Vec::new();
     let mut last = 0i64;
     loop {
@@ -217,7 +217,7 @@ async fn p07(db: &Db) -> Value {
 }
 
 /// P08 count on a limited relation.
-async fn p08(db: &Db) -> Value {
+async fn p08(_db: &Db) -> Value {
     json!({
         "limit5": Item::query().limit(5).count().await.unwrap(),
         "limit_offset": Item::query().limit(5).offset(22).count().await.unwrap(),
@@ -241,7 +241,7 @@ async fn p08(db: &Db) -> Value {
 }
 
 /// P09 in_batches delete_all.
-async fn p09(db: &Db) -> Value {
+async fn p09(_db: &Db) -> Value {
     let a = Item::filter(Item::id.le(Id::new(10)))
         .batch_size(4)
         .in_batches()

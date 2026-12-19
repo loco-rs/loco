@@ -264,7 +264,7 @@ async fn credit(tx: &impl Tx, tenant: i64, amount: Decimal, reason: &str) -> Res
         .await
 }
 
-async fn credit_balance(db: &impl Executor, tenant: i64) -> Result<Decimal, Error> {
+async fn credit_balance(_db: &impl Executor, tenant: i64) -> Result<Decimal, Error> {
     Ok(round2(z(Credit::filter(Credit::tenant_id.eq(tid(tenant)))
         .sum(Credit::amount)
         .await?)))
@@ -290,7 +290,7 @@ fn feb() -> (Timestamp, Timestamp) {
 // ---------------------------------------------------------------- reads
 
 /// B01 tenant_directory: live tenants with their non-canceled subscription (left joins).
-async fn b01(db: &Db) -> Value {
+async fn b01(_db: &Db) -> Value {
     type Row = (String, String, String, Option<String>, Option<i32>);
     let rows: Vec<Row> = Tenant::query()
         .left_join_on::<Subscription, _, _>(
@@ -318,7 +318,7 @@ async fn b01(db: &Db) -> Value {
 }
 
 /// B02 plan_catalog: NULL placement stated.
-async fn b02(db: &Db) -> Value {
+async fn b02(_db: &Db) -> Value {
     let rows = Plan::query()
         .order((Plan::usage_unit_price.asc().nulls_first(), Plan::code.asc()))
         .all()
@@ -336,7 +336,7 @@ async fn b02(db: &Db) -> Value {
 }
 
 /// Non-canceled subscriptions of live tenants joined to their plan, grouped by plan code.
-async fn mrr_rows(db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
+async fn mrr_rows(_db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
     type Row = (String, i64, Option<i64>, Option<Decimal>);
     let rows: Vec<Row> = Subscription::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(Subscription::tenant_id))
@@ -360,7 +360,7 @@ async fn mrr_rows(db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
     out
 }
 
-async fn total_mrr(db: &impl Executor) -> Decimal {
+async fn total_mrr(_db: &impl Executor) -> Decimal {
     let total: Option<Decimal> = Subscription::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(Subscription::tenant_id))
         .join_on::<Plan, _, _>(Plan::id.eq(Subscription::plan_id))
@@ -383,7 +383,7 @@ async fn b03(db: &Db) -> Value {
 }
 
 /// B04 usage_rollup: tenant 1, February 2026, grouped by metric.
-async fn b04(db: &Db) -> Value {
+async fn b04(_db: &Db) -> Value {
     let (from, to) = feb();
     type Row = (
         String,
@@ -420,7 +420,7 @@ async fn b04(db: &Db) -> Value {
 }
 
 /// B05 usage_running_daily: grouped by UTC date, running total by a window over the sums.
-async fn b05(db: &Db) -> Value {
+async fn b05(_db: &Db) -> Value {
     let (from, to) = (at("2026-03-01T00:00:00Z"), at("2026-03-15T00:00:00Z"));
     let rows: Vec<(Date, Option<Decimal>, Option<Decimal>)> = UsageEvent::filter(
         UsageEvent::tenant_id.eq(tid(1))
@@ -448,7 +448,7 @@ async fn b05(db: &Db) -> Value {
 }
 
 /// B06 overage_by_tenant: February api_calls usage against the subscription's plan.
-async fn b06(db: &Db) -> Value {
+async fn b06(_db: &Db) -> Value {
     let (from, to) = feb();
     type Row = (Id<Tenant>, String, String, Decimal, Option<Decimal>);
     let subs: Vec<Row> = Tenant::query()
@@ -488,7 +488,7 @@ async fn b06(db: &Db) -> Value {
 }
 
 /// B07 invoice_aging: open invoices of live tenants, three due-date buckets.
-async fn b07(db: &Db) -> Value {
+async fn b07(_db: &Db) -> Value {
     let today = day("2026-03-15");
     let cut = day("2026-02-13");
     let base = || {
@@ -568,7 +568,7 @@ async fn b09(db: &Db) -> Value {
 }
 
 /// B10 invoices_null_order: three orderings with stated NULL placement.
-async fn b10(db: &Db) -> Value {
+async fn b10(_db: &Db) -> Value {
     let mine = || Invoice::filter(Invoice::tenant_id.eq(tid(1)));
     let a: Vec<String> = mine()
         .order((
@@ -598,7 +598,7 @@ async fn b10(db: &Db) -> Value {
 }
 
 /// B11 timestamp_boundaries: half-open windows at microsecond edges.
-async fn b11(db: &Db) -> Value {
+async fn b11(_db: &Db) -> Value {
     let windows = [
         (
             "w1",
@@ -648,7 +648,7 @@ async fn b11(db: &Db) -> Value {
 }
 
 /// B12 decimal_sums: storage_gb of live tenants grouped by tenant.
-async fn b12(db: &Db) -> Value {
+async fn b12(_db: &Db) -> Value {
     type Row = (
         String,
         i64,
@@ -682,7 +682,7 @@ async fn b12(db: &Db) -> Value {
 }
 
 /// B13 invoice_pages: keyset pages of 2 by explicit conditions.
-async fn b13(db: &Db) -> Value {
+async fn b13(_db: &Db) -> Value {
     let mut pages = Vec::new();
     let newest = Keyset::by((Invoice::issued_at.desc(), Invoice::id.desc()));
     let mut cursor: Option<(Option<Timestamp>, Id<Invoice>)> = None;
@@ -1448,7 +1448,7 @@ async fn b25(db: &Db) -> Value {
 }
 
 /// B26 optimistic_lock: tenant 2 loaded twice.
-async fn b26(db: &Db) -> Value {
+async fn b26(_db: &Db) -> Value {
     let a = Tenant::find(tid(2)).await.unwrap();
     let b = Tenant::find(tid(2)).await.unwrap();
     let first = outcome(
@@ -1476,7 +1476,7 @@ async fn b26(db: &Db) -> Value {
            "status": row.status, "lock_version": row.lock_version})
 }
 
-async fn live_slugs(db: &impl Executor) -> Vec<String> {
+async fn live_slugs(_db: &impl Executor) -> Vec<String> {
     Tenant::query()
         .order(Tenant::slug)
         .select(Tenant::slug)
@@ -1685,7 +1685,7 @@ async fn b30(db: &Db) -> Value {
 }
 
 /// B31 bulk_seats: one bulk update with an expression.
-async fn b31(db: &Db) -> Value {
+async fn b31(_db: &Db) -> Value {
     let affected = Subscription::filter(
         Subscription::tenant_id.in_list(vec![tid(1), tid(2)]) & Subscription::status.eq("active"),
     )

@@ -39,7 +39,7 @@ macro_rules! ids {
 }
 
 /// WH01: endless and beginless ranges.
-async fn wh01(db: &Db) -> Value {
+async fn wh01(_db: &Db) -> Value {
     json!({
         "from": ids!(Book::filter(Book::year.ge(1995)), db),
         "to_incl": ids!(Book::filter(Book::year.le(1990)), db),
@@ -51,7 +51,7 @@ async fn wh01(db: &Db) -> Value {
 }
 
 /// WH02: arrays containing nil.
-async fn wh02(db: &Db) -> Value {
+async fn wh02(_db: &Db) -> Value {
     json!({
         "with_nil": ids!(Book::filter(Book::label.in_list_nullable([Some("new"), None])), db),
         "only_nil": ids!(Book::filter(Book::label.in_list_nullable([None::<&str>])), db),
@@ -63,7 +63,7 @@ async fn wh02(db: &Db) -> Value {
 }
 
 /// WH03: conditions keyed by the joined table.
-async fn wh03(db: &Db) -> Value {
+async fn wh03(_db: &Db) -> Value {
     let both = Book::query()
         .joins(Book::author)
         .filter(Author::name.eq("bob") & Book::status.eq(Status::Published));
@@ -78,7 +78,7 @@ async fn wh03(db: &Db) -> Value {
 }
 
 /// WH04: `where.not(a: x, b: y)` is `NOT (a = x AND b = y)`.
-async fn wh04(db: &Db) -> Value {
+async fn wh04(_db: &Db) -> Value {
     json!({
         "nand": ids!(Book::filter(!(Book::status.eq(Status::Draft) & Book::year.eq(1990))), db),
         "nand_null": ids!(Book::filter(!(Book::status.eq(Status::Published) & Book::year.eq(1990))), db),
@@ -91,7 +91,7 @@ async fn wh04(db: &Db) -> Value {
 }
 
 /// WH05: enum labels.
-async fn wh05(db: &Db) -> Value {
+async fn wh05(_db: &Db) -> Value {
     json!({
         "one": ids!(Book::filter(Book::status.eq(Status::Published)), db),
         "several": ids!(Book::filter(Book::status.in_list([Status::Draft, Status::Archived])), db),
@@ -101,7 +101,7 @@ async fn wh05(db: &Db) -> Value {
 }
 
 /// WH06: `missing` and `associated` over several associations.
-async fn wh06(db: &Db) -> Value {
+async fn wh06(_db: &Db) -> Value {
     json!({
         "missing_both": ids!(Book::filter(Book::reviews.missing() & Book::loans.missing()), db),
         "associated_both": ids!(Book::filter(Book::reviews.exists() & Book::loans.exists()), db),

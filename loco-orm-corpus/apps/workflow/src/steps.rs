@@ -49,16 +49,16 @@ fn state_s(s: State) -> &'static str {
     }
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({"projects": Project::query().count().await.unwrap(), "tasks": Task::query().count().await.unwrap()})
 }
 
-async fn pstate(db: &Db, id: i64) -> Value {
+async fn pstate(_db: &Db, id: i64) -> Value {
     let p = Project::find(id).await.unwrap();
     json!([p.name, status_s(p.status), p.priority, p.lock_version])
 }
 
-async fn tasks_of(db: &Db, id: i64) -> Vec<Value> {
+async fn tasks_of(_db: &Db, id: i64) -> Vec<Value> {
     Task::filter(Task::project_id.eq(Id::<Project>::new(id)))
         .order(Task::id)
         .all()
@@ -74,7 +74,7 @@ fn task(title: &str, state: State, hours: i32) -> TaskParams {
 }
 
 /// workflow.01 enum scopes, predicates and groupings.
-async fn w01(db: &Db) -> Value {
+async fn w01(_db: &Db) -> Value {
     let counts: Vec<Value> = Project::query()
         .order(Project::status)
         .group(Project::status)
@@ -265,7 +265,7 @@ async fn w03(db: &Db) -> Value {
            "b_lock": b.lock_version, "same_value": c.lock_version})
 }
 
-async fn lock_of(db: &Db, id: i64) -> i32 {
+async fn lock_of(_db: &Db, id: i64) -> i32 {
     Project::find(id).await.unwrap().lock_version
 }
 

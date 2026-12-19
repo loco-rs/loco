@@ -63,7 +63,7 @@ macro_rules! overlapping {
 }
 
 /// Free 30-minute starts of `provider` on `day` (the recurring slots minus the live appointments).
-async fn free_slots(db: &Db, provider: i64, day: &str) -> Vec<String> {
+async fn free_slots(_db: &Db, provider: i64, day: &str) -> Vec<String> {
     let start = at(day, "00:00");
     let wd = start.weekday().num_days_from_sunday() as i16;
     let templates: Vec<(i16, i16)> =
@@ -158,7 +158,7 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
 }
 
 /// C01 one provider's day, in time order, with the patient's record number.
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     let rows: Vec<(Timestamp, String, String)> = Appointment::query()
         .join_on::<Patient, _, _>(Appointment::patient_id.eq(Patient::id.raw()))
         .filter(
@@ -178,7 +178,7 @@ async fn c01(db: &Db) -> Value {
 }
 
 /// C02 overlap counts for windows around the same day's bookings.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     let mut out = vec![];
     for (a, b) in [
         ("09:15", "09:45"),
@@ -267,7 +267,7 @@ async fn c04(db: &Db) -> Value {
 }
 
 /// C05 database rules as closed error labels.
-async fn c05(db: &Db) -> Value {
+async fn c05(_db: &Db) -> Value {
     let live =
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.ge(now()))
             .order(Appointment::id)
@@ -307,7 +307,7 @@ async fn c05(db: &Db) -> Value {
 }
 
 /// C06 appointments per status.
-async fn c06(db: &Db) -> Value {
+async fn c06(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Appointment::query()
         .group(Appointment::status)
         .select((Appointment::status, count_of(Appointment::id)))
@@ -322,7 +322,7 @@ async fn c06(db: &Db) -> Value {
 }
 
 /// C07 provider load: kept visits per provider, busiest first, at least ten.
-async fn c07(db: &Db) -> Value {
+async fn c07(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Appointment::query()
         .join_on::<Provider, _, _>(Appointment::provider_id.eq(Provider::id.raw()))
         .filter(Appointment::status.in_list(["booked", "completed"]))
@@ -342,7 +342,7 @@ async fn c07(db: &Db) -> Value {
 }
 
 /// C08 patients with no appointment at all (NOT IN a subquery).
-async fn c08(db: &Db) -> Value {
+async fn c08(_db: &Db) -> Value {
     let rows: Vec<String> = Patient::filter(
         Patient::id
             .raw()
@@ -357,7 +357,7 @@ async fn c08(db: &Db) -> Value {
 }
 
 /// C09 sweep: past appointments still `booked` become `no_show` in one statement.
-async fn c09(db: &Db) -> Value {
+async fn c09(_db: &Db) -> Value {
     let swept =
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
             .change()
@@ -393,7 +393,7 @@ async fn c10(db: &Db) -> Value {
 }
 
 /// C11 live appointments per month of the start time (date part in a group by).
-async fn c11(db: &Db) -> Value {
+async fn c11(_db: &Db) -> Value {
     let month = || cast::<i64, _>(extract(DatePart::Month, Appointment::starts_at));
     let rows: Vec<(Option<i64>, i64)> = Appointment::filter(Appointment::status.ne("cancelled"))
         .group(month())
@@ -409,7 +409,7 @@ async fn c11(db: &Db) -> Value {
 }
 
 /// C12 upsert patients by record number; `updated_at` is set explicitly.
-async fn c12(db: &Db) -> Value {
+async fn c12(_db: &Db) -> Value {
     for (mrn, name) in [("M0005", "Renamed Five"), ("M0500", "Brand New")] {
         Patient::upsert(
             Patient::new()
@@ -440,7 +440,7 @@ async fn c12(db: &Db) -> Value {
 }
 
 /// C13 the next five live appointments of provider 1 with a running position.
-async fn c13(db: &Db) -> Value {
+async fn c13(_db: &Db) -> Value {
     let rows: Vec<(i64, Timestamp, i64)> = Appointment::filter(
         Appointment::provider_id.eq(1)
             & Appointment::status.ne("cancelled")
@@ -539,7 +539,7 @@ async fn c15(db: &Db) -> Value {
 }
 
 /// C16 deleting rows other rows still point at.
-async fn c16(db: &Db) -> Value {
+async fn c16(_db: &Db) -> Value {
     let busy = Patient::find(Id::new(1)).await.unwrap();
     let blocked = match busy.destroy().await {
         Ok(_) => json!("deleted"),

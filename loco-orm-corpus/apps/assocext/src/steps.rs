@@ -35,7 +35,7 @@ impl PostsExtension for HasManyOf<'_, author::posts> {
     fn by_status(&self, status: &str) -> Query<Post> {
         self.query().filter(Post::status.eq(status))
     }
-    async fn titles<E: Executor>(&self, db: &E) -> Vec<String> {
+    async fn titles<E: Executor>(&self, _db: &E) -> Vec<String> {
         self.query()
             .order(Post::id)
             .select(Post::title)
@@ -54,7 +54,7 @@ trait Counted {
 }
 
 impl<L> Counted for Query<Post, Post, L> {
-    async fn count_by_status<E: Executor>(self, db: &E) -> Value {
+    async fn count_by_status<E: Executor>(self, _db: &E) -> Value {
         let rows: Vec<(String, i64)> = self
             .group(Post::status)
             .order(Post::status)
@@ -68,7 +68,7 @@ impl<L> Counted for Query<Post, Post, L> {
     }
 }
 
-async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
+async fn titles(q: Query<Post>, _db: &Db) -> Vec<String> {
     q.order(Post::id).select(Post::title).all().await.unwrap()
 }
 
@@ -97,7 +97,7 @@ async fn a01(db: &Db) -> Value {
 }
 
 /// A02 `proxy_association.owner`.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let mut names = Vec::new();
     for author in Author::query().order(Author::id).all().await.unwrap() {
         names.push(author.assoc(Author::posts).owner_name());
@@ -145,7 +145,7 @@ async fn a04(db: &Db) -> Value {
 }
 
 /// A05 build and create through a scoped association.
-async fn a05(db: &Db) -> Value {
+async fn a05(_db: &Db) -> Value {
     let cy = Author::find(3).await.unwrap();
     let published = cy.assoc(Author::published_posts);
     let built = published.build(Post::new().set(Post::title, "b1"));

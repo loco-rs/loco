@@ -29,7 +29,7 @@ fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
-async fn emails(db: &Db) -> Vec<String> {
+async fn emails(_db: &Db) -> Vec<String> {
     Member::query()
         .order(Member::id)
         .select(Member::email)
@@ -58,7 +58,7 @@ async fn t01(db: &Db, _: &str) -> Value {
 }
 
 /// T02 writes are stamped with the tenant.
-async fn t02(db: &Db, _: &str) -> Value {
+async fn t02(_db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let fresh = Member::query().build(
         Member::new()
@@ -125,7 +125,7 @@ fn errors(e: &loco_orm::Error) -> Value {
 }
 
 /// T03 uniqueness is scoped to the tenant.
-async fn t03(db: &Db, _: &str) -> Value {
+async fn t03(_db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let dup = Member::new()
         .set(Member::email, "cat@x.io")
@@ -183,7 +183,7 @@ async fn t04(db: &Db, _: &str) -> Value {
 }
 
 /// T05 other tenants' rows are not found; unscoped finds them.
-async fn t05(db: &Db, _: &str) -> Value {
+async fn t05(_db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let other = Member::unscoped()
         .filter(Member::tenant_id.eq(2))
@@ -204,7 +204,7 @@ async fn t05(db: &Db, _: &str) -> Value {
 }
 
 /// T06 a table name prefix per tenant: one model per prefix.
-async fn t06(db: &Db, _: &str) -> Value {
+async fn t06(_db: &Db, _: &str) -> Value {
     let a_before = acme::Widget::query()
         .order(acme::Widget::id)
         .select(acme::Widget::name)

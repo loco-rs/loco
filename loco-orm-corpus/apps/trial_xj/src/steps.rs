@@ -42,7 +42,7 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 }
 
 /// T01 projects with their counter cache, open and live counts. Order: total by code.
-async fn t01(db: &Db) -> Value {
+async fn t01(_db: &Db) -> Value {
     let projects = Project::query().order(Project::code).all().await.unwrap();
     let open: Vec<(Id<Project>, i64)> = Issue::filter(Issue::state.eq(IssueState::Open))
         .group(Issue::project_id)
@@ -70,7 +70,7 @@ async fn t01(db: &Db) -> Value {
 }
 
 /// T02 issues with assignee and labels preloaded (no N+1). Order: total by id.
-async fn t02(db: &Db) -> Value {
+async fn t02(_db: &Db) -> Value {
     let issues = Issue::query()
         .includes(Issue::assignee)
         .includes(Issue::labels)
@@ -91,7 +91,7 @@ async fn t02(db: &Db) -> Value {
 }
 
 /// T03 search: case-insensitive match in title or description. Order: total by id.
-async fn t03(db: &Db) -> Value {
+async fn t03(_db: &Db) -> Value {
     let a = Issue::filter(Issue::title.ilike("%login%") | Issue::description.ilike("%login%"))
         .order(Issue::id)
         .ids()
@@ -110,7 +110,7 @@ async fn t03(db: &Db) -> Value {
 }
 
 /// T04 pagination of the open issues. Order: total by id.
-async fn t04(db: &Db) -> Value {
+async fn t04(_db: &Db) -> Value {
     let q = || Issue::filter(Issue::state.eq(IssueState::Open)).order(Issue::id);
     let p2 = q().paginate(2, 2).await.unwrap();
     let past = q().paginate(9, 2).await.unwrap();
@@ -191,7 +191,7 @@ async fn t05(db: &Db) -> Value {
 
 /// T06 soft delete: scope, restore, counter cache, bulk. Order: the call sequence.
 async fn t06(db: &Db) -> Value {
-    async fn count(db: &Db) -> i64 {
+    async fn count(_db: &Db) -> i64 {
         Project::find(Id::new(1)).await.unwrap().issues_count
     }
     let before = count(db).await;
@@ -227,7 +227,7 @@ async fn t06(db: &Db) -> Value {
 }
 
 /// T07 comments and the counter cache. Order: total by issue id.
-async fn t07(db: &Db) -> Value {
+async fn t07(_db: &Db) -> Value {
     let c1 = Comment::new()
         .set(Comment::issue_id, Id::new(3))
         .set(Comment::author_id, Id::new(2))
@@ -256,7 +256,7 @@ async fn t07(db: &Db) -> Value {
 }
 
 /// T08 labels (habtm): push, delete, replace, set_ids, clear, and counts through the join.
-async fn t08(db: &Db) -> Value {
+async fn t08(_db: &Db) -> Value {
     let names = |i: Id<Issue>| async move {
         let mut v: Vec<String> = Issue::find(i)
             .await
@@ -305,7 +305,7 @@ async fn t08(db: &Db) -> Value {
 }
 
 /// T09 assignees. Order: total by id / user id.
-async fn t09(db: &Db) -> Value {
+async fn t09(_db: &Db) -> Value {
     let i3 = Issue::find(Id::new(3)).await.unwrap();
     let i3 = i3
         .change()
@@ -355,7 +355,7 @@ async fn t09(db: &Db) -> Value {
 }
 
 /// T10 constraint and validation errors, as labels.
-async fn t10(db: &Db) -> Value {
+async fn t10(_db: &Db) -> Value {
     let dup_code = Project::new()
         .set(Project::code, "WEB")
         .set(Project::name, "Again")
@@ -411,7 +411,7 @@ async fn t10(db: &Db) -> Value {
 
 /// T11 counter maintenance: move an issue between projects, reset, and a rolled-back transaction.
 async fn t11(db: &Db) -> Value {
-    async fn counts(db: &Db) -> Vec<i64> {
+    async fn counts(_db: &Db) -> Vec<i64> {
         Project::query()
             .order(Project::id)
             .all()
@@ -458,7 +458,7 @@ async fn t11(db: &Db) -> Value {
 }
 
 /// T12 columns changed by the second migration: rename, wider title, new default, new column.
-async fn t12(db: &Db) -> Value {
+async fn t12(_db: &Db) -> Value {
     let one = Issue::find(Id::new(1)).await.unwrap();
     let wide = Issue::new()
         .set(Issue::project_id, Id::new(2))

@@ -331,7 +331,7 @@ async fn i17(_: &Db) -> Value {
     json!({"full": m.full_messages_in(Post::comments, &t), "each": each})
 }
 
-async fn i18(db: &Db) -> Value {
+async fn i18(_db: &Db) -> Value {
     let invalid = || {
         Post::new()
             .set(Post::title, "")

@@ -223,7 +223,7 @@ async fn dy09(db: &Db) -> Value {
 }
 
 /// DY10: update_columns.
-async fn dy10(db: &Db) -> Value {
+async fn dy10(_db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(2)))
         .change()
@@ -235,7 +235,7 @@ async fn dy10(db: &Db) -> Value {
 }
 
 /// DY11: update_all.
-async fn dy11(db: &Db) -> Value {
+async fn dy11(_db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(3)))
         .change()
@@ -248,7 +248,7 @@ async fn dy11(db: &Db) -> Value {
 }
 
 /// DY12: create.
-async fn dy12(db: &Db) -> Value {
+async fn dy12(_db: &Db) -> Value {
     take();
     let saved = Gadget::new()
         .set(Gadget::name, Some("new".to_owned()))
@@ -304,7 +304,7 @@ async fn dy14(db: &Db) -> Value {
 }
 
 /// DY15: the table.
-async fn dy15(db: &Db) -> Value {
+async fn dy15(_db: &Db) -> Value {
     let all = Gadget::query().order(Gadget::id).all().await.unwrap();
     json!(all
         .iter()

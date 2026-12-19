@@ -103,7 +103,7 @@ async fn w02(db: &Db) -> Value {
 }
 
 /// W03 `first(2)`, `last(2)`, `ids`, `pluck` on a uuid key.
-async fn w03(db: &Db) -> Value {
+async fn w03(_db: &Db) -> Value {
     let first = Post::query()
         .first_n(2)
         .await
@@ -136,7 +136,7 @@ async fn w03(db: &Db) -> Value {
 }
 
 /// W04 a polymorphic reference with uuid keys: write, read, preload.
-async fn w04(db: &Db) -> Value {
+async fn w04(_db: &Db) -> Value {
     let alpha = Post::find(id(100, 1)).await.unwrap();
     let made = Comment::new()
         .set(Comment::id, id(400, 9))
@@ -169,7 +169,7 @@ async fn w04(db: &Db) -> Value {
 }
 
 /// W05 group and count by a uuid foreign key.
-async fn w05(db: &Db) -> Value {
+async fn w05(_db: &Db) -> Value {
     let rows: Vec<(Uuid, i64)> = Post::query()
         .group(Post::account_id)
         .order(Post::account_id)
@@ -187,7 +187,7 @@ async fn w05(db: &Db) -> Value {
 }
 
 /// W06 has_many through with uuid keys.
-async fn w06(db: &Db) -> Value {
+async fn w06(_db: &Db) -> Value {
     let alpha = Post::find(id(100, 1)).await.unwrap();
     let tags = alpha
         .related(Post::tags)
@@ -209,7 +209,7 @@ async fn w06(db: &Db) -> Value {
 }
 
 /// W07 create with a given key, then touch / update_columns / destroy with dependent rows.
-async fn w07(db: &Db) -> Value {
+async fn w07(_db: &Db) -> Value {
     let a = Account::new()
         .set(Account::id, id(0, 9))
         .set(Account::name, "zed")
@@ -239,7 +239,7 @@ async fn w07(db: &Db) -> Value {
 }
 
 /// W08 a key read back as text is the canonical lowercase form; `exists` and `find_by` by key.
-async fn w08(db: &Db) -> Value {
+async fn w08(_db: &Db) -> Value {
     let key = Uuid::parse_str("00000000-0000-4000-8000-000000000103").unwrap();
     let found = Post::find_by(Post::id.eq(key))
         .await
@@ -260,7 +260,7 @@ async fn w08(db: &Db) -> Value {
 
 /// W09 `implicit_order_column = created_at` with every `created_at` equal: the key breaks the tie
 /// (Rails orders by the column, then by the primary key).
-async fn w09(db: &Db) -> Value {
+async fn w09(_db: &Db) -> Value {
     let first = DatedAccount::query()
         .first()
         .await

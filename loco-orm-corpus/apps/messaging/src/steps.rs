@@ -68,7 +68,7 @@ fn uuid(s: &str) -> Uuid {
     s.parse().unwrap()
 }
 
-async fn handles(db: &Db) -> HashMap<Uuid, String> {
+async fn handles(_db: &Db) -> HashMap<Uuid, String> {
     User::all()
         .await
         .unwrap()
@@ -187,7 +187,7 @@ async fn m05(db: &Db) -> Value {
 }
 
 /// R3 unread of `user` in `conv` past `read`.
-async fn unread(db: &Db, conv: Uuid, user: Uuid, read: i64) -> i64 {
+async fn unread(_db: &Db, conv: Uuid, user: Uuid, read: i64) -> i64 {
     Message::filter(Message::conversation_id.eq(conv))
         .filter(Message::seq.gt(read))
         .filter(Message::deleted_at.is_null())
@@ -198,7 +198,7 @@ async fn unread(db: &Db, conv: Uuid, user: Uuid, read: i64) -> i64 {
 }
 
 /// alice's acme memberships joined to their (non-archived) conversations.
-async fn alice_acme(db: &Db) -> Vec<(Membership, Conversation)> {
+async fn alice_acme(_db: &Db) -> Vec<(Membership, Conversation)> {
     let alice = uuid(&a(101));
     let ms = Membership::filter(Membership::user_id.eq(alice))
         .all()
@@ -251,7 +251,7 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// M10 attachments_of_message.
-async fn m10(db: &Db) -> Value {
+async fn m10(_db: &Db) -> Value {
     let rows = Attachment::filter(Attachment::message_id.eq(uuid(&a(311))))
         .order(Attachment::filename.asc())
         .all()
@@ -268,7 +268,7 @@ async fn m10(db: &Db) -> Value {
     )
 }
 
-async fn seqs_in(db: &Db, ids: Vec<Uuid>) -> Value {
+async fn seqs_in(_db: &Db, ids: Vec<Uuid>) -> Value {
     if ids.is_empty() {
         return json!({"found": 0, "seqs": []});
     }
@@ -298,7 +298,7 @@ async fn m11(db: &Db) -> Value {
 }
 
 /// M12 uuid_case_input.
-async fn m12(db: &Db) -> Value {
+async fn m12(_db: &Db) -> Value {
     let inputs = [a(205).to_uppercase(), format!("{{{}}}", a(202))];
     let mut out = Vec::new();
     for (i, raw) in inputs.iter().enumerate() {
@@ -353,7 +353,7 @@ async fn m16(db: &Db) -> Value {
     json!({"total": total, "conversations": convs})
 }
 
-async fn reactions_of(db: &Db, msg: Uuid, h: &HashMap<Uuid, String>) -> Value {
+async fn reactions_of(_db: &Db, msg: Uuid, h: &HashMap<Uuid, String>) -> Value {
     let mut rs = Reaction::filter(Reaction::message_id.eq(msg))
         .all()
         .await
@@ -423,7 +423,7 @@ async fn m06(db: &Db) -> Value {
     json!({"slug": ws.slug, "conversations": cs})
 }
 
-async fn inbox(db: &Db, handle: &str) -> Value {
+async fn inbox(_db: &Db, handle: &str) -> Value {
     let user = User::filter(User::handle.eq(handle)).sole().await.unwrap();
     let ids: Vec<Uuid> = Mention::filter(Mention::user_id.eq(user.id))
         .all()
@@ -456,7 +456,7 @@ async fn m07(db: &Db) -> Value {
     json!({"tiny": inbox(db, "tiny_a").await, "acme": inbox(db, "alice").await})
 }
 
-async fn search_seqs(db: &Db, needle: &str) -> Vec<i64> {
+async fn search_seqs(_db: &Db, needle: &str) -> Vec<i64> {
     let mut v: Vec<i64> = Message::filter(Message::conversation_id.eq(uuid(&a(204))))
         .filter(Message::body.contains(needle))
         .all()
@@ -483,7 +483,7 @@ async fn m09(db: &Db) -> Value {
 }
 
 /// M13 json_metadata_filter.
-async fn m13(db: &Db) -> Value {
+async fn m13(_db: &Db) -> Value {
     let all = Attachment::filter(Attachment::metadata.is_not_null())
         .all()
         .await
@@ -527,7 +527,7 @@ async fn m13(db: &Db) -> Value {
 }
 
 /// M15 active_senders_week.
-async fn m15(db: &Db) -> Value {
+async fn m15(_db: &Db) -> Value {
     let now = crate::r#gen::now();
     let acme: std::collections::HashSet<Uuid> =
         Conversation::filter(Conversation::workspace_id.eq(2))
@@ -740,7 +740,7 @@ async fn m19(db: &Db) -> Value {
     json!({"reply": shape(&reply, &h), "root_reply_count": r.reply_count})
 }
 
-async fn tiny_msg(db: &Db, seq: i64) -> Message {
+async fn tiny_msg(_db: &Db, seq: i64) -> Message {
     Message::filter(Message::conversation_id.eq(uuid(&a(11))))
         .filter(Message::seq.eq(seq))
         .sole()
@@ -875,7 +875,7 @@ async fn m22(db: &Db) -> Value {
 }
 
 /// M23 mark_read_monotonic (R4): one conditional statement per call.
-async fn m23(db: &Db) -> Value {
+async fn m23(_db: &Db) -> Value {
     let (conv, alice) = (uuid(&a(202)), uuid(&a(101)));
     let mut out = Vec::new();
     for n in [1040_i64, 500, 2000] {
@@ -900,7 +900,7 @@ async fn m23(db: &Db) -> Value {
 }
 
 /// Create the `import`-style conversation (channel, acme, alice owner) with zero counters.
-async fn make_import_conv(db: &Db, id: Uuid) {
+async fn make_import_conv(_db: &Db, id: Uuid) {
     let now = crate::r#gen::now();
     Conversation::new()
         .set(Conversation::id, id)
@@ -961,7 +961,7 @@ async fn import_chunk(db: &Db, conv: Uuid, id_base: u64, from: i64, to: i64) {
 }
 
 /// Counters recomputed from the message rows of `conv` (M24 end, M33, M43).
-async fn recount(db: &Db, conv: Uuid) {
+async fn recount(_db: &Db, conv: Uuid) {
     let q = || Message::filter(Message::conversation_id.eq(conv));
     let count = q().count().await.unwrap();
     let last = q().order(Message::seq.desc()).first().await.unwrap();
@@ -978,7 +978,7 @@ async fn recount(db: &Db, conv: Uuid) {
         .unwrap();
 }
 
-async fn import_summary(db: &Db, conv: Uuid) -> Value {
+async fn import_summary(_db: &Db, conv: Uuid) -> Value {
     let q = || Message::filter(Message::conversation_id.eq(conv));
     let first = q().order(Message::seq.asc()).first().await.unwrap();
     let last = q().order(Message::seq.desc()).first().await.unwrap();
@@ -1000,7 +1000,7 @@ async fn m24(db: &Db) -> Value {
 }
 
 /// M25 bulk_upsert_devices.
-async fn m25(db: &Db) -> Value {
+async fn m25(_db: &Db) -> Value {
     let (erin, now) = (uuid(&a(105)), crate::r#gen::now());
     let tokens: Vec<String> = (1..=500).map(|i| format!("dev-{i:04}")).collect();
     let rows: Vec<_> = tokens
@@ -1039,7 +1039,7 @@ async fn m25(db: &Db) -> Value {
 }
 
 /// M26 bulk_add_members.
-async fn m26(db: &Db) -> Value {
+async fn m26(_db: &Db) -> Value {
     let (conv, now) = (uuid(&a(201)), crate::r#gen::now());
     let before = Membership::filter(Membership::conversation_id.eq(conv))
         .count()
@@ -1330,7 +1330,7 @@ async fn m31(db: &Db) -> Value {
 }
 
 /// M32 dm_key_conflict.
-async fn m32(db: &Db) -> Value {
+async fn m32(_db: &Db) -> Value {
     let now = crate::r#gen::now();
     let r = Conversation::new()
         .set(Conversation::id, uuid(&u(0x21)))
@@ -1415,7 +1415,7 @@ async fn m34(db: &Db) -> Value {
 }
 
 /// M35 duplicate_attachment.
-async fn m35(db: &Db) -> Value {
+async fn m35(_db: &Db) -> Value {
     let msg = uuid(&a(311));
     let report = Attachment::filter(Attachment::message_id.eq(msg))
         .filter(Attachment::filename.eq("report.pdf"))
@@ -1462,7 +1462,7 @@ async fn m36(db: &Db) -> Value {
 }
 
 /// M37 blob_roundtrip.
-async fn m37(db: &Db) -> Value {
+async fn m37(_db: &Db) -> Value {
     let msg = uuid(&a(311));
     let blobs: Vec<Vec<u8>> = vec![
         vec![],
@@ -1590,7 +1590,7 @@ async fn m39(db: &Db) -> Value {
     json!({"dm_rows": rows, "distinct_ids_returned": ids.len(), "outcomes": outcomes})
 }
 
-async fn react(db: &Db, msg: Uuid, user: Uuid, emoji: &str) {
+async fn react(_db: &Db, msg: Uuid, user: Uuid, emoji: &str) {
     Reaction::upsert_all([Reaction::new()
         .set(Reaction::message_id, msg)
         .set(Reaction::user_id, user)
@@ -1629,7 +1629,7 @@ async fn m40(db: &Db) -> Value {
 async fn m41(db: &Db) -> Value {
     let (conv, alice) = (uuid(&a(202)), uuid(&a(101)));
     race(db, 8, |t, barrier| {
-        let db = db.clone();
+        let _db = db.clone();
         async move {
             barrier.wait().await;
             let last = Conversation::find(conv).await.unwrap().last_message_seq;

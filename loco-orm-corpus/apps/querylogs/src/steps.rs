@@ -283,7 +283,7 @@ async fn ql08(db: &Db) -> Value {
 }
 
 /// QL09: annotate.
-async fn ql09(db: &Db) -> Value {
+async fn ql09(_db: &Db) -> Value {
     take();
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("select note")
@@ -306,7 +306,7 @@ async fn ql09(db: &Db) -> Value {
 }
 
 /// QL10: annotate escaping and repeats.
-async fn ql10(db: &Db) -> Value {
+async fn ql10(_db: &Db) -> Value {
     take();
     Note::query()
         .annotate("a */ b /* c")
@@ -332,7 +332,7 @@ async fn ql10(db: &Db) -> Value {
 }
 
 /// QL11: optimizer hints.
-async fn ql11(db: &Db) -> Value {
+async fn ql11(_db: &Db) -> Value {
     take();
     Note::query()
         .optimizer_hints("SeqScan(notes)")
@@ -405,6 +405,6 @@ async fn ql16(db: &Db) -> Value {
 }
 
 /// QL15: tallies.
-async fn ql15(db: &Db) -> Value {
+async fn ql15(_db: &Db) -> Value {
     json!({"notes": Note::query().count().await.unwrap()})
 }

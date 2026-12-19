@@ -69,7 +69,7 @@ fn val(text: loco_orm::Result<String>) -> Value {
 }
 
 /// X01 key order: Rails lists the table's columns (`attribute_names`), whatever order the class was written in.
-async fn x01(db: &Db) -> Value {
+async fn x01(_db: &Db) -> Value {
     let line = Line::find(Id::new(1)).await.unwrap();
     let bare = Line::find(Id::new(2)).await.unwrap();
     json!({
@@ -82,7 +82,7 @@ async fn x01(db: &Db) -> Value {
 }
 
 /// X02 every column type, with its NULL.
-async fn x02(db: &Db) -> Value {
+async fn x02(_db: &Db) -> Value {
     let rows = Sample::query().order(Sample::id).all().await.unwrap();
     json!(rows
         .iter()
@@ -91,7 +91,7 @@ async fn x02(db: &Db) -> Value {
 }
 
 /// X03 the edges of `only` / `except`.
-async fn x03(db: &Db) -> Value {
+async fn x03(_db: &Db) -> Value {
     let s = Sample::find(Id::new(1)).await.unwrap();
     json!({
         "reordered": shown(Serializable::new(&s).only(Sample::flag).only(Sample::id).only(Sample::label).to_json()),
@@ -104,7 +104,7 @@ async fn x03(db: &Db) -> Value {
 }
 
 /// X04 a nested include with its own options at every level.
-async fn x04(db: &Db) -> Value {
+async fn x04(_db: &Db) -> Value {
     let writer = Writer::query()
         .includes(Writer::entries.includes(Entry::remarks.includes(Remark::writer)))
         .find(Id::new(1))
@@ -130,7 +130,7 @@ async fn x04(db: &Db) -> Value {
 }
 
 /// X05 `has_one`: present (an object) and absent (`null`).
-async fn x05(db: &Db) -> Value {
+async fn x05(_db: &Db) -> Value {
     let one = Writer::query()
         .includes(Writer::bio)
         .find(Id::new(1))
@@ -151,7 +151,7 @@ async fn x05(db: &Db) -> Value {
 }
 
 /// X06 `root`: the object under its class name; an include inside it has no root of its own.
-async fn x06(db: &Db) -> Value {
+async fn x06(_db: &Db) -> Value {
     let writer = Writer::query()
         .includes(Writer::entries)
         .find(Id::new(1))
@@ -172,7 +172,7 @@ async fn x06(db: &Db) -> Value {
 }
 
 /// X07 `methods` with `only`: the computed key stays; order is columns, methods, then includes.
-async fn x07(db: &Db) -> Value {
+async fn x07(_db: &Db) -> Value {
     let writer = Writer::query()
         .includes(Writer::entries)
         .find(Id::new(1))

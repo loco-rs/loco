@@ -28,7 +28,7 @@ fn stamp(t: Timestamp) -> String {
     t.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
-async fn accounts(db: &Db) -> Value {
+async fn accounts(_db: &Db) -> Value {
     let rows = Account::query().order(Account::id).all().await.unwrap();
     json!(rows
         .iter()
@@ -42,7 +42,7 @@ async fn accounts(db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn orders(db: &Db) -> Value {
+async fn orders(_db: &Db) -> Value {
     let rows = Order::query().order(Order::id).all().await.unwrap();
     json!(rows
         .iter()
@@ -56,7 +56,7 @@ async fn orders(db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn topics(db: &Db) -> Value {
+async fn topics(_db: &Db) -> Value {
     let rows = Topic::query().order(Topic::id).all().await.unwrap();
     json!(rows
         .iter()
@@ -228,7 +228,7 @@ async fn b06(db: &Db) -> Value {
 }
 
 /// B07 the returned counts: a write that changes nothing still counts the rows it matched.
-async fn b07(db: &Db) -> Value {
+async fn b07(_db: &Db) -> Value {
     let same = Account::filter(Account::id.le(Id::new(3)))
         .change()
         .set(Account::kind, "same")

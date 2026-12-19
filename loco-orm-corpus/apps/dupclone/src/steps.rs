@@ -41,7 +41,7 @@ fn view(a: &Article) -> Value {
            "lock": a.lock_version, "created": iso(&a.created_at), "updated": iso(&a.updated_at), "persisted": true})
 }
 
-async fn raw_row(db: &Db, id: i64) -> Value {
+async fn raw_row(_db: &Db, id: i64) -> Value {
     let r = raw::query::<(Option<String>, String, String, i64, i64)>(&format!(
         "select kind, title, slug, views, lock_version from articles where id = {id}"
     ))
@@ -51,7 +51,7 @@ async fn raw_row(db: &Db, id: i64) -> Value {
     json!([r.0, r.1, r.2, r.3, r.4])
 }
 
-async fn find(db: &Db, id: i64) -> Article {
+async fn find(_db: &Db, id: i64) -> Article {
     Article::find(Id::new(id)).await.unwrap()
 }
 
@@ -264,7 +264,7 @@ async fn d08(db: &Db) -> Value {
 }
 
 /// D09 dup of a destroyed record, and of a dup.
-async fn d09(db: &Db) -> Value {
+async fn d09(_db: &Db) -> Value {
     let x = Article::new()
         .set(Article::title, "gone")
         .set(Article::slug, "gone")

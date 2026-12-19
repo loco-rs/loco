@@ -80,7 +80,7 @@ macro_rules! posted {
     };
 }
 
-pub(crate) async fn book_id(db: &Db, slug: &str) -> i64 {
+pub(crate) async fn book_id(_db: &Db, slug: &str) -> i64 {
     *Book::filter(Book::slug.eq(slug))
         .first()
         .await
@@ -90,7 +90,7 @@ pub(crate) async fn book_id(db: &Db, slug: &str) -> i64 {
         .get()
 }
 
-async fn accounts(db: &Db, book: i64) -> BTreeMap<i64, Account> {
+async fn accounts(_db: &Db, book: i64) -> BTreeMap<i64, Account> {
     Account::filter(Account::book_id.eq(book))
         .all()
         .await
@@ -294,7 +294,7 @@ async fn g06(db: &Db) -> Value {
 }
 
 /// G07 unbalanced_journals: `GROUP BY journal, currency HAVING SUM(amount) <> 0`.
-async fn g07(db: &Db) -> Value {
+async fn g07(_db: &Db) -> Value {
     let rows = Entry::query()
         .group((Entry::journal_id, Entry::currency))
         .having(sum(Entry::amount).ne(Decimal::ZERO))
@@ -308,7 +308,7 @@ async fn g07(db: &Db) -> Value {
     json!(ids)
 }
 
-async fn holds_sum(db: &Db, account: i64) -> Decimal {
+async fn holds_sum(_db: &Db, account: i64) -> Decimal {
     z(Hold::filter(Hold::account_id.eq(account))
         .filter(Hold::status.eq("active"))
         .sum(Hold::amount)
@@ -808,7 +808,7 @@ async fn g25(db: &Db) -> Value {
     json!({"jan": jan, "feb": feb})
 }
 
-pub(crate) async fn wallet<E: Executor>(db: &E, book: i64, code: &str) -> Account {
+pub(crate) async fn wallet<E: Executor>(_db: &E, book: i64, code: &str) -> Account {
     Account::filter(Account::book_id.eq(book) & Account::code.eq(code))
         .first()
         .await
@@ -897,7 +897,7 @@ async fn g28(db: &Db) -> Value {
 }
 
 /// G29 expire_holds.
-async fn g29(db: &Db) -> Value {
+async fn g29(_db: &Db) -> Value {
     let due = Hold::filter(Hold::status.eq("active") & Hold::expires_at.le(posting::now()));
     let mut refs: Vec<String> = due
         .clone()

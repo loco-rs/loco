@@ -66,7 +66,7 @@ fn item_view(i: &Item) -> Value {
     )
 }
 
-async fn raw_row(db: &Db, id: i64) -> Value {
+async fn raw_row(_db: &Db, id: i64) -> Value {
     let r = raw::query::<(Option<i64>, Option<String>, Option<String>, Option<i64>, Option<i64>, Option<i64>)>(&format!(
         "select qty, status, note, cast(token is not null as integer), cast(stamped_at is not null as integer), total from items where id = {id}"
     ))
@@ -77,7 +77,7 @@ async fn raw_row(db: &Db, id: i64) -> Value {
 }
 
 /// F01 new: schema defaults are there, function defaults and generated columns are not.
-async fn f01(db: &Db) -> Value {
+async fn f01(_db: &Db) -> Value {
     TICKETS.store(0, Ordering::Relaxed);
     let before = Item::query().count().await.unwrap();
     let built = Item::query().build(Item::new());
@@ -143,7 +143,7 @@ async fn f05(db: &Db) -> Value {
 }
 
 /// F06 new does not save; save does.
-async fn f06(db: &Db) -> Value {
+async fn f06(_db: &Db) -> Value {
     let n0 = Item::query().count().await.unwrap();
     let draft = Item::new().set(Item::name, "e");
     let n1 = Item::query().count().await.unwrap();

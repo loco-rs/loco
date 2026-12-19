@@ -30,7 +30,7 @@ fn label<T>(r: &Result<T>) -> Value {
     json!(r.as_ref().err().map(|_| "failed"))
 }
 
-async fn post(db: &Db, title: &str) -> Post {
+async fn post(_db: &Db, title: &str) -> Post {
     Post::filter(Post::title.eq(title))
         .first()
         .await
@@ -38,7 +38,7 @@ async fn post(db: &Db, title: &str) -> Post {
         .unwrap()
 }
 
-async fn titles(db: &Db) -> Vec<String> {
+async fn titles(_db: &Db) -> Vec<String> {
     Post::query()
         .order(Post::id)
         .all()
@@ -50,7 +50,7 @@ async fn titles(db: &Db) -> Vec<String> {
 }
 
 /// A fresh post without its callbacks noise: written, then the log cleared.
-async fn make(db: &Db, title: &str) -> Post {
+async fn make(_db: &Db, title: &str) -> Post {
     let p = Post::new()
         .set(Post::title, title)
         .set(Post::hits, 0)
@@ -62,7 +62,7 @@ async fn make(db: &Db, title: &str) -> Post {
 }
 
 /// C01 `create`: validation, save, create, around halves nested, then commit callbacks.
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "one")
@@ -246,7 +246,7 @@ async fn c15(db: &Db) -> Value {
 }
 
 /// C16 conditional callbacks: `if:` and `unless:` on a `before_save`.
-async fn c16(db: &Db) -> Value {
+async fn c16(_db: &Db) -> Value {
     take_log();
     Post::new()
         .set(Post::title, "cond")

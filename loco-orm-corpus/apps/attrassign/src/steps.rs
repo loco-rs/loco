@@ -76,7 +76,7 @@ fn pair(v: Value, verbs: Vec<String>) -> Value {
     json!([v, verbs])
 }
 
-async fn find(db: &Db, id: i64) -> Account {
+async fn find(_db: &Db, id: i64) -> Account {
     Account::find(Id::new(id)).await.unwrap()
 }
 
@@ -287,7 +287,7 @@ async fn a06(db: &Db) -> Value {
 }
 
 /// attrassign.07 attribute_present? and the predicate form over blank values.
-async fn a07(db: &Db) -> Value {
+async fn a07(_db: &Db) -> Value {
     let rows = Account::query().order(Account::id).all().await.unwrap();
     Value::Array(
         rows.iter()
@@ -348,7 +348,7 @@ macro_rules! first_partial {
 }
 
 /// attrassign.09 the attributes of records read with a `select` subset.
-async fn a09(db: &Db) -> Value {
+async fn a09(_db: &Db) -> Value {
     let rows = Account::query()
         .order(Account::id)
         .select_partial((Account::id, Account::name))
@@ -391,7 +391,7 @@ async fn a09(db: &Db) -> Value {
 }
 
 /// attrassign.10 MissingAttributeError on a partial select.
-async fn a10(db: &Db) -> Value {
+async fn a10(_db: &Db) -> Value {
     let p = first_partial!(db, (Account::id, Account::name));
     let miss = |e: Error| raised(&e);
     json!({
@@ -408,7 +408,7 @@ async fn a10(db: &Db) -> Value {
 }
 
 /// attrassign.11 writing to a partial record.
-async fn a11(db: &Db) -> Value {
+async fn a11(_db: &Db) -> Value {
     let mut p = first_partial!(db, (Account::id, Account::name));
     p.set(Account::age, 5);
     let after_write = json!([

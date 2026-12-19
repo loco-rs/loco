@@ -61,7 +61,7 @@ fn ids(rows: &[Book]) -> Vec<i64> {
     rows.iter().map(|b| b.id.into_inner()).collect()
 }
 
-async fn shelf(db: &Db, id: i64) -> Shelf {
+async fn shelf(_db: &Db, id: i64) -> Shelf {
     Shelf::find(Id::new(id)).await.unwrap()
 }
 
@@ -181,7 +181,7 @@ async fn c04(db: &Db) -> Value {
     Value::Object(out)
 }
 
-async fn tables(db: &Db) -> Value {
+async fn tables(_db: &Db) -> Value {
     let book = Book::find(Id::new(1)).await.unwrap();
     let mut readers: Vec<i64> = book
         .related(Book::readers)

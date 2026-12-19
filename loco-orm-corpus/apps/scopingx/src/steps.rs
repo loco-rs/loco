@@ -30,7 +30,7 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
     }
 }
 
-async fn account(db: &Db, id: i64) -> Account {
+async fn account(_db: &Db, id: i64) -> Account {
     Account::unscoped()
         .filter(Account::id.eq(Id::new(id)))
         .first()
@@ -43,7 +43,7 @@ async fn name_of(db: &Db, id: i64) -> String {
     account(db, id).await.name
 }
 
-async fn titles(q: Query<Ticket>, db: &Db) -> Vec<String> {
+async fn titles(q: Query<Ticket>, _db: &Db) -> Vec<String> {
     q.order(Ticket::id)
         .all()
         .await
@@ -88,7 +88,7 @@ async fn w03(db: &Db) -> Value {
 }
 
 /// W04 relation writes: the default scope on `update_all`, `unscoped` without it.
-async fn w04(db: &Db) -> Value {
+async fn w04(_db: &Db) -> Value {
     let scoped = Account::query()
         .change()
         .set(Account::balance, Account::balance + 1)
@@ -114,7 +114,7 @@ async fn w04(db: &Db) -> Value {
 }
 
 /// W05 a default scope's where sets the attribute of a new record.
-async fn w05(db: &Db) -> Value {
+async fn w05(_db: &Db) -> Value {
     let new = Ticket::query().scope_for_create().get(Ticket::open);
     let created = Ticket::query()
         .create(
@@ -144,7 +144,7 @@ async fn w05(db: &Db) -> Value {
 }
 
 /// W06 `scoping { create }`: the scope is a value; the finder or `create` starts from it.
-async fn w06(db: &Db) -> Value {
+async fn w06(_db: &Db) -> Value {
     let scope = Ticket::filter(Ticket::title.eq("scoped")).scoping();
     let made = scope
         .all()

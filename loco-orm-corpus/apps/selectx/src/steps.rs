@@ -45,7 +45,7 @@ fn comments(sql: &str) -> Vec<String> {
 }
 
 /// SX01: aliases read back as attributes.
-async fn sx01(db: &Db) -> Value {
+async fn sx01(_db: &Db) -> Value {
     let rows: Vec<(String, Decimal, String)> = Book::query()
         .order(Book::id)
         .select((
@@ -74,7 +74,7 @@ async fn sx01(db: &Db) -> Value {
 }
 
 /// SX02: select across a join.
-async fn sx02(db: &Db) -> Value {
+async fn sx02(_db: &Db) -> Value {
     let rows: Vec<(String, String, i32)> = Book::query()
         .joins(Book::author)
         .order(Book::id)
@@ -94,7 +94,7 @@ async fn sx02(db: &Db) -> Value {
 }
 
 /// SX03: `from(subquery)`.
-async fn sx03(db: &Db) -> Value {
+async fn sx03(_db: &Db) -> Value {
     let inner = || {
         Book::query()
             .filter(Book::pages.gt(60))
@@ -149,7 +149,7 @@ async fn sx05(db: &Db) -> Value {
 }
 
 /// SX06: `select` with `count`.
-async fn sx06(db: &Db) -> Value {
+async fn sx06(_db: &Db) -> Value {
     let label = Book::query()
         .select(Book::label)
         .count_values()
@@ -183,7 +183,7 @@ async fn sx06(db: &Db) -> Value {
 }
 
 /// SX07: a partial select reads only what it selected; the rest is `MissingAttributeError`.
-async fn sx07(db: &Db) -> Value {
+async fn sx07(_db: &Db) -> Value {
     let row = Book::query()
         .order(Book::id)
         .select_partial((Book::title, Book::price))
@@ -212,7 +212,7 @@ async fn sx07(db: &Db) -> Value {
 }
 
 /// SX08: `reselect` replaces the select list.
-async fn sx08(db: &Db) -> Value {
+async fn sx08(_db: &Db) -> Value {
     let ids: Vec<i64> = Book::query()
         .order(Book::id)
         .select(Book::title)
@@ -231,7 +231,7 @@ async fn sx08(db: &Db) -> Value {
 }
 
 /// SX09: `distinct` with an `order` on a column that is not selected: sent as written, so PostgreSQL rejects it.
-async fn sx09(db: &Db) -> Value {
+async fn sx09(_db: &Db) -> Value {
     let rows: Result<Vec<Option<String>>> = Book::query()
         .distinct()
         .order(Book::price)

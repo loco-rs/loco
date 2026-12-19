@@ -261,11 +261,11 @@ async fn accept_follow<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
     notify(e, a, b, "follow", None).await
 }
 
-async fn followers_of(db: &Db, id: i64) -> i64 {
+async fn followers_of(_db: &Db, id: i64) -> i64 {
     i64::from(User::find(uid(id)).await.unwrap().followers_count)
 }
 
-async fn status_of(db: &Db, a: i64, b: i64) -> String {
+async fn status_of(_db: &Db, a: i64, b: i64) -> String {
     Follow::filter(Follow::follower_id.eq(uid(a)) & Follow::followee_id.eq(uid(b)))
         .first()
         .await
@@ -493,11 +493,11 @@ pub async fn s28(db: &Db) -> Value {
     json!([a, b])
 }
 
-async fn post_row(db: &Db, id: i64) -> Post {
+async fn post_row(_db: &Db, id: i64) -> Post {
     Post::find(pid(id)).await.unwrap()
 }
 
-async fn posts_count_of(db: &Db, id: i64) -> i64 {
+async fn posts_count_of(_db: &Db, id: i64) -> i64 {
     i64::from(User::find(uid(id)).await.unwrap().posts_count)
 }
 
@@ -677,7 +677,7 @@ pub async fn s39(db: &Db) -> Value {
 
 type Counters = (i32, i32, i32, i32);
 
-async fn user_snapshot(db: &Db) -> Vec<(i64, Counters)> {
+async fn user_snapshot(_db: &Db) -> Vec<(i64, Counters)> {
     User::query()
         .order(User::id)
         .all()
@@ -693,7 +693,7 @@ async fn user_snapshot(db: &Db) -> Vec<(i64, Counters)> {
         .collect()
 }
 
-async fn post_snapshot(db: &Db) -> Vec<(i64, Counters)> {
+async fn post_snapshot(_db: &Db) -> Vec<(i64, Counters)> {
     Post::query()
         .order(Post::id)
         .all()

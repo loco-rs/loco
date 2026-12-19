@@ -31,7 +31,7 @@ fn cell(c: &Cast) -> Value {
 }
 
 /// R01 `find_by_sql(["... WHERE qty > ? AND name LIKE ?", 4, "b%"])`.
-async fn r01(db: &Db) -> Value {
+async fn r01(_db: &Db) -> Value {
     let rows: Vec<(i64, String)> =
         raw::query("SELECT id, name FROM items WHERE qty > ? AND name LIKE ? ORDER BY id")
             .bind(4)
@@ -47,7 +47,7 @@ async fn r01(db: &Db) -> Value {
 }
 
 /// R02 `select_all`.
-async fn r02(db: &Db) -> Value {
+async fn r02(_db: &Db) -> Value {
     let rs = raw::select_all("SELECT id, name, note, price FROM items ORDER BY id")
         .run()
         .await
@@ -61,7 +61,7 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// R03 `select_value`, `select_values`, `select_rows`.
-async fn r03(db: &Db) -> Value {
+async fn r03(_db: &Db) -> Value {
     let count = raw::select_all("SELECT COUNT(*) FROM items")
         .run()
         .await
@@ -82,7 +82,7 @@ async fn r03(db: &Db) -> Value {
 }
 
 /// R04 an empty `exec_query` keeps its columns.
-async fn r04(db: &Db) -> Value {
+async fn r04(_db: &Db) -> Value {
     let rs = raw::exec_query("SELECT id, name FROM items WHERE 1 = 0")
         .run()
         .await
@@ -125,7 +125,7 @@ async fn r06(db: &Db) -> Value {
 }
 
 /// R07 `exec_update`, `exec_delete`, `insert`.
-async fn r07(db: &Db) -> Value {
+async fn r07(_db: &Db) -> Value {
     let updated = raw::execute("UPDATE items SET qty = qty + 1 WHERE qty > 5")
         .run()
         .await

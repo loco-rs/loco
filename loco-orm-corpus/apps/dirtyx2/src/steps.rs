@@ -122,7 +122,7 @@ fn in_db(changes: &[AttributeChange<Note>]) -> Value {
     )
 }
 
-async fn note(db: &Db, id: i64) -> Note {
+async fn note(_db: &Db, id: i64) -> Note {
     Note::find(Id::new(id)).await.unwrap()
 }
 fn opt(v: &Option<String>) -> Value {
@@ -201,7 +201,7 @@ async fn d05(db: &Db) -> Value {
     json!({"state": state, "saved": names(saved.saved_changes()), "raw": raw(db, 1).await})
 }
 
-async fn raw(db: &Db, id: i64) -> Value {
+async fn raw(_db: &Db, id: i64) -> Value {
     let a = raw::query::<(Option<String>, String, i64, f64, String)>(&format!(
         "SELECT title, body, score, ratio, CAST(price AS TEXT) FROM notes WHERE id = {id}"
     ))
@@ -462,7 +462,7 @@ async fn d14(db: &Db) -> Value {
     json!({"same": a, "other": b, "nil": cc, "nil_to_date": [m.will_save_change_to(Note::due), iso(m.attribute_change(Note::due))]})
 }
 
-async fn d15(db: &Db) -> Value {
+async fn d15(_db: &Db) -> Value {
     let shape = Note::new()
         .set(Note::title, "new")
         .set(Note::body, "b")

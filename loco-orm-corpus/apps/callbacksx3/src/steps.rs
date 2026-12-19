@@ -44,7 +44,7 @@ fn outcome<T>(r: &Result<T>) -> Value {
     }
 }
 
-async fn task_titles(db: &Db) -> Vec<String> {
+async fn task_titles(_db: &Db) -> Vec<String> {
     Task::query()
         .order(Task::id)
         .all()
@@ -56,7 +56,7 @@ async fn task_titles(db: &Db) -> Vec<String> {
 }
 
 /// A task without the log noise.
-async fn make_task(db: &Db, title: &str) -> Task {
+async fn make_task(_db: &Db, title: &str) -> Task {
     let t = Task::new().set(Task::title, title).create().await.unwrap();
     take_log();
     t
@@ -110,7 +110,7 @@ async fn x05(db: &Db) -> Value {
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
-async fn stamps(db: &Db) -> Value {
+async fn stamps(_db: &Db) -> Value {
     let publisher = Publisher::find(1).await.unwrap();
     let authors = Author::query().order(Author::id).all().await.unwrap();
     let books = Book::query().order(Book::id).all().await.unwrap();
@@ -171,7 +171,7 @@ async fn x08(db: &Db) -> Value {
     json!({"log": take_log(), "stamps": stamps(db).await})
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({
         "authors": Author::query().count().await.unwrap(),
         "books": Book::query().count().await.unwrap(),

@@ -37,7 +37,7 @@ fn ids(rows: &[Item]) -> Vec<i64> {
 }
 
 /// F01 `find_by!`: a hit, and the miss with its message.
-async fn f01(db: &Db) -> Value {
+async fn f01(_db: &Db) -> Value {
     let hit = Item::filter(Item::name.eq("bee"))
         .take_or_fail()
         .await
@@ -50,7 +50,7 @@ async fn f01(db: &Db) -> Value {
 }
 
 /// F02 `find_by` with several conditions: a hit, a miss is nil.
-async fn f02(db: &Db) -> Value {
+async fn f02(_db: &Db) -> Value {
     let hit = Item::find_by(Item::grp.eq(2) & Item::qty.gt(30))
         .await
         .unwrap();
@@ -61,7 +61,7 @@ async fn f02(db: &Db) -> Value {
 }
 
 /// F03 `find([ids])` returns the rows in the order asked, duplicates and all.
-async fn f03(db: &Db) -> Value {
+async fn f03(_db: &Db) -> Value {
     let rows = Item::find_many([id(3), id(1), id(2)]).await.unwrap();
     let dup = Item::find_many([id(1), id(1)]).await;
     let one = Item::find_many([id(2)]).await.unwrap();
@@ -69,13 +69,13 @@ async fn f03(db: &Db) -> Value {
 }
 
 /// F04 a missing id: the message names the key and the id.
-async fn f04(db: &Db) -> Value {
+async fn f04(_db: &Db) -> Value {
     let e = Item::find(id(99)).await.err();
     json!({"label": e.as_ref().map(Error::label), "message": e.as_ref().map(msg)})
 }
 
 /// F05 a list with a missing id: the message says how many were found.
-async fn f05(db: &Db) -> Value {
+async fn f05(_db: &Db) -> Value {
     let e = Item::find_many([id(1), id(99)]).await.err();
     let e2 = Item::find_many([id(98), id(99), id(1)]).await.err();
     json!({"one_missing": e.as_ref().map(msg), "two_missing": e2.as_ref().map(msg)})
@@ -91,7 +91,7 @@ async fn f06(db: &Db) -> Value {
 }
 
 /// F07 `find_or_initialize_by` with a block: a new record takes the block's values; an existing one is as stored.
-async fn f07(db: &Db) -> Value {
+async fn f07(_db: &Db) -> Value {
     let found = Item::query()
         .find_or_initialize_by(
             Item::name.eq("ant"),
@@ -119,7 +119,7 @@ async fn f07(db: &Db) -> Value {
 }
 
 /// F08 `find_or_create_by` with a block.
-async fn f08(db: &Db) -> Value {
+async fn f08(_db: &Db) -> Value {
     let (made, created) = Item::query()
         .find_or_create_by(
             Item::name.eq("hen"),
@@ -144,7 +144,7 @@ async fn f08(db: &Db) -> Value {
 }
 
 /// F09 `create_or_find_by` on the unique `name`: an existing row is returned, not created.
-async fn f09(db: &Db) -> Value {
+async fn f09(_db: &Db) -> Value {
     let (made, created) = Item::query()
         .create_or_find_by(
             Item::name.eq("ibis"),
@@ -169,7 +169,7 @@ async fn f09(db: &Db) -> Value {
 }
 
 /// F10 `first!` / `last!` / `take!`: rows, and the miss message.
-async fn f10(db: &Db) -> Value {
+async fn f10(_db: &Db) -> Value {
     let first = Item::query().first_or_fail().await.unwrap();
     let last = Item::query().last_or_fail().await.unwrap();
     let take = Item::filter(Item::grp.eq(3)).take_or_fail().await.unwrap();
@@ -184,7 +184,7 @@ async fn f10(db: &Db) -> Value {
 }
 
 /// F11 `second` .. `fifth` and `forty_two`.
-async fn f11(db: &Db) -> Value {
+async fn f11(_db: &Db) -> Value {
     let nth = |n: u64| async move {
         Item::query()
             .nth(n)
@@ -201,7 +201,7 @@ async fn f11(db: &Db) -> Value {
 }
 
 /// F12 the same on a narrowed and ordered relation.
-async fn f12(db: &Db) -> Value {
+async fn f12(_db: &Db) -> Value {
     let q = || Item::filter(Item::grp.ge(2)).order(Item::qty.desc());
     json!({
         "first": q().first().await.unwrap().map(|i| i.id.into_inner()),
@@ -212,14 +212,14 @@ async fn f12(db: &Db) -> Value {
 }
 
 /// F13 `first(n)` / `last(n)` (a limit) and `find_by` with an order.
-async fn f13(db: &Db) -> Value {
+async fn f13(_db: &Db) -> Value {
     let first3 = Item::query().first_n(3).await.unwrap();
     let last2 = Item::query().last_n(2).await.unwrap();
     json!({"first3": ids(&first3), "last2": ids(&last2)})
 }
 
 /// F14 `find` on a relation that does not hold the row, with its message.
-async fn f14(db: &Db) -> Value {
+async fn f14(_db: &Db) -> Value {
     let e = Item::filter(Item::grp.eq(1)).find(id(5)).await.err();
     let ok = Item::filter(Item::grp.eq(1)).find(id(2)).await.unwrap();
     json!({"miss": e.as_ref().map(msg), "hit": ok.id.into_inner()})

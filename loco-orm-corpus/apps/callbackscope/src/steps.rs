@@ -45,7 +45,7 @@ fn names(rows: &[Widget]) -> Vec<String> {
     rows.iter().map(|w| w.name.clone()).collect()
 }
 
-async fn widget(id: i64, db: &Db) -> Widget {
+async fn widget(id: i64, _db: &Db) -> Widget {
     Widget::find(id).await.unwrap()
 }
 
@@ -55,7 +55,7 @@ async fn c01(db: &Db) -> Value {
 }
 
 /// C02 where: once per row.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     let rows = Widget::filter(Widget::qty.ge(5))
         .order(Widget::id)
         .all()
@@ -65,7 +65,7 @@ async fn c02(db: &Db) -> Value {
 }
 
 /// C03 pluck, ids, count, exists: no callbacks.
-async fn c03(db: &Db) -> Value {
+async fn c03(_db: &Db) -> Value {
     json!({
         "pluck": Widget::query().order(Widget::id).select(Widget::name).all().await.unwrap(),
         "ids": Widget::query().order(Widget::id).ids().await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
@@ -76,7 +76,7 @@ async fn c03(db: &Db) -> Value {
 }
 
 /// C04 first, last, take, find_by, second: one row each.
-async fn c04(db: &Db) -> Value {
+async fn c04(_db: &Db) -> Value {
     let q = || Widget::query().order(Widget::id);
     json!({
         "first": q().first().await.unwrap().unwrap().name,
@@ -89,7 +89,7 @@ async fn c04(db: &Db) -> Value {
 }
 
 /// C05 includes: the preloaded rows run their own after_find / after_initialize.
-async fn c05(db: &Db) -> Value {
+async fn c05(_db: &Db) -> Value {
     let rows = Widget::query()
         .filter(Widget::id.in_list([Id::<Widget>::new(1), Id::new(4)]))
         .order(Widget::id)
@@ -142,7 +142,7 @@ async fn c07(_db: &Db) -> Value {
 }
 
 /// C08 create: every callback that applies, in order.
-async fn c08(db: &Db) -> Value {
+async fn c08(_db: &Db) -> Value {
     let w = Widget::new()
         .set(Widget::name, "  one   two  ")
         .set(Widget::qty, 4)
@@ -154,7 +154,7 @@ async fn c08(db: &Db) -> Value {
 }
 
 /// C09 create with qty 0 and a blank name: unless/if filters.
-async fn c09(db: &Db) -> Value {
+async fn c09(_db: &Db) -> Value {
     let w = Widget::new()
         .set(Widget::name, "")
         .set(Widget::qty, 0)
@@ -250,7 +250,7 @@ async fn c13(db: &Db) -> Value {
 }
 
 /// C14 first_or_create / find_or_create_by / first_or_initialize.
-async fn c14(db: &Db) -> Value {
+async fn c14(_db: &Db) -> Value {
     let (a, _) = Widget::filter(Widget::name.eq("beta"))
         .first_or_create_with(|| {
             Widget::new()
@@ -292,7 +292,7 @@ async fn c15(db: &Db) -> Value {
 }
 
 /// C16 select with a partial column list still runs the find callbacks.
-async fn c16(db: &Db) -> Value {
+async fn c16(_db: &Db) -> Value {
     let rows = Widget::query()
         .order(Widget::id)
         .limit(2)
@@ -322,7 +322,7 @@ async fn c17(db: &Db) -> Value {
 }
 
 /// C18 saved_changes in after callbacks: a create, an update of qty, an update of name only, a no-op save.
-async fn c18(db: &Db) -> Value {
+async fn c18(_db: &Db) -> Value {
     let keep = |v: Vec<String>| -> Vec<String> {
         v.into_iter()
             .filter(|e| e.starts_with("as:") || e.starts_with("au:"))
@@ -346,7 +346,7 @@ async fn c18(db: &Db) -> Value {
 }
 
 /// C19 a subclass takes the callbacks of its parent and skips one by name: create, update, no-op.
-async fn c19(db: &Db) -> Value {
+async fn c19(_db: &Db) -> Value {
     let g = Gadget::new()
         .set(Gadget::name, " gad  get ")
         .set(Gadget::qty, 2)
@@ -368,7 +368,7 @@ async fn c19(db: &Db) -> Value {
 }
 
 /// C20 loading a subclass row: the parent's find callbacks, then its own; a plain Widget is unaffected.
-async fn c20(db: &Db) -> Value {
+async fn c20(_db: &Db) -> Value {
     let _g = Gadget::filter(Gadget::name.eq("gadget"))
         .first()
         .await
@@ -399,7 +399,7 @@ async fn c20(db: &Db) -> Value {
 }
 
 /// C21 destroying a subclass row runs the parent's destroy callbacks.
-async fn c21(db: &Db) -> Value {
+async fn c21(_db: &Db) -> Value {
     let g = Gadget::filter(Gadget::name.eq("gadget"))
         .first()
         .await

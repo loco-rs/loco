@@ -24,7 +24,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("T07", |db| Box::pin(t07(db))),
 ];
 
-async fn exists(db: &Db, name: &str) -> bool {
+async fn exists(_db: &Db, name: &str) -> bool {
     Account::filter(Account::name.eq(name))
         .exists()
         .await
@@ -180,7 +180,7 @@ async fn ledger(e: &impl Transact, delta: i32, memo: &str) -> Result<()> {
     Ok(())
 }
 
-async fn ledger_rows(db: &Db, memos: &[&str]) -> usize {
+async fn ledger_rows(_db: &Db, memos: &[&str]) -> usize {
     let mut n = 0;
     for m in memos {
         n += Ledger::filter(Ledger::memo.eq(*m)).count().await.unwrap() as usize;

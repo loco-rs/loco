@@ -160,7 +160,7 @@ async fn q05(db: &Db) -> Value {
 
 /// Q06 `attr_readonly`: an update leaves the column. (The typed changeset has no setter for
 /// `code`: Rails' silently ignored assignment is a compile error here.)
-async fn q06(db: &Db) -> Value {
+async fn q06(_db: &Db) -> Value {
     let item = Item::filter(Item::code.eq("b")).sole().await.unwrap();
     item.change().set(Item::qty, 7).update().await.unwrap();
     let after = Item::find(item.id).await.unwrap();
@@ -168,7 +168,7 @@ async fn q06(db: &Db) -> Value {
 }
 
 /// Q07 readonly relation rows read fine.
-async fn q07(db: &Db) -> Value {
+async fn q07(_db: &Db) -> Value {
     let rows = Item::query()
         .order(Item::code)
         .readonly()
@@ -180,7 +180,7 @@ async fn q07(db: &Db) -> Value {
 }
 
 /// Q08 totals.
-async fn q08(db: &Db) -> Value {
+async fn q08(_db: &Db) -> Value {
     let rows: Vec<(String, i32)> = Item::query()
         .order(Item::code)
         .select((Item::code, Item::qty))

@@ -19,7 +19,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("Z06", |db| Box::pin(z06(db))),
 ];
 
-async fn names(q: Query<Category>, db: &Db) -> Vec<String> {
+async fn names(q: Query<Category>, _db: &Db) -> Vec<String> {
     q.order(Category::id)
         .select(Category::name)
         .all()
@@ -27,7 +27,7 @@ async fn names(q: Query<Category>, db: &Db) -> Vec<String> {
         .unwrap()
 }
 
-async fn counts(db: &Db) -> Vec<Value> {
+async fn counts(_db: &Db) -> Vec<Value> {
     let rows: Vec<(Id<Category>, i32)> = Category::query()
         .order(Category::id)
         .select((Category::id, Category::children_count))
@@ -99,7 +99,7 @@ async fn z03(db: &Db) -> Value {
     json!({"below_a1": below, "chain_of_a1a1": chain})
 }
 
-async fn user_names(q: Query<User>, db: &Db) -> Vec<String> {
+async fn user_names(q: Query<User>, _db: &Db) -> Vec<String> {
     q.order(User::id).select(User::name).all().await.unwrap()
 }
 

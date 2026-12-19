@@ -38,7 +38,7 @@ fn label<T>(r: &Result<T>) -> Value {
 }
 
 /// F01 the partial unique index.
-async fn f01(db: &Db) -> Value {
+async fn f01(_db: &Db) -> Value {
     let dup_active = Account::new().set(Account::email, "a@x").create().await;
     let dup_deleted = Account::new()
         .set(Account::email, "b@x")
@@ -63,7 +63,7 @@ async fn f01(db: &Db) -> Value {
 }
 
 /// F02 the expression unique index.
-async fn f02(db: &Db) -> Value {
+async fn f02(_db: &Db) -> Value {
     let lower = Person::new().set(Person::email, "ann@x").create().await;
     let other = Person::new().set(Person::email, "Bob@x").create().await;
     json!({"lower": label(&lower), "other": label(&other)})

@@ -99,7 +99,7 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
 }
 
 /// W01 on-hand and reserved totals per warehouse, by warehouse id.
-async fn w01(db: &Db) -> Value {
+async fn w01(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<i64>, Option<i64>)> = StockLevel::query()
         .joins(StockLevel::warehouse)
         .group(Warehouse::id)
@@ -119,7 +119,7 @@ async fn w01(db: &Db) -> Value {
 }
 
 /// W02 stock value per warehouse: sum(on_hand * unit_cost), 2 places.
-async fn w02(db: &Db) -> Value {
+async fn w02(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<Decimal>)> = StockLevel::query()
         .joins(StockLevel::warehouse)
         .joins(StockLevel::product)
@@ -331,7 +331,7 @@ async fn w08(db: &Db) -> Value {
 }
 
 /// W10 moves by kind: count, net quantity and moved volume (sum of |qty|).
-async fn w10(db: &Db) -> Value {
+async fn w10(_db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>);
     let rows: Vec<Row> = StockMove::query()
         .group(StockMove::kind)
@@ -352,7 +352,7 @@ async fn w10(db: &Db) -> Value {
 }
 
 /// W11 running balance of warehouse 1's moves per product, and each move's rank by size.
-async fn w11(db: &Db) -> Value {
+async fn w11(_db: &Db) -> Value {
     type Row = (Id<StockMove>, Id<Product>, i32, Option<i64>, i64);
     let rows: Vec<Row> = StockMove::filter(StockMove::warehouse_id.eq(wh(1)))
         .select((
@@ -382,7 +382,7 @@ async fn w11(db: &Db) -> Value {
 }
 
 /// W12 products whose total on hand is below their reorder point, by sku.
-async fn w12(db: &Db) -> Value {
+async fn w12(_db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i32)> = StockLevel::query()
         .joins(StockLevel::product)
         .group(Product::id)
@@ -403,7 +403,7 @@ async fn w12(db: &Db) -> Value {
 }
 
 /// W09 levels whose on_hand differs from the sum of their ledger moves (correlated subquery).
-async fn w09(db: &Db) -> Value {
+async fn w09(_db: &Db) -> Value {
     // Break two levels first so there is something to find.
     StockLevel::filter(level(1, 1))
         .change()
@@ -437,7 +437,7 @@ async fn w09(db: &Db) -> Value {
 }
 
 /// W13 transfers with their line counts, zero included; then those with no lines at all.
-async fn w13(db: &Db) -> Value {
+async fn w13(_db: &Db) -> Value {
     Transfer::new()
         .set(Transfer::from_wh_id, wh(3))
         .set(Transfer::to_wh_id, wh(1))
@@ -465,7 +465,7 @@ async fn w13(db: &Db) -> Value {
 }
 
 /// W15 ledger keyset page: three moves strictly after the cursor (moved_at, id), by that order.
-async fn w15(db: &Db) -> Value {
+async fn w15(_db: &Db) -> Value {
     let cursor = (now(), Id::<StockMove>::new(20));
     let rows = StockMove::filter((StockMove::moved_at, StockMove::id).gt(cursor))
         .order(StockMove::moved_at)
@@ -495,7 +495,7 @@ async fn w16(db: &Db) -> Value {
 }
 
 /// W17 optimistic lock on a product: two editors, the second one is stale.
-async fn w17(db: &Db) -> Value {
+async fn w17(_db: &Db) -> Value {
     let a = Product::find(pr(1)).await.unwrap();
     let b = Product::find(pr(1)).await.unwrap();
     a.change()
@@ -515,7 +515,7 @@ async fn w17(db: &Db) -> Value {
 }
 
 /// W18 constraint labels: unique, foreign key, check (three kinds).
-async fn w18(db: &Db) -> Value {
+async fn w18(_db: &Db) -> Value {
     let line = |t: i64, p: i64, q: i32| {
         TransferLine::new()
             .set(TransferLine::transfer_id, Id::new(t))
@@ -571,7 +571,7 @@ async fn w18(db: &Db) -> Value {
 }
 
 /// W19 delete with a subquery: lines of draft transfers; then inactive reservations.
-async fn w19(db: &Db) -> Value {
+async fn w19(_db: &Db) -> Value {
     let drafts = Transfer::filter(Transfer::status.eq("draft")).select(Transfer::id);
     let lines = TransferLine::filter(TransferLine::transfer_id.in_query(drafts))
         .delete_all()
@@ -586,7 +586,7 @@ async fn w19(db: &Db) -> Value {
 }
 
 /// W20 bulk adjust: one multi-row insert, then the adjusted total.
-async fn w20(db: &Db) -> Value {
+async fn w20(_db: &Db) -> Value {
     let rows: Vec<_> = (1..=4_i64)
         .map(|p| {
             StockMove::new()
@@ -608,7 +608,7 @@ async fn w20(db: &Db) -> Value {
 }
 
 /// W21 order refs with LIKE metacharacters: literal `_` and `%`, and case-insensitive match.
-async fn w21(db: &Db) -> Value {
+async fn w21(_db: &Db) -> Value {
     let under =
         Reservation::filter(Reservation::order_ref.like(LikePattern::new("SO\\_%").escape('\\')))
             .order(Reservation::order_ref)
@@ -629,7 +629,7 @@ async fn w21(db: &Db) -> Value {
 }
 
 /// W22 reservations by day of expiry (extract day), count per day.
-async fn w22(db: &Db) -> Value {
+async fn w22(_db: &Db) -> Value {
     let rows: Vec<(loco_orm::types::Date, i64)> = Reservation::query()
         .group(date(Reservation::expires_at))
         .select((date(Reservation::expires_at), count()))
@@ -644,7 +644,7 @@ async fn w22(db: &Db) -> Value {
 }
 
 /// W23 inbound vs outbound quantity per warehouse with CASE sums.
-async fn w23(db: &Db) -> Value {
+async fn w23(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<i64>, Option<i64>)> = StockMove::query()
         .group(StockMove::warehouse_id)
         .select((
@@ -667,7 +667,7 @@ async fn w23(db: &Db) -> Value {
 }
 
 /// W24 eager load: warehouses with their stocked product ids (sorted).
-async fn w24(db: &Db) -> Value {
+async fn w24(_db: &Db) -> Value {
     let whs = Warehouse::query()
         .order(Warehouse::id)
         .includes(Warehouse::stock_levels)
@@ -689,7 +689,7 @@ async fn w24(db: &Db) -> Value {
 }
 
 /// W25 distinct products ever moved per warehouse, and whether anything was ever issued from #3.
-async fn w25(db: &Db) -> Value {
+async fn w25(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, i64)> = StockMove::query()
         .group(StockMove::warehouse_id)
         .select((

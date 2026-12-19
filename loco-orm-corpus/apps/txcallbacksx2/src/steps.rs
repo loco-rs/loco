@@ -24,7 +24,7 @@ steps! {
     "Z01" => z01, "Z02" => z02, "Z03" => z03, "Z04" => z04, "Z05" => z05, "Z06" => z06, "Z07" => z07,
 }
 
-async fn titles(db: &Db) -> Vec<String> {
+async fn titles(_db: &Db) -> Vec<String> {
     Note::query()
         .order(Note::id)
         .all()
@@ -35,7 +35,7 @@ async fn titles(db: &Db) -> Vec<String> {
         .collect()
 }
 
-async fn make(db: &impl Transact, title: &str) -> Note {
+async fn make(_db: &impl Transact, title: &str) -> Note {
     Note::new().set(Note::title, title).create().await.unwrap()
 }
 

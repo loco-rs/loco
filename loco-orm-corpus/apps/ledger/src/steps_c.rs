@@ -442,7 +442,7 @@ async fn g43(db: &Db) -> Value {
 
 /// The ledger invariants: every journal sums to zero and has legs, and every account's balance
 /// is the sum of its posted entries (the cached balance ignores a pending journal, inv04).
-async fn ledger_check(db: &Db) -> Value {
+async fn ledger_check(_db: &Db) -> Value {
     use std::collections::{BTreeMap, BTreeSet};
     let entries = Entry::filter(Entry::line_no.gt(0_i16)).all().await.unwrap();
     let mut per_journal: BTreeMap<i64, (Decimal, usize)> = BTreeMap::new();
@@ -512,7 +512,7 @@ async fn period_of(tx: &impl Executor, book: i64) -> i64 {
     .get()
 }
 
-async fn count_ref(db: &Db, book: i64, r: &str) -> i64 {
+async fn count_ref(_db: &Db, book: i64, r: &str) -> i64 {
     Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
         .count()
         .await
@@ -754,7 +754,7 @@ macro_rules! rate {
 
 /// G47 bulk_rate_import: `insert_all` with `ON CONFLICT DO NOTHING` counts only the rows
 /// inserted; `upsert_all` with `DO UPDATE` counts inserted and updated rows; decimal sum.
-async fn g47(db: &Db) -> Value {
+async fn g47(_db: &Db) -> Value {
     let first = ExchangeRate::insert_all((1..=5).map(|n| rate!(n, "1.2500")).collect::<Vec<_>>())
         .on_conflict_ignore()
         .run()

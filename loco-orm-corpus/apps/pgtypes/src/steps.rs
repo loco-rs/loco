@@ -48,7 +48,7 @@ fn tags(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_owned()).collect()
 }
 
-async fn texts(db: &Db, sql: &str) -> Vec<String> {
+async fn texts(_db: &Db, sql: &str) -> Vec<String> {
     raw::query::<(String,)>(sql)
         .all()
         .await
@@ -67,7 +67,7 @@ fn mood_name(m: Mood) -> &'static str {
     }
 }
 
-async fn entry(db: &Db, l: &str, mood: Option<Mood>, t: &[&str], s: &[i32], m: Vec<Mood>) {
+async fn entry(_db: &Db, l: &str, mood: Option<Mood>, t: &[&str], s: &[i32], m: Vec<Mood>) {
     Entry::new()
         .set(Entry::label, l)
         .set(Entry::mood, mood)
@@ -110,7 +110,7 @@ async fn t01(db: &Db) -> Value {
 }
 
 /// T02 array predicates.
-async fn t02(db: &Db) -> Value {
+async fn t02(_db: &Db) -> Value {
     if !pg() {
         return n_a();
     }
@@ -134,7 +134,7 @@ async fn t02(db: &Db) -> Value {
 }
 
 /// T03 array functions in an `update_all`.
-async fn t03(db: &Db) -> Value {
+async fn t03(_db: &Db) -> Value {
     if !pg() {
         return n_a();
     }
@@ -207,7 +207,7 @@ async fn t04(db: &Db) -> Value {
 }
 
 /// T05 date and integer ranges under an exclusion constraint.
-async fn t05(db: &Db) -> Value {
+async fn t05(_db: &Db) -> Value {
     if !pg() {
         return n_a();
     }

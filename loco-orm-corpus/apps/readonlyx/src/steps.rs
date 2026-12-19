@@ -26,7 +26,7 @@ fn is_readonly<T>(_: &T) -> bool {
 }
 
 /// R01 `readonly?` of a record by how it was loaded.
-async fn r01(db: &Db) -> Value {
+async fn r01(_db: &Db) -> Value {
     let plain = Book::find(Id::new(1)).await.unwrap();
     let readonly = Book::query().readonly().first().await.unwrap().unwrap();
     let joined = Book::query()
@@ -71,7 +71,7 @@ async fn r01(db: &Db) -> Value {
 }
 
 /// R02 a record loaded through a join is writable, as is a `readonly(false)` one.
-async fn r02(db: &Db) -> Value {
+async fn r02(_db: &Db) -> Value {
     let joined = Book::query()
         .joins(Book::author)
         .order(Book::id)
@@ -98,7 +98,7 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// R03 strict_loading and readonly together: the lazy read is refused with Rails' message.
-async fn r03(db: &Db) -> Value {
+async fn r03(_db: &Db) -> Value {
     let both = Book::query()
         .strict_loading()
         .readonly()

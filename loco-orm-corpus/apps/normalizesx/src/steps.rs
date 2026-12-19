@@ -29,11 +29,11 @@ fn row(u: &User) -> Value {
     json!([u.id.into_inner(), u.email, u.phone, u.nickname, u.code])
 }
 
-async fn find(id: i64, db: &Db) -> User {
+async fn find(id: i64, _db: &Db) -> User {
     User::find(Id::from(id)).await.unwrap()
 }
 
-async fn raw_col(id: i64, col: &str, db: &Db) -> Option<String> {
+async fn raw_col(id: i64, col: &str, _db: &Db) -> Option<String> {
     let r: (Option<String>,) = raw::query(&format!("SELECT {col} FROM users WHERE id = {id}"))
         .one()
         .await
@@ -41,7 +41,7 @@ async fn raw_col(id: i64, col: &str, db: &Db) -> Option<String> {
     r.0
 }
 
-async fn ids(q: Query<User>, db: &Db) -> Vec<i64> {
+async fn ids(q: Query<User>, _db: &Db) -> Vec<i64> {
     q.order(User::id)
         .ids()
         .await

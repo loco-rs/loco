@@ -31,7 +31,7 @@ fn lab<E: EnumLabels>(v: &Option<E>) -> Value {
 fn s<E: EnumLabels>(v: &Option<E>) -> String {
     v.as_ref().map_or(String::new(), |e| e.label().to_owned())
 }
-async fn names(db: &Db, q: Query<Gadget>) -> Value {
+async fn names(_db: &Db, q: Query<Gadget>) -> Value {
     json!(q
         .order(Gadget::id)
         .select(Gadget::name)
@@ -39,17 +39,17 @@ async fn names(db: &Db, q: Query<Gadget>) -> Value {
         .await
         .unwrap())
 }
-async fn by_id(db: &Db, id: i64) -> Gadget {
+async fn by_id(_db: &Db, id: i64) -> Gadget {
     Gadget::find(Id::new(id)).await.unwrap()
 }
-async fn raw2(db: &Db, sql: &str) -> Value {
+async fn raw2(_db: &Db, sql: &str) -> Value {
     let rows = raw::query::<(String, Option<String>)>(sql)
         .all()
         .await
         .unwrap();
     json!(rows.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>())
 }
-async fn raw_ints(db: &Db, sql: &str, n: usize) -> Value {
+async fn raw_ints(_db: &Db, sql: &str, n: usize) -> Value {
     // Every column cast to text so each reads as one type; NULL stays null.
     let rows = raw::query::<(
         Option<String>,
@@ -234,7 +234,7 @@ async fn p08(db: &Db) -> Value {
     })
 }
 
-async fn p09(db: &Db) -> Value {
+async fn p09(_db: &Db) -> Value {
     // An unknown label or integer never becomes a value: `from_label` / `from_int` answer `None`, which is the error
     // `validate: true` files on the attribute. Nothing is written.
     let attempt = |input: Option<Strictv>| -> (bool, Vec<String>, Vec<String>) {

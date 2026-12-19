@@ -41,7 +41,7 @@ fn label(e: Error) -> String {
 
 /// U01 the database default: two accounts without an id get lowercase, version-4, distinct uuids.
 /// Rails has no default on SQLite (a text key column accepts NULL), so it is PostgreSQL only.
-async fn u01(db: &Db) -> Value {
+async fn u01(_db: &Db) -> Value {
     if !pg() {
         return json!({"skipped": "postgres-only"});
     }
@@ -73,7 +73,7 @@ async fn u01(db: &Db) -> Value {
 }
 
 /// U02 `first` / `last` with a uuid key: key order, then `implicit_order_column = created_at`.
-async fn u02(db: &Db) -> Value {
+async fn u02(_db: &Db) -> Value {
     let low = |id: Uuid| id.to_string();
     let first = Post::query().first().await.unwrap().map(|p| low(p.id));
     let last = Post::query().last().await.unwrap().map(|p| low(p.id));
@@ -83,7 +83,7 @@ async fn u02(db: &Db) -> Value {
 }
 
 /// U03 uuid foreign keys: the owner of a post, a collection per account, an eager load.
-async fn u03(db: &Db) -> Value {
+async fn u03(_db: &Db) -> Value {
     let post = Post::find(uuid_of(&post_id(3))).await.unwrap();
     let owner = post.related(Post::account).sole().await.unwrap();
     let ann = Account::find(uuid_of(&account_id(1))).await.unwrap();
@@ -112,7 +112,7 @@ async fn u03(db: &Db) -> Value {
 
 /// U04 a uuid that is not there: `find` is `not_found`, `find_by` is null. A string that is not a
 /// uuid at all cannot reach the typed `find`; Rails casts it to nil and raises `RecordNotFound`.
-async fn u04(db: &Db) -> Value {
+async fn u04(_db: &Db) -> Value {
     let missing = Account::find(uuid_of("00000000-0000-4000-8000-0000000fffff"))
         .await
         .map(|_| "ok".to_string())
@@ -132,7 +132,7 @@ async fn u04(db: &Db) -> Value {
 }
 
 /// U05 `insert_all` with uuid ids: a duplicate id is skipped (`ON CONFLICT DO NOTHING`).
-async fn u05(db: &Db) -> Value {
+async fn u05(_db: &Db) -> Value {
     let ann = uuid_of(&account_id(1));
     let rows = vec![
         Post::new()
@@ -178,7 +178,7 @@ async fn u05(db: &Db) -> Value {
 }
 
 /// U06 uuid in `IN`, ordering and grouping.
-async fn u06(db: &Db) -> Value {
+async fn u06(_db: &Db) -> Value {
     let wanted = [post_id(8), post_id(2), post_id(5)].map(|s| uuid_of(&s));
     let titles: Vec<String> = Post::filter(Post::id.in_list(wanted))
         .order(Post::id)
@@ -202,7 +202,7 @@ async fn u06(db: &Db) -> Value {
 }
 
 /// U07 update and delete by uuid key, a duplicate key and an orphan key.
-async fn u07(db: &Db) -> Value {
+async fn u07(_db: &Db) -> Value {
     let dee = uuid_of(&account_id(4));
     let renamed = Account::find(dee)
         .await

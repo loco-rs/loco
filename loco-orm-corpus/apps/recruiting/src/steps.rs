@@ -35,7 +35,7 @@ fn ts(t: &Timestamp) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
 
-async fn job_counts(db: &Db) -> Value {
+async fn job_counts(_db: &Db) -> Value {
     let rows: Vec<(Id<Job>, i32)> = Job::query()
         .order(Job::id)
         .select((Job::id, Job::applications_count))
@@ -50,7 +50,7 @@ async fn job_counts(db: &Db) -> Value {
 }
 
 /// recruiting.01 habtm_attach_detach: skills of a candidate, then who has a skill.
-async fn r01(db: &Db) -> Value {
+async fn r01(_db: &Db) -> Value {
     let cy = Candidate::find(3).await.unwrap();
     let sql = Skill::find(2).await.unwrap();
     let python = Skill::find(4).await.unwrap();
@@ -120,7 +120,7 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// recruiting.03 window_rank: rating rank inside each job.
-async fn r03(db: &Db) -> Value {
+async fn r03(_db: &Db) -> Value {
     type Row = (Id<Job>, Id<Candidate>, Option<i32>, i64);
     let rows: Vec<Row> = Application::query()
         .filter(Application::rating.is_not_null())
@@ -146,7 +146,7 @@ async fn r03(db: &Db) -> Value {
 }
 
 /// recruiting.04 group_having: jobs with at least two rated applications, with counts and total.
-async fn r04(db: &Db) -> Value {
+async fn r04(_db: &Db) -> Value {
     let rows: Vec<(Id<Job>, i64, Option<i64>)> = Application::query()
         .filter(Application::rating.is_not_null())
         .order(Application::job_id)
@@ -164,7 +164,7 @@ async fn r04(db: &Db) -> Value {
 }
 
 /// recruiting.05 find_or_create_by: an existing email is found, a new one is created.
-async fn r05(db: &Db) -> Value {
+async fn r05(_db: &Db) -> Value {
     let (ada, made_ada): (Candidate, bool) = Candidate::query()
         .find_or_create_by(
             Candidate::email.eq("ada@x.io"),
@@ -191,7 +191,7 @@ async fn r05(db: &Db) -> Value {
 }
 
 /// recruiting.06 through_distinct: candidates of a job through applications, and jobs that hired someone.
-async fn r06(db: &Db) -> Value {
+async fn r06(_db: &Db) -> Value {
     let job = Job::find(1).await.unwrap();
     let names: Vec<String> = job
         .related(Job::candidates)
@@ -220,7 +220,7 @@ async fn r06(db: &Db) -> Value {
 }
 
 /// recruiting.07 nulls_last: candidates by score descending with unscored last, then ascending nulls first.
-async fn r07(db: &Db) -> Value {
+async fn r07(_db: &Db) -> Value {
     let desc: Vec<String> = Candidate::query()
         .order((Candidate::score.desc().nulls_last(), Candidate::name))
         .select(Candidate::name)
@@ -237,7 +237,7 @@ async fn r07(db: &Db) -> Value {
 }
 
 /// recruiting.08 upsert: update an existing email in place, insert a new one.
-async fn r08(db: &Db) -> Value {
+async fn r08(_db: &Db) -> Value {
     let t = now();
     Candidate::upsert(
         Candidate::new()
@@ -283,7 +283,7 @@ async fn r08(db: &Db) -> Value {
 }
 
 /// recruiting.09 subquery_bulk_update: promote candidates with a 9+ rating who are still in progress.
-async fn r09(db: &Db) -> Value {
+async fn r09(_db: &Db) -> Value {
     let strong = Application::filter(Application::rating.ge(9)).select(Application::candidate_id);
     let n = Candidate::filter(
         Candidate::stage.in_list(["applied", "screening", "interview"])
@@ -300,7 +300,7 @@ async fn r09(db: &Db) -> Value {
 }
 
 /// recruiting.10 interview_totals: points per candidate through the application, and who has none.
-async fn r10(db: &Db) -> Value {
+async fn r10(_db: &Db) -> Value {
     let rows: Vec<(Id<Candidate>, Option<i64>, i64)> = Interview::query()
         .joins(Interview::application)
         .order(Application::candidate_id)

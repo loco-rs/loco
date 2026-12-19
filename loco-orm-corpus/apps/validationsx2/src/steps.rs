@@ -81,7 +81,7 @@ impl S {
         self.ctx = Some(c);
         self
     }
-    async fn validate(self, db: &Db) -> Result<(), Error> {
+    async fn validate(self, _db: &Db) -> Result<(), Error> {
         let b = Item::new()
             .set(Item::title, self.title)
             .set(Item::pages, self.pages)

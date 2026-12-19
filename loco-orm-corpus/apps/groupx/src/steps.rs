@@ -34,7 +34,7 @@ fn f(v: Option<f64>) -> Value {
 }
 
 /// GX01: join + group + having over a joined table.
-async fn gx01(db: &Db) -> Value {
+async fn gx01(_db: &Db) -> Value {
     let pages: Vec<(String, Option<i64>)> = Author::query()
         .joins(Author::books)
         .group(Author::name)
@@ -57,7 +57,7 @@ async fn gx01(db: &Db) -> Value {
 }
 
 /// GX02: `count` per group.
-async fn gx02(db: &Db) -> Value {
+async fn gx02(_db: &Db) -> Value {
     let all: Vec<(String, i64)> = Book::query()
         .group(Book::genre)
         .select((Book::genre, count()))
@@ -84,7 +84,7 @@ async fn gx02(db: &Db) -> Value {
 }
 
 /// GX03: aggregates grouped by two columns.
-async fn gx03(db: &Db) -> Value {
+async fn gx03(_db: &Db) -> Value {
     let rows: Vec<(
         String,
         Option<i32>,
@@ -113,7 +113,7 @@ async fn gx03(db: &Db) -> Value {
 }
 
 /// GX04: having with bind parameters.
-async fn gx04(db: &Db) -> Value {
+async fn gx04(_db: &Db) -> Value {
     let min_pages = 300;
     let rows: Vec<(String, i64)> = Book::query()
         .group(Book::genre)
@@ -135,7 +135,7 @@ async fn gx04(db: &Db) -> Value {
 }
 
 /// GX05: group by an expression.
-async fn gx05(db: &Db) -> Value {
+async fn gx05(_db: &Db) -> Value {
     let decade: Vec<(Option<i32>, i64)> = Book::query()
         .group(Book::year / 10)
         .select((Book::year / 10, count()))
@@ -154,7 +154,7 @@ async fn gx05(db: &Db) -> Value {
 }
 
 /// GX06: `pluck` over a grouped relation.
-async fn gx06(db: &Db) -> Value {
+async fn gx06(_db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<i32>)> = Book::query()
         .group(Book::genre)
         .select((Book::genre, count(), max(Book::pages)))

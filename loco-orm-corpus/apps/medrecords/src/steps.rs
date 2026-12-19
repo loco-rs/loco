@@ -55,7 +55,7 @@ fn vid(n: i64) -> Id<Visit> {
     Id::new(n)
 }
 
-async fn patient_counts(db: &Db, ids: &[i64]) -> Value {
+async fn patient_counts(_db: &Db, ids: &[i64]) -> Value {
     let mut out = Vec::new();
     for id in ids {
         let p = Patient::find(*id).await.unwrap();
@@ -116,12 +116,12 @@ async fn m01(db: &Db) -> Value {
                      Physician::query().count().await.unwrap()]})
 }
 
-async fn ssn_of(db: &Db, id: i64) -> Value {
+async fn ssn_of(_db: &Db, id: i64) -> Value {
     let p = Patient::find(id).await.unwrap();
     json!(p.ssn.map(|s| s.0))
 }
 
-async fn by_ssn(db: &Db, ssn: &str) -> Vec<i64> {
+async fn by_ssn(_db: &Db, ssn: &str) -> Vec<i64> {
     Patient::filter(Patient::ssn.eq(Encrypted::<Ssn>::new(ssn)))
         .order(Patient::id)
         .all()
@@ -290,7 +290,7 @@ fn codes(cs: &[Condition]) -> Vec<String> {
 }
 
 /// M05 has_many through, with a scope on the join row and a scope on the target.
-async fn m05(db: &Db) -> Value {
+async fn m05(_db: &Db) -> Value {
     let mut per_patient = Vec::new();
     for id in [1, 2, 3, 7] {
         let p = Patient::find(id).await.unwrap();
@@ -328,7 +328,7 @@ async fn m05(db: &Db) -> Value {
 }
 
 /// M06 enum column and validations.
-async fn m06(db: &Db) -> Value {
+async fn m06(_db: &Db) -> Value {
     let completed = Visit::filter(Visit::status.eq(Status::Completed))
         .count()
         .await
@@ -378,7 +378,7 @@ async fn m06(db: &Db) -> Value {
 }
 
 /// M07 callback order on create, update, a halted update and a failed validation.
-async fn m07(db: &Db) -> Value {
+async fn m07(_db: &Db) -> Value {
     take_history();
     let created = Visit::new()
         .set(Visit::patient_id, pid(5))
@@ -424,7 +424,7 @@ async fn m07(db: &Db) -> Value {
 }
 
 /// M08 optimistic locking: two readers, the second loses; a counter cache moves lock_version.
-async fn m08(db: &Db) -> Value {
+async fn m08(_db: &Db) -> Value {
     let a = Visit::find(5).await.unwrap();
     let b = Visit::find(5).await.unwrap();
     let r1 = a.change().set(Visit::fee_cents, 111).update().await;
@@ -488,7 +488,7 @@ async fn m09(db: &Db) -> Value {
 }
 
 /// M10 integrity: every cached counter equals the rows it counts.
-async fn m10(db: &Db) -> Value {
+async fn m10(_db: &Db) -> Value {
     let mut bad = Vec::new();
     for p in Patient::query().order(Patient::id).all().await.unwrap() {
         let visits = Visit::filter(Visit::patient_id.eq(p.id.clone()))

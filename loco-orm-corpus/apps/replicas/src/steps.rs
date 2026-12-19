@@ -245,7 +245,7 @@ async fn r10(_db: &Db) -> Value {
 
 /// R11 a transaction under the reading role (`connected_to(role: :reading) { transaction { .. } }`):
 /// reads pass, a write raises and nothing is stored.
-async fn r11(db: &Db) -> Value {
+async fn r11(_db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
     let before = Item::query().count().await.unwrap();

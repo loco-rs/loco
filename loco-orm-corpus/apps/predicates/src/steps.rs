@@ -25,7 +25,7 @@ steps! {
     "P13" => p13, "P14" => p14, "P15" => p15, "P16" => p16, "P17" => p17, "P18" => p18,
 }
 
-async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
+async fn ids(q: Query<Item>, _db: &Db) -> Vec<i64> {
     q.order(Item::id)
         .ids()
         .await

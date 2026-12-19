@@ -40,7 +40,7 @@ fn digest_of(plain: &str) -> String {
     User::password_digest.digest(plain).unwrap()
 }
 
-async fn make(email: &str, plain: &str, db: &Db) -> User {
+async fn make(email: &str, plain: &str, _db: &Db) -> User {
     User::new()
         .set(User::email, email)
         .set(User::password_digest, Some(digest_of(plain)))
@@ -156,7 +156,7 @@ async fn t05(db: &Db) -> Value {
 }
 
 /// T06 a second password attribute without validations.
-async fn t06(db: &Db) -> Value {
+async fn t06(_db: &Db) -> Value {
     let u = User::new()
         .set(User::email, "t06@x")
         .set(User::password_digest, Some(digest_of("abc123")))
@@ -246,7 +246,7 @@ async fn t09(db: &Db) -> Value {
     })
 }
 
-async fn signed(sid: &str, db: &Db) -> Option<String> {
+async fn signed(sid: &str, _db: &Db) -> Option<String> {
     User::find_signed(sid).await.unwrap().map(|u| u.email)
 }
 

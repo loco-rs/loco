@@ -20,7 +20,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("X06", |db| Box::pin(x06(db))),
 ];
 
-async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
+async fn titles(q: Query<Post>, _db: &Db) -> Vec<String> {
     q.select(Post::title).all().await.unwrap()
 }
 
@@ -64,7 +64,7 @@ async fn x04(db: &Db) -> Value {
 }
 
 /// X05 merge across a join, and a subquery on the scope.
-async fn x05(db: &Db) -> Value {
+async fn x05(_db: &Db) -> Value {
     let names: Vec<String> = Author::query()
         .joins(Author::posts)
         .merge_joined(
@@ -97,7 +97,7 @@ async fn x05(db: &Db) -> Value {
 }
 
 /// X06 preloaded association order.
-async fn x06(db: &Db) -> Value {
+async fn x06(_db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::posts)
         .order(Author::id)

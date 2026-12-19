@@ -37,7 +37,7 @@ fn pg(db: &Db) -> bool {
 }
 
 /// S01 a view read like a table.
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let rows = PublishedPost::query()
         .order(PublishedPost::id)
         .all()
@@ -50,7 +50,7 @@ async fn s01(db: &Db) -> Value {
 }
 
 /// S02 conditions, order, limit and counts on a view.
-async fn s02(db: &Db) -> Value {
+async fn s02(_db: &Db) -> Value {
     let top: Vec<(String, i32)> = PublishedPost::filter(PublishedPost::views.gt(50))
         .order(PublishedPost::views.desc())
         .limit(3)
@@ -67,7 +67,7 @@ async fn s02(db: &Db) -> Value {
 }
 
 /// S03 `find` on a view with a key, and the miss.
-async fn s03(db: &Db) -> Value {
+async fn s03(_db: &Db) -> Value {
     let hit = PublishedPost::find(Id::from(4)).await.unwrap();
     let miss = PublishedPost::find(Id::from(2))
         .await
@@ -77,7 +77,7 @@ async fn s03(db: &Db) -> Value {
 }
 
 /// S04 a view that aggregates, with no key.
-async fn s04(db: &Db) -> Value {
+async fn s04(_db: &Db) -> Value {
     let rows = AuthorStat::query()
         .order(AuthorStat::author_id)
         .all()
@@ -90,7 +90,7 @@ async fn s04(db: &Db) -> Value {
 }
 
 /// S05 a view follows its base tables.
-async fn s05(db: &Db) -> Value {
+async fn s05(_db: &Db) -> Value {
     let before = PublishedPost::query().count().await.unwrap();
     let post = Post::new()
         .set(Post::author_id, Id::<Author>::from(3))
@@ -148,7 +148,7 @@ async fn s07(db: &Db) -> Value {
 }
 
 /// S08 a query over a subquery: `Post.from(Post.where(..), :posts)`.
-async fn s08(db: &Db) -> Value {
+async fn s08(_db: &Db) -> Value {
     let inner = Post::filter(Post::status.eq("published"));
     let ids: Vec<Id<Post>> = Post::query()
         .from_query(inner)
@@ -162,7 +162,7 @@ async fn s08(db: &Db) -> Value {
 }
 
 /// S09 a common table expression joined to the model.
-async fn s09(db: &Db) -> Value {
+async fn s09(_db: &Db) -> Value {
     let hot = Query::<Hot>::cte(Post::filter(Post::views.ge(100)).select(Post::id));
     let ids: Vec<Id<Post>> = Post::query()
         .with_cte(&hot)
@@ -183,7 +183,7 @@ fn walk(anchor: Select<Category, (Id<Category>, i32)>) -> Query<Tree> {
 }
 
 /// S10 a recursive common table expression: a subtree with depths.
-async fn s10(db: &Db) -> Value {
+async fn s10(_db: &Db) -> Value {
     let anchor = Category::filter(Category::id.eq(Id::<Category>::from(2)))
         .select((Category::id, val(0i32)));
     let rows: Vec<(Id<Category>, i32)> = walk(anchor)
@@ -199,7 +199,7 @@ async fn s10(db: &Db) -> Value {
 }
 
 /// S11 a view joined to a table.
-async fn s11(db: &Db) -> Value {
+async fn s11(_db: &Db) -> Value {
     let rows: Vec<(String, String)> = Post::query()
         .join_on::<PublishedPost, _, _>(PublishedPost::id.eq(Post::id))
         .joins(Post::author)

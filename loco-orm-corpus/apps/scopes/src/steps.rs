@@ -38,7 +38,7 @@ fn nums(ids: Vec<Id<Article>>) -> Vec<i64> {
     ids.into_iter().map(Id::into_inner).collect()
 }
 
-async fn ids(q: Query<Article>, db: &Db) -> Vec<i64> {
+async fn ids(q: Query<Article>, _db: &Db) -> Vec<i64> {
     nums(
         q.order(Article::id)
             .select(Article::id)
@@ -49,7 +49,7 @@ async fn ids(q: Query<Article>, db: &Db) -> Vec<i64> {
 }
 
 /// S01 default_scope on count; unscoped.
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     json!({
         "scoped": Article::query().count().await.unwrap(),
         "unscoped": Article::unscoped().count().await.unwrap(),
@@ -102,7 +102,7 @@ async fn s05(db: &Db) -> Value {
 }
 
 /// S06 merge of a joined model's scope.
-async fn s06(db: &Db) -> Value {
+async fn s06(_db: &Db) -> Value {
     let authors = |q: Query<Article>| async move {
         let rows: Vec<Id<Author>> = Author::query()
             .joins(Author::articles)
@@ -131,7 +131,7 @@ async fn s07(db: &Db) -> Value {
 }
 
 /// S08 reorder and reverse_order.
-async fn s08(db: &Db) -> Value {
+async fn s08(_db: &Db) -> Value {
     let first = Article::query()
         .order(Article::title)
         .reorder(Article::views.desc())
@@ -146,7 +146,7 @@ async fn s08(db: &Db) -> Value {
 }
 
 /// S09 reselect.
-async fn s09(db: &Db) -> Value {
+async fn s09(_db: &Db) -> Value {
     let views: Vec<i32> = Article::query()
         .order(Article::id)
         .select(Article::title)
@@ -158,7 +158,7 @@ async fn s09(db: &Db) -> Value {
 }
 
 /// S10 none.
-async fn s10(db: &Db) -> Value {
+async fn s10(_db: &Db) -> Value {
     json!({
         "count": Article::query().none().count().await.unwrap(),
         "all": Article::query().none().all().await.unwrap().len(),
@@ -179,7 +179,7 @@ async fn s11(db: &Db) -> Value {
 }
 
 /// S12 default_scope in associations.
-async fn s12(db: &Db) -> Value {
+async fn s12(_db: &Db) -> Value {
     let a = Author::find(aid(1)).await.unwrap();
     let scoped = || a.related(Author::articles);
     let all = || a.related(Author::articles).unscope(Article::deleted);
@@ -192,7 +192,7 @@ async fn s12(db: &Db) -> Value {
 }
 
 /// S13 aggregates under the default scope.
-async fn s13(db: &Db) -> Value {
+async fn s13(_db: &Db) -> Value {
     let by_status: Vec<(String, i64)> = Article::query()
         .group(Article::status)
         .order(Article::status)
@@ -212,7 +212,7 @@ async fn s13(db: &Db) -> Value {
 }
 
 /// S14 joins and the default scope.
-async fn s14(db: &Db) -> Value {
+async fn s14(_db: &Db) -> Value {
     let per_author: Vec<(Id<Author>, i64)> = Author::query()
         .joins(Author::articles)
         .group(Author::id)
@@ -232,7 +232,7 @@ async fn s14(db: &Db) -> Value {
 }
 
 /// S15 scoping blocks.
-async fn s15(db: &Db) -> Value {
+async fn s15(_db: &Db) -> Value {
     let scope = Article::query().published().scoping();
     json!({
         "count": scope.all().count().await.unwrap(),
@@ -242,7 +242,7 @@ async fn s15(db: &Db) -> Value {
 }
 
 /// S16 unscoped blocks.
-async fn s16(db: &Db) -> Value {
+async fn s16(_db: &Db) -> Value {
     json!({
         "count": Article::unscoped().count().await.unwrap(),
         "ids": nums(Article::unscoped().order(Article::id).select(Article::id).all().await.unwrap()),
@@ -250,7 +250,7 @@ async fn s16(db: &Db) -> Value {
 }
 
 /// S17 create applies the default scope, create_with wins over where.
-async fn s17(db: &Db) -> Value {
+async fn s17(_db: &Db) -> Value {
     // `Article.create!(..)`: a create through the model's relation, which holds the default scope.
     let a = Article::query()
         .create(

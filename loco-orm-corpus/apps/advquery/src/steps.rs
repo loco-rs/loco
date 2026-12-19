@@ -35,7 +35,7 @@ fn nums(ids: Vec<Id<Employee>>) -> Vec<i64> {
 }
 
 /// Q01 a common table expression joined to the model.
-async fn q01(db: &Db) -> Value {
+async fn q01(_db: &Db) -> Value {
     let rich = Query::<Rich>::cte(Employee::filter(Employee::salary.ge(100)).select(Employee::id));
     let ids: Vec<Id<Employee>> = Employee::query()
         .with_cte(&rich)
@@ -49,7 +49,7 @@ async fn q01(db: &Db) -> Value {
 }
 
 /// Q02 subqueries in where: IN and NOT IN.
-async fn q02(db: &Db) -> Value {
+async fn q02(_db: &Db) -> Value {
     let eng = || Dept::filter(Dept::name.eq("eng")).select(Dept::id);
     let list = |q: Query<Employee>| async move {
         nums(
@@ -67,7 +67,7 @@ async fn q02(db: &Db) -> Value {
 }
 
 /// Q03 a subquery in from, then grouped.
-async fn q03(db: &Db) -> Value {
+async fn q03(_db: &Db) -> Value {
     let inner = Employee::filter(Employee::active.eq(true));
     let rel = || Employee::query().from_query(inner.clone());
     let sums: Vec<(Id<Dept>, Option<i64>)> = rel()
@@ -90,7 +90,7 @@ fn tree_walk(anchor: Select<Employee, (Id<Employee>, i32)>) -> Query<Tree> {
     })
 }
 
-async fn tree_rows(q: Query<Tree>, db: &Db) -> Value {
+async fn tree_rows(q: Query<Tree>, _db: &Db) -> Value {
     let rows: Vec<(Id<Employee>, i32)> = q
         .order((Tree::depth, Tree::id))
         .select((Tree::id, Tree::depth))
@@ -122,7 +122,7 @@ fn pair_rows<A: serde::Serialize>(rows: Vec<(A, String, i64)>) -> Value {
 }
 
 /// Q06 group by two columns, count.
-async fn q06(db: &Db) -> Value {
+async fn q06(_db: &Db) -> Value {
     let rows: Vec<(Id<Dept>, String, i64)> = Employee::query()
         .group((Employee::dept_id, Employee::role))
         .select((Employee::dept_id, Employee::role, count()))
@@ -137,7 +137,7 @@ async fn q06(db: &Db) -> Value {
 }
 
 /// Q07 having over a grouped count.
-async fn q07(db: &Db) -> Value {
+async fn q07(_db: &Db) -> Value {
     let rows: Vec<(Id<Dept>, String, i64)> = Employee::query()
         .group((Employee::dept_id, Employee::role))
         .having(count().gt(1))
@@ -153,7 +153,7 @@ async fn q07(db: &Db) -> Value {
 }
 
 /// Q08 grouped aggregates.
-async fn q08(db: &Db) -> Value {
+async fn q08(_db: &Db) -> Value {
     let agg = |rows: Vec<(Id<Dept>, Option<i64>)>| {
         let mut v: Vec<Value> = rows
             .into_iter()
@@ -200,7 +200,7 @@ async fn q08(db: &Db) -> Value {
 }
 
 /// Q09 pluck of several columns.
-async fn q09(db: &Db) -> Value {
+async fn q09(_db: &Db) -> Value {
     let rows: Vec<(String, i32)> = Employee::filter(Employee::active.eq(true))
         .order(Employee::id)
         .select((Employee::name, Employee::salary))
@@ -212,7 +212,7 @@ async fn q09(db: &Db) -> Value {
 }
 
 /// Q10 pick and ids.
-async fn q10(db: &Db) -> Value {
+async fn q10(_db: &Db) -> Value {
     let pick = Employee::query()
         .order(Employee::id)
         .select(Employee::name)
@@ -239,7 +239,7 @@ async fn q10(db: &Db) -> Value {
 }
 
 /// Q11 distinct pluck.
-async fn q11(db: &Db) -> Value {
+async fn q11(_db: &Db) -> Value {
     let roles: Vec<String> = Employee::query()
         .select(Employee::role)
         .distinct()
@@ -356,7 +356,7 @@ async fn q16(db: &Db) -> Value {
 }
 
 /// Q17 the shape of explain.
-async fn q17(db: &Db) -> Value {
+async fn q17(_db: &Db) -> Value {
     let ex = Employee::filter(Employee::id.eq(eid(1)))
         .explain()
         .await
@@ -369,7 +369,7 @@ async fn q17(db: &Db) -> Value {
 }
 
 /// Q18 a grouped subquery with having in where.
-async fn q18(db: &Db) -> Value {
+async fn q18(_db: &Db) -> Value {
     let big = Employee::query()
         .group(Employee::dept_id)
         .having(count().gt(3))

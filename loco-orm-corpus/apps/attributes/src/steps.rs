@@ -41,7 +41,7 @@ fn tags(list: &[&str]) -> Attr<TagsAttr> {
     Attr(list.iter().map(|s| (*s).to_owned()).collect())
 }
 
-async fn find(id: i64, db: &Db) -> Product {
+async fn find(id: i64, _db: &Db) -> Product {
     Product::find(pid(id)).await.unwrap()
 }
 
@@ -49,7 +49,7 @@ fn prod(p: &Product) -> Value {
     json!({"name": p.name, "sku": p.sku, "price": p.price.0})
 }
 
-async fn raw_text(id: i64, col: &str, db: &Db) -> String {
+async fn raw_text(id: i64, col: &str, _db: &Db) -> String {
     let row: (String,) = raw::query(&format!(
         "SELECT CAST({col} AS TEXT) FROM products WHERE id = {id}"
     ))
@@ -87,7 +87,7 @@ async fn a01(db: &Db) -> Value {
 }
 
 /// A02 a normalizer also applies to a lookup value.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let found = Product::filter(Product::sku.eq(" an-1 "))
         .first()
         .await

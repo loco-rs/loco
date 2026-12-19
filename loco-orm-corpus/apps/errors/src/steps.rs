@@ -171,7 +171,7 @@ fn label<T>(out: Result<T>) -> String {
 }
 
 /// E08 the class every database constraint maps to.
-async fn e08(db: &Db) -> Value {
+async fn e08(_db: &Db) -> Value {
     let not_null = raw::execute(
         "INSERT INTO posts (title, code, qty, owner_id, tag, small) VALUES (NULL, 'n1', 1, 1, 'tag', 1)",
     )

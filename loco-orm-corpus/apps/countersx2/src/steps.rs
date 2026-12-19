@@ -33,7 +33,7 @@ fn seed_stamp() -> Timestamp {
 
 /// The step's value plus the counters of every author and post: `[id, posts_count, bumped?, touched?]`
 /// and `[id, author, likes, comments, post_tags, bumped?, touched?]`.
-async fn wrap(step: impl IntoFuture<Output = Value>, db: &Db) -> Value {
+async fn wrap(step: impl IntoFuture<Output = Value>, _db: &Db) -> Value {
     let value = step.await;
     let authors = Author::query().order(Author::id).all().await.unwrap();
     let posts = Post::query().order(Post::id).all().await.unwrap();
@@ -51,7 +51,7 @@ fn a(n: i64) -> Id<Author> {
 }
 
 /// C01 a nullable counter column: `update_counters` counts from NULL as zero.
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     let n = Post::counters([p(1)])
         .add(Post::likes_count, 1)
         .update()
@@ -66,7 +66,7 @@ async fn c01(db: &Db) -> Value {
 }
 
 /// C02 `reset_counters(.., touch: true)`: the live count is written and `updated_at` moves.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     Post::counters([p(1)])
         .add(Post::comments_count, 40)
         .update()
@@ -82,7 +82,7 @@ async fn c02(db: &Db) -> Value {
 }
 
 /// C03 `reset_counters` without touch leaves `updated_at`.
-async fn c03(db: &Db) -> Value {
+async fn c03(_db: &Db) -> Value {
     Post::counters([p(2)])
         .add(Post::comments_count, 7)
         .update()
@@ -97,7 +97,7 @@ async fn c03(db: &Db) -> Value {
 }
 
 /// C04 `update_counters(touch: [:updated_at, :bumped_at])`.
-async fn c04(db: &Db) -> Value {
+async fn c04(_db: &Db) -> Value {
     let n = Post::counters([p(3)])
         .add(Post::comments_count, 1)
         .touch_columns((Post::updated_at, Post::bumped_at))
@@ -108,7 +108,7 @@ async fn c04(db: &Db) -> Value {
 }
 
 /// C05 `reset_counters(post, :tags)`: a has_many through resets the counter of its through association.
-async fn c05(db: &Db) -> Value {
+async fn c05(_db: &Db) -> Value {
     Post::counters([p(1)])
         .add(Post::post_tags_count, 9)
         .update()
@@ -123,7 +123,7 @@ async fn c05(db: &Db) -> Value {
 }
 
 /// C06 a post created for an author: the author counts it and `bumped_at` is the touch column.
-async fn c06(db: &Db) -> Value {
+async fn c06(_db: &Db) -> Value {
     let post = Post::new()
         .set(Post::author_id, Some(a(2)))
         .set(Post::title, "P5")
@@ -134,7 +134,7 @@ async fn c06(db: &Db) -> Value {
 }
 
 /// C07 a post moved: from one author to none, then to another.
-async fn c07(db: &Db) -> Value {
+async fn c07(_db: &Db) -> Value {
     let post = Post::find(p(1)).await.unwrap();
     let post = post
         .change()
@@ -151,7 +151,7 @@ async fn c07(db: &Db) -> Value {
 }
 
 /// C08 the join model: creating and destroying `PostTag` moves `post_tags_count`.
-async fn c08(db: &Db) -> Value {
+async fn c08(_db: &Db) -> Value {
     let made = PostTag::new()
         .set(PostTag::post_id, p(3))
         .set(PostTag::tag_id, Id::<Tag>::new(3))
@@ -176,7 +176,7 @@ async fn c09(db: &Db) -> Value {
 }
 
 /// C10 an unowned post gets an owner: the author counts it and is touched.
-async fn c10(db: &Db) -> Value {
+async fn c10(_db: &Db) -> Value {
     let post = Post::find(p(4)).await.unwrap();
     post.change()
         .set(Post::author_id, Some(a(1)))
@@ -187,7 +187,7 @@ async fn c10(db: &Db) -> Value {
 }
 
 /// C11 `reset_counters` of the author's posts after a knock, with touch.
-async fn c11(db: &Db) -> Value {
+async fn c11(_db: &Db) -> Value {
     Author::counters([a(1)])
         .add(Author::posts_count, 5)
         .update()

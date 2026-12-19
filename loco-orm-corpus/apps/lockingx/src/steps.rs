@@ -145,7 +145,7 @@ async fn l04(db: &Db) -> Value {
 }
 
 /// L05 a custom locking column.
-async fn l05(db: &Db) -> Value {
+async fn l05(_db: &Db) -> Value {
     let a = Item::find(3).await.unwrap();
     let b = a.clone();
     let after = a.change().set(Item::balance, 31).update().await.unwrap();
@@ -158,7 +158,7 @@ async fn l05(db: &Db) -> Value {
 }
 
 /// L06 the stale-object message text, for an update and a delete.
-async fn l06(db: &Db) -> Value {
+async fn l06(_db: &Db) -> Value {
     let a = Item::new().set(Item::name, "f").create().await.unwrap();
     let b = a.clone();
     a.clone()
@@ -173,7 +173,7 @@ async fn l06(db: &Db) -> Value {
 }
 
 /// L07 `update_columns` and `update_all` against the locking column: no bump, a stale copy still writes.
-async fn l07(db: &Db) -> Value {
+async fn l07(_db: &Db) -> Value {
     let a = Item::new().set(Item::name, "g").create().await.unwrap();
     let id = a.id;
     let cols = a
@@ -211,7 +211,7 @@ async fn l07(db: &Db) -> Value {
 }
 
 /// L08 locking across `reload`: a reload refreshes the version, the stale copy stays stale.
-async fn l08(db: &Db) -> Value {
+async fn l08(_db: &Db) -> Value {
     let a = Item::new().set(Item::name, "h").create().await.unwrap();
     let id = a.id;
     let other = Item::find(id).await.unwrap();

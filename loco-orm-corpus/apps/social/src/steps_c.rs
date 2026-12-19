@@ -127,7 +127,7 @@ async fn like_once(db: &Db, user: i64, post: i64) -> Result<Value, String> {
     .await
 }
 
-async fn likes_summary(db: &Db, post: i64) -> (i64, i64) {
+async fn likes_summary(_db: &Db, post: i64) -> (i64, i64) {
     let p = Post::find(pid(post)).await.unwrap();
     let rows = Like::filter(Like::post_id.eq(pid(post)))
         .count()

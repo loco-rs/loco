@@ -38,7 +38,7 @@ fn ids(v: &[Auction]) -> Vec<i64> {
 }
 
 /// A01 open_listing: open auctions still running, soonest ending first.
-async fn a01(db: &Db) -> Value {
+async fn a01(_db: &Db) -> Value {
     let v = Auction::filter(Auction::status.eq("open".to_string()))
         .filter(Auction::ends_at.gt(now()))
         .order(Auction::ends_at)
@@ -50,7 +50,7 @@ async fn a01(db: &Db) -> Value {
 }
 
 /// A02 due: open auctions whose end time is at or before NOW.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let v = Auction::filter(Auction::status.eq("open".to_string()))
         .filter(Auction::ends_at.le(now()))
         .order(Auction::id)
@@ -180,7 +180,7 @@ fn label(r: &loco_orm::Result<Placed>) -> Value {
     }
 }
 
-async fn state(db: &Db, id: i64) -> Value {
+async fn state(_db: &Db, id: i64) -> Value {
     let a = Auction::find(Id::new(id)).await.unwrap();
     json!({"price": a.current_price_cents, "high_bidder": a.high_bidder_id.as_ref().map(|b| *b.get()),
         "bids_count": a.bids_count, "lock_version": a.lock_version, "status": a.status})
@@ -219,7 +219,7 @@ async fn a05(db: &Db) -> Value {
 }
 
 /// A06 watchers: through listing, add and remove a watcher, the counter cache follows.
-async fn a06(db: &Db) -> Value {
+async fn a06(_db: &Db) -> Value {
     let a = Auction::filter(Auction::id.eq(Id::new(9)))
         .includes(Auction::watchers.order(User::id))
         .sole()
@@ -251,7 +251,7 @@ async fn a06(db: &Db) -> Value {
 }
 
 /// A07 reset_counters: drift the cache by hand, then reset it from the rows.
-async fn a07(db: &Db) -> Value {
+async fn a07(_db: &Db) -> Value {
     Auction::counters([Id::new(10)])
         .add(Auction::bids_count, 40)
         .update()
@@ -272,7 +272,7 @@ async fn a07(db: &Db) -> Value {
 }
 
 /// A08 top bids per auction (window-free): highest bid and bidder for auctions 1..4.
-async fn a08(db: &Db) -> Value {
+async fn a08(_db: &Db) -> Value {
     let mut out = Vec::new();
     for id in 1..=4 {
         let top = Bid::filter(Bid::auction_id.eq(Id::new(id)))
@@ -288,7 +288,7 @@ async fn a08(db: &Db) -> Value {
 }
 
 /// A09 user bid counts: counter cache on users is not declared, so count rows.
-async fn a09(db: &Db) -> Value {
+async fn a09(_db: &Db) -> Value {
     let mut out = Vec::new();
     for u in 4..=8 {
         let n = Bid::filter(Bid::bidder_id.eq(Id::new(u)))
@@ -302,7 +302,7 @@ async fn a09(db: &Db) -> Value {
 }
 
 /// A10 destroy bid: counter cache decrements with the delete.
-async fn a10(db: &Db) -> Value {
+async fn a10(_db: &Db) -> Value {
     let b = Bid::filter(Bid::auction_id.eq(Id::new(11)))
         .order(Bid::id)
         .first()
@@ -354,7 +354,7 @@ async fn retry_bid(db: &Db, locked: bool, auction: i64, bidder: i64, amount: i64
 }
 
 /// Shared assertions of the racers: the winner is the highest amount, every counter agrees.
-async fn settle(db: &Db, auction: i64, results: &[&'static str], top: i64) -> Value {
+async fn settle(_db: &Db, auction: i64, results: &[&'static str], top: i64) -> Value {
     let a = Auction::find(Id::new(auction)).await.unwrap();
     let rows = Bid::filter(Bid::auction_id.eq(Id::new(auction)))
         .count()

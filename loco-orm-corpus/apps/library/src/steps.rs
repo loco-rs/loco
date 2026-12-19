@@ -54,7 +54,7 @@ fn today() -> Date {
 }
 
 /// L01 catalog: titles with their copy counts, by title.
-async fn l01(db: &Db) -> Value {
+async fn l01(_db: &Db) -> Value {
     let rows = Book::all().await.unwrap();
     let mut v: Vec<_> = rows
         .iter()
@@ -65,7 +65,7 @@ async fn l01(db: &Db) -> Value {
 }
 
 /// L02 shelf availability: copies on the shelf per book, only books with >= 1, by count desc then title.
-async fn l02(db: &Db) -> Value {
+async fn l02(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Copy::query()
         .joins(Copy::book)
         .filter(Copy::status.eq("shelf"))
@@ -84,7 +84,7 @@ async fn l02(db: &Db) -> Value {
 }
 
 /// L03 overdue loans as of 2026-03-01, oldest due first, with member names.
-async fn l03(db: &Db) -> Value {
+async fn l03(_db: &Db) -> Value {
     let rows: Vec<(Id<Loan>, String, Date)> = Loan::query()
         .joins(Loan::member)
         .filter(Loan::returned_at.is_null() & Loan::due_on.lt(today()))
@@ -101,7 +101,7 @@ async fn l03(db: &Db) -> Value {
 }
 
 /// L04 members by email, NULLs last, ties by card.
-async fn l04(db: &Db) -> Value {
+async fn l04(_db: &Db) -> Value {
     let rows = Member::query()
         .order(Member::email.asc().nulls_last())
         .order(Member::card_no)
@@ -115,7 +115,7 @@ async fn l04(db: &Db) -> Value {
 }
 
 /// L05 fine aggregates over all loans.
-async fn l05(db: &Db) -> Value {
+async fn l05(_db: &Db) -> Value {
     let total = Loan::query().sum(Loan::fine).await.unwrap();
     let max = Loan::query().maximum(Loan::fine).await.unwrap();
     let readers: i64 = Loan::query()
@@ -133,7 +133,7 @@ async fn l05(db: &Db) -> Value {
 }
 
 /// L06 composite-key find, present and absent.
-async fn l06(db: &Db) -> Value {
+async fn l06(_db: &Db) -> Value {
     let hit = Authorship::find((Id::new(2), Id::new(3)))
         .await
         .map(|a| a.position);
@@ -227,7 +227,7 @@ async fn l08(db: &Db) -> Value {
 }
 
 /// L09 duplicate hold -> unique_violation; cancel and re-place works.
-async fn l09(db: &Db) -> Value {
+async fn l09(_db: &Db) -> Value {
     let dup = Hold::new()
         .set(Hold::book_id, Id::new(1))
         .set(Hold::member_id, Id::new(3))
@@ -255,7 +255,7 @@ async fn l09(db: &Db) -> Value {
 }
 
 /// L10 optimistic lock: two readers of member 2, second loses with `stale`.
-async fn l10(db: &Db) -> Value {
+async fn l10(_db: &Db) -> Value {
     let a = Member::find(Id::new(2)).await.unwrap();
     let b = Member::find(Id::new(2)).await.unwrap();
     a.change()
@@ -275,7 +275,7 @@ async fn l10(db: &Db) -> Value {
 }
 
 /// L11 upsert members by card number: update an existing one, insert a new one, ignore a third.
-async fn l11(db: &Db) -> Value {
+async fn l11(_db: &Db) -> Value {
     let m = |card: &str, name: &str| {
         Member::new()
             .set(Member::card_no, card)
@@ -312,7 +312,7 @@ async fn l11(db: &Db) -> Value {
 
 /// L12 deletes: book with copies refused (foreign_key_violation); unused author deleted;
 /// delete_all unfiltered refused; bulk update_all counts.
-async fn l12(db: &Db) -> Value {
+async fn l12(_db: &Db) -> Value {
     let book = Book::find(Id::new(1))
         .await
         .unwrap()
@@ -342,7 +342,7 @@ async fn l12(db: &Db) -> Value {
 }
 
 /// L13 title search with LIKE metacharacters and unicode, case-sensitive ordering by title.
-async fn l13(db: &Db) -> Value {
+async fn l13(_db: &Db) -> Value {
     let pct = Book::filter(Book::title.like(LikePattern::new("100\\%%").escape('\\')))
         .order(Book::title)
         .all()
@@ -388,7 +388,7 @@ async fn l14(db: &Db) -> Value {
 }
 
 /// L15 eager load: copies of every book (barcodes sorted), books in id order.
-async fn l15(db: &Db) -> Value {
+async fn l15(_db: &Db) -> Value {
     let books = Book::query()
         .order(Book::id)
         .includes(Book::copies)
@@ -406,7 +406,7 @@ async fn l15(db: &Db) -> Value {
 }
 
 /// L16 relation predicates: books with a loaned copy; members with an unreturned loan.
-async fn l16(db: &Db) -> Value {
+async fn l16(_db: &Db) -> Value {
     let loaned: Vec<String> = Book::filter(Book::copies.any(Copy::status.eq("loaned")))
         .order(Book::title)
         .all()
@@ -428,7 +428,7 @@ async fn l16(db: &Db) -> Value {
 }
 
 /// L17 average balance over members with a positive balance, 4 places.
-async fn l17(db: &Db) -> Value {
+async fn l17(_db: &Db) -> Value {
     let avg: Option<Decimal> = Member::filter(Member::balance.gt(Decimal::ZERO))
         .select(avg_decimal(Member::balance))
         .one()
@@ -439,7 +439,7 @@ async fn l17(db: &Db) -> Value {
 }
 
 /// L18 pagination and NULL ordering: published desc, NULLs first, then title; page 2 of size 3.
-async fn l18(db: &Db) -> Value {
+async fn l18(_db: &Db) -> Value {
     let page = Book::query()
         .order(Book::published_on.desc().nulls_first())
         .order(Book::title)
@@ -477,7 +477,7 @@ async fn l19(db: &Db) -> Value {
 }
 
 /// L20 case-insensitive match: Latin and non-ASCII names.
-async fn l20(db: &Db) -> Value {
+async fn l20(_db: &Db) -> Value {
     let a = Member::filter(Member::name.ilike("%CAROL%"))
         .count()
         .await
@@ -494,7 +494,7 @@ async fn l20(db: &Db) -> Value {
 }
 
 /// L21 distinct readers with an open loan, and a missing find_by.
-async fn l21(db: &Db) -> Value {
+async fn l21(_db: &Db) -> Value {
     let ids: Vec<Id<Member>> = Loan::filter(Loan::returned_at.is_null())
         .select(Loan::member_id)
         .distinct()

@@ -29,17 +29,17 @@ fn lab<E: EnumLabels>(v: &Option<E>) -> Value {
     v.as_ref().map_or(Value::Null, |e| json!(e.label()))
 }
 
-async fn titles(db: &Db, q: Query<Post>) -> Value {
+async fn titles(_db: &Db, q: Query<Post>) -> Value {
     json!(q.order(Post::id).select(Post::title).all().await.unwrap())
 }
 
 /// `select_rows`: every column as JSON.
-async fn rows2(db: &Db, sql: &str) -> Value {
+async fn rows2(_db: &Db, sql: &str) -> Value {
     let rows = raw::query::<(i64, Option<i64>)>(sql).all().await.unwrap();
     json!(rows.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>())
 }
 
-async fn find(db: &Db, title: &str) -> Post {
+async fn find(_db: &Db, title: &str) -> Post {
     Post::filter(Post::title.eq(title))
         .first()
         .await
@@ -47,12 +47,12 @@ async fn find(db: &Db, title: &str) -> Post {
         .unwrap()
 }
 
-async fn by_id(db: &Db, id: i64) -> Post {
+async fn by_id(_db: &Db, id: i64) -> Post {
     Post::find(Id::new(id)).await.unwrap()
 }
 
 /// S01 the attribute default of an integer enum, and what an insert stores.
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let a = Post::new().set(Post::title, "s01a").create().await.unwrap();
     let b = Post::new()
         .set(Post::title, "s01b")
@@ -240,7 +240,7 @@ async fn s08(db: &Db) -> Value {
 }
 
 /// S09 `validate: true`: a bad value is a validation error, not an exception.
-async fn s09(db: &Db) -> Value {
+async fn s09(_db: &Db) -> Value {
     // The input is outside text: `validate::enum_label` is the `validate: true` check.
     let bad = validate::enum_label::<Review>(Some("bogus"));
     let errors: Vec<Value> = match &bad {
@@ -295,7 +295,7 @@ async fn s10(db: &Db) -> Value {
 }
 
 /// S11 enum keys in group, pluck, order, distinct, min and max.
-async fn s11(db: &Db) -> Value {
+async fn s11(_db: &Db) -> Value {
     let group = Post::query()
         .group(Post::state)
         .select((Post::state, count()))
@@ -449,7 +449,7 @@ async fn s13(db: &Db) -> Value {
 }
 
 /// S14 an integer in the table that no label names: Rails reads it as nil.
-async fn s14(db: &Db) -> Value {
+async fn s14(_db: &Db) -> Value {
     raw::execute("insert into posts (title, state, level) values ('s14', 9, 7)")
         .run()
         .await

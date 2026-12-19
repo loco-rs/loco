@@ -104,7 +104,7 @@ fn raised(e: &Error) -> Value {
     }
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!([
         User::query().count().await.unwrap(),
         Tag::query().count().await.unwrap(),

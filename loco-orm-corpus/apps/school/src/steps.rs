@@ -58,7 +58,7 @@ fn grade(mut d: Decimal) -> String {
     d.to_string()
 }
 
-async fn stu(db: &Db, name: &str) -> i64 {
+async fn stu(_db: &Db, name: &str) -> i64 {
     *Student::filter(Student::name.eq(name))
         .first()
         .await
@@ -68,7 +68,7 @@ async fn stu(db: &Db, name: &str) -> i64 {
         .get()
 }
 
-async fn crs(db: &Db, code: &str) -> i64 {
+async fn crs(_db: &Db, code: &str) -> i64 {
     *Course::filter(Course::code.eq(code))
         .first()
         .await
@@ -78,7 +78,7 @@ async fn crs(db: &Db, code: &str) -> i64 {
         .get()
 }
 
-async fn codes(db: &Db) -> BTreeMap<i64, String> {
+async fn codes(_db: &Db) -> BTreeMap<i64, String> {
     Course::all()
         .await
         .unwrap()
@@ -334,7 +334,7 @@ async fn l04(db: &Db) -> Value {
     })
 }
 
-async fn l05(db: &Db) -> Value {
+async fn l05(_db: &Db) -> Value {
     let rows: Vec<(String, String, Decimal)> = Prerequisite::query()
         .join_on::<Course, _, _>(Course::id.raw().eq(Prerequisite::course_id))
         .join_as::<Req, _, _>(Req::col(Course::id).raw().eq(Prerequisite::required_id))
@@ -384,7 +384,7 @@ async fn l06(db: &Db) -> Value {
 // L07-L08: grades
 // ------------------------------------------------------------------------------------------
 
-async fn l07(db: &Db) -> Value {
+async fn l07(_db: &Db) -> Value {
     let rows: Vec<(String, Option<Decimal>, Option<i64>)> = Enrollment::query()
         .join_on::<Student, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .join_on::<Course, _, _>(Course::id.raw().eq(Enrollment::course_id))
@@ -405,7 +405,7 @@ async fn l07(db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn l08(db: &Db) -> Value {
+async fn l08(_db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<Decimal>)> = Enrollment::query()
         .join_on::<Student, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .filter(Enrollment::status.eq("completed"))
@@ -456,7 +456,7 @@ async fn l09(db: &Db) -> Value {
     })
 }
 
-async fn l10(db: &Db) -> Value {
+async fn l10(_db: &Db) -> Value {
     // anti-join: students (anchors) with no enrolment at all
     let none: Vec<String> = Student::query()
         .left_join_on::<Enrollment, _, _>(Student::id.raw().eq(Enrollment::student_id))
@@ -601,7 +601,7 @@ async fn l13(db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn l14(db: &Db) -> Value {
+async fn l14(_db: &Db) -> Value {
     let page: Vec<String> = Student::query()
         .order(Student::email)
         .limit(4)

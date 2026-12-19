@@ -350,7 +350,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
 }
 
 /// The commerce.18 result shape of order `id`.
-async fn load_placed(db: &Db, id: i64) -> Value {
+async fn load_placed(_db: &Db, id: i64) -> Value {
     let o = Order::find(Id::new(id)).await.unwrap();
     let lines = LineItem::filter(LineItem::order_id.eq(o.id))
         .order(LineItem::sku.asc())
@@ -404,7 +404,7 @@ fn out(r: R<Value>) -> Value {
 // ---------------------------------------------------------------- 17-20
 
 pub async fn s17(db: &Db) -> Value {
-    async fn create(db: &Db, raw_email: &str) -> Value {
+    async fn create(_db: &Db, raw_email: &str) -> Value {
         let email = raw_email.trim().to_lowercase();
         let r = Customer::new()
             .set(Customer::email, email.clone())
@@ -459,7 +459,7 @@ pub async fn s19(db: &Db) -> Value {
     json!({"first_number": first["number"], "second_number": second["number"], "orders_with_key": n})
 }
 
-async fn reserved(db: &Db, level: i64) -> i64 {
+async fn reserved(_db: &Db, level: i64) -> i64 {
     i64::from(InventoryLevel::find(Id::new(level)).await.unwrap().reserved)
 }
 
@@ -565,7 +565,7 @@ pub async fn s23(db: &Db) -> Value {
 // ---------------------------------------------------------------- 24-30 order lifecycle
 
 /// The succeeded payment of `kind` of the order (lowest id).
-async fn payment_of<E: Executor>(db: &E, order: i64, kind: &str) -> R<Option<(i64, String)>> {
+async fn payment_of<E: Executor>(_db: &E, order: i64, kind: &str) -> R<Option<(i64, String)>> {
     let row = Payment::filter(
         Payment::order_id.eq(Id::new(order))
             & Payment::kind.eq(kind.to_string())
@@ -651,7 +651,7 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
     )
 }
 
-async fn lock_version(db: &Db, order: i64) -> i64 {
+async fn lock_version(_db: &Db, order: i64) -> i64 {
     i64::from(Order::find(Id::new(order)).await.unwrap().lock_version)
 }
 
@@ -667,7 +667,7 @@ pub async fn s25(db: &Db) -> Value {
     json!({"first": first, "second": second})
 }
 
-async fn captured_total<E: Executor>(db: &E, order: i64) -> R<Decimal> {
+async fn captured_total<E: Executor>(_db: &E, order: i64) -> R<Decimal> {
     Ok(Payment::filter(
         Payment::order_id.eq(Id::new(order))
             & Payment::kind.eq("capture".to_string())
@@ -1084,7 +1084,7 @@ pub async fn s32(db: &Db) -> Value {
     }
 }
 
-pub async fn s34(db: &Db) -> Value {
+pub async fn s34(_db: &Db) -> Value {
     let scope =
         || Product::filter(Product::status.eq("active") & Product::vendor.eq("Acme Apparel"));
     let updated = scope()
@@ -1105,7 +1105,7 @@ pub async fn s34(db: &Db) -> Value {
     json!({"updated": updated, "price_sum": m(sum)})
 }
 
-pub async fn s35(db: &Db) -> Value {
+pub async fn s35(_db: &Db) -> Value {
     let skus: Vec<String> = (0..50).map(|n| format!("SKU-UP-{n:02}")).collect();
     let existing = Variant::filter(Variant::sku.in_list(skus.clone()))
         .count()
@@ -1317,7 +1317,7 @@ pub async fn s41(db: &Db) -> Value {
     json!({"tax_amount": v["lines"][0]["tax_amount"]})
 }
 
-pub async fn s42(db: &Db) -> Value {
+pub async fn s42(_db: &Db) -> Value {
     let run = |reasons: [&'static str; 4]| {
         sum(case()
             .when(StockMovement::reason.in_list(reasons), StockMovement::delta)
@@ -1379,7 +1379,7 @@ pub async fn s43(db: &Db) -> Value {
     json!({"batches": batches, "cancelled": cancelled})
 }
 
-pub async fn s44(db: &Db) -> Value {
+pub async fn s44(_db: &Db) -> Value {
     let (mut rows, mut last) = (0u64, 0i64);
     let mut hasher = Sha256::new();
     loop {
@@ -1404,7 +1404,7 @@ pub async fn s44(db: &Db) -> Value {
     json!({"rows": rows, "sha256": format!("{:x}", hasher.finalize())})
 }
 
-pub async fn s45(db: &Db) -> Value {
+pub async fn s45(_db: &Db) -> Value {
     let counts: BTreeMap<i64, i64> = Order::filter(Order::status.ne("cancelled"))
         .group(Order::customer_id)
         .select((Order::customer_id, count()))

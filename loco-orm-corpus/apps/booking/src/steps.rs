@@ -89,7 +89,7 @@ fn money(mut p: Decimal) -> String {
     p.to_string()
 }
 
-async fn location(db: &Db, name: &str) -> Location {
+async fn location(_db: &Db, name: &str) -> Location {
     Location::filter(Location::name.eq(name))
         .first()
         .await
@@ -97,7 +97,7 @@ async fn location(db: &Db, name: &str) -> Location {
         .unwrap()
 }
 
-async fn resource(db: &Db, name: &str) -> (Resource, Tz) {
+async fn resource(_db: &Db, name: &str) -> (Resource, Tz) {
     let r = Resource::filter(Resource::name.eq(name))
         .first()
         .await
@@ -108,7 +108,7 @@ async fn resource(db: &Db, name: &str) -> (Resource, Tz) {
     (r, z)
 }
 
-async fn service(db: &Db, location_id: i64, name: &str) -> Service {
+async fn service(_db: &Db, location_id: i64, name: &str) -> Service {
     Service::filter(Service::location_id.eq(location_id) & Service::name.eq(name))
         .first()
         .await
@@ -116,7 +116,7 @@ async fn service(db: &Db, location_id: i64, name: &str) -> Service {
         .unwrap()
 }
 
-async fn customer(db: &Db, email: &str) -> Customer {
+async fn customer(_db: &Db, email: &str) -> Customer {
     Customer::filter(Customer::email.eq(email))
         .first()
         .await
@@ -150,7 +150,7 @@ async fn intervals<E: Executor>(
 }
 
 async fn try_intervals<E: Executor>(
-    db: &E,
+    _db: &E,
     resource_id: i64,
     zone: Tz,
     date: NaiveDate,
@@ -171,7 +171,7 @@ async fn closed<E: Executor>(db: &E, res: &Resource, date: NaiveDate) -> bool {
     try_closed(db, res, date).await.unwrap()
 }
 
-async fn try_closed<E: Executor>(db: &E, res: &Resource, date: NaiveDate) -> Result<bool, Error> {
+async fn try_closed<E: Executor>(_db: &E, res: &Resource, date: NaiveDate) -> Result<bool, Error> {
     Closure::filter(
         Closure::location_id.eq(res.location_id)
             & Closure::local_date.eq(date)
@@ -182,7 +182,7 @@ async fn try_closed<E: Executor>(db: &E, res: &Resource, date: NaiveDate) -> Res
 }
 
 /// Occupancy intervals [start, end + buffer) of bookings that block (T7) near `[lo, hi)`.
-async fn blocking(db: &Db, resource_id: i64, lo: i64, hi: i64) -> Vec<(i64, i64)> {
+async fn blocking(_db: &Db, resource_id: i64, lo: i64, hi: i64) -> Vec<(i64, i64)> {
     let svc: HashMap<i64, i32> = Service::query()
         .all()
         .await
@@ -264,7 +264,7 @@ fn offset_fmt(secs: i64) -> String {
 // reads
 // ------------------------------------------------------------------------------------------
 
-async fn b01(db: &Db) -> Value {
+async fn b01(_db: &Db) -> Value {
     let locs = Location::query().order(Location::name).all().await.unwrap();
     Value::Array(
         locs.iter()
@@ -334,7 +334,7 @@ async fn b06(_db: &Db) -> Value {
     )
 }
 
-async fn location_resource_ids(db: &Db, loc_id: i64) -> Vec<i64> {
+async fn location_resource_ids(_db: &Db, loc_id: i64) -> Vec<i64> {
     Resource::filter(Resource::location_id.eq(loc_id))
         .all()
         .await
@@ -497,7 +497,7 @@ async fn b11(db: &Db) -> Value {
     )
 }
 
-async fn zones_by_resource(db: &Db) -> HashMap<i64, Tz> {
+async fn zones_by_resource(_db: &Db) -> HashMap<i64, Tz> {
     let locs: HashMap<i64, Tz> = Location::query()
         .all()
         .await
@@ -569,7 +569,7 @@ fn expand(s: &Series) -> Vec<NaiveDate> {
     out
 }
 
-async fn series_by_label(db: &Db, label: &str) -> Series {
+async fn series_by_label(_db: &Db, label: &str) -> Series {
     Series::filter(Series::label.eq(label))
         .first()
         .await
@@ -643,7 +643,7 @@ async fn b16(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn b17(db: &Db) -> Value {
+async fn b17(_db: &Db) -> Value {
     let rows = Booking::filter(
         Booking::status.in_list(vec!["completed".to_string(), "no_show".to_string()]),
     )
@@ -703,7 +703,7 @@ async fn b18(db: &Db) -> Value {
     )
 }
 
-async fn b19(db: &Db) -> Value {
+async fn b19(_db: &Db) -> Value {
     let rows = Booking::filter(
         Booking::status.eq("completed")
             & Booking::local_date.ge(d(2026, 1, 1))
@@ -981,7 +981,7 @@ async fn ctx(db: &Db, res: &str, svc: &str) -> (Resource, Tz, Service) {
     (r, z, s)
 }
 
-async fn by_ext(db: &impl Executor, ext: &str) -> Booking {
+async fn by_ext(_db: &impl Executor, ext: &str) -> Booking {
     Booking::filter(Booking::external_calendar_id.eq(ext))
         .first()
         .await
@@ -1037,7 +1037,7 @@ async fn b21(db: &Db) -> Value {
     into_value(out)
 }
 
-async fn slot_instants_tx(db: &impl Executor, booking_id: i64) -> Vec<String> {
+async fn slot_instants_tx(_db: &impl Executor, booking_id: i64) -> Vec<String> {
     BookingSlot::filter(BookingSlot::booking_id.eq(booking_id))
         .order(BookingSlot::slot_start)
         .all()
@@ -1262,7 +1262,7 @@ async fn reschedule<E: Executor + InTransaction + Primary>(
     Ok(b)
 }
 
-async fn ctx_of(db: &Db, b: &Booking) -> (Resource, Tz, Service) {
+async fn ctx_of(_db: &Db, b: &Booking) -> (Resource, Tz, Service) {
     let (r, z) = {
         let r = Resource::find(b.resource_id).await.unwrap();
         let l = Location::find(r.location_id).await.unwrap();
@@ -1484,7 +1484,7 @@ async fn b37(db: &Db) -> Value {
     into_value(out)
 }
 
-async fn b38(db: &Db) -> Value {
+async fn b38(_db: &Db) -> Value {
     match Customer::new()
         .set(Customer::email, "Alice@Example.COM".to_lowercase())
         .set(Customer::name, "Alice Again")
@@ -1496,7 +1496,7 @@ async fn b38(db: &Db) -> Value {
     }
 }
 
-async fn b39(db: &Db) -> Value {
+async fn b39(_db: &Db) -> Value {
     let rows = Customer::filter(Customer::name.eq("Zo\u{eb}"))
         .order(Customer::email)
         .all()
@@ -1781,7 +1781,7 @@ async fn b43(db: &Db) -> Value {
 
 /// B44 window functions: per resource, live bookings in start order with row number, day rank,
 /// dense day rank and the next booking's local date; the first three per resource are reported.
-async fn b44(db: &Db) -> Value {
+async fn b44(_db: &Db) -> Value {
     use loco_orm::sql::*;
     use loco_orm::Window;
     let w = || {

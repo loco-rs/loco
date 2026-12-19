@@ -131,7 +131,7 @@ async fn ck06(db: &Db) -> Value {
 }
 
 /// CK07: the table.
-async fn ck07(db: &Db) -> Value {
+async fn ck07(_db: &Db) -> Value {
     let rows = Note::query().order(Note::id).all().await.unwrap();
     json!(rows
         .iter()

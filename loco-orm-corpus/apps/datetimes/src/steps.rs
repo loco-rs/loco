@@ -44,7 +44,7 @@ fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, nanos: u32) -> Timestamp
         .unwrap()
 }
 
-async fn names(db: &Db, cond: Cond<Event>) -> Value {
+async fn names(_db: &Db, cond: Cond<Event>) -> Value {
     json!(Event::filter(cond)
         .order(Event::id)
         .select(Event::name)
@@ -53,7 +53,7 @@ async fn names(db: &Db, cond: Cond<Event>) -> Value {
         .unwrap())
 }
 
-async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
+async fn raw_cols(_db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
     let list = cols
         .iter()
         .map(|c| format!("cast({c} as text)"))
@@ -80,7 +80,7 @@ async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
 }
 
 /// Y01 microseconds survive at precision 6, are cut at 3 and 0.
-async fn y01(db: &Db) -> Value {
+async fn y01(_db: &Db) -> Value {
     let draft = Event::new()
         .set(Event::name, "usec")
         .set(Event::at, Some(at(2026, 3, 1, 12, 0, 0, 123_456_789)))
@@ -97,7 +97,7 @@ async fn y01(db: &Db) -> Value {
 }
 
 /// Y02 truncation, not rounding, at every precision.
-async fn y02(db: &Db) -> Value {
+async fn y02(_db: &Db) -> Value {
     let e = Event::new()
         .set(Event::name, "trunc")
         .set(Event::at, Some(at(2026, 3, 1, 12, 0, 59, 999_999_900)))
@@ -111,7 +111,7 @@ async fn y02(db: &Db) -> Value {
 }
 
 /// Y03 a date, a datetime and a time column take each other's values.
-async fn y03(db: &Db) -> Value {
+async fn y03(_db: &Db) -> Value {
     let a_time = at(2026, 3, 1, 23, 59, 59, 0);
     let a = Event::new()
         .set(Event::name, "convert")

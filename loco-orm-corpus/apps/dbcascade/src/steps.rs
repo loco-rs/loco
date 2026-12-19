@@ -62,7 +62,7 @@ impl ParentRef for Option<Id<Parent>> {
     }
 }
 
-async fn parents(db: &Db) -> Vec<i64> {
+async fn parents(_db: &Db) -> Vec<i64> {
     Parent::query()
         .order(Parent::id)
         .select(Parent::id)
@@ -186,7 +186,7 @@ async fn d08(db: &Db) -> Value {
 }
 
 /// D09 the class of an orphan insert and of a parent key change under each action.
-async fn d09(db: &Db) -> Value {
+async fn d09(_db: &Db) -> Value {
     let orphan = KidCascade::new()
         .set(KidCascade::parent_id, Id::new(888))
         .create()

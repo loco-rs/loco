@@ -29,7 +29,7 @@ fn ts(t: Option<Timestamp>) -> Value {
     json!(t.map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string()))
 }
 
-async fn state(db: &Db) -> Value {
+async fn state(_db: &Db) -> Value {
     let sites = Site::query().order(Site::id).all().await.unwrap();
     let pages = Page::query().order(Page::id).all().await.unwrap();
     let notes = Note::query().order(Note::id).all().await.unwrap();

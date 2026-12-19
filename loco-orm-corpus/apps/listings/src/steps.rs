@@ -61,7 +61,7 @@ fn n_a() -> Value {
 }
 
 /// R01 city stats over the active listings.
-async fn r01(db: &Db) -> Value {
+async fn r01(_db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
     let rows: Vec<Row> = Listing::filter(Listing::status.eq("active"))
         .group(Listing::city)
@@ -83,7 +83,7 @@ async fn r01(db: &Db) -> Value {
 }
 
 /// R02 search: filters, ordering, a page, and the unpaged total.
-async fn r02(db: &Db) -> Value {
+async fn r02(_db: &Db) -> Value {
     let cond = || {
         Listing::status.eq("active")
             & Listing::city.eq("Lisbon")
@@ -106,7 +106,7 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// R03 map viewport: a lat/lon bounding box (portable, plain double columns).
-async fn r03(db: &Db) -> Value {
+async fn r03(_db: &Db) -> Value {
     let got: Vec<Id<Listing>> = Listing::filter(
         Listing::lat.between(38.69, 38.72)
             & Listing::lon.between(-9.21, -9.12)
@@ -157,7 +157,7 @@ async fn r04(db: &Db) -> Value {
 }
 
 /// R05 price drops: each change against the previous one (`lag` per listing).
-async fn r05(db: &Db) -> Value {
+async fn r05(_db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, i64, Option<i64>)> = PriceChange::query()
         .select((
             PriceChange::listing_id,
@@ -187,7 +187,7 @@ async fn r05(db: &Db) -> Value {
 }
 
 /// R06 saved searches: create (jsonb criteria), a duplicate name, read back.
-async fn r06(db: &Db) -> Value {
+async fn r06(_db: &Db) -> Value {
     let make = |name: &str| {
         SavedSearch::new()
             .set(SavedSearch::owner, "ines")
@@ -214,7 +214,7 @@ async fn r06(db: &Db) -> Value {
 }
 
 /// R07 run every saved search: its criteria become typed filters.
-async fn r07(db: &Db) -> Value {
+async fn r07(_db: &Db) -> Value {
     let all: Vec<SavedSearch> = SavedSearch::query()
         .order(SavedSearch::id)
         .all()
@@ -248,7 +248,7 @@ async fn r07(db: &Db) -> Value {
 }
 
 /// R08 searching the saved criteria: a portable path read, and jsonb `@>` (PG only).
-async fn r08(db: &Db) -> Value {
+async fn r08(_db: &Db) -> Value {
     let by_city: Vec<Id<SavedSearch>> =
         SavedSearch::filter(SavedSearch::criteria.text_at(&["city"]).eq("Barcelona"))
             .order(SavedSearch::id)
@@ -287,7 +287,7 @@ fn span(a: &str, b: &str) -> PgRange<Timestamp> {
     PgRange::from(t(a)..t(b))
 }
 
-async fn avail_rows(db: &Db) -> Value {
+async fn avail_rows(_db: &Db) -> Value {
     type Row = (
         Id<Availability>,
         Id<Listing>,

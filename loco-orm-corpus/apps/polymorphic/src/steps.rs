@@ -49,7 +49,7 @@ fn selects() -> u64 {
 }
 
 /// P01 stored type values: default, `polymorphic_name` override, custom `foreign_type`.
-async fn p01(db: &Db) -> Value {
+async fn p01(_db: &Db) -> Value {
     let comments: Vec<(String,)> = raw::query("SELECT subject_type FROM comments ORDER BY id")
         .all()
         .await
@@ -86,7 +86,7 @@ async fn p02(db: &Db) -> Value {
     json!({"selects": selects(), "comments": loaded})
 }
 
-async fn ids(cond: Cond<Comment>, db: &Db) -> Vec<i64> {
+async fn ids(cond: Cond<Comment>, _db: &Db) -> Vec<i64> {
     Comment::filter(cond)
         .order(Comment::id)
         .select(Comment::id)
@@ -111,7 +111,7 @@ async fn p03(db: &Db) -> Value {
 }
 
 /// P04 `has_many as:` read.
-async fn p04(db: &Db) -> Value {
+async fn p04(_db: &Db) -> Value {
     let a1 = Article::find(1).await.unwrap();
     let bodies: Vec<String> = a1
         .related(Article::comments)
@@ -132,7 +132,7 @@ async fn p04(db: &Db) -> Value {
 }
 
 /// P05 `has_one as:` and `has_many as:` with dependent delete.
-async fn p05(db: &Db) -> Value {
+async fn p05(_db: &Db) -> Value {
     let before = (
         Comment::query().count().await.unwrap(),
         Badge::query().count().await.unwrap(),
@@ -159,7 +159,7 @@ async fn p06(_db: &Db) -> Value {
 }
 
 /// P07 `delegated_type` queries.
-async fn p07(db: &Db) -> Value {
+async fn p07(_db: &Db) -> Value {
     let entries = Entry::query().order(Entry::id).all().await.unwrap();
     let rows: Vec<Value> = entries
         .iter()
@@ -184,7 +184,7 @@ async fn p07(db: &Db) -> Value {
 }
 
 /// P08 counts per type.
-async fn p08(db: &Db) -> Value {
+async fn p08(_db: &Db) -> Value {
     json!({"comments": Comment::query().count().await.unwrap(),
            "articles": Article::query().count().await.unwrap(),
            "badges": Badge::query().count().await.unwrap(),

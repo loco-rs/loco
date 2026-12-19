@@ -44,7 +44,7 @@ fn titles(rows: &[Story]) -> Vec<&str> {
 
 /// D01 collation-sensitive order (compared with ActiveRecord on the same dialect): the default
 /// collation, then a forced binary order. Both end in the unique id.
-async fn d01(db: &Db) -> Value {
+async fn d01(_db: &Db) -> Value {
     let default = Story::query()
         .order(Story::title)
         .order(Story::id)
@@ -62,7 +62,7 @@ async fn d01(db: &Db) -> Value {
 
 /// D02 case-insensitive order and match. SQLite: `NOCASE`; PostgreSQL has no such collation, so
 /// `lower()` stands in (the same words in the same order, ties by id).
-async fn d02(db: &Db) -> Value {
+async fn d02(_db: &Db) -> Value {
     let (rows, matched) = if pg() {
         let rows = Story::query()
             .order(loco_orm::expr::lower(Story::title))
@@ -92,7 +92,7 @@ async fn d02(db: &Db) -> Value {
 }
 
 /// D03 generated columns: read, never written; they follow the source column.
-async fn d03(db: &Db) -> Value {
+async fn d03(_db: &Db) -> Value {
     let read = |s: &Story| json!([s.title_len, s.headline]);
     let before = Story::find(3).await.unwrap();
     let made = Story::new()
@@ -119,7 +119,7 @@ async fn d03(db: &Db) -> Value {
     json!({"seed": read(&before), "created": read(&made), "updated": read(&after)})
 }
 
-async fn search(db: &Db, q: &str) -> Value {
+async fn search(_db: &Db, q: &str) -> Value {
     if pg() {
         let doc = to_tsvector("english", Story::title)
             .set_weight(Weight::A)
@@ -161,7 +161,7 @@ fn label(e: Error) -> String {
 }
 
 /// D05 typed error classes: unique, foreign key, not null, check. Each leaves the tables as they were.
-async fn d05(db: &Db) -> Value {
+async fn d05(_db: &Db) -> Value {
     let unique = Story::new()
         .set(Story::desk_id, 1)
         .set(Story::slug, "eclair")
@@ -263,7 +263,7 @@ async fn d07(db: &Db) -> Value {
 
 /// D08 schema-qualified tables (PostgreSQL): insert, read back, update and delete through models
 /// whose table is `editorial.bylines` / `archive.stories`.
-async fn d08(db: &Db) -> Value {
+async fn d08(_db: &Db) -> Value {
     if !pg() {
         return skipped();
     }
@@ -328,7 +328,7 @@ async fn d09(db: &Db) -> Value {
 
 /// D10 generated column and constraints survive a bulk write: raise priorities per desk, read
 /// `title_len` back grouped by desk.
-async fn d10(db: &Db) -> Value {
+async fn d10(_db: &Db) -> Value {
     Story::filter(Story::priority.lt(3))
         .change()
         .set(Story::priority, 3)

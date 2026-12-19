@@ -63,7 +63,7 @@ fn trim(s: &str) -> &str {
 }
 
 /// L01 find_customer_padded_key.
-async fn l01(db: &Db) -> Value {
+async fn l01(_db: &Db) -> Value {
     let key = "ACME".to_owned();
     let c = Customer::find(key).await;
     match c {
@@ -91,7 +91,7 @@ fn date(d: Date) -> String {
 }
 
 /// L02 find_customer_missing.
-async fn l02(db: &Db) -> Value {
+async fn l02(_db: &Db) -> Value {
     match Customer::find("ZZZZ".to_owned()).await {
         Ok(_) => json!({"error": "unexpected"}),
         Err(Error::NotFound { .. }) => json!({"error": "not_found"}),
@@ -100,7 +100,7 @@ async fn l02(db: &Db) -> Value {
 }
 
 /// L03 wide_row_read.
-async fn l03(db: &Db) -> Value {
+async fn l03(_db: &Db) -> Value {
     let c = Customer::find("C0000001".to_owned()).await.unwrap();
     let mut m = serde_json::Map::new();
     m.insert("CUSTNO".into(), json!(trim(&c.custno)));
@@ -227,7 +227,7 @@ async fn l03(db: &Db) -> Value {
 }
 
 /// L04 customers_by_state.
-async fn l04(db: &Db) -> Value {
+async fn l04(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Customer::filter(Customer::status.eq("A"))
         .group(Customer::state)
         .select((Customer::state, count()))
@@ -243,7 +243,7 @@ async fn l04(db: &Db) -> Value {
 }
 
 /// L05 city_trimmed_equality.
-async fn l05(db: &Db) -> Value {
+async fn l05(_db: &Db) -> Value {
     let rows: Vec<String> = Customer::filter(rtrim(Customer::city).eq("SPRINGFIELD"))
         .select(Customer::custno)
         .order(Customer::custno)
@@ -254,7 +254,7 @@ async fn l05(db: &Db) -> Value {
 }
 
 /// L06 order_with_lines.
-async fn l06(db: &Db) -> Value {
+async fn l06(_db: &Db) -> Value {
     let o = Order::find(100001).await.unwrap();
     let lines = OrdLine::filter(OrdLine::order_no.eq(100001))
         .order(OrdLine::line_no)
@@ -272,7 +272,7 @@ async fn l06(db: &Db) -> Value {
 }
 
 /// L07 cash_sales_2025.
-async fn l07(db: &Db) -> Value {
+async fn l07(_db: &Db) -> Value {
     let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
     let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
     let q = Order::filter(Order::cust_no.is_null() & Order::order_date.between(lo, hi));
@@ -282,7 +282,7 @@ async fn l07(db: &Db) -> Value {
 }
 
 /// L08 recent_orders_with_customer.
-async fn l08(db: &Db) -> Value {
+async fn l08(_db: &Db) -> Value {
     let orders = Order::query()
         .order(Order::order_date.desc())
         .order(Order::order_no.desc())
@@ -304,7 +304,7 @@ async fn l08(db: &Db) -> Value {
 }
 
 /// L09 order_matrix_reserved.
-async fn l09(db: &Db) -> Value {
+async fn l09(_db: &Db) -> Value {
     let rows: Vec<(String, String, i64)> = Order::query()
         .group((Order::kind, Order::status))
         .select((Order::kind, Order::status, count()))
@@ -321,7 +321,7 @@ async fn l09(db: &Db) -> Value {
 }
 
 /// L10 desc_contains_literal_percent.
-async fn l10(db: &Db) -> Value {
+async fn l10(_db: &Db) -> Value {
     let rows: Vec<i32> = Order::filter(Order::descr.contains("50%"))
         .select(Order::order_no)
         .order(Order::order_no)
@@ -336,7 +336,7 @@ fn stock_json(s: &WhseStock) -> Value {
 }
 
 /// L11 stock_by_triple.
-async fn l11(db: &Db) -> Value {
+async fn l11(_db: &Db) -> Value {
     let s = WhseStock::find((
         "BOLT-M6x20".to_owned(),
         "MAI".to_owned(),
@@ -349,7 +349,7 @@ async fn l11(db: &Db) -> Value {
 }
 
 /// L12 stock_by_triple_list (row-value IN).
-async fn l12(db: &Db) -> Value {
+async fn l12(_db: &Db) -> Value {
     let k = |i: &str, w: &str, b: &str| (i.to_owned(), w.to_owned(), b.to_owned());
     let keys = vec![
         k("WIDGET-01", "MAI", "A01-01"),
@@ -368,7 +368,7 @@ async fn l12(db: &Db) -> Value {
 }
 
 /// L13 group_subtree_items: items in the subtree under HARDWARE (G-TREE closed: `descendants_of`).
-async fn l13(db: &Db) -> Value {
+async fn l13(_db: &Db) -> Value {
     let tree = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE");
     let q =
         Item::filter(Item::active.eq("Y") & Item::group_code.in_query(tree.select(Group::code)));
@@ -384,7 +384,7 @@ async fn l13(db: &Db) -> Value {
 }
 
 /// L14 group_path: `ancestors_of`, ordered root first in the app.
-async fn l14(db: &Db) -> Value {
+async fn l14(_db: &Db) -> Value {
     let rows: Vec<(String, Option<String>)> =
         Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6")
             .select((Group::code, Group::parent))
@@ -404,7 +404,7 @@ async fn l14(db: &Db) -> Value {
 }
 
 /// L15 rep_hierarchy: everyone under JMS by `descendants_of`; depth is read off the parent links.
-async fn l15(db: &Db) -> Value {
+async fn l15(_db: &Db) -> Value {
     let rows: Vec<(String, Option<String>)> =
         Query::<SalesRep>::descendants_of(SalesRep::rep_code, SalesRep::manager, "JMS".to_owned())
             .select((SalesRep::rep_code, SalesRep::manager))
@@ -433,7 +433,7 @@ async fn l15(db: &Db) -> Value {
 }
 
 /// L16 customers_without_orders.
-async fn l16(db: &Db) -> Value {
+async fn l16(_db: &Db) -> Value {
     let q = Customer::filter(
         Customer::custno
             .not_in_query(Order::filter(Order::cust_no.is_not_null()).select(Order::cust_no)),
@@ -450,7 +450,7 @@ async fn l16(db: &Db) -> Value {
 }
 
 /// L17 view_over_credit.
-async fn l17(db: &Db) -> Value {
+async fn l17(_db: &Db) -> Value {
     let rows = CustOpen::filter(CustOpen::open_total.gt(CustOpen::credlim))
         .order(CustOpen::custno)
         .all()
@@ -467,7 +467,7 @@ async fn l17(db: &Db) -> Value {
 }
 
 /// L18 view_single.
-async fn l18(db: &Db) -> Value {
+async fn l18(_db: &Db) -> Value {
     let r = CustOpen::filter(CustOpen::custno.eq("ACME".to_owned()))
         .sole()
         .await
@@ -477,7 +477,7 @@ async fn l18(db: &Db) -> Value {
 }
 
 /// L19 notes_for_customer.
-async fn l19(db: &Db) -> Value {
+async fn l19(_db: &Db) -> Value {
     let rows = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("ACME"))
         .order(Note::seq)
         .all()
@@ -491,7 +491,7 @@ async fn l19(db: &Db) -> Value {
 }
 
 /// L20 notes_for_customer_orders.
-async fn l20(db: &Db) -> Value {
+async fn l20(_db: &Db) -> Value {
     let orders: Vec<i32> = Order::filter(Order::cust_no.eq("ACME".to_owned()))
         .select(Order::order_no)
         .order(Order::order_no)
@@ -521,7 +521,7 @@ async fn l20(db: &Db) -> Value {
 }
 
 /// L21 audit_trail_no_pk (multiset: sorted by its JSON text).
-async fn l21(db: &Db) -> Value {
+async fn l21(_db: &Db) -> Value {
     let rows = AuditLog::filter(AuditLog::table_name.eq("CUSTMAST") & AuditLog::keyval.eq("ACME"))
         .all()
         .await
@@ -535,7 +535,7 @@ async fn l21(db: &Db) -> Value {
 }
 
 /// L22 weight_buckets.
-async fn l22(db: &Db) -> Value {
+async fn l22(_db: &Db) -> Value {
     let (n, z, l, h): (i64, i64, i64, i64) = Item::query()
         .select((
             count().filter(Item::weight.is_null()),
@@ -550,7 +550,7 @@ async fn l22(db: &Db) -> Value {
 }
 
 /// L23 customer_prices.
-async fn l23(db: &Db) -> Value {
+async fn l23(_db: &Db) -> Value {
     let c = Customer::find("ACME".to_owned()).await.unwrap();
     let disc = PriceLevel::find(c.pricelvl.unwrap())
         .await
@@ -579,7 +579,7 @@ async fn l23(db: &Db) -> Value {
 }
 
 /// L24 distinct_states.
-async fn l24(db: &Db) -> Value {
+async fn l24(_db: &Db) -> Value {
     let s: Vec<String> = Customer::query()
         .select(Customer::state)
         .distinct()
@@ -591,7 +591,7 @@ async fn l24(db: &Db) -> Value {
 }
 
 /// L25 items_by_group_nulls_first.
-async fn l25(db: &Db) -> Value {
+async fn l25(_db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> = Item::query()
         .group(Item::group_code)
         .select((Item::group_code, count()))
@@ -607,7 +607,7 @@ async fn l25(db: &Db) -> Value {
 }
 
 /// L26 late_shipments_2025 (G2 closed: `days_between` is the typed day difference).
-async fn l26(db: &Db) -> Value {
+async fn l26(_db: &Db) -> Value {
     let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
     let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
     let late: Vec<i32> = Order::filter(
@@ -623,7 +623,7 @@ async fn l26(db: &Db) -> Value {
 }
 
 /// L27 rep_sales_ytd.
-async fn l27(db: &Db) -> Value {
+async fn l27(_db: &Db) -> Value {
     let reps: Vec<(String, Option<Decimal>)> = SalesRep::query()
         .left_join_on::<Customer, _, _>(Customer::rep.eq(SalesRep::rep_code))
         .filter(SalesRep::active.eq("Y"))
@@ -774,7 +774,7 @@ async fn l31(db: &Db) -> Value {
     .unwrap()
 }
 
-async fn stock_row(db: &Db, item: &str, w: &str, b: &str) -> Value {
+async fn stock_row(_db: &Db, item: &str, w: &str, b: &str) -> Value {
     let s = WhseStock::find(wkey(item, w, b)).await.unwrap();
     json!({"ITEMNO": s.itemno, "WHSE": trim(&s.whse), "BIN": trim(&s.bin), "QTY": format!("{:.3}", s.qty),
         "LASTCOUNT": s.lastcount.map(date)})
@@ -838,7 +838,7 @@ async fn transfer(db: &Db, n: Decimal) -> Result<()> {
     .await
 }
 
-async fn qty_of(db: &Db, w: &str, b: &str) -> String {
+async fn qty_of(_db: &Db, w: &str, b: &str) -> String {
     format!(
         "{:.3}",
         WhseStock::find(wkey("WIDGET-01", w, b)).await.unwrap().qty
@@ -885,7 +885,7 @@ async fn l34(db: &Db) -> Value {
 }
 
 /// L35 delete_customer_restricted.
-async fn l35(db: &Db) -> Value {
+async fn l35(_db: &Db) -> Value {
     let c = Customer::find("ACME".to_owned()).await.unwrap();
     match c.destroy().await {
         Err(Error::ForeignKeyViolation(_)) => json!({"error": "foreign_key_violation"}),
@@ -970,7 +970,7 @@ async fn l37(db: &Db) -> Value {
 }
 
 /// L38 audit_append_and_purge.
-async fn l38(db: &Db) -> Value {
+async fn l38(_db: &Db) -> Value {
     let rows = ["120001", "120002", "120003"].map(|t| {
         AuditLog::new()
             .set(AuditLog::ts_date, today())
@@ -1028,7 +1028,7 @@ async fn l39(db: &Db) -> Value {
 }
 
 /// L40 user_login.
-async fn l40(db: &Db) -> Value {
+async fn l40(_db: &Db) -> Value {
     let u = User::find("ADMIN".to_owned())
         .await
         .unwrap()
@@ -1045,7 +1045,7 @@ async fn l40(db: &Db) -> Value {
 }
 
 /// L41 update_one_wide_column.
-async fn l41(db: &Db) -> Value {
+async fn l41(_db: &Db) -> Value {
     let c = Customer::find("C0000001".to_owned())
         .await
         .unwrap()

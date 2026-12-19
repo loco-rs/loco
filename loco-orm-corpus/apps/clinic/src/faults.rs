@@ -36,7 +36,7 @@ fn invariants() -> Vec<(String, String)> {
 }
 
 /// Every invariant returns zero rows; the number of failing ones is returned.
-async fn broken(db: &Db) -> Vec<String> {
+async fn broken(_db: &Db) -> Vec<String> {
     let mut bad = vec![];
     for (id, sql) in invariants() {
         let sql = sql.trim().trim_end_matches(';').to_owned();
@@ -51,7 +51,7 @@ async fn broken(db: &Db) -> Vec<String> {
     bad
 }
 
-async fn appointments(db: &Db) -> i64 {
+async fn appointments(_db: &Db) -> i64 {
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM appointments")
         .one()
         .await
@@ -90,7 +90,7 @@ async fn insert(
     Ok(*a.id.get())
 }
 
-async fn first_patient(db: &Db) -> i64 {
+async fn first_patient(_db: &Db) -> i64 {
     *Patient::filter(Patient::id.gt(Id::new(0)))
         .first()
         .await
@@ -161,7 +161,7 @@ async fn f1(url: &str, db: &Db) -> Value {
 }
 
 /// Delete the fault-run appointment at `hour` so the next scenario starts clean.
-async fn remove(db: &Db, hour: u32) {
+async fn remove(_db: &Db, hour: u32) {
     let start: Timestamp = format!("2026-06-01T{hour:02}:00:00Z").parse().unwrap();
     let row = Appointment::filter(Appointment::starts_at.eq(start))
         .first()
@@ -277,7 +277,7 @@ async fn f3(url: &str) -> Value {
 }
 
 /// A schema-only database (PG tier) has no rows: give it one provider and one patient.
-async fn fixtures(db: &Db) {
+async fn fixtures(_db: &Db) {
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM providers")
         .one()
         .await

@@ -33,19 +33,19 @@ fn addr(a: Option<Address>) -> Value {
     a.map_or(Value::Null, |a| json!({"street": a.street, "city": a.city}))
 }
 
-async fn by_name(db: &Db, name: &str) -> Customer {
+async fn by_name(_db: &Db, name: &str) -> Customer {
     Customer::filter(Customer::name.eq(name))
         .first()
         .await
         .unwrap()
         .unwrap()
 }
-async fn reread(db: &Db, c: &Customer) -> Customer {
+async fn reread(_db: &Db, c: &Customer) -> Customer {
     Customer::find(Id::new(*c.id.get())).await.unwrap()
 }
 
 /// The mapped columns as `select_rows` reads them.
-async fn raw(db: &Db, id: i64) -> Vec<Value> {
+async fn raw(_db: &Db, id: i64) -> Vec<Value> {
     let r = raw::query::<(Option<i64>, Option<String>, Option<String>, Option<String>, Option<String>)>(&format!(
         "select balance_cents, balance_currency, address_street, address_city, location from customers where id = {id}"
     ))
@@ -55,7 +55,7 @@ async fn raw(db: &Db, id: i64) -> Vec<Value> {
     vec![json!(r.0), json!(r.1), json!(r.2), json!(r.3), json!(r.4)]
 }
 
-async fn names(db: &Db, cond: Cond<Customer>) -> Value {
+async fn names(_db: &Db, cond: Cond<Customer>) -> Value {
     json!(Customer::filter(cond)
         .order(Customer::id)
         .select(Customer::name)
@@ -65,7 +65,7 @@ async fn names(db: &Db, cond: Cond<Customer>) -> Value {
 }
 
 /// V01 reading.
-async fn v01(db: &Db) -> Value {
+async fn v01(_db: &Db) -> Value {
     let rows = Customer::query()
         .order(Customer::id)
         .limit(4)

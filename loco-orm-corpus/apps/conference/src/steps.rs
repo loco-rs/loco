@@ -26,7 +26,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("C10", |db| Box::pin(c10(db))),
 ];
 
-async fn table_counts(db: &Db) -> Value {
+async fn table_counts(_db: &Db) -> Value {
     json!({
         "conferences": Conference::query().count().await.unwrap(),
         "tracks": Track::query().count().await.unwrap(),
@@ -40,7 +40,7 @@ async fn table_counts(db: &Db) -> Value {
 }
 
 /// conference.01 has_many through, three links deep: talks, appearances, speakers.
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     let rust = Conference::find(1).await.unwrap();
     let ruby = Conference::find(2).await.unwrap();
     let talks: Vec<i64> = rust
@@ -104,7 +104,7 @@ async fn c01(db: &Db) -> Value {
 }
 
 /// conference.02 preload vs eager_load: a filter on the child either leaves the parent's collection whole or cuts it.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     // Rails `Conference.preload(:tracks).where(id: Track.where(level: 1).select(:conference_id))`: whole collections.
     let whole = Conference::query()
         .filter(Conference::tracks.any(Track::level.eq(1)))
@@ -171,7 +171,7 @@ async fn c02(db: &Db) -> Value {
 
 /// conference.03 merge of scopes: AND, same-column replacement, order and limit, a joined model's scope, rewhere.
 async fn c03(db: &Db) -> Value {
-    async fn ids(q: Query<Talk>, db: &Db) -> Vec<i64> {
+    async fn ids(q: Query<Talk>, _db: &Db) -> Vec<i64> {
         q.select(Talk::id)
             .all()
             .await
@@ -243,7 +243,7 @@ async fn c03(db: &Db) -> Value {
 
 /// conference.04 or / and / not.
 async fn c04(db: &Db) -> Value {
-    async fn ids(q: Query<Talk>, db: &Db) -> Vec<i64> {
+    async fn ids(q: Query<Talk>, _db: &Db) -> Vec<i64> {
         q.order(Talk::id)
             .select(Talk::id)
             .all()
@@ -304,7 +304,7 @@ async fn c04(db: &Db) -> Value {
 }
 
 /// conference.05 calculations over joins and through relations.
-async fn c05(db: &Db) -> Value {
+async fn c05(_db: &Db) -> Value {
     let minutes: Vec<(String, Option<i64>)> = Conference::query()
         .joins(Conference::talks)
         .order(Conference::name)
@@ -374,7 +374,7 @@ async fn c05(db: &Db) -> Value {
 }
 
 /// conference.06 writing through a join model: `<<`, delete, replace, and the dependent rows left behind.
-async fn c06(db: &Db) -> Value {
+async fn c06(_db: &Db) -> Value {
     let talk = Talk::find(3).await.unwrap();
     let ed = Speaker::find(5).await.unwrap();
     let before = Appearance::query().count().await.unwrap();
@@ -424,7 +424,7 @@ async fn c06(db: &Db) -> Value {
 }
 
 /// conference.07 missing / associated over has_many and has_many through, and left joins.
-async fn c07(db: &Db) -> Value {
+async fn c07(_db: &Db) -> Value {
     let names = |v: Vec<String>| v;
     let no_talks = names(
         Speaker::filter(Speaker::talks.missing())
@@ -500,7 +500,7 @@ async fn c07(db: &Db) -> Value {
 }
 
 /// conference.08 subqueries.
-async fn c08(db: &Db) -> Value {
+async fn c08(_db: &Db) -> Value {
     let lead_talks: Vec<i64> = Talk::filter(
         Talk::id
             .in_query(Appearance::filter(Appearance::role.eq("lead")).select(Appearance::talk_id)),
@@ -558,7 +558,7 @@ async fn c08(db: &Db) -> Value {
 }
 
 /// conference.09 through attendees, ordering and limits on a joined table, distinct pluck.
-async fn c09(db: &Db) -> Value {
+async fn c09(_db: &Db) -> Value {
     let by_ticket: Vec<(String, i64)> = Registration::query()
         .order(Registration::ticket)
         .group(Registration::ticket)

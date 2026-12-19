@@ -34,7 +34,7 @@ fn label(e: &Error) -> String {
 }
 
 /// V01 the published view, in its second definition (price > 0). Order: total by id.
-async fn v01(db: &Db) -> Value {
+async fn v01(_db: &Db) -> Value {
     let rows = PublishedBook::query()
         .order(PublishedBook::id)
         .all()
@@ -47,7 +47,7 @@ async fn v01(db: &Db) -> Value {
 }
 
 /// V02 a grouped view with a join inside. Order: total by author id.
-async fn v02(db: &Db) -> Value {
+async fn v02(_db: &Db) -> Value {
     let rows = AuthorStat::query()
         .order(AuthorStat::author_id)
         .all()
@@ -60,7 +60,7 @@ async fn v02(db: &Db) -> Value {
 }
 
 /// V03 find on a keyed view.
-async fn v03(db: &Db) -> Value {
+async fn v03(_db: &Db) -> Value {
     let hit = BookSale::find(Id::new(4)).await.unwrap();
     let miss = BookSale::find(Id::new(999))
         .await
@@ -74,7 +74,7 @@ async fn v03(db: &Db) -> Value {
 }
 
 /// V04 filter, order, limit and pages over a view. Order: total.
-async fn v04(db: &Db) -> Value {
+async fn v04(_db: &Db) -> Value {
     let top = BookSale::filter(BookSale::copies.gt(0))
         .order(BookSale::copies.desc())
         .order(BookSale::book_id)
@@ -93,7 +93,7 @@ async fn v04(db: &Db) -> Value {
 }
 
 /// V05 a view follows its tables: writes to books and sales show in the views at once.
-async fn v05(db: &Db) -> Value {
+async fn v05(_db: &Db) -> Value {
     let before = (
         PublishedBook::query().count().await.unwrap(),
         AuthorStat::find(Id::new(3)).await.unwrap().books,
@@ -128,7 +128,7 @@ async fn v05(db: &Db) -> Value {
 }
 
 /// V06 aggregates over a view.
-async fn v06(db: &Db) -> Value {
+async fn v06(_db: &Db) -> Value {
     let total: Option<i64> = BookSale::query()
         .select(sum(BookSale::copies))
         .one()
@@ -150,7 +150,7 @@ async fn v06(db: &Db) -> Value {
 }
 
 /// V07 an association from a table to a view (has_many) and from a view to a table (belongs_to).
-async fn v07(db: &Db) -> Value {
+async fn v07(_db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::published_books)
         .order(Author::id)
@@ -176,7 +176,7 @@ async fn v07(db: &Db) -> Value {
 }
 
 /// V08 joins from tables to views and back, and a filter by a view-backed relation.
-async fn v08(db: &Db) -> Value {
+async fn v08(_db: &Db) -> Value {
     let with_published: Vec<Id<Author>> =
         Author::filter(Author::published_books.any(PublishedBook::price_cents.ge(2000)))
             .order(Author::id)
@@ -212,7 +212,7 @@ async fn v09(db: &Db) -> Value {
 }
 
 /// V10 an empty view result is an empty list, not an error.
-async fn v10(db: &Db) -> Value {
+async fn v10(_db: &Db) -> Value {
     let none = PublishedBook::filter(PublishedBook::price_cents.gt(100_000))
         .all()
         .await
@@ -233,7 +233,7 @@ async fn v11(db: &Db) -> Value {
             .unwrap_err();
         return json!({"refresh": if matches!(e, Error::Unsupported { .. }) { "unsupported" } else { "other" }});
     }
-    async fn total(db: &Db) -> i64 {
+    async fn total(_db: &Db) -> i64 {
         // Rails' `sum` answers 0 for no rows; here the sum of no rows is NULL (`Option`).
         BookRevenue::query()
             .select(sum(BookRevenue::revenue))

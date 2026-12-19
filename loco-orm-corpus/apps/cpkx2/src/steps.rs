@@ -30,7 +30,7 @@ fn tkey(t: &Ticket) -> Value {
 }
 
 /// D01 `where(cpk => tuples)`: several tuples, `where.not`, and `exists?` with a tuple.
-async fn d01(db: &Db) -> Value {
+async fn d01(_db: &Db) -> Value {
     let q = || Order::query().filter_keys([(1, 2), (2, 1), (3, 1), (9, 9)]);
     let hit = q().order((Order::shop_id, Order::id)).all().await.unwrap();
     let not = q().invert_where().count().await.unwrap();
@@ -66,7 +66,7 @@ async fn d02(db: &Db) -> Value {
 }
 
 /// D03 writes through a composite foreign key: `order.books.create` sets both columns.
-async fn d03(db: &Db) -> Value {
+async fn d03(_db: &Db) -> Value {
     let o = Order::find((3, 1)).await.unwrap();
     let made = o
         .assoc(Order::books)
@@ -84,7 +84,7 @@ async fn d03(db: &Db) -> Value {
 }
 
 /// D04 a three-column key: find, update, `ids`, destroy.
-async fn d04(db: &Db) -> Value {
+async fn d04(_db: &Db) -> Value {
     let t = Ticket::find((1, 1, 2)).await.unwrap();
     t.change()
         .set(Ticket::status, "done")
@@ -113,7 +113,7 @@ async fn d04(db: &Db) -> Value {
 }
 
 /// D05 has_many through over composite foreign keys: reads, counts, a preload.
-async fn d05(db: &Db) -> Value {
+async fn d05(_db: &Db) -> Value {
     let o = Order::find((1, 1)).await.unwrap();
     let stars: Vec<i32> = o
         .related(Order::reviews)
@@ -135,7 +135,7 @@ async fn d05(db: &Db) -> Value {
 }
 
 /// D06 `delete_by` / `destroy_by` with a tuple condition.
-async fn d06(db: &Db) -> Value {
+async fn d06(_db: &Db) -> Value {
     let n = Order::query()
         .filter_keys([(2, 1), (2, 2)])
         .delete_all()
@@ -153,7 +153,7 @@ async fn d06(db: &Db) -> Value {
 }
 
 /// D07 `update_columns` style writes by key, then a reload.
-async fn d07(db: &Db) -> Value {
+async fn d07(_db: &Db) -> Value {
     let o = Order::find((1, 3)).await.unwrap();
     Order::query()
         .filter_keys([(1, 3)])
@@ -168,7 +168,7 @@ async fn d07(db: &Db) -> Value {
 }
 
 /// D08 `find_or_create_by` on a composite key: found, then created.
-async fn d08(db: &Db) -> Value {
+async fn d08(_db: &Db) -> Value {
     let (found, made_found) = Order::query()
         .find_or_create_by(
             Order::shop_id.eq(1) & Order::id.eq(1),
@@ -195,7 +195,7 @@ async fn d08(db: &Db) -> Value {
 }
 
 /// D09 pluck, maximum, ordering and grouping over a composite key.
-async fn d09(db: &Db) -> Value {
+async fn d09(_db: &Db) -> Value {
     let rows: Vec<(i64, i64)> = Order::query()
         .order((Order::shop_id.desc(), Order::id.desc()))
         .select((Order::shop_id, Order::id))
@@ -221,7 +221,7 @@ async fn d09(db: &Db) -> Value {
 }
 
 /// D10 `book.order = order` writes both foreign-key columns; a missing key is not found.
-async fn d10(db: &Db) -> Value {
+async fn d10(_db: &Db) -> Value {
     let book = Book::find((10, 1)).await.unwrap();
     let order = Order::find((3, 1)).await.unwrap();
     book.assoc(Book::order).set(&order).await.unwrap();

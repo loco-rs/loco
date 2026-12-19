@@ -218,7 +218,7 @@ async fn lc06(db: &Db) -> Value {
 }
 
 /// LC07: `delete` sends one `DELETE`: no callbacks and the children stay.
-async fn lc07(db: &Db) -> Value {
+async fn lc07(_db: &Db) -> Value {
     Item::filter(Item::id.eq(id(3))).delete_all().await.unwrap();
     done(
         json!({"items": Item::query().count().await.unwrap(), "notes": Note::query().count().await.unwrap()}),
@@ -226,7 +226,7 @@ async fn lc07(db: &Db) -> Value {
 }
 
 /// LC08: `destroy_by` (callbacks per row, the children) and `delete_by` (one statement).
-async fn lc08(db: &Db) -> Value {
+async fn lc08(_db: &Db) -> Value {
     for row in Item::filter(Item::title.eq("dup")).all().await.unwrap() {
         row.destroy().await.unwrap();
     }
@@ -241,7 +241,7 @@ async fn lc08(db: &Db) -> Value {
 }
 
 /// LC09: a failed create: validation callbacks only, no statement.
-async fn lc09(db: &Db) -> Value {
+async fn lc09(_db: &Db) -> Value {
     let failed = Item::new().set(Item::title, "").create().await.is_err();
     done(json!({"failed": failed, "items": Item::query().count().await.unwrap()}))
 }
@@ -272,7 +272,7 @@ async fn lc11(db: &Db) -> Value {
 }
 
 /// LC12: the tables.
-async fn lc12(db: &Db) -> Value {
+async fn lc12(_db: &Db) -> Value {
     let items = Item::query().order(Item::id).all().await.unwrap();
     let notes = Note::query().order(Note::id).all().await.unwrap();
     json!({"items": items.iter().map(row).collect::<Vec<_>>(),

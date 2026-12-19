@@ -45,10 +45,10 @@ fn ymd(y: i32, m: u32, d: u32) -> Date {
 fn iso(d: Option<Date>) -> Value {
     json!(d.map(|d| d.to_string()))
 }
-async fn thing(db: &Db, id: i64) -> Thing {
+async fn thing(_db: &Db, id: i64) -> Thing {
     Thing::find(Id::new(id)).await.unwrap()
 }
-async fn ids(db: &Db, q: Query<Thing>) -> Vec<i64> {
+async fn ids(_db: &Db, q: Query<Thing>) -> Vec<i64> {
     q.order(Thing::id)
         .ids()
         .await
@@ -58,7 +58,7 @@ async fn ids(db: &Db, q: Query<Thing>) -> Vec<i64> {
         .collect()
 }
 /// The stored `[price, flag, born, cfg]`, numbers as numbers.
-async fn raw_row(db: &Db, id: i64) -> Value {
+async fn raw_row(_db: &Db, id: i64) -> Value {
     let a = raw::query::<(Option<String>, Option<i64>, Option<String>, Option<String>)>(&format!(
         "SELECT CAST(price AS TEXT), CAST(flag AS INTEGER), CAST(born AS TEXT), CAST(cfg AS TEXT) FROM things WHERE id = {id}"
     ))

@@ -28,7 +28,7 @@ steps! { "V01" => v01, "V02" => v02, "V03" => v03, "V04" => v04, "V05" => v05, "
 const COLOR: Key<Profile, Settings, Option<String>> =
     Key::text_json(Profile::settings, |s| s.color.clone());
 
-async fn named(db: &Db, name: &str) -> Profile {
+async fn named(_db: &Db, name: &str) -> Profile {
     Profile::filter(Profile::name.eq(name))
         .first()
         .await
@@ -36,7 +36,7 @@ async fn named(db: &Db, name: &str) -> Profile {
         .unwrap()
 }
 
-async fn raw(db: &Db, id: Id<Profile>) -> Raw {
+async fn raw(_db: &Db, id: Id<Profile>) -> Raw {
     Raw::query()
         .all()
         .await
@@ -87,7 +87,7 @@ async fn v02(db: &Db) -> Value {
 }
 
 /// V03 a stored document of the wrong type: Rails raises `SerializationTypeMismatch` on the read.
-async fn v03(db: &Db) -> Value {
+async fn v03(_db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v03")
         .create()
@@ -105,7 +105,7 @@ async fn v03(db: &Db) -> Value {
 }
 
 /// V04 the default of a serialized column is a new value each time: no state is shared.
-async fn v04(db: &Db) -> Value {
+async fn v04(_db: &Db) -> Value {
     let a = Profile::new()
         .set(Profile::name, "v04a")
         .create()

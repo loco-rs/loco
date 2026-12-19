@@ -60,24 +60,24 @@ fn pair(v: Value, verbs: Vec<String>) -> Value {
     json!([v, verbs])
 }
 
-async fn doctor(db: &Db, id: i64) -> Doctor {
+async fn doctor(_db: &Db, id: i64) -> Doctor {
     Doctor::find(Id::new(id)).await.unwrap()
 }
-async fn patient(db: &Db, id: i64) -> Patient {
+async fn patient(_db: &Db, id: i64) -> Patient {
     Patient::find(Id::new(id)).await.unwrap()
 }
-async fn tag(db: &Db, id: i64) -> Tag {
+async fn tag(_db: &Db, id: i64) -> Tag {
     Tag::find(Id::new(id)).await.unwrap()
 }
-async fn post(db: &Db, id: i64) -> Post {
+async fn post(_db: &Db, id: i64) -> Post {
     Post::find(Id::new(id)).await.unwrap()
 }
-async fn video(db: &Db, id: i64) -> Video {
+async fn video(_db: &Db, id: i64) -> Video {
     Video::find(Id::new(id)).await.unwrap()
 }
 
 /// `[id, doctor_id, patient_id, status, fee]` of every appointment.
-async fn apps(db: &Db) -> Vec<Value> {
+async fn apps(_db: &Db) -> Vec<Value> {
     Appointment::query()
         .order(Appointment::id)
         .all()
@@ -96,7 +96,7 @@ async fn apps(db: &Db) -> Vec<Value> {
         .collect()
 }
 
-async fn tagged(db: &Db) -> Vec<Value> {
+async fn tagged(_db: &Db) -> Vec<Value> {
     Tagging::query()
         .order(Tagging::id)
         .all()
@@ -196,7 +196,7 @@ async fn t03(db: &Db) -> Value {
 }
 
 /// throughx.04 a through of a through.
-async fn t04(db: &Db) -> Value {
+async fn t04(_db: &Db) -> Value {
     let norway = Country::find(Id::new(1)).await.unwrap();
     let chile = Country::find(Id::new(2)).await.unwrap();
     let by_name: Vec<(String, i64)> = Country::query()
@@ -242,7 +242,7 @@ async fn t05(db: &Db) -> Value {
 }
 
 /// throughx.06 counts, groups and missing through.
-async fn t06(db: &Db) -> Value {
+async fn t06(_db: &Db) -> Value {
     let grouped: Vec<(String, i64)> = Doctor::query()
         .joins(Doctor::patients)
         .group(Doctor::name)
@@ -598,7 +598,7 @@ async fn t13(db: &Db) -> Value {
 }
 
 /// throughx.14 joins through with conditions on the target and on the join table.
-async fn t14(db: &Db) -> Value {
+async fn t14(_db: &Db) -> Value {
     json!({"vip_doctors": Doctor::query().joins(Doctor::patients).filter(Patient::vip.eq(true)).distinct().order(Doctor::id).all().await.unwrap().into_iter().map(|r| r.name).collect::<Vec<String>>(),
            "grey_patients": Patient::query().joins(Patient::doctors).filter(Doctor::name.eq("Grey")).order(Patient::id).select(Patient::name).all().await.unwrap(),
            "ola": Country::query().joins(Country::people).filter(Person::name.eq("Ola")).select(Country::name).all().await.unwrap(),

@@ -29,7 +29,7 @@ fn nums(ids: Vec<Id<Book>>) -> Vec<i64> {
     ids.into_iter().map(Id::into_inner).collect()
 }
 
-async fn ids<S>(q: Query<Book, S>, db: &Db) -> Vec<i64> {
+async fn ids<S>(q: Query<Book, S>, _db: &Db) -> Vec<i64> {
     nums(q.ids().await.unwrap())
 }
 
@@ -173,13 +173,13 @@ async fn o13(db: &Db) -> Value {
 }
 
 /// O14 `reverse_order` with nothing to fall back on is `IrreversibleOrderError`.
-async fn o14(db: &Db) -> Value {
+async fn o14(_db: &Db) -> Value {
     let err = Loose::query().reverse_order().all().await.err();
     json!(err.map(|e| (e.label(), e.to_string())))
 }
 
 /// O15 `first` / `last` / `take` with no order use the implicit order column, then the key.
-async fn o15(db: &Db) -> Value {
+async fn o15(_db: &Db) -> Value {
     json!({
         "first": Book::query().first().await.unwrap().map(|b| b.id.into_inner()),
         "last": Book::query().last().await.unwrap().map(|b| b.id.into_inner()),
@@ -199,7 +199,7 @@ async fn o16(db: &Db) -> Value {
 }
 
 /// O17 `distinct` with an order.
-async fn o17(db: &Db) -> Value {
+async fn o17(_db: &Db) -> Value {
     let formats: Vec<Option<String>> = Book::query()
         .distinct()
         .select(Book::format)

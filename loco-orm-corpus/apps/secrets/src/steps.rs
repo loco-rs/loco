@@ -45,7 +45,7 @@ fn view(a: &Account) -> Value {
            "recovery": a.recovery.as_ref().map(|p| p.0.clone())})
 }
 
-async fn by_name(db: &Db, name: &str) -> Account {
+async fn by_name(_db: &Db, name: &str) -> Account {
     Account::filter(Account::name.eq(name))
         .first()
         .await
@@ -53,14 +53,14 @@ async fn by_name(db: &Db, name: &str) -> Account {
         .unwrap()
 }
 
-async fn by_token(db: &Db, t: &str) -> Vec<Account> {
+async fn by_token(_db: &Db, t: &str) -> Vec<Account> {
     Account::filter(Account::token.in_list(Encrypted::<Token>::candidates(t)))
         .all()
         .await
         .unwrap()
 }
 
-async fn by_email(db: &Db, e: &str) -> Vec<Account> {
+async fn by_email(_db: &Db, e: &str) -> Vec<Account> {
     Account::filter(Account::email.in_list(Email::queries(e)))
         .all()
         .await
@@ -68,7 +68,7 @@ async fn by_email(db: &Db, e: &str) -> Vec<Account> {
 }
 
 async fn add(
-    db: &Db,
+    _db: &Db,
     name: &str,
     token: &str,
     tier: &str,
@@ -141,7 +141,7 @@ async fn sc03(db: &Db) -> Value {
 }
 
 /// SC04: group by a deterministic encrypted column.
-async fn sc04(db: &Db) -> Value {
+async fn sc04(_db: &Db) -> Value {
     let rows: Vec<(Encrypted<Tier>, i64)> = Account::query()
         .group(Account::tier)
         .select((Account::tier, count()))
@@ -154,7 +154,7 @@ async fn sc04(db: &Db) -> Value {
 }
 
 /// SC05: pluck, distinct, count distinct.
-async fn sc05(db: &Db) -> Value {
+async fn sc05(_db: &Db) -> Value {
     let tokens: Vec<(Id<Account>, Encrypted<Token>, Encrypted<Tier>)> = Account::query()
         .order(Account::id)
         .select((Account::id, Account::token, Account::tier))
@@ -179,7 +179,7 @@ async fn sc05(db: &Db) -> Value {
 }
 
 /// SC06: where.not and exists.
-async fn sc06(db: &Db) -> Value {
+async fn sc06(_db: &Db) -> Value {
     // Rails' `where.not(tier: "basic")` is not extended with the clear-text value (extended_deterministic_queries.rb:96-106
     // patches only `where` / `exists?` / `find_by`), so only the encrypted form is compared.
     let not_basic = Account::filter(!Account::tier.eq(Encrypted::<Tier>::new("basic")))
@@ -245,7 +245,7 @@ async fn sc09(db: &Db) -> Value {
     json!({"recovery": a.recovery.as_ref().map(|r| r.0.clone()), "token_found": names(&by_token(db, "tok-old-1").await)})
 }
 
-async fn stored(db: &Db, name: &str) -> Stored {
+async fn stored(_db: &Db, name: &str) -> Stored {
     Stored::filter(Stored::name.eq(name))
         .first()
         .await
@@ -350,7 +350,7 @@ async fn sc13(db: &Db) -> Value {
 }
 
 /// SC14: final view.
-async fn sc14(db: &Db) -> Value {
+async fn sc14(_db: &Db) -> Value {
     let rows = Account::query().order(Account::id).all().await.unwrap();
     json!(rows.iter().map(view).collect::<Vec<_>>())
 }

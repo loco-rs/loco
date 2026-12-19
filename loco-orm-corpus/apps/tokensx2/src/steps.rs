@@ -48,7 +48,7 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
     }
 }
 
-async fn make(email: &str, db: &Db) -> User {
+async fn make(email: &str, _db: &Db) -> User {
     User::new().set(User::email, email).create().await.unwrap()
 }
 
@@ -60,7 +60,7 @@ async fn at<T>(seconds: i64, f: impl IntoFuture<Output = T>) -> T {
     out
 }
 
-async fn find_signed(sid: &str, with: Signing, db: &Db) -> Option<String> {
+async fn find_signed(sid: &str, with: Signing, _db: &Db) -> Option<String> {
     User::find_signed_with(sid, with)
         .await
         .unwrap()
@@ -120,7 +120,7 @@ async fn x03(db: &Db) -> Value {
 }
 
 /// X04 a signed id belongs to its model.
-async fn x04(db: &Db) -> Value {
+async fn x04(_db: &Db) -> Value {
     let user = User::find(1).await.unwrap();
     let team = Team::find(1).await.unwrap();
     let usid = user.signed_id().unwrap();
@@ -137,7 +137,7 @@ async fn x04(db: &Db) -> Value {
 }
 
 /// X05 a token belongs to its model.
-async fn x05(db: &Db) -> Value {
+async fn x05(_db: &Db) -> Value {
     let user = User::find(1).await.unwrap();
     let team = Team::find(1).await.unwrap();
     let utok = user.generate_token_for::<EmailConfirmation>().unwrap();
@@ -177,7 +177,7 @@ async fn x06(db: &Db) -> Value {
 }
 
 /// X07 secure tokens on create and on initialize.
-async fn x07(db: &Db) -> Value {
+async fn x07(_db: &Db) -> Value {
     let blank = User::new()
         .set(User::email, "x07a@x")
         .set(User::token, "")

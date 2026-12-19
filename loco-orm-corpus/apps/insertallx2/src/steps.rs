@@ -39,7 +39,7 @@ fn rails_class(e: &Error) -> &'static str {
     }
 }
 
-async fn table(db: &Db) -> Value {
+async fn table(_db: &Db) -> Value {
     let rows = Item::query().order(Item::id).all().await.unwrap();
     json!(rows
         .iter()
@@ -70,7 +70,7 @@ async fn x02(db: &Db) -> Value {
 }
 
 /// X03 `insert_all!(returning: [:id, :sku])`.
-async fn x03(db: &Db) -> Value {
+async fn x03(_db: &Db) -> Value {
     let rows = Item::insert_all([item("r1", "c20", 7), item("r2", "c21", 8)])
         .returning()
         .await
@@ -82,7 +82,7 @@ async fn x03(db: &Db) -> Value {
 }
 
 /// X04 an empty list is refused (Rails: ArgumentError "Empty list of attributes passed").
-async fn x04(db: &Db) -> Value {
+async fn x04(_db: &Db) -> Value {
     let r = Item::insert_all(
         vec![item("a", "b", 1)]
             .into_iter()
@@ -107,7 +107,7 @@ async fn x05(db: &Db) -> Value {
 }
 
 /// X06 `upsert_all(unique_by:)` on the unique `code`, updating every other column, answering the rows.
-async fn x06(db: &Db) -> Value {
+async fn x06(_db: &Db) -> Value {
     let rows = Item::upsert_all([item("u1", "c1", 90), item("u2", "c40", 91)])
         .on_conflict(Item::code)
         .update_all_columns()
@@ -121,7 +121,7 @@ async fn x06(db: &Db) -> Value {
 }
 
 /// X07 `upsert_all(on_duplicate:)` with a computed update.
-async fn x07(db: &Db) -> Value {
+async fn x07(_db: &Db) -> Value {
     Item::upsert_all([item("w1", "c2", 10)])
         .on_conflict(Item::code)
         .set(Item::qty, Item::qty + excluded(Item::qty))
@@ -137,7 +137,7 @@ async fn x07(db: &Db) -> Value {
 }
 
 /// X08 a row that leaves a NOT NULL column out: NotNullViolation, nothing written.
-async fn x08(db: &Db) -> Value {
+async fn x08(_db: &Db) -> Value {
     let before = Item::query().count().await.unwrap();
     // A row that leaves a required column out does not compile; the database's refusal is read by SQL.
     let r = loco_orm::raw::execute("INSERT INTO items (sku) VALUES ('x')")
@@ -147,7 +147,7 @@ async fn x08(db: &Db) -> Value {
 }
 
 /// X09 columns the rows leave out take the column default.
-async fn x09(db: &Db) -> Value {
+async fn x09(_db: &Db) -> Value {
     let keys = Item::insert_all([
         Item::new().set(Item::code, "c50"),
         Item::new().set(Item::code, "c51"),
@@ -167,7 +167,7 @@ async fn x09(db: &Db) -> Value {
 }
 
 /// X10 `insert_all` without `returning` answers the count.
-async fn x10(db: &Db) -> Value {
+async fn x10(_db: &Db) -> Value {
     let n = Item::insert_all([
         item("z1", "c60", 1),
         item("z2", "c61", 2),
@@ -180,7 +180,7 @@ async fn x10(db: &Db) -> Value {
 }
 
 /// X11 `record_timestamps: false` keeps the stamps the rows give; `true` stamps them.
-async fn x11(db: &Db) -> Value {
+async fn x11(_db: &Db) -> Value {
     let given = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
     Stamped::insert_all([Stamped::new()
         .set(Stamped::name, "kept")
@@ -211,7 +211,7 @@ async fn x11(db: &Db) -> Value {
 }
 
 /// X12 `upsert_all` with `record_timestamps: false` on a conflict leaves `updated_at` as given.
-async fn x12(db: &Db) -> Value {
+async fn x12(_db: &Db) -> Value {
     let given = chrono::DateTime::from_timestamp(1_600_000_000, 0).unwrap();
     Stamped::upsert_all([Stamped::new()
         .set(Stamped::name, "kept")

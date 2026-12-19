@@ -40,7 +40,7 @@ fn view(p: &Person) -> Value {
            "nick": txt(p.nick.as_ref()), "bio": p.bio.0, "note": txt(p.note.as_ref())})
 }
 
-async fn by_name(db: &Db, name: &str) -> Person {
+async fn by_name(_db: &Db, name: &str) -> Person {
     Person::filter(Person::name.eq(name))
         .first()
         .await
@@ -48,7 +48,7 @@ async fn by_name(db: &Db, name: &str) -> Person {
         .unwrap()
 }
 
-async fn stored(db: &Db, name: &str) -> Stored {
+async fn stored(_db: &Db, name: &str) -> Stored {
     Stored::filter(Stored::name.eq(name))
         .first()
         .await
@@ -63,7 +63,7 @@ fn names(rows: &[Person]) -> Vec<String> {
 }
 
 async fn add(
-    db: &Db,
+    _db: &Db,
     name: &str,
     ssn: &str,
     email: &str,
@@ -171,7 +171,7 @@ async fn en03(db: &Db) -> Value {
 }
 
 /// EN04: where / find_by on deterministic columns.
-async fn en04(db: &Db) -> Value {
+async fn en04(_db: &Db) -> Value {
     let ssn = |s: &str| Person::filter(Person::ssn.in_list(Encrypted::<Ssn>::candidates(s)));
     let email = |s: &str| Person::filter(Person::email.in_list(Email::queries(s)));
     let nick = |s: &str| Person::filter(Person::nick.in_list(Encrypted::<Nick>::candidates(s)));
@@ -369,13 +369,13 @@ async fn en12(db: &Db) -> Value {
 }
 
 /// EN13: the people as the application sees them.
-async fn en13(db: &Db) -> Value {
+async fn en13(_db: &Db) -> Value {
     let all = Person::query().order(Person::id).all().await.unwrap();
     json!(all.iter().map(view).collect::<Vec<_>>())
 }
 
 /// EN14: counts.
-async fn en14(db: &Db) -> Value {
+async fn en14(_db: &Db) -> Value {
     json!({"people": Person::query().count().await.unwrap(),
            "encrypted_ssn": Stored::query().all().await.unwrap().iter().filter(|s| Encrypted::<Ssn>::encrypted(&s.ssn)).count(),
            "clear_ssn": Stored::query().all().await.unwrap().iter().filter(|s| !Encrypted::<Ssn>::encrypted(&s.ssn)).count()})

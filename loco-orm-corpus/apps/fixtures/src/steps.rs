@@ -45,7 +45,7 @@ fn ts(t: &Timestamp) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
 
-async fn join_rows(db: &Db) -> Vec<(i64, i64)> {
+async fn join_rows(_db: &Db) -> Vec<(i64, i64)> {
     raw::query::<(i64, i64)>("SELECT post_id, tag_id FROM posts_tags ORDER BY post_id, tag_id")
         .all()
         .await
@@ -56,7 +56,7 @@ fn pid(n: i64) -> Id<Post> {
     Id::from(n)
 }
 
-async fn posts(db: &Db) -> Vec<Post> {
+async fn posts(_db: &Db) -> Vec<Post> {
     Post::query().order(Post::id).all().await.unwrap()
 }
 
@@ -100,7 +100,7 @@ async fn f03(db: &Db) -> Value {
 }
 
 /// F04 $LABEL.
-async fn f04(db: &Db) -> Value {
+async fn f04(_db: &Db) -> Value {
     let rows: Vec<String> = Post::filter(Post::id.eq(pid(identify("welcome"))))
         .select(Post::title)
         .all()
@@ -110,7 +110,7 @@ async fn f04(db: &Db) -> Value {
 }
 
 /// F05 a polymorphic label.
-async fn f05(db: &Db) -> Value {
+async fn f05(_db: &Db) -> Value {
     let comments = Comment::query().order(Comment::id).all().await.unwrap();
     json!(comments
         .iter()
@@ -140,7 +140,7 @@ async fn f06(db: &Db) -> Value {
 }
 
 /// F07 DEFAULTS and the ignored template.
-async fn f07(db: &Db) -> Value {
+async fn f07(_db: &Db) -> Value {
     let authors = Author::query().order(Author::id).all().await.unwrap();
     json!({
         "active": authors.iter().map(|a| json!([a.name, a.active])).collect::<Vec<_>>(),
@@ -194,7 +194,7 @@ async fn f10(db: &Db) -> Value {
 }
 
 /// F11 foreign keys: posts were loaded before their authors, and every reference resolves.
-async fn f11(db: &Db) -> Value {
+async fn f11(_db: &Db) -> Value {
     let (orphans,): (i64,) = raw::query(
         "SELECT COUNT(*) FROM posts LEFT JOIN authors ON authors.id = posts.author_id WHERE authors.id IS NULL",
     )
@@ -261,7 +261,7 @@ async fn f14(_db: &Db) -> Value {
 }
 
 /// F15 rows read back as typed values.
-async fn f15(db: &Db) -> Value {
+async fn f15(_db: &Db) -> Value {
     let p = Post::find(pid(identify("welcome"))).await.unwrap();
     let mary = Author::find(Id::from(identify("mary"))).await.unwrap();
     let on_welcome = Comment::query()

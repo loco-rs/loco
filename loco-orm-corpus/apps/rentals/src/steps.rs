@@ -78,7 +78,7 @@ fn like_ids(rows: &[Listing]) -> Value {
 }
 
 // rentals.01 ILIKE search, multi-column order (city asc, rate desc, id asc)
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let rows = Listing::filter(Listing::active.eq(true) & Listing::title.ilike("%loft%"))
         .order((
             Listing::city.asc(),
@@ -96,7 +96,7 @@ async fn s01(db: &Db) -> Value {
 }
 
 // rentals.02 LIKE is case-sensitive, ILIKE is not; prefix and suffix forms
-async fn s02(db: &Db) -> Value {
+async fn s02(_db: &Db) -> Value {
     let like = Listing::filter(Listing::title.like("%LOFT%"))
         .order(Listing::id)
         .all()
@@ -122,7 +122,7 @@ async fn s02(db: &Db) -> Value {
 }
 
 // rentals.03 literal % and _ in the search term
-async fn s03(db: &Db) -> Value {
+async fn s03(_db: &Db) -> Value {
     let pct = Listing::filter(Listing::title.contains("100%"))
         .order(Listing::id)
         .all()
@@ -142,7 +142,7 @@ async fn s03(db: &Db) -> Value {
 }
 
 // rentals.04 pagination over a multi-column order
-async fn s04(db: &Db) -> Value {
+async fn s04(_db: &Db) -> Value {
     let mut out = Vec::new();
     for page in [1u64, 2, 0, 3, 9] {
         let p = Listing::filter(Listing::active.eq(true))
@@ -163,7 +163,7 @@ async fn s04(db: &Db) -> Value {
 }
 
 // rentals.05 listings having wifi AND pool (two relation predicates)
-async fn s05(db: &Db) -> Value {
+async fn s05(_db: &Db) -> Value {
     let both = Listing::filter(
         Listing::amenities.any(Amenity::id.eq(Id::new(1)))
             & Listing::amenities.any(Amenity::id.eq(Id::new(2))),
@@ -184,7 +184,7 @@ async fn s05(db: &Db) -> Value {
 }
 
 // rentals.06 has_many through, and per-amenity counts including the empty one
-async fn s06(db: &Db) -> Value {
+async fn s06(_db: &Db) -> Value {
     let of4 = Amenity::filter(Amenity::listings.any(Listing::id.eq(Id::new(4))))
         .order(Amenity::name)
         .all()
@@ -376,7 +376,7 @@ fn sum_of(v: Option<i64>) -> i64 {
 }
 
 // rentals.12 review constraint errors
-async fn s12(db: &Db) -> Value {
+async fn s12(_db: &Db) -> Value {
     let mut out = Vec::new();
     for (bk, l, g, rating) in [(1i64, 1i64, 1i64, 5i16), (11, 1, 3, 6), (999, 1, 3, 3)] {
         let r = Review::new()
@@ -396,7 +396,7 @@ async fn s12(db: &Db) -> Value {
 }
 
 // rentals.13 revenue by city: join + group + decimal sum, ordered in the app
-async fn s13(db: &Db) -> Value {
+async fn s13(_db: &Db) -> Value {
     let mut rows: Vec<(String, Option<Decimal>, i64)> = Booking::query()
         .joins(Booking::listing)
         .filter(Booking::status.in_list([BookingStatus::Confirmed, BookingStatus::Completed]))
@@ -414,7 +414,7 @@ async fn s13(db: &Db) -> Value {
 }
 
 // rentals.14 month buckets computed in Rust, and plain aggregates
-async fn s14(db: &Db) -> Value {
+async fn s14(_db: &Db) -> Value {
     let rows: Vec<(Date, Decimal)> = Booking::filter(Booking::status.ne(BookingStatus::Cancelled))
         .select((Booking::check_in, Booking::deposit))
         .all()
@@ -446,7 +446,7 @@ async fn s14(db: &Db) -> Value {
 }
 
 // rentals.15 average rating per listing from grouped review counts (no floats)
-async fn s15(db: &Db) -> Value {
+async fn s15(_db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, i64, Option<i64>)> = Review::query()
         .group(Review::listing_id)
         .select((Review::listing_id, count(), sum(Review::rating)))

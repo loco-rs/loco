@@ -67,7 +67,7 @@ async fn f01(db: &Db) -> Value {
 }
 
 /// F02 `find` with one id, on a relation.
-async fn f02(db: &Db) -> Value {
+async fn f02(_db: &Db) -> Value {
     json!({
         "one": out(Book::find(Id::new(2)).await.map(id_of)),
         "missing": out(Book::find(Id::new(99)).await.map(id_of)),
@@ -77,7 +77,7 @@ async fn f02(db: &Db) -> Value {
 }
 
 /// F03 the bang finders.
-async fn f03(db: &Db) -> Value {
+async fn f03(_db: &Db) -> Value {
     json!({
         "find_by": out(Book::filter(Book::title.eq("alpha")).take_or_fail().await.map(id_of)),
         "find_by_miss": out(Book::filter(Book::title.eq("none")).take_or_fail().await.map(id_of)),
@@ -93,7 +93,7 @@ async fn f03(db: &Db) -> Value {
 }
 
 /// F04 `sole` and `find_sole_by`.
-async fn f04(db: &Db) -> Value {
+async fn f04(_db: &Db) -> Value {
     let sole = |title: &'static str| async move {
         Book::filter(Book::title.eq(title)).sole().await.map(id_of)
     };
@@ -108,7 +108,7 @@ async fn f04(db: &Db) -> Value {
 }
 
 /// F05 `first(n)` / `last(n)`, with and without an order.
-async fn f05(db: &Db) -> Value {
+async fn f05(_db: &Db) -> Value {
     json!({
         "first2": ids(&Book::query().first_n(2).await.unwrap()),
         "last2": ids(&Book::query().last_n(2).await.unwrap()),
@@ -126,7 +126,7 @@ async fn f05(db: &Db) -> Value {
 }
 
 /// F06 `find` on a relation with `limit`, `offset` and an order.
-async fn f06(db: &Db) -> Value {
+async fn f06(_db: &Db) -> Value {
     json!({
         "limit_find": out(Book::query().limit(2).find(Id::new(4)).await.map(id_of)),
         "limit_find_array": out(Book::query().limit(2).find_many([1, 2, 3].map(Id::new)).await.map(|r| ids(&r))),

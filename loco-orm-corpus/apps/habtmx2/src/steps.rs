@@ -40,7 +40,7 @@ async fn works_of(db: &Db, w: i64) -> Vec<String> {
         .unwrap()
 }
 
-async fn links(db: &Db) -> Vec<(i64, i64)> {
+async fn links(_db: &Db) -> Vec<(i64, i64)> {
     let mut v: Vec<(i64, i64)> = Link::query()
         .all()
         .await
@@ -160,7 +160,7 @@ async fn x08(db: &Db) -> Value {
 }
 
 /// X09: joins and grouping over the named table.
-async fn x09(db: &Db) -> Value {
+async fn x09(_db: &Db) -> Value {
     let with_published = Writer::query()
         .joins(Writer::published_works)
         .count()

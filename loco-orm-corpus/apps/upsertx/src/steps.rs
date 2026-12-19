@@ -35,7 +35,7 @@ macro_rules! part {
     };
 }
 
-async fn rows(db: &Db) -> Value {
+async fn rows(_db: &Db) -> Value {
     let all = Part::query().order(Part::id.asc()).all().await.unwrap();
     json!(all
         .iter()
@@ -96,7 +96,7 @@ async fn x04(db: &Db) -> Value {
 }
 
 /// X05 `returning`: the written rows' ids and skus; and no returning.
-async fn x05(db: &Db) -> Value {
+async fn x05(_db: &Db) -> Value {
     let back = Part::upsert_all([
         part!("p2", "c2", "gadget2", 22, 210),
         part!("p7", "c7", "new7", 7, 70),

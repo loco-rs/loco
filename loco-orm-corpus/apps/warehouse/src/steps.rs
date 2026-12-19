@@ -58,7 +58,7 @@ fn money(mut p: Decimal) -> String {
     p.to_string()
 }
 
-async fn wh(db: &Db, code: &str) -> Warehouse {
+async fn wh(_db: &Db, code: &str) -> Warehouse {
     Warehouse::filter(Warehouse::code.eq(code))
         .first()
         .await
@@ -66,7 +66,7 @@ async fn wh(db: &Db, code: &str) -> Warehouse {
         .unwrap()
 }
 
-async fn item(db: &Db, sku: &str) -> Item {
+async fn item(_db: &Db, sku: &str) -> Item {
     Item::filter(Item::sku.eq(sku))
         .first()
         .await
@@ -85,11 +85,11 @@ async fn lvl(db: &Db, w: &str, sku: &str) -> StockLevel {
     .unwrap()
 }
 
-async fn reload(db: &Db, l: &StockLevel) -> StockLevel {
+async fn reload(_db: &Db, l: &StockLevel) -> StockLevel {
     StockLevel::find(*l.id.get()).await.unwrap()
 }
 
-async fn moves_of(db: &Db, l: &StockLevel) -> i64 {
+async fn moves_of(_db: &Db, l: &StockLevel) -> i64 {
     StockMove::filter(StockMove::warehouse_id.eq(l.warehouse_id) & StockMove::item_id.eq(l.item_id))
         .count()
         .await
@@ -413,7 +413,7 @@ pub struct Reach {
     pub item_id: i64,
 }
 
-async fn skus(db: &Db) -> BTreeMap<i64, String> {
+async fn skus(_db: &Db) -> BTreeMap<i64, String> {
     Item::all()
         .await
         .unwrap()
@@ -453,7 +453,7 @@ async fn w07(db: &Db) -> Value {
            "wheel": explode(db, "WHEEL").await, "bolt": explode(db, "BOLT").await})
 }
 
-async fn reaches(db: &Db, from: i64, to: i64) -> bool {
+async fn reaches(_db: &Db, from: i64, to: i64) -> bool {
     let reach = Query::<Reach>::recursive_cte_distinct(
         BomLine::filter(BomLine::parent_id.eq(from)).select(BomLine::component_id),
         |r| {
@@ -533,7 +533,7 @@ async fn w09(db: &Db) -> Value {
 // W10-W12: aggregates
 // ------------------------------------------------------------------------------------------
 
-async fn w10(db: &Db) -> Value {
+async fn w10(_db: &Db) -> Value {
     let rows: Vec<(String, Option<Decimal>, Option<i64>)> = StockLevel::query()
         .join_on::<Warehouse, _, _>(Warehouse::id.raw().eq(StockLevel::warehouse_id))
         .join_on::<Item, _, _>(Item::id.raw().eq(StockLevel::item_id))
@@ -857,7 +857,7 @@ async fn w18(db: &Db) -> Value {
     })
 }
 
-async fn w19(db: &Db) -> Value {
+async fn w19(_db: &Db) -> Value {
     let by_ref: Vec<Option<String>> = Reservation::query()
         .order((Reservation::order_ref.asc().nulls_last(), Reservation::id))
         .select(Reservation::order_ref)

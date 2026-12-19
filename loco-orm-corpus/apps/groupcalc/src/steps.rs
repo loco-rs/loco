@@ -26,7 +26,7 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 /// W01 two grouping columns.
-async fn w01(db: &Db) -> Value {
+async fn w01(_db: &Db) -> Value {
     let rows: Vec<(String, String, i64)> = Order::query()
         .group((Order::status, Order::channel))
         .select((Order::status, Order::channel, count()))
@@ -38,7 +38,7 @@ async fn w01(db: &Db) -> Value {
 }
 
 /// W02 having with aggregates: customers with more than one order and over 20000 cents.
-async fn w02(db: &Db) -> Value {
+async fn w02(_db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, i64, Option<i64>)> = Order::query()
         .group(Order::customer_id)
         .having(sum(Order::amount_cents).gt(20000))
@@ -55,7 +55,7 @@ async fn w02(db: &Db) -> Value {
 }
 
 /// W03 counting distinct values.
-async fn w03(db: &Db) -> Value {
+async fn w03(_db: &Db) -> Value {
     let customers: i64 = Order::query()
         .select(count_distinct(Order::customer_id))
         .one()
@@ -76,7 +76,7 @@ async fn w03(db: &Db) -> Value {
 }
 
 /// W04 sums over a join that duplicates orders (1 to 3 items each).
-async fn w04(db: &Db) -> Value {
+async fn w04(_db: &Db) -> Value {
     let plain = Order::query().sum(Order::amount_cents).await.unwrap();
     let joined = Order::query()
         .joins(Order::items)
@@ -94,7 +94,7 @@ async fn w04(db: &Db) -> Value {
 }
 
 /// W05 group, then order by an aggregate.
-async fn w05(db: &Db) -> Value {
+async fn w05(_db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, Option<i64>)> = Order::query()
         .group(Order::customer_id)
         .select((Order::customer_id, sum(Order::amount_cents)))
@@ -110,7 +110,7 @@ async fn w05(db: &Db) -> Value {
 }
 
 /// W06 calculations through `has_many :orders, through: :customers`.
-async fn w06(db: &Db) -> Value {
+async fn w06(_db: &Db) -> Value {
     let ann = Rep::find(Id::new(1)).await.unwrap();
     let total = ann
         .related(Rep::orders)
@@ -136,7 +136,7 @@ async fn w06(db: &Db) -> Value {
 }
 
 /// W07 plucking grouped aggregates.
-async fn w07(db: &Db) -> Value {
+async fn w07(_db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<i32>, Option<i32>)> = Order::query()
         .group(Order::status)
         .select((
@@ -153,7 +153,7 @@ async fn w07(db: &Db) -> Value {
 }
 
 /// W08 grouped aggregates over a join with a filter.
-async fn w08(db: &Db) -> Value {
+async fn w08(_db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<i32>)> = Order::query()
         .joins(Order::customer)
         .filter(Customer::tier.eq("gold"))

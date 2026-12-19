@@ -37,7 +37,7 @@ fn immediate() -> TxOptions {
     TxOptions::new().immediate()
 }
 
-async fn version(db: &Db, id: i64) -> i32 {
+async fn version(_db: &Db, id: i64) -> i32 {
     Account::find(Id::new(id)).await.unwrap().lock_version
 }
 
@@ -62,7 +62,7 @@ async fn c01(db: &Db) -> Value {
 }
 
 /// C02 a stale destroy fails and leaves the row; a fresh one deletes it.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     let one = Account::find(Id::new(6)).await.unwrap();
     let two = Account::find(Id::new(6)).await.unwrap();
     one.change()
@@ -85,7 +85,7 @@ async fn c02(db: &Db) -> Value {
 }
 
 /// C03 the retry loop: a rival writes between the read and the write of the first attempt.
-async fn c03(db: &Db) -> Value {
+async fn c03(_db: &Db) -> Value {
     let mut attempts = 0;
     let done = loop {
         attempts += 1;
@@ -188,7 +188,7 @@ async fn c05(db: &Db) -> Value {
 
 /// C06 two tasks upsert the same keys: one row per key, every increment counted.
 async fn c06(db: &Db) -> Value {
-    async fn task(db: &Db) {
+    async fn task(_db: &Db) {
         for _ in 0..10 {
             for name in ["hot", "existing"] {
                 Setting::upsert(

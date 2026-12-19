@@ -99,7 +99,7 @@ async fn v03(db: &Db) -> Value {
 }
 
 /// V04 the other direction is not filled (no `has_many_inversing`): `book.author` does not load `author.books`.
-async fn v04(db: &Db) -> Value {
+async fn v04(_db: &Db) -> Value {
     let books = Book::query()
         .includes(Book::author)
         .order(Book::id)

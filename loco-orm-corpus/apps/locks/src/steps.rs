@@ -44,7 +44,7 @@ fn label<T>(r: &Result<T>) -> Value {
     }
 }
 
-async fn find(id: i64, db: &Db) -> Account {
+async fn find(id: i64, _db: &Db) -> Account {
     Account::find(id).await.unwrap()
 }
 
@@ -60,7 +60,7 @@ async fn entry(note: &str, tx: &impl Writes<Entry>) -> Result<()> {
         .map(|_| ())
 }
 
-async fn notes(prefix: &str, db: &Db) -> Value {
+async fn notes(prefix: &str, _db: &Db) -> Value {
     let rows: Vec<Entry> = Entry::filter(Entry::note.starts_with(prefix))
         .order(Entry::id)
         .all()

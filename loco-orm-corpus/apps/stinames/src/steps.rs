@@ -35,7 +35,7 @@ fn class_of(v: &AnyVehicle) -> (i64, &'static str) {
     }
 }
 
-async fn raw_kind(id: i64, db: &Db) -> Option<String> {
+async fn raw_kind(id: i64, _db: &Db) -> Option<String> {
     let r: (Option<String>,) = raw::query(&format!("SELECT kind FROM vehicles WHERE id = {id}"))
         .one()
         .await
@@ -48,7 +48,7 @@ fn nums<M>(ids: Vec<Id<M>>) -> Vec<i64> {
 }
 
 /// I01 the base reads every row as its class: the legacy name is a `Car`, `Sports` a `SportsCar`.
-async fn i01(db: &Db) -> Value {
+async fn i01(_db: &Db) -> Value {
     let mut all = AnyVehicle::all(Vehicle::query()).await.unwrap();
     all.sort_by_key(|v| class_of(v).0);
     json!(all
@@ -58,12 +58,12 @@ async fn i01(db: &Db) -> Value {
 }
 
 /// I02 a subclass reads its own stored name and its descendants'; not the legacy one.
-async fn i02(db: &Db) -> Value {
+async fn i02(_db: &Db) -> Value {
     json!(nums(Car::query().order(Car::id).ids().await.unwrap()))
 }
 
 /// I03 the other subclasses, and the base rows.
-async fn i03(db: &Db) -> Value {
+async fn i03(_db: &Db) -> Value {
     json!({
         "sports": nums(SportsCar::query().order(SportsCar::id).ids().await.unwrap()),
         "truck": nums(Truck::query().order(Truck::id).ids().await.unwrap()),
@@ -111,7 +111,7 @@ async fn i04(db: &Db) -> Value {
 }
 
 /// I05 `find` through a class that does and does not cover the row.
-async fn i05(db: &Db) -> Value {
+async fn i05(_db: &Db) -> Value {
     let sports_as_car = Car::find(Id::from(4)).await.unwrap().id.into_inner();
     let truck_for_car = Truck::find(Id::from(2)).await.err().map(|e| e.label());
     let legacy_as_car = Car::find(Id::from(5)).await.err().map(|e| e.label());
@@ -143,7 +143,7 @@ async fn i06(db: &Db) -> Value {
 }
 
 /// I07 an association to a subtype: the join carries the type condition.
-async fn i07(db: &Db) -> Value {
+async fn i07(_db: &Db) -> Value {
     let rows: Vec<(String, String)> = Owner::query()
         .joins(Owner::cars)
         .order((Owner::id, Car::id))
@@ -162,7 +162,7 @@ async fn i07(db: &Db) -> Value {
 }
 
 /// I08 conditions and bulk writes through a subclass touch its rows only.
-async fn i08(db: &Db) -> Value {
+async fn i08(_db: &Db) -> Value {
     let four = Car::filter(Car::wheels.eq(4)).count().await.unwrap();
     let exists = Car::filter(Car::name.eq("hauler")).exists().await.unwrap();
     let changed = Car::filter(Car::wheels.eq(4))
@@ -182,7 +182,7 @@ async fn i08(db: &Db) -> Value {
 }
 
 /// I09 `unscoped` keeps the type condition.
-async fn i09(db: &Db) -> Value {
+async fn i09(_db: &Db) -> Value {
     json!({
         "car": Car::unscoped().count().await.unwrap(),
         "truck": Truck::unscoped().count().await.unwrap(),
@@ -190,21 +190,21 @@ async fn i09(db: &Db) -> Value {
 }
 
 /// I10 deleting through a subclass.
-async fn i10(db: &Db) -> Value {
+async fn i10(_db: &Db) -> Value {
     let boats = Boat::query().delete_all().await.unwrap();
     let all: Vec<i64> = nums(Vehicle::query().order(Vehicle::id).ids().await.unwrap());
     json!({"boats": boats, "left": all.len()})
 }
 
 /// I11 a record found through a subclass deletes its row.
-async fn i11(db: &Db) -> Value {
+async fn i11(_db: &Db) -> Value {
     let car = Car::find(Id::from(2)).await.unwrap();
     car.destroy().await.unwrap();
     json!(nums(Car::query().order(Car::id).ids().await.unwrap()))
 }
 
 /// I12 a stored name changed under a loaded class: the row leaves the class.
-async fn i12(db: &Db) -> Value {
+async fn i12(_db: &Db) -> Value {
     raw::execute("UPDATE vehicles SET kind = 'Fleet::Truck' WHERE id = 6")
         .run()
         .await
@@ -216,7 +216,7 @@ async fn i12(db: &Db) -> Value {
 }
 
 /// I13 a stored name no class answers to: the base cannot instantiate it; subclasses never select it.
-async fn i13(db: &Db) -> Value {
+async fn i13(_db: &Db) -> Value {
     raw::execute("INSERT INTO vehicles (kind, name, wheels) VALUES ('Mystery', 'ghost', 0)")
         .run()
         .await
@@ -231,7 +231,7 @@ async fn i13(db: &Db) -> Value {
 }
 
 /// I14 rows per stored name.
-async fn i14(db: &Db) -> Value {
+async fn i14(_db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> =
         raw::query("SELECT kind, COUNT(*) FROM vehicles GROUP BY kind ORDER BY kind")
             .all()

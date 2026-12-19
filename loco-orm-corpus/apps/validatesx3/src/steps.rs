@@ -96,7 +96,7 @@ async fn v03(_: &Db) -> Value {
            "both": show(Member::new().set(Member::role, s("root")).set(Member::name, s("ab")).validate())})
 }
 
-async fn v04(db: &Db) -> Value {
+async fn v04(_db: &Db) -> Value {
     let none = show(Member::new().validate());
     let ctx = show(Member::new().context(MemberContext::Ctx).validate());
     let other = show(Member::new().context(MemberContext::Other).validate());
@@ -125,7 +125,7 @@ async fn v05(_: &Db) -> Value {
            "messages": {"age": ["plain text"], "base": ["whole thing"], "name": e.on(Member::name).to_vec(), "nick": ["is odd"]}})
 }
 
-async fn v06(db: &Db) -> Value {
+async fn v06(_db: &Db) -> Value {
     let try_it = |r: Result<(), ValidationErrors>| match r {
         Ok(()) => json!({"raised": null}),
         Err(e) => match e.strict_failure() {
@@ -169,7 +169,7 @@ async fn v06(db: &Db) -> Value {
     json!({"name_blank": name_blank, "name_ok": name_ok, "bio_long": bio_long, "bio_ok": bio_ok, "both": both, "save": save, "create_bang": save, "rows": rows})
 }
 
-async fn v07(db: &Db) -> Value {
+async fn v07(_db: &Db) -> Value {
     let team = |name: &str, member: &str| {
         let mut e = Graph::create(Team::new().set(Team::name, name))
             .has_many(Team::members, Member::new().set(Member::name, member))
@@ -221,7 +221,7 @@ async fn v08(_: &Db) -> Value {
     json!({"before": before, "deleted": deleted, "after": after, "again": again, "merged": merged, "cleared": [cleared.is_empty(), cleared.len()]})
 }
 
-async fn v09(db: &Db) -> Value {
+async fn v09(_db: &Db) -> Value {
     let first_try = Member::find(Id::new(1))
         .await
         .unwrap()
@@ -266,7 +266,7 @@ async fn v09(db: &Db) -> Value {
     json!({"first": first, "saved": saved, "second": second, "stored": stored, "update_false": update_false, "update_ok": update_ok})
 }
 
-async fn v10(db: &Db) -> Value {
+async fn v10(_db: &Db) -> Value {
     let email = |v: Option<&str>| Unique::new().set(Unique::email, v.map(str::to_owned));
     let r = |q: loco_orm::Result<()>| match q {
         Ok(()) => json!({"ok": true, "details": [], "full": []}),

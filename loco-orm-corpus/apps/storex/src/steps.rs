@@ -29,7 +29,7 @@ fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
-async fn named(db: &Db, name: &str) -> Account {
+async fn named(_db: &Db, name: &str) -> Account {
     Account::filter(Account::name.eq(name))
         .first()
         .await
@@ -40,7 +40,7 @@ async fn named(db: &Db, name: &str) -> Account {
 pub static PG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The stored text of `settings`, `options` and `extras`.
-async fn raw_of(db: &Db, id: i64) -> (Option<String>, Option<String>, Option<String>) {
+async fn raw_of(_db: &Db, id: i64) -> (Option<String>, Option<String>, Option<String>) {
     loco_orm::raw::query::<(Option<String>, Option<String>, Option<String>)>(&format!(
         "select settings, cast(options as text), extras from accounts where id = {id}"
     ))

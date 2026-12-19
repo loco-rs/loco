@@ -37,7 +37,7 @@ fn outcome<T>(r: &Result<T>) -> Value {
     }
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!([
         Captain::query().count().await.unwrap(),
         Ship::query().count().await.unwrap(),
@@ -45,7 +45,7 @@ async fn counts(db: &Db) -> Value {
     ])
 }
 
-async fn hook(db: &Db) -> Captain {
+async fn hook(_db: &Db) -> Captain {
     Captain::filter(Captain::name.eq("hook"))
         .first()
         .await
@@ -53,7 +53,7 @@ async fn hook(db: &Db) -> Captain {
         .unwrap()
 }
 
-async fn bird(db: &Db, name: &str) -> Bird {
+async fn bird(_db: &Db, name: &str) -> Bird {
     Bird::filter(Bird::name.eq(name))
         .first()
         .await
@@ -61,7 +61,7 @@ async fn bird(db: &Db, name: &str) -> Bird {
         .unwrap()
 }
 
-async fn birds(db: &Db) -> Vec<String> {
+async fn birds(_db: &Db) -> Vec<String> {
     Bird::query()
         .order(Bird::id)
         .all()

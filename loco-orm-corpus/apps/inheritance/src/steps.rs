@@ -71,7 +71,7 @@ fn id_of(a: &AnyAsset) -> i64 {
 }
 
 /// I01 every asset read as its own class. Order: total by id.
-async fn i01(db: &Db) -> Value {
+async fn i01(_db: &Db) -> Value {
     let all = AnyAsset::all(Asset::query().order(Asset::id))
         .await
         .unwrap();
@@ -79,14 +79,14 @@ async fn i01(db: &Db) -> Value {
 }
 
 /// I02 counts per class: a subtype counts its descendants.
-async fn i02(db: &Db) -> Value {
+async fn i02(_db: &Db) -> Value {
     json!({"asset": Asset::query().count().await.unwrap(), "image": Image::query().count().await.unwrap(),
            "video": Video::query().count().await.unwrap(), "clip": Clip::query().count().await.unwrap(),
            "document": Document::query().count().await.unwrap()})
 }
 
 /// I03 create through a subtype writes its own kind; the base writes none.
-async fn i03(db: &Db) -> Value {
+async fn i03(_db: &Db) -> Value {
     let img = Image::new()
         .set(Image::name, "new.png")
         .create()
@@ -118,7 +118,7 @@ async fn i03(db: &Db) -> Value {
 }
 
 /// I04 find: through the base each row comes back as its class; through a wrong subtype it is not found.
-async fn i04(db: &Db) -> Value {
+async fn i04(_db: &Db) -> Value {
     let mut by_base = vec![];
     for i in [1, 4, 6, 8] {
         let a = AnyAsset::find(Id::new(i)).await.unwrap();
@@ -138,7 +138,7 @@ async fn i04(db: &Db) -> Value {
 }
 
 /// I05 becomes keeps the stored kind; becomes! changes it and the change is saved.
-async fn i05(db: &Db) -> Value {
+async fn i05(_db: &Db) -> Value {
     let img = Image::find(Id::new(1)).await.unwrap();
     let doc: Document = img.becomes().unwrap();
     let kept = doc.kind.as_db();
@@ -162,7 +162,7 @@ async fn i05(db: &Db) -> Value {
 }
 
 /// I06 bulk writes through a subtype touch only its kinds.
-async fn i06(db: &Db) -> Value {
+async fn i06(_db: &Db) -> Value {
     let n = Video::filter(Video::size.gt(1000))
         .change()
         .set(Video::size, Video::size + 1)
@@ -179,7 +179,7 @@ async fn i06(db: &Db) -> Value {
 }
 
 /// I07 a discriminator the family does not know.
-async fn i07(db: &Db) -> Value {
+async fn i07(_db: &Db) -> Value {
     raw::execute("INSERT INTO assets (id, kind, name, size, created_at, updated_at) VALUES (99, 'Bogus', 'bogus', 0, '2026-03-01 12:00:00.000000', '2026-03-01 12:00:00.000000')")
         .run().await.unwrap();
     let all = AnyAsset::all(Asset::query())
@@ -195,7 +195,7 @@ async fn i07(db: &Db) -> Value {
 }
 
 /// I08 delete_all through a subtype keeps the siblings.
-async fn i08(db: &Db) -> Value {
+async fn i08(_db: &Db) -> Value {
     let n = Clip::filter(Clip::size.lt(2000))
         .delete_all()
         .await
@@ -208,7 +208,7 @@ async fn i08(db: &Db) -> Value {
 }
 
 /// I09 an association to a subtype reads the subtype's kinds only.
-async fn i09(db: &Db) -> Value {
+async fn i09(_db: &Db) -> Value {
     let folders = Folder::query()
         .includes(Folder::videos)
         .includes(Folder::assets)
@@ -247,7 +247,7 @@ impl Content for Essay {
 }
 
 /// I10 STI under an abstract class: the base_class is Article, Content has no table.
-async fn i10(db: &Db) -> Value {
+async fn i10(_db: &Db) -> Value {
     let all = AnyArticle::all(Article::query().order(Article::id))
         .await
         .unwrap();
@@ -276,7 +276,7 @@ async fn i11(db: &Db) -> Value {
 }
 
 /// I12 delegated_type writes.
-async fn i12(db: &Db) -> Value {
+async fn i12(_db: &Db) -> Value {
     let m = Message::new()
         .set(Message::subject, "third")
         .create()
@@ -303,7 +303,7 @@ async fn i12(db: &Db) -> Value {
 }
 
 /// I13 polymorphic over STI: what is stored, and what loads. Order: total by note id.
-async fn i13(db: &Db) -> Value {
+async fn i13(_db: &Db) -> Value {
     let notes = Note::query()
         .includes(Note::subject)
         .order(Note::id)
@@ -322,7 +322,7 @@ async fn i13(db: &Db) -> Value {
 }
 
 /// I14 a note written for a subtype stores the base class name.
-async fn i14(db: &Db) -> Value {
+async fn i14(_db: &Db) -> Value {
     let clip = Clip::find(Id::new(5)).await.unwrap();
     let n = Note::new()
         .set(Note::subject, Id::<Asset>::new(*clip.id.get()))
@@ -343,7 +343,7 @@ async fn i14(db: &Db) -> Value {
 }
 
 /// I15 two subtypes in one query (`or`). Order: total by id.
-async fn i15(db: &Db) -> Value {
+async fn i15(_db: &Db) -> Value {
     let rows = Image::query()
         .widen::<Asset>()
         .or(Document::query().widen::<Asset>())
@@ -358,7 +358,7 @@ async fn i15(db: &Db) -> Value {
 }
 
 /// I16 rows per kind (NULL included). Order: total by kind, NULL first.
-async fn i16(db: &Db) -> Value {
+async fn i16(_db: &Db) -> Value {
     let g: Vec<(Option<Kind>, i64)> = Asset::query()
         .group(Asset::kind)
         .select((Asset::kind, count()))
@@ -374,7 +374,7 @@ async fn i16(db: &Db) -> Value {
 }
 
 /// I17 a subtype column and the kind of an update.
-async fn i17(db: &Db) -> Value {
+async fn i17(_db: &Db) -> Value {
     let clip = Clip::find(Id::new(5)).await.unwrap();
     let c = clip.change().set(Clip::size, 1).update().await.unwrap();
     let again = Asset::find(Id::new(*c.id.get())).await.unwrap();
@@ -382,7 +382,7 @@ async fn i17(db: &Db) -> Value {
 }
 
 /// I18 a polymorphic reference whose target row is gone: `optional()` loads it as nil (Rails' default).
-async fn i18(db: &Db) -> Value {
+async fn i18(_db: &Db) -> Value {
     let doc = Document::find(Id::new(7)).await.unwrap();
     Note::new()
         .set(Note::subject, Id::<Asset>::new(*doc.id.get()))

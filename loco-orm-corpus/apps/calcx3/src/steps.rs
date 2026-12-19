@@ -102,7 +102,7 @@ fn key<T: serde::Serialize>(v: &T) -> Value {
 }
 
 /// E01 calculations through an association of a record: count, sum, maximum, ids, and an empty one.
-async fn e01(db: &Db) -> Value {
+async fn e01(_db: &Db) -> Value {
     let three = Order::find(Id::new(3)).await.unwrap();
     let four = Order::find(Id::new(4)).await.unwrap();
     let items = || three.related(Order::line_items);
@@ -119,7 +119,7 @@ async fn e01(db: &Db) -> Value {
 }
 
 /// E02 a join duplicates rows: count, distinct count, count of a column, over a filter on the joined table.
-async fn e02(db: &Db) -> Value {
+async fn e02(_db: &Db) -> Value {
     let joined = || {
         Order::query()
             .joins(Order::line_items)
@@ -138,7 +138,7 @@ async fn e02(db: &Db) -> Value {
 }
 
 /// E03 eager_load and a calculation: Rails counts distinct primary keys of the parent.
-async fn e03(db: &Db) -> Value {
+async fn e03(_db: &Db) -> Value {
     let eager = || Order::query().eager_load(Order::line_items);
     json!({
         "count": eager().count().await.unwrap(),
@@ -150,7 +150,7 @@ async fn e03(db: &Db) -> Value {
 }
 
 /// E04 group, having, order by the aggregate, limit.
-async fn e04(db: &Db) -> Value {
+async fn e04(_db: &Db) -> Value {
     let rows = Product::query()
         .group(Product::category)
         .having(count().gt(1))
@@ -185,7 +185,7 @@ async fn e04(db: &Db) -> Value {
 }
 
 /// E05 grouped calculations and pluck over an empty set.
-async fn e05(db: &Db) -> Value {
+async fn e05(_db: &Db) -> Value {
     let none = || Product::filter(Product::id.lt(Id::new(0)));
     let grouped_count = none()
         .group(Product::category)
@@ -209,7 +209,7 @@ async fn e05(db: &Db) -> Value {
 }
 
 /// E06 `count(:all)` against `count(col)` over a left join that has NULLs.
-async fn e06(db: &Db) -> Value {
+async fn e06(_db: &Db) -> Value {
     let left = || Order::query().left_joins(Order::line_items);
     json!({
         "count": left().count().await.unwrap(),

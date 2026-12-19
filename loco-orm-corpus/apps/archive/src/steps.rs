@@ -41,12 +41,12 @@ fn pairs(v: Vec<(String, i64)>) -> Vec<Value> {
     v.into_iter().map(|(n, c)| json!([n, c])).collect()
 }
 
-async fn titles(q: Query<Document>, db: &Db) -> Vec<String> {
+async fn titles(q: Query<Document>, _db: &Db) -> Vec<String> {
     q.select(Document::title).all().await.unwrap()
 }
 
 /// A01 includes without a condition on the association: a preload.
-async fn a01(db: &Db) -> Value {
+async fn a01(_db: &Db) -> Value {
     let cs = Collection::query()
         .order(Collection::id)
         .includes(Collection::documents)
@@ -63,7 +63,7 @@ async fn a01(db: &Db) -> Value {
 }
 
 /// A02 includes with a condition on the association's table: a join, and the collection holds only the matches.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let cs = Collection::query()
         .eager_load(Collection::documents)
         .filter(Document::published.eq(true))
@@ -81,7 +81,7 @@ async fn a02(db: &Db) -> Value {
 }
 
 /// A03 preload keeps whole collections; a condition on the parent only.
-async fn a03(db: &Db) -> Value {
+async fn a03(_db: &Db) -> Value {
     let cs = Collection::query()
         .filter(Collection::tier.eq(1))
         .order(Collection::id)
@@ -99,7 +99,7 @@ async fn a03(db: &Db) -> Value {
 }
 
 /// A04 eager_load with a condition on the child, an order and a limit: the limit cuts parents, not joined rows.
-async fn a04(db: &Db) -> Value {
+async fn a04(_db: &Db) -> Value {
     let flagged = || {
         Document::query()
             .eager_load(Document::reviews)
@@ -118,7 +118,7 @@ async fn a04(db: &Db) -> Value {
 }
 
 /// A05 left_outer_joins: rows with no match, counts that keep the zero.
-async fn a05(db: &Db) -> Value {
+async fn a05(_db: &Db) -> Value {
     let per_doc: Vec<(String, i64)> = Document::query()
         .left_joins(Document::reviews)
         .group(Document::title)
@@ -146,7 +146,7 @@ async fn a05(db: &Db) -> Value {
 }
 
 /// A06 joins repeat the parent; distinct, group and having tame it.
-async fn a06(db: &Db) -> Value {
+async fn a06(_db: &Db) -> Value {
     let busy: Vec<(String, i64)> = Document::query()
         .joins(Document::reviews)
         .group(Document::title)
@@ -215,7 +215,7 @@ async fn a09(db: &Db) -> Value {
 }
 
 /// A10 nested includes over several associations.
-async fn a10(db: &Db) -> Value {
+async fn a10(_db: &Db) -> Value {
     let cs = Collection::query()
         .order(Collection::id)
         .includes(
@@ -260,7 +260,7 @@ fn refusal<T>(r: Result<T>) -> Value {
 
 /// A11 strict_loading on a query: a lazy association read is refused, a preloaded one is not, and the mark
 /// reaches the preloaded rows.
-async fn a11(db: &Db) -> Value {
+async fn a11(_db: &Db) -> Value {
     let docs = Document::query()
         .strict_loading()
         .order(Document::id)
@@ -299,7 +299,7 @@ async fn a11(db: &Db) -> Value {
 }
 
 /// A12 strict_loading on one record, and on one association (the option of the relation).
-async fn a12(db: &Db) -> Value {
+async fn a12(_db: &Db) -> Value {
     let d = Document::query()
         .order(Document::id)
         .first()
@@ -392,7 +392,7 @@ async fn a15(db: &Db) -> Value {
 }
 
 /// A16 counts: eager_load counts parents once, a left join counts rows.
-async fn a16(db: &Db) -> Value {
+async fn a16(_db: &Db) -> Value {
     json!({
         "eager": Collection::query().eager_load(Collection::documents).count().await.unwrap(),
         "left": Collection::query().left_joins(Collection::documents).count().await.unwrap(),
@@ -403,7 +403,7 @@ async fn a16(db: &Db) -> Value {
 }
 
 /// A17 a has_many through, read in every way.
-async fn a17(db: &Db) -> Value {
+async fn a17(_db: &Db) -> Value {
     let c = Collection::find(1).await.unwrap();
     let pre = Collection::query()
         .order(Collection::id)

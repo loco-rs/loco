@@ -44,7 +44,7 @@ fn outcome<T>(r: &Result<T>) -> Value {
     }
 }
 
-async fn titles(db: &Db) -> Vec<String> {
+async fn titles(_db: &Db) -> Vec<String> {
     Note::query()
         .order(Note::id)
         .all()
@@ -55,7 +55,7 @@ async fn titles(db: &Db) -> Vec<String> {
         .collect()
 }
 
-async fn note(db: &Db, title: &str) -> Note {
+async fn note(_db: &Db, title: &str) -> Note {
     Note::filter(Note::title.eq(title))
         .first()
         .await
@@ -64,7 +64,7 @@ async fn note(db: &Db, title: &str) -> Note {
 }
 
 /// A fresh note without its callbacks noise: written, then the log cleared.
-async fn make(db: &Db, title: &str) -> Note {
+async fn make(_db: &Db, title: &str) -> Note {
     let n = Note::new()
         .set(Note::title, title)
         .set(Note::hits, 0)
@@ -92,7 +92,7 @@ async fn h01(db: &Db) -> Value {
 }
 
 /// H02 `create!` halted by `before_create`: `RecordNotSaved`, "Failed to save the record".
-async fn h02(db: &Db) -> Value {
+async fn h02(_db: &Db) -> Value {
     take_log();
     let r = Note::new()
         .set(Note::title, "halt:before_create")
@@ -131,7 +131,7 @@ async fn h04(db: &Db) -> Value {
 }
 
 /// H05 `throw(:abort)` in `before_validation`: `save` is `false`, `save!` is `RecordNotSaved`.
-async fn h05(db: &Db) -> Value {
+async fn h05(_db: &Db) -> Value {
     take_log();
     let r = Note::new()
         .set(Note::title, "halt:before_validation")
@@ -143,7 +143,7 @@ async fn h05(db: &Db) -> Value {
 
 /// H06 the halting order: a halt in the first `before_save` stops the later ones, and a halt in
 /// `before_create` runs every `before_save` first.
-async fn h06(db: &Db) -> Value {
+async fn h06(_db: &Db) -> Value {
     take_log();
     let a = Note::new()
         .set(Note::title, "halt:before_save_1")
@@ -161,7 +161,7 @@ async fn h06(db: &Db) -> Value {
 }
 
 /// H07 `prepend: true`: the callbacks written last run first (create).
-async fn h07(db: &Db) -> Value {
+async fn h07(_db: &Db) -> Value {
     take_log();
     let r = Note::new()
         .set(Note::title, "seven")

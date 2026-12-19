@@ -31,7 +31,7 @@ fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
-async fn make(email: &str, db: &Db) -> User {
+async fn make(email: &str, _db: &Db) -> User {
     User::new()
         .set(User::email, email)
         .set(
@@ -63,7 +63,7 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
     }
 }
 
-async fn found(token: &str, db: &Db) -> Option<String> {
+async fn found(token: &str, _db: &Db) -> Option<String> {
     User::password_digest
         .find_by_reset_token(token)
         .await
@@ -71,7 +71,7 @@ async fn found(token: &str, db: &Db) -> Option<String> {
         .map(|u| u.email)
 }
 
-async fn found_recovery(token: &str, db: &Db) -> Option<String> {
+async fn found_recovery(token: &str, _db: &Db) -> Option<String> {
     User::recovery_password_digest
         .find_by_reset_token(token)
         .await

@@ -109,7 +109,7 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 }
 
 /// O01 bulk insert: 24 hourly pH samples for the spare station, then aggregates over them.
-async fn o01(db: &Db) -> Value {
+async fn o01(_db: &Db) -> Value {
     let rows: Vec<_> = (0..24)
         .map(|n| {
             Sample::new()
@@ -136,7 +136,7 @@ async fn o01(db: &Db) -> Value {
 }
 
 /// O02 lag window: the change between consecutive samples of station 1.
-async fn o02(db: &Db) -> Value {
+async fn o02(_db: &Db) -> Value {
     let w = Window::new().order(Sample::taken_at);
     let rows: Vec<(Timestamp, Decimal, Option<Decimal>)> =
         Sample::filter(Sample::station_id.eq(sid(1)) & Sample::metric.eq("pm25"))

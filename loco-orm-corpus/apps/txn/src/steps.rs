@@ -26,7 +26,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("X10", |db| Box::pin(x10(db))),
 ];
 
-async fn exists(db: &Db, name: &str) -> bool {
+async fn exists(_db: &Db, name: &str) -> bool {
     Account::filter(Account::name.eq(name))
         .exists()
         .await

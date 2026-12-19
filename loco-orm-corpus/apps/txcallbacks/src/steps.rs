@@ -23,7 +23,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("T07", |db| Box::pin(t07(db))),
 ];
 
-async fn titles(db: &Db) -> Vec<String> {
+async fn titles(_db: &Db) -> Vec<String> {
     Note::query()
         .order(Note::id)
         .all()
@@ -34,7 +34,7 @@ async fn titles(db: &Db) -> Vec<String> {
         .collect()
 }
 
-async fn make(db: &impl Transact, title: &str) -> Note {
+async fn make(_db: &impl Transact, title: &str) -> Note {
     Note::new().set(Note::title, title).create().await.unwrap()
 }
 

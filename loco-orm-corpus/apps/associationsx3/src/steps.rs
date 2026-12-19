@@ -43,7 +43,7 @@ async fn counted<T>(db: &Db, run: impl IntoFuture<Output = T>) -> (T, usize) {
     (out, STATEMENTS.load(Ordering::SeqCst) - before)
 }
 
-async fn writer(db: &Db, uid: &str) -> Writer {
+async fn writer(_db: &Db, uid: &str) -> Writer {
     Writer::filter(Writer::uid.eq(uid))
         .first()
         .await
@@ -51,7 +51,7 @@ async fn writer(db: &Db, uid: &str) -> Writer {
         .unwrap()
 }
 
-async fn article(db: &Db, title: &str) -> Article {
+async fn article(_db: &Db, title: &str) -> Article {
     Article::filter(Article::title.eq(title))
         .first()
         .await
@@ -145,7 +145,7 @@ async fn k02(db: &Db) -> Value {
 
 /// K03 belongs_to optional over a custom key.
 async fn k03(db: &Db) -> Value {
-    async fn name_of(a: &Article, db: &Db) -> Option<String> {
+    async fn name_of(a: &Article, _db: &Db) -> Option<String> {
         a.related(Article::writer)
             .first()
             .await

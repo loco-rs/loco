@@ -84,7 +84,7 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
     v.iter().map(|i| i.into_inner()).collect()
 }
 
-async fn site_ids(db: &Db, c: Cond<Site>) -> Vec<i64> {
+async fn site_ids(_db: &Db, c: Cond<Site>) -> Vec<i64> {
     let v: Vec<Id<Site>> = Site::filter(c)
         .order(Site::id)
         .select(Site::id)
@@ -95,7 +95,7 @@ async fn site_ids(db: &Db, c: Cond<Site>) -> Vec<i64> {
 }
 
 /// GD01: add four regions; count per kind.
-async fn gd01(db: &Db) -> Value {
+async fn gd01(_db: &Db) -> Value {
     for (name, kind, pop, meta) in [
         (
             "Greenmoor",
@@ -140,7 +140,7 @@ async fn gd01(db: &Db) -> Value {
 }
 
 /// GD02: group by kind having count > 1.
-async fn gd02(db: &Db) -> Value {
+async fn gd02(_db: &Db) -> Value {
     let rows: Vec<(Kind, i64, Option<i64>)> = Region::query()
         .group(Region::kind)
         .having(count().gt(1))
@@ -156,7 +156,7 @@ async fn gd02(db: &Db) -> Value {
 }
 
 /// GD03: pluck name and population for a band; distinct kinds.
-async fn gd03(db: &Db) -> Value {
+async fn gd03(_db: &Db) -> Value {
     let band: Vec<(String, i32)> = Region::filter(Region::pop.between(10, 100000))
         .order((Region::pop.desc(), Region::name.asc()))
         .select((Region::name, Region::pop))
@@ -175,7 +175,7 @@ async fn gd03(db: &Db) -> Value {
 }
 
 /// GD04: calculations.
-async fn gd04(db: &Db) -> Value {
+async fn gd04(_db: &Db) -> Value {
     let q = || Region::query();
     let total: Option<i64> = q().sum(Region::pop).await.unwrap();
     let lo: Option<i32> = q().minimum(Region::pop).await.unwrap();
@@ -193,7 +193,7 @@ async fn gd04(db: &Db) -> Value {
 }
 
 /// GD05: JSON text and number at a key.
-async fn gd05(db: &Db) -> Value {
+async fn gd05(_db: &Db) -> Value {
     let names = |c: Cond<Region>| async move {
         let v: Vec<String> = Region::filter(c)
             .order(Region::id)
@@ -495,7 +495,7 @@ async fn gd16(db: &Db) -> Value {
 }
 
 /// GD17: scalars out of a json column: a number written `1e2` and a duplicate key.
-async fn gd17(db: &Db) -> Value {
+async fn gd17(_db: &Db) -> Value {
     let number: Vec<Option<f64>> = Region::filter(Region::name.eq("Gull Bay"))
         .select(Region::meta.number_at(&["n"]))
         .all()

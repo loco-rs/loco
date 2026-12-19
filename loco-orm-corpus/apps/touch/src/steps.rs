@@ -128,7 +128,7 @@ async fn post(db: &Db, id: i64) -> Post {
     Post::find(Id::<Post>::new(id)).on(db).await.unwrap()
 }
 
-async fn state(db: &Db) -> Value {
+async fn state(_db: &Db) -> Value {
     let authors: Vec<Value> = Author::query()
         .order(Author::id)
         .all()
@@ -296,7 +296,7 @@ async fn tc07(db: &Db) -> Value {
 
 /// TC08: `insert_all` and `upsert_all` stamp the managed timestamps (from the database clock in Rails, so the
 /// stamps are checked for presence and then fixed to one value on both sides); `record_timestamps:` overrides.
-async fn tc08(db: &Db) -> Value {
+async fn tc08(_db: &Db) -> Value {
     let later = at(90).await;
     let n = Author::insert_all([
         Author::new().set(Author::name, "cy"),

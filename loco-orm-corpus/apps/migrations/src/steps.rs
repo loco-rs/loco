@@ -337,7 +337,7 @@ fn norm(sql: &str) -> String {
         .join(" ")
 }
 
-async fn lines(db: &Db, sql: &str) -> Vec<String> {
+async fn lines(_db: &Db, sql: &str) -> Vec<String> {
     raw::query::<(String,)>(sql)
         .all()
         .await

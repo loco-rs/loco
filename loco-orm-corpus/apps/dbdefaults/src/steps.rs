@@ -28,7 +28,7 @@ fn view(t: &Thing) -> Value {
            "flag": t.flag, "ratio": t.ratio, "price": t.price.map(|p| p.to_string())})
 }
 
-async fn external(db: &Db, sql: &str) {
+async fn external(_db: &Db, sql: &str) {
     raw::execute(sql).run().await.unwrap();
 }
 
@@ -49,13 +49,13 @@ async fn g01(_db: &Db) -> Value {
 }
 
 /// G02 `create`: the function defaults come back (RETURNING).
-async fn g02(db: &Db) -> Value {
+async fn g02(_db: &Db) -> Value {
     view(&Thing::new().create().await.unwrap())
 }
 
 /// G03 an explicit value beats the default; an explicit nil is NULL on a nullable column and
 /// refused on a NOT NULL one.
-async fn g03(db: &Db) -> Value {
+async fn g03(_db: &Db) -> Value {
     let given = Thing::new()
         .set(Thing::label, "given")
         .set(Thing::rank, 7)
@@ -74,7 +74,7 @@ async fn g03(db: &Db) -> Value {
 }
 
 /// G04 an update to nil is NULL, not the default; a reload sees the stored row.
-async fn g04(db: &Db) -> Value {
+async fn g04(_db: &Db) -> Value {
     let t = Thing::new().create().await.unwrap();
     let t = t
         .change()
@@ -117,7 +117,7 @@ async fn g06(db: &Db) -> Value {
 }
 
 /// G07 many rows at once: every omitted column takes its default (sequence values in order).
-async fn g07(db: &Db) -> Value {
+async fn g07(_db: &Db) -> Value {
     let rows = Thing::query()
         .create_all(vec![
             Thing::new().set(Thing::label, "a"),
@@ -130,7 +130,7 @@ async fn g07(db: &Db) -> Value {
 }
 
 /// G08 NOT NULL: an explicit nil is refused (no Rust form), the column keeps its default otherwise.
-async fn g08(db: &Db) -> Value {
+async fn g08(_db: &Db) -> Value {
     let r = raw::execute("insert into things (label) values (NULL)")
         .run()
         .await;

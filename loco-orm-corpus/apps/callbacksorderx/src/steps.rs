@@ -29,7 +29,7 @@ fn messages<T>(r: &Result<T>) -> Vec<String> {
     }
 }
 
-async fn make(db: &Db, title: &str) -> Post {
+async fn make(_db: &Db, title: &str) -> Post {
     let p = Post::new()
         .set(Post::title, title)
         .set(Post::hits, 0)
@@ -41,7 +41,7 @@ async fn make(db: &Db, title: &str) -> Post {
 }
 
 /// O01 a valid create: initialization, validation callbacks, save, create, commit.
-async fn o01(db: &Db) -> Value {
+async fn o01(_db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "one")
@@ -53,7 +53,7 @@ async fn o01(db: &Db) -> Value {
 }
 
 /// O02 `before_validation` rewrites the title; the rewritten value is stored.
-async fn o02(db: &Db) -> Value {
+async fn o02(_db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "  spaced out ")
@@ -68,7 +68,7 @@ async fn o02(db: &Db) -> Value {
 }
 
 /// O03 a create that fails validation: no save callbacks, nothing stored.
-async fn o03(db: &Db) -> Value {
+async fn o03(_db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "bad")
@@ -96,7 +96,7 @@ async fn o05(_db: &Db) -> Value {
 }
 
 /// O06 a read: `after_find` then `after_initialize` per row.
-async fn o06(db: &Db) -> Value {
+async fn o06(_db: &Db) -> Value {
     take_log();
     Post::query().order(Post::id).limit(2).all().await.unwrap();
     let all = take_log();

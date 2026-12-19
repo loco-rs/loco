@@ -89,7 +89,7 @@ macro_rules! fresh {
 }
 
 /// U01 plain `uniqueness: true`: a duplicate, a fresh value, the record itself, a change to a taken value, case.
-async fn u01(db: &Db) -> Value {
+async fn u01(_db: &Db) -> Value {
     let bob = ByEmail::find(Id::new(2)).await.unwrap();
     json!({
         "duplicate": check(fresh!(ByEmail, P { email: "ann@example.com", ..P::new() }).validate_with().await),
@@ -101,7 +101,7 @@ async fn u01(db: &Db) -> Value {
 }
 
 /// U02 `scope: :org`.
-async fn u02(db: &Db) -> Value {
+async fn u02(_db: &Db) -> Value {
     json!({
         "same_org": check(fresh!(ByHandle, P { handle: "ann", org: 1, ..P::new() }).validate_with().await),
         "other_org": check(fresh!(ByHandle, P { handle: "ann", org: 3, ..P::new() }).validate_with().await),
@@ -111,7 +111,7 @@ async fn u02(db: &Db) -> Value {
 }
 
 /// U03 `case_sensitive: false`.
-async fn u03(db: &Db) -> Value {
+async fn u03(_db: &Db) -> Value {
     json!({
         "same_case": check(fresh!(ByNick, P { nick: "Annie", ..P::new() }).validate_with().await),
         "other_case": check(fresh!(ByNick, P { nick: "annie", ..P::new() }).validate_with().await),
@@ -122,7 +122,7 @@ async fn u03(db: &Db) -> Value {
 }
 
 /// U04 `allow_nil`.
-async fn u04(db: &Db) -> Value {
+async fn u04(_db: &Db) -> Value {
     json!({
         "taken": check(fresh!(ByCode, P { code: Some("c1"), ..P::new() }).validate_with().await),
         "nil_code": check(fresh!(ByCode, P::new()).validate_with().await),
@@ -132,7 +132,7 @@ async fn u04(db: &Db) -> Value {
 }
 
 /// U05 `conditions:`: only rows that match count.
-async fn u05(db: &Db) -> Value {
+async fn u05(_db: &Db) -> Value {
     json!({
         "among_active": check(fresh!(ByActive, P { handle: "ann", ..P::new() }).validate_with().await),
         "only_inactive": check(fresh!(ByActive, P { handle: "bob", ..P::new() }).validate_with().await),
@@ -141,7 +141,7 @@ async fn u05(db: &Db) -> Value {
 }
 
 /// U06 `on: :create`: runs on a new record, not on an update.
-async fn u06(db: &Db) -> Value {
+async fn u06(_db: &Db) -> Value {
     let existing = OnCreate::find(Id::new(2)).await.unwrap();
     json!({
         "on_create_new": check(fresh!(OnCreate, P { email: "ann@example.com", ..P::new() }).validate_with().await),
@@ -150,7 +150,7 @@ async fn u06(db: &Db) -> Value {
 }
 
 /// U07 the race: no validation rule, the unique index refuses the second insert.
-async fn u07(db: &Db) -> Value {
+async fn u07(_db: &Db) -> Value {
     let first = fresh!(
         Raced,
         P {

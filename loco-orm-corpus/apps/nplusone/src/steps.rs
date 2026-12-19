@@ -35,7 +35,7 @@ fn outcome<T>(r: Result<T>) -> Value {
 }
 
 /// S01 a strict query: lazy reads fail, the preloaded one reads.
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let books = Book::query().strict_loading().all().await.unwrap();
     let lazy_author = outcome(books[0].related(Book::author).sole().await);
     let lazy_reviews = outcome(books[0].related(Book::reviews).all().await);
@@ -51,7 +51,7 @@ async fn s01(db: &Db) -> Value {
 }
 
 /// S02 one record marked strict (`strict_loading!`).
-async fn s02(db: &Db) -> Value {
+async fn s02(_db: &Db) -> Value {
     let book = Book::find(Id::new(1)).await.unwrap();
     let plain = outcome(book.related(Book::author).sole().await);
     let marked = book.strict_loading();
@@ -60,7 +60,7 @@ async fn s02(db: &Db) -> Value {
 
 /// S03 `has_many :x, strict_loading: true` guards the association: a lazy read fails, a preload reads,
 /// and the rows it loads are not marked.
-async fn s03(db: &Db) -> Value {
+async fn s03(_db: &Db) -> Value {
     let author = Author::find(Id::new(1)).await.unwrap();
     let lazy_option = outcome(author.related(Author::strict_books).all().await);
     let lazy_plain = outcome(author.related(Author::books).all().await);
@@ -74,7 +74,7 @@ async fn s03(db: &Db) -> Value {
 }
 
 /// S04 `strict_loading_by_default` on a model.
-async fn s04(db: &Db) -> Value {
+async fn s04(_db: &Db) -> Value {
     let tags = Tag::query().order(Tag::id).all().await.unwrap();
     let found = Tag::find(Id::new(2)).await.unwrap();
     json!({"all_strict": tags.iter().map(|t| t.is_strict_loading()).collect::<Vec<_>>(), "found_strict": found.is_strict_loading(),
@@ -82,7 +82,7 @@ async fn s04(db: &Db) -> Value {
 }
 
 /// S05 the violation propagates to nested preloads of a strict query.
-async fn s05(db: &Db) -> Value {
+async fn s05(_db: &Db) -> Value {
     let authors = Author::query()
         .strict_loading()
         .includes(Author::books.includes(Book::reviews))
@@ -136,7 +136,7 @@ async fn s07(db: &Db) -> Value {
 
 /// S08 `strict_loading!(mode: :n_plus_one_only)` on a record: it may lazy-load anything, and the rows a
 /// lazily read has_many returns are strict, so the N+1 one level down is the violation.
-async fn s08(db: &Db) -> Value {
+async fn s08(_db: &Db) -> Value {
     let book = Book::find(Id::new(1))
         .await
         .unwrap()

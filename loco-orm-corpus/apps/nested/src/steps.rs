@@ -30,7 +30,7 @@ steps! {
     "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18, "N19" => n19, "N20" => n20, "N21" => n21, "N22" => n22, "N23" => n23, "N24" => n24, "N25" => n25, "N26" => n26,
 }
 
-async fn birds(db: &Db, captain: Id<Captain>) -> Value {
+async fn birds(_db: &Db, captain: Id<Captain>) -> Value {
     let rows = Bird::filter(Bird::captain_id.eq(captain))
         .order(Bird::id)
         .all()
@@ -61,7 +61,7 @@ fn bird(name: &str, color: &str) -> BirdParams {
     BirdParams::new().name(name).color(color)
 }
 
-async fn captain(db: &Db, name: &str) -> Captain {
+async fn captain(_db: &Db, name: &str) -> Captain {
     Captain::new()
         .set(Captain::name, name)
         .create()
@@ -279,13 +279,13 @@ async fn n10(db: &Db) -> Value {
     json!(toys.iter().map(|t| t.name.clone()).collect::<Vec<_>>())
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({"sheds": Shed::query().count().await.unwrap(), "bins": Bin::query().count().await.unwrap(),
            "tags": Tag::query().count().await.unwrap(),
            "tags_orphaned": Tag::filter(Tag::yard_id.is_null()).count().await.unwrap()})
 }
 
-async fn yard(db: &Db, name: &str) -> Yard {
+async fn yard(_db: &Db, name: &str) -> Yard {
     Yard::filter(Yard::name.eq(name))
         .first()
         .await
@@ -399,7 +399,7 @@ async fn n18(db: &Db) -> Value {
     json!({"birds": birds(db, c.id).await})
 }
 
-async fn parts(db: &Db, captain: Id<Captain>) -> Value {
+async fn parts(_db: &Db, captain: Id<Captain>) -> Value {
     let owned = Bird::filter(Bird::captain_id.eq(captain))
         .order(Bird::id)
         .all()
@@ -567,7 +567,7 @@ async fn n24(db: &Db) -> Value {
 
 /// N25 `dependent: :destroy_async` (Rails with the `:inline` queue): the children are destroyed once the
 /// owner's transaction has committed.
-async fn n25(db: &Db) -> Value {
+async fn n25(_db: &Db) -> Value {
     let y = Yard::new().set(Yard::name, "async").create().await.unwrap();
     Peg::new()
         .set(Peg::name, "a1")

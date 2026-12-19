@@ -69,7 +69,7 @@ async fn y01(db: &Db) -> Value {
 }
 
 /// Y02 boolean.
-async fn y02(db: &Db) -> Value {
+async fn y02(_db: &Db) -> Value {
     let mut out = Vec::new();
     for s in [
         "0", "f", "F", "false", "FALSE", "off", "OFF", "", "no", "n", "1", "t", "true", "TRUE",
@@ -83,7 +83,7 @@ async fn y02(db: &Db) -> Value {
 }
 
 /// Y03 float.
-async fn y03(db: &Db) -> Value {
+async fn y03(_db: &Db) -> Value {
     let mut out = Vec::new();
     for s in [
         "1.5",
@@ -134,7 +134,7 @@ async fn y03(db: &Db) -> Value {
 }
 
 /// Y04 decimal, rounded to the column scale (2).
-async fn y04(db: &Db) -> Value {
+async fn y04(_db: &Db) -> Value {
     let mut out = Vec::new();
     for s in [
         "12.50", "12.345", "abc", "", "1,5", "1e2", "  7 ", "-0.005", "0.015", "1_000.5",
@@ -148,7 +148,7 @@ async fn y04(db: &Db) -> Value {
 }
 
 /// Y05 date.
-async fn y05(db: &Db) -> Value {
+async fn y05(_db: &Db) -> Value {
     let mut out = Vec::new();
     for s in [
         "2020-01-02",
@@ -174,7 +174,7 @@ async fn y05(db: &Db) -> Value {
 }
 
 /// Y06 time.
-async fn y06(db: &Db) -> Value {
+async fn y06(_db: &Db) -> Value {
     let mut out = Vec::new();
     for s in [
         "2020-01-02 03:04:05",
@@ -201,7 +201,7 @@ async fn y06(db: &Db) -> Value {
 }
 
 /// Y07 `before_type_cast` and `came_from_user?`, before and after a save.
-async fn y07(db: &Db) -> Value {
+async fn y07(_db: &Db) -> Value {
     let typed = Casted::from_user("12abc", cast::integer);
     let flag = Casted::from_user("off", cast::boolean);
     let row = Item::new()
@@ -223,7 +223,7 @@ async fn y07(db: &Db) -> Value {
 }
 
 /// Y08 `read_attribute` and the reader agree.
-async fn y08(db: &Db) -> Value {
+async fn y08(_db: &Db) -> Value {
     let row = Item::find(1).await.unwrap();
     json!({"reader": row.qty, "read_attribute": row.qty})
 }

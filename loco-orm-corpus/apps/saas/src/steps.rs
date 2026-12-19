@@ -77,7 +77,7 @@ fn person(u: &User) -> Value {
     json!({"id": u.id.get(), "name": u.name})
 }
 
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     let mut out = Vec::new();
     for s in ["acme", "ACME", "defunct", "nope", "globex"] {
         let a = Account::filter(Account::subdomain.eq(s.to_lowercase()))
@@ -92,7 +92,7 @@ async fn s01(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s02(db: &Db) -> Value {
+async fn s02(_db: &Db) -> Value {
     let rows: Vec<(Id<Account>, String, Role)> = Membership::query()
         .joins(Membership::account)
         .filter(
@@ -112,7 +112,7 @@ async fn s02(db: &Db) -> Value {
     )
 }
 
-async fn s03(db: &Db) -> Value {
+async fn s03(_db: &Db) -> Value {
     let ps = Project::filter(Project::account_id.eq(Id::new(1)) & Project::archived_at.is_null())
         .includes(Project::lead)
         .order(Project::position)
@@ -130,7 +130,7 @@ async fn s03(db: &Db) -> Value {
     )
 }
 
-async fn s04(db: &Db) -> Value {
+async fn s04(_db: &Db) -> Value {
     let mut out = Vec::new();
     for id in [5i64, 1, 3] {
         let p = Project::filter(Project::id.eq(Id::new(id)) & Project::account_id.eq(Id::new(1)))
@@ -145,7 +145,7 @@ async fn s04(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s05(db: &Db) -> Value {
+async fn s05(_db: &Db) -> Value {
     let cond = Issue::account_id.eq(Id::new(1))
         & Issue::project_id.eq(Id::new(1))
         & Issue::status.in_list([
@@ -168,7 +168,7 @@ async fn s05(db: &Db) -> Value {
         "assignee_id": i.assignee_id.as_ref().map(|a| *a.get()), "created_at": ts(&i.created_at)})).collect::<Vec<_>>()})
 }
 
-async fn s06(db: &Db) -> Value {
+async fn s06(_db: &Db) -> Value {
     let mut out = Vec::new();
     for q in ["50%_off", "50% ", "OFF"] {
         let issues = Issue::filter(
@@ -197,7 +197,7 @@ fn escape_like(q: &str) -> String {
         .replace('_', "\\_")
 }
 
-async fn s07(db: &Db) -> Value {
+async fn s07(_db: &Db) -> Value {
     let p = Project::filter(Project::account_id.eq(Id::new(1)) & Project::pkey.eq("OPS"))
         .first()
         .await
@@ -227,7 +227,7 @@ async fn s07(db: &Db) -> Value {
             "created_at": ts(&c.created_at), "author": c.author().map(person)})).collect::<Vec<_>>()})
 }
 
-async fn s08(db: &Db) -> Value {
+async fn s08(_db: &Db) -> Value {
     let rows: Vec<(String, i32, Option<Date>)> = Issue::query()
         .joins(Issue::project)
         .filter(
@@ -250,7 +250,7 @@ async fn s08(db: &Db) -> Value {
     )
 }
 
-async fn s09(db: &Db) -> Value {
+async fn s09(_db: &Db) -> Value {
     let rows: Vec<(IssueStatus, i64)> = Issue::filter(Issue::account_id.eq(Id::new(1)))
         .group(Issue::status)
         .select((Issue::status, count()))
@@ -269,7 +269,7 @@ async fn s09(db: &Db) -> Value {
     Value::Object(m)
 }
 
-async fn s10(db: &Db) -> Value {
+async fn s10(_db: &Db) -> Value {
     let labels = Label::filter(Label::account_id.eq(Id::new(1)))
         .order(Label::id)
         .all()
@@ -292,7 +292,7 @@ async fn s10(db: &Db) -> Value {
     )
 }
 
-async fn s11(db: &Db) -> Value {
+async fn s11(_db: &Db) -> Value {
     let today: Date = "2025-03-10".parse().unwrap();
     let rows: Vec<(Option<Id<User>>, i64, Option<Date>)> = Issue::filter(
         Issue::account_id.eq(Id::new(1))
@@ -324,7 +324,7 @@ async fn s11(db: &Db) -> Value {
     )
 }
 
-async fn s22(db: &Db) -> Value {
+async fn s22(_db: &Db) -> Value {
     let a = Id::new(1);
     let live = Project::filter(Project::account_id.eq(a))
         .count()
@@ -351,7 +351,7 @@ fn now() -> Timestamp {
     parse_ts("2025-03-10T15:30:00Z")
 }
 
-async fn s12(db: &Db) -> Value {
+async fn s12(_db: &Db) -> Value {
     let acct = Some(1i64);
     let _ = acct;
     let page1 = AuditEvent::filter(AuditEvent::account_id.eq(1i64))
@@ -381,7 +381,7 @@ async fn s12(db: &Db) -> Value {
            "page2": page2.iter().map(|e| e.id.get()).collect::<Vec<_>>()})
 }
 
-async fn s13(db: &Db) -> Value {
+async fn s13(_db: &Db) -> Value {
     let events = AuditEvent::filter(
         AuditEvent::auditable_type.eq("Issue") & AuditEvent::auditable_id.eq(1i64),
     )
@@ -431,7 +431,7 @@ async fn s13(db: &Db) -> Value {
     )
 }
 
-async fn s14(db: &Db) -> Value {
+async fn s14(_db: &Db) -> Value {
     let rank = case()
         .when(Membership::role.eq(Role::Owner), 0)
         .when(Membership::role.eq(Role::Admin), 1)
@@ -454,7 +454,7 @@ async fn s14(db: &Db) -> Value {
     )
 }
 
-async fn s15(db: &Db) -> Value {
+async fn s15(_db: &Db) -> Value {
     let accts = Account::filter(Account::id.in_list((1..=6).map(Id::new)))
         .with_deleted()
         .order(Account::id)
@@ -477,7 +477,7 @@ async fn s15(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s16(db: &Db) -> Value {
+async fn s16(_db: &Db) -> Value {
     let a = Id::new(1);
     let empty = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list(Vec::<Id<Issue>>::new()))
         .count()
@@ -495,7 +495,7 @@ async fn s16(db: &Db) -> Value {
     json!({"empty": empty, "one": one, "huge": huge})
 }
 
-async fn s17(db: &Db) -> Value {
+async fn s17(_db: &Db) -> Value {
     let mut out = Vec::new();
     for d in ['1', '2', '3', '4', '8', '0'] {
         let digest: String = std::iter::repeat_n(d, 64).collect();
@@ -532,7 +532,7 @@ async fn s17(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s18(db: &Db) -> Value {
+async fn s18(_db: &Db) -> Value {
     let today: Date = "2025-03-10".parse().unwrap();
     let mut out = Vec::new();
     for aid in [1i64, 3] {
@@ -562,7 +562,7 @@ async fn s18(db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s19(db: &Db) -> Value {
+async fn s19(_db: &Db) -> Value {
     let (r, a): (i64, i64) = Issue::filter(Issue::account_id.eq(Id::new(1)))
         .select((
             count_distinct(Issue::reporter_id),
@@ -574,7 +574,7 @@ async fn s19(db: &Db) -> Value {
     json!({"reporters": r, "assignees": a})
 }
 
-async fn s20(db: &Db) -> Value {
+async fn s20(_db: &Db) -> Value {
     let from = parse_ts("2025-02-24T00:00:00Z");
     let to = parse_ts("2025-03-10T00:00:00Z");
     let rows = Issue::filter(
@@ -600,7 +600,7 @@ async fn s20(db: &Db) -> Value {
     )
 }
 
-async fn s21(db: &Db) -> Value {
+async fn s21(_db: &Db) -> Value {
     let from = parse_ts("2025-03-09T05:00:00Z");
     let to = parse_ts("2025-03-10T04:00:00Z");
     let ids = Issue::filter(
@@ -791,7 +791,7 @@ async fn s25(db: &Db) -> Value {
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s26(db: &Db) -> Value {
+async fn s26(_db: &Db) -> Value {
     let r: Result<Value, E> = async {
         let issue = Issue::find(Id::new(1)).await?;
         let changed = issue.title != "Login fails with SSO" || issue.status != IssueStatus::Open;
@@ -808,7 +808,7 @@ async fn s26(db: &Db) -> Value {
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s27(db: &Db) -> Value {
+async fn s27(_db: &Db) -> Value {
     let a = Issue::find(Id::new(3)).await.unwrap();
     let b = Issue::find(Id::new(3)).await.unwrap();
     let one = |r: Result<Issue, Error>| match r {
@@ -878,7 +878,7 @@ async fn s30(db: &Db) -> Value {
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s31(db: &Db) -> Value {
+async fn s31(_db: &Db) -> Value {
     let r: Result<Value, E> = async {
         let open: Vec<Id<Issue>> =
             Issue::filter(Issue::project_id.eq(Id::new(1)) & Issue::status.eq(IssueStatus::Open))
@@ -1207,7 +1207,7 @@ async fn s37(db: &Db) -> Value {
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s38(db: &Db) -> Value {
+async fn s38(_db: &Db) -> Value {
     let r: Result<Value, E> = async {
         let n = Account::query()
             .with_deleted()
@@ -1355,7 +1355,7 @@ async fn s41(db: &Db) -> Value {
 
 /// One `UPDATE` that moves `sign_in_count` as an SQL expression and leaves `updated_at` alone
 /// (`no_touch`).
-async fn touch_sign_in(db: &Db) -> Result<(), E> {
+async fn touch_sign_in(_db: &Db) -> Result<(), E> {
     User::filter(User::id.eq(Id::new(1)))
         .change()
         .set(User::last_sign_in_at, Some(now()))
@@ -1391,7 +1391,7 @@ async fn s43(db: &Db) -> Value {
     json!({"sign_in_count": u.sign_in_count})
 }
 
-async fn s44(db: &Db) -> Value {
+async fn s44(_db: &Db) -> Value {
     let mut out = Vec::new();
     for (id, text) in [(1i64, "2.25"), (3, "2.35"), (13, "9999.95")] {
         let d: Decimal = text.parse().unwrap();
@@ -1455,7 +1455,7 @@ async fn s45(db: &Db) -> Value {
     json!({"batches": batches, "deleted": deleted})
 }
 
-async fn s46(db: &Db) -> Value {
+async fn s46(_db: &Db) -> Value {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     let (mut rows, mut batches, mut sum, mut last) = (0u64, 0u64, 0i64, 0i64);

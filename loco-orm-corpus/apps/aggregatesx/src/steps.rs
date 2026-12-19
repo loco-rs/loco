@@ -47,7 +47,7 @@ fn d(v: Option<Decimal>, n: usize) -> Value {
 }
 
 /// AG01: `average` over an integer, a decimal and a float column.
-async fn ag01(db: &Db) -> Value {
+async fn ag01(_db: &Db) -> Value {
     let q = || Entry::query();
     let qty_dec = q().select(avg_decimal(Entry::qty)).one().await.unwrap();
     let price_dec = q().select(avg_decimal(Entry::price)).one().await.unwrap();
@@ -62,7 +62,7 @@ async fn ag01(db: &Db) -> Value {
 }
 
 /// AG02: `minimum` and `maximum` over integers, decimals, floats, dates and strings.
-async fn ag02(db: &Db) -> Value {
+async fn ag02(_db: &Db) -> Value {
     let q = || Entry::query();
     json!({
         "qty": [q().minimum(Entry::qty).await.unwrap(), q().maximum(Entry::qty).await.unwrap()],
@@ -78,7 +78,7 @@ async fn ag02(db: &Db) -> Value {
 }
 
 /// AG03: `sum` of columns and of an expression.
-async fn ag03(db: &Db) -> Value {
+async fn ag03(_db: &Db) -> Value {
     let q = || Entry::query();
     let total = q()
         .select(sum(Entry::qty * Entry::price))
@@ -101,7 +101,7 @@ async fn ag03(db: &Db) -> Value {
 }
 
 /// AG04: `count(:all)` against `count(col)`, and `distinct` calculations.
-async fn ag04(db: &Db) -> Value {
+async fn ag04(_db: &Db) -> Value {
     let q = || Entry::query();
     json!({
         "all": q().count().await.unwrap(),
@@ -116,7 +116,7 @@ async fn ag04(db: &Db) -> Value {
 }
 
 /// AG05: groups with `having`, and a group by two columns.
-async fn ag05(db: &Db) -> Value {
+async fn ag05(_db: &Db) -> Value {
     let by_grp: Vec<(String, i64, i64)> = Entry::query()
         .group(Entry::grp)
         .select((Entry::grp, count(), count_of(Entry::qty)))
@@ -151,7 +151,7 @@ async fn ag05(db: &Db) -> Value {
 }
 
 /// AG06: every aggregate over an empty set.
-async fn ag06(db: &Db) -> Value {
+async fn ag06(_db: &Db) -> Value {
     let q = || Entry::query().filter(Entry::id.eq(Id::<Entry>::new(0)));
     json!({
         "count": q().count().await.unwrap(),
@@ -167,7 +167,7 @@ async fn ag06(db: &Db) -> Value {
 }
 
 /// AG07: per-group averages, minima, maxima and sums.
-async fn ag07(db: &Db) -> Value {
+async fn ag07(_db: &Db) -> Value {
     let rows: Vec<(
         String,
         Option<f64>,

@@ -57,7 +57,7 @@ fn take() -> Vec<String> {
     std::mem::take(&mut *SQL.lock().unwrap())
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({
         "people": Person::query().count().await.unwrap(),
         "posts": Post::query().count().await.unwrap(),
@@ -79,7 +79,7 @@ async fn counts(db: &Db) -> Value {
     })
 }
 
-async fn person(db: &Db, name: &str) -> Person {
+async fn person(_db: &Db, name: &str) -> Person {
     Person::new()
         .set(Person::name, name)
         .create()
@@ -221,7 +221,7 @@ async fn z06(db: &Db) -> Value {
 }
 
 /// Z07 a polymorphic `has_many`: `:destroy` for a post, `:delete_all` for a photo; only its own comments go.
-async fn z07(db: &Db) -> Value {
+async fn z07(_db: &Db) -> Value {
     let post = Post::new().set(Post::name, "pp").create().await.unwrap();
     let photo = Photo::new().set(Photo::name, "ph").create().await.unwrap();
     for (n, who) in [

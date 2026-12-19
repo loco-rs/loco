@@ -56,7 +56,7 @@ fn tf(v: Option<f64>) -> Value {
 fn ti(v: i64) -> Value {
     json!(["Integer", v])
 }
-async fn ids(db: &Db, q: Query<Line>) -> Vec<i64> {
+async fn ids(_db: &Db, q: Query<Line>) -> Vec<i64> {
     q.order(Line::id)
         .ids()
         .await
@@ -65,10 +65,10 @@ async fn ids(db: &Db, q: Query<Line>) -> Vec<i64> {
         .map(Id::into_inner)
         .collect()
 }
-async fn line(db: &Db, id: i64) -> Line {
+async fn line(_db: &Db, id: i64) -> Line {
     Line::find(Id::new(id)).await.unwrap()
 }
-async fn raw_row(db: &Db, id: i64) -> Value {
+async fn raw_row(_db: &Db, id: i64) -> Value {
     let r = raw::query::<(Option<String>, Option<String>, Option<f64>)>(&format!(
         "SELECT CAST(price AS TEXT), CAST(rate AS TEXT), ratio FROM lines WHERE id = {id}"
     ))
@@ -107,7 +107,7 @@ fn from_f(f: f64) -> Decimal {
     f.to_string().parse().unwrap()
 }
 
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     let mut out = Map::new();
     let inputs = [
         ("up", cast::decimal("12.345")),
@@ -174,7 +174,7 @@ async fn c03(db: &Db) -> Value {
 
 async fn c04(db: &Db) -> Value {
     let avg = |q: Query<Line>, db: &Db| {
-        let db = db.clone();
+        let _db = db.clone();
         async move {
             q.select(avg_decimal(Line::price))
                 .first()

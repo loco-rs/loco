@@ -25,7 +25,7 @@ steps! {
     "Q13" => q13, "Q14" => q14, "Q15" => q15, "Q16" => q16, "Q17" => q17, "Q18" => q18,
 }
 
-async fn ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
+async fn ids<S, I>(q: Query<Book, S>, _db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
@@ -39,7 +39,7 @@ where
 }
 
 /// The ids in the order the query itself gives them (no order added).
-async fn raw_ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
+async fn raw_ids<S, I>(q: Query<Book, S>, _db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
@@ -103,7 +103,7 @@ async fn q04(db: &Db) -> Value {
 }
 
 /// Q05 `reselect` replaces the select list.
-async fn q05(db: &Db) -> Value {
+async fn q05(_db: &Db) -> Value {
     let rows: Vec<(Id<Book>, Option<i32>)> = Book::filter(Book::author_id.eq(aid(2)))
         .order(Book::id)
         .reselect((Book::id, Book::rating))
@@ -257,7 +257,7 @@ async fn q17(db: &Db) -> Value {
 }
 
 /// Q18 `or` between relations that differ in more than their conditions is refused.
-async fn q18(db: &Db) -> Value {
+async fn q18(_db: &Db) -> Value {
     let refused = Book::query()
         .limit(1)
         .or(Book::filter(Book::status.eq("draft")))

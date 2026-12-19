@@ -110,7 +110,7 @@ macro_rules! all_bad {
 }
 
 /// E01 `errors.details` per rule.
-async fn e01(db: &Db) -> Value {
+async fn e01(_db: &Db) -> Value {
     json!({
         "valid": details!(good!(), db),
         "blank_name": details!(good!().set(Member::name, ""), db),
@@ -127,14 +127,14 @@ async fn e01(db: &Db) -> Value {
 }
 
 /// E02 `errors.messages` and `full_messages`.
-async fn e02(db: &Db) -> Value {
+async fn e02(_db: &Db) -> Value {
     let e = errors_of(all_bad!().validate_with().await).unwrap();
     json!({"messages": messages_of(&e), "full_messages": e.full_messages(), "count": e.len(),
            "attributes": e.details().map(|(n, _, _)| n.to_string()).collect::<Vec<_>>()})
 }
 
 /// E03 custom attribute names.
-async fn e03(db: &Db) -> Value {
+async fn e03(_db: &Db) -> Value {
     let e = errors_of(all_bad!().validate_with().await).unwrap();
     let names = Messages::new()
         .attribute_name(Member::name, "Full name")
@@ -145,7 +145,7 @@ async fn e03(db: &Db) -> Value {
 }
 
 /// E04 catalog messages with `%{count}`, `%{value}`, `%{attribute}`.
-async fn e04(db: &Db) -> Value {
+async fn e04(_db: &Db) -> Value {
     let e = errors_of(all_bad!().validate_with().await).unwrap();
     let catalog = Messages::new()
         .message(
@@ -167,7 +167,7 @@ async fn e04(db: &Db) -> Value {
 }
 
 /// E05 the rule's own message, with `%{value}` / `%{count}`.
-async fn e05(db: &Db) -> Value {
+async fn e05(_db: &Db) -> Value {
     let bad = Custom::new()
         .set(Custom::name, "ab")
         .set(Custom::role, "boss")
@@ -182,7 +182,7 @@ async fn e05(db: &Db) -> Value {
 }
 
 /// E06 `of_kind?` / `where` / `added?` on errors a validation wrote.
-async fn e06(db: &Db) -> Value {
+async fn e06(_db: &Db) -> Value {
     let e = errors_of(all_bad!().validate_with().await).unwrap();
     json!({
         "of_kind_too_short": e.of_kind(Member::name, "too_short"),
@@ -198,7 +198,7 @@ async fn e06(db: &Db) -> Value {
 }
 
 /// E07 an error on `base` from a model-level validator.
-async fn e07(db: &Db) -> Value {
+async fn e07(_db: &Db) -> Value {
     let spam = good!().set(Member::name, "spam");
     let e = errors_of(spam.validate_with().await).unwrap();
     let both = errors_of(

@@ -35,7 +35,7 @@ fn ids(v: Vec<Id<Item>>) -> Vec<i64> {
 }
 
 /// K01 several columns, mixed types and a NULL.
-async fn k01(db: &Db) -> Value {
+async fn k01(_db: &Db) -> Value {
     let rows: Vec<(String, Option<i32>, bool)> = Item::query()
         .order(Item::id.asc())
         .select((Item::name, Item::qty, Item::active))
@@ -46,7 +46,7 @@ async fn k01(db: &Db) -> Value {
 }
 
 /// K02 typecast of plucked values.
-async fn k02(db: &Db) -> Value {
+async fn k02(_db: &Db) -> Value {
     let rows: Vec<(f64, f64, String, Option<String>, bool)> = Item::query()
         .order(Item::id.asc())
         .limit(5)
@@ -77,7 +77,7 @@ async fn k02(db: &Db) -> Value {
 }
 
 /// K03 SQL fragments: arithmetic, a function, a grouped aggregate.
-async fn k03(db: &Db) -> Value {
+async fn k03(_db: &Db) -> Value {
     let doubled: Vec<i32> = Item::query()
         .order(Item::id.asc())
         .limit(4)
@@ -103,7 +103,7 @@ async fn k03(db: &Db) -> Value {
 }
 
 /// K04 across a join.
-async fn k04(db: &Db) -> Value {
+async fn k04(_db: &Db) -> Value {
     let qualified: Vec<(String, String)> = Item::query()
         .joins(Item::category)
         .filter(Item::active.eq(true))
@@ -125,7 +125,7 @@ async fn k04(db: &Db) -> Value {
 
 /// K05 pluck replaces an earlier select. Loco's `select` is the projection itself, so the earlier
 /// `select(:kind)` of the Rails relation has no counterpart: only the plucked column is selected.
-async fn k05(db: &Db) -> Value {
+async fn k05(_db: &Db) -> Value {
     let rows: Vec<String> = Item::query()
         .order(Item::id.asc())
         .select(Item::name)
@@ -137,7 +137,7 @@ async fn k05(db: &Db) -> Value {
 }
 
 /// K06 distinct with order, limit and offset.
-async fn k06(db: &Db) -> Value {
+async fn k06(_db: &Db) -> Value {
     let kinds: Vec<String> = Item::query()
         .distinct()
         .order(Item::kind.asc())
@@ -165,7 +165,7 @@ async fn k06(db: &Db) -> Value {
 }
 
 /// K07 pick and ids, including empty relations.
-async fn k07(db: &Db) -> Value {
+async fn k07(_db: &Db) -> Value {
     let top: Option<String> = Item::query()
         .order(Item::level.desc())
         .select(Item::name)
@@ -204,7 +204,7 @@ async fn k07(db: &Db) -> Value {
 }
 
 /// K08 through an association.
-async fn k08(db: &Db) -> Value {
+async fn k08(_db: &Db) -> Value {
     let toys = Category::find_by(Category::name.eq("toys"))
         .await
         .unwrap()

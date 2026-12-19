@@ -61,7 +61,7 @@ fn walk(start: i64, max: i32) -> Query<Route> {
 }
 
 /// logistics.01 multi_leg_routes: every route of at most 3 legs out of Amsterdam to Budapest.
-async fn l01(db: &Db) -> Value {
+async fn l01(_db: &Db) -> Value {
     let routes: Vec<Route> = walk(1, 3)
         .filter(Route::location_id.eq(loc(6)))
         .order((Route::hours, Route::hops))
@@ -77,7 +77,7 @@ async fn l01(db: &Db) -> Value {
 }
 
 /// logistics.02 fastest_per_destination: min hours and fewest hops per reachable place.
-async fn l02(db: &Db) -> Value {
+async fn l02(_db: &Db) -> Value {
     type Row = (Id<Location>, i64, Option<i32>, Option<i32>);
     let rows: Vec<Row> = Location::query()
         .with_cte(&walk(1, 4))
@@ -96,7 +96,7 @@ async fn l02(db: &Db) -> Value {
 }
 
 /// logistics.03 cycle_safe_reach: UNION walk over the FRA-VIE-BUD-ZAG-FRA loop terminates.
-async fn l03(db: &Db) -> Value {
+async fn l03(_db: &Db) -> Value {
     let reach = Query::<Reach>::recursive_cte_distinct(
         Leg::filter(Leg::from_id.eq(loc(2))).select(Leg::to_id),
         |r| {
@@ -120,7 +120,7 @@ fn code_of(s: &Shipment) -> Value {
 }
 
 /// logistics.04 state_machine_lock: two handles on one shipment; the second write is stale.
-async fn l04(db: &Db) -> Value {
+async fn l04(_db: &Db) -> Value {
     let mine = Shipment::find(1).await.unwrap();
     let theirs = Shipment::find(1).await.unwrap();
     let a = mine
@@ -157,7 +157,7 @@ async fn l04(db: &Db) -> Value {
 }
 
 /// logistics.05 numeric_ranges: weight bands and a lat/lng box.
-async fn l05(db: &Db) -> Value {
+async fn l05(_db: &Db) -> Value {
     let light: Vec<String> =
         Shipment::filter(Shipment::weight_kg.between(Decimal::new(300, 2), Decimal::new(1000, 2)))
             .order(Shipment::tracking)
@@ -209,7 +209,7 @@ async fn l06(db: &Db) -> Value {
 }
 
 /// logistics.07 soft_delete: delete, hide, restore, force delete.
-async fn l07(db: &Db) -> Value {
+async fn l07(_db: &Db) -> Value {
     let s = Shipment::find(11).await.unwrap();
     s.destroy().await.unwrap();
     let hidden = Shipment::find(11).await.map(|_| true).unwrap_or(false);
@@ -250,7 +250,7 @@ async fn l07(db: &Db) -> Value {
 }
 
 /// logistics.08 polymorphic_events: events on shipments and locations.
-async fn l08(db: &Db) -> Value {
+async fn l08(_db: &Db) -> Value {
     let on_ship = Event::filter(Event::subject.is_a::<Shipment>())
         .count()
         .await
@@ -286,7 +286,7 @@ async fn l08(db: &Db) -> Value {
 }
 
 /// logistics.09 unique_with_deleted: a tracking number of a soft-deleted row is still taken.
-async fn l09(db: &Db) -> Value {
+async fn l09(_db: &Db) -> Value {
     Shipment::find(3).await.unwrap().destroy().await.unwrap();
     let dup = Shipment::new()
         .set(Shipment::tracking, "LG-0003")

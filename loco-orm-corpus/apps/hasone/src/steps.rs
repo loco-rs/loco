@@ -28,7 +28,7 @@ fn key<T>(k: Option<Id<T>>) -> Value {
     json!(k.map(|k| *k.get()))
 }
 
-async fn profiles(db: &Db) -> Value {
+async fn profiles(_db: &Db) -> Value {
     let rows = Profile::query().order(Profile::id).all().await.unwrap();
     json!(rows
         .iter()
@@ -49,7 +49,7 @@ async fn h01(db: &Db) -> Value {
 }
 
 /// H02 replacing a `dependent: :destroy` has_one destroys the old one.
-async fn h02(db: &Db) -> Value {
+async fn h02(_db: &Db) -> Value {
     let a = Account::find(Id::new(1)).await.unwrap();
     a.assoc(Account::badge)
         .create(Badge::new().set(Badge::label, "y"))
@@ -63,7 +63,7 @@ async fn h02(db: &Db) -> Value {
 }
 
 /// H03 replacing a `dependent: :delete` has_one deletes the old row.
-async fn h03(db: &Db) -> Value {
+async fn h03(_db: &Db) -> Value {
     let a = Account::find(Id::new(1)).await.unwrap();
     a.assoc(Account::note)
         .create(Note::new().set(Note::text, "y"))
@@ -77,7 +77,7 @@ async fn h03(db: &Db) -> Value {
 }
 
 /// H04 replacing a `restrict_with_error` has_one: the new one is created, the old one let go.
-async fn h04(db: &Db) -> Value {
+async fn h04(_db: &Db) -> Value {
     let a = Account::find(Id::new(3)).await.unwrap();
     let created = a
         .assoc(Account::guard)
@@ -90,7 +90,7 @@ async fn h04(db: &Db) -> Value {
 }
 
 /// H05 destroying the owner of a `restrict_with_error` has_one is refused with Rails' message.
-async fn h05(db: &Db) -> Value {
+async fn h05(_db: &Db) -> Value {
     let a = Account::find(Id::new(3)).await.unwrap();
     let r = a.destroy().await;
     let message = match &r {
@@ -109,7 +109,7 @@ async fn h06(db: &Db) -> Value {
 }
 
 /// H07 `has_one :through`: read through the profile, and an account that has none.
-async fn h07(db: &Db) -> Value {
+async fn h07(_db: &Db) -> Value {
     let a = Account::find(Id::new(2)).await.unwrap();
     let url = a
         .related(Account::avatar)
@@ -135,7 +135,7 @@ async fn h07(db: &Db) -> Value {
 }
 
 /// H08 a required belongs_to: "Account must exist".
-async fn h08(db: &Db) -> Value {
+async fn h08(_db: &Db) -> Value {
     let e = Badge::new()
         .set(Badge::label, "z")
         .create()
@@ -185,7 +185,7 @@ async fn h09(db: &Db) -> Value {
 }
 
 /// H10 a has_one is read fresh: an external change shows.
-async fn h10(db: &Db) -> Value {
+async fn h10(_db: &Db) -> Value {
     let a = Account::find(Id::new(2)).await.unwrap();
     let before = a
         .related(Account::profile)

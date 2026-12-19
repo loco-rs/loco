@@ -79,7 +79,7 @@ fn author_posts(a: &author::With<(author::posts,)>) -> Value {
 }
 
 /// P01 includes with no condition on the association: a preload, one statement per association.
-async fn p01(db: &Db) -> Value {
+async fn p01(_db: &Db) -> Value {
     let rows = Author::query()
         .order(Author::id)
         .includes(Author::posts)
@@ -90,7 +90,7 @@ async fn p01(db: &Db) -> Value {
 }
 
 /// P02 includes with a condition on the association's table: a JOIN, one statement.
-async fn p02(db: &Db) -> Value {
+async fn p02(_db: &Db) -> Value {
     let rows = Author::query()
         .eager_load(Author::posts)
         .filter(Post::published.eq(true))
@@ -108,7 +108,7 @@ async fn p02(db: &Db) -> Value {
 }
 
 /// P03 includes + references: a JOIN with no condition.
-async fn p03(db: &Db) -> Value {
+async fn p03(_db: &Db) -> Value {
     let rows = Author::query()
         .eager_load(Author::posts)
         .order(Author::id)
@@ -125,7 +125,7 @@ async fn p03(db: &Db) -> Value {
 }
 
 /// P04 preload with a condition on the parent only.
-async fn p04(db: &Db) -> Value {
+async fn p04(_db: &Db) -> Value {
     let rows = Author::query()
         .filter(Author::active.eq(true))
         .order(Author::id)
@@ -142,7 +142,7 @@ async fn p05(db: &Db) -> Value {
 }
 
 /// P06 nested hashes: posts, their comments, the commenter.
-async fn p06(db: &Db) -> Value {
+async fn p06(_db: &Db) -> Value {
     let rows = Author::query()
         .order(Author::id)
         .includes(
@@ -172,7 +172,7 @@ async fn p06(db: &Db) -> Value {
 }
 
 /// P07 several associations of one model, one of them polymorphic from the owner's side.
-async fn p07(db: &Db) -> Value {
+async fn p07(_db: &Db) -> Value {
     let rows = Author::query()
         .order(Author::id)
         .includes(Author::posts)
@@ -193,7 +193,7 @@ async fn p07(db: &Db) -> Value {
 }
 
 /// P08 a polymorphic belongs_to: one statement per target type.
-async fn p08(db: &Db) -> Value {
+async fn p08(_db: &Db) -> Value {
     let rows = Picture::query()
         .order(Picture::id)
         .includes(Picture::imageable)
@@ -210,7 +210,7 @@ async fn p08(db: &Db) -> Value {
 }
 
 /// P09 has_many through: the join rows are read, then the targets.
-async fn p09(db: &Db) -> Value {
+async fn p09(_db: &Db) -> Value {
     let rows = Post::query()
         .order(Post::id)
         .includes(Post::tags)
@@ -227,7 +227,7 @@ async fn p09(db: &Db) -> Value {
 }
 
 /// P10 nested through under a hash.
-async fn p10(db: &Db) -> Value {
+async fn p10(_db: &Db) -> Value {
     let rows = Author::query()
         .order(Author::id)
         .includes(Author::posts.order(Post::id).includes(Post::tags))
@@ -247,7 +247,7 @@ async fn p10(db: &Db) -> Value {
 }
 
 /// P11 a scoped association, and a through read from the other side.
-async fn p11(db: &Db) -> Value {
+async fn p11(_db: &Db) -> Value {
     let posts = Post::query()
         .order(Post::id)
         .includes(Post::good_comments)
@@ -267,7 +267,7 @@ async fn p11(db: &Db) -> Value {
 }
 
 /// P12 includes of a polymorphic through a hash, with the owner's own associations.
-async fn p12(db: &Db) -> Value {
+async fn p12(_db: &Db) -> Value {
     let rows = Post::query()
         .order(Post::id)
         .includes(Post::pictures)
@@ -304,7 +304,7 @@ async fn p13(db: &Db) -> Value {
 }
 
 /// P14 strict_loading on a relation reaches the preloaded rows; a lazy read of anything not preloaded is refused.
-async fn p14(db: &Db) -> Value {
+async fn p14(_db: &Db) -> Value {
     let authors = Author::query()
         .strict_loading()
         .includes(Author::posts.includes(Post::comments))
@@ -323,7 +323,7 @@ async fn p14(db: &Db) -> Value {
 }
 
 /// P15 strict_loading by default on a model.
-async fn p15(db: &Db) -> Value {
+async fn p15(_db: &Db) -> Value {
     let sp = StrictPost::query()
         .order(StrictPost::id)
         .first()
@@ -346,7 +346,7 @@ async fn p15(db: &Db) -> Value {
 }
 
 /// P16 strict_loading on one association: the lazy read of it is refused, a preload is not.
-async fn p16(db: &Db) -> Value {
+async fn p16(_db: &Db) -> Value {
     let a = StrictAuthor::query()
         .order(StrictAuthor::id)
         .first()

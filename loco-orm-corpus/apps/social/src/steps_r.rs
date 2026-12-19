@@ -164,7 +164,7 @@ fn cursor_json(c: &Cursor) -> Value {
 }
 
 /// 01 profile_lookup.
-pub async fn s01(db: &Db) -> Value {
+pub async fn s01(_db: &Db) -> Value {
     let mut out = Vec::new();
     for input in ["bob_99", "BOB_99", "Bob_99", "bob_9", "nobody"] {
         let u = User::filter(lower(User::username).eq(input.to_ascii_lowercase()))
@@ -283,7 +283,7 @@ pub async fn s05(db: &Db) -> Value {
 }
 
 /// 06 followers_page.
-pub async fn s06(db: &Db) -> Value {
+pub async fn s06(_db: &Db) -> Value {
     let page = Follow::filter(Follow::followee_id.eq(uid(1)) & Follow::status.eq(accepted()))
         .includes(Follow::follower)
         .order((Follow::accepted_at.desc(), Follow::id.desc()))
@@ -313,7 +313,7 @@ pub async fn s06(db: &Db) -> Value {
 }
 
 /// 07 mutuals.
-pub async fn s07(db: &Db) -> Value {
+pub async fn s07(_db: &Db) -> Value {
     let rows: Vec<String> =
         Follow::filter(Follow::follower_id.eq(uid(1)) & Follow::status.eq(accepted()))
             .join_as::<Back, _, _>(
@@ -331,7 +331,7 @@ pub async fn s07(db: &Db) -> Value {
 }
 
 /// 08 friends_of_friends.
-pub async fn s08(db: &Db) -> Value {
+pub async fn s08(_db: &Db) -> Value {
     let already = Follow::filter(Follow::follower_id.eq(uid(1))).select(Follow::followee_id);
     let blocked = Block::filter(Block::blocker_id.eq(uid(1))).select(Block::blocked_id);
     let blocking = Block::filter(Block::blocked_id.eq(uid(1))).select(Block::blocker_id);
@@ -390,7 +390,7 @@ fn thread_build(rows: &[ThreadRow], id: i64, depth: i64, count: &mut i64, maxd: 
     }
 }
 
-async fn thread(db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
+async fn thread(_db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
     let in_thread = Post::id.eq(pid(root)) | Post::root_id.eq(pid(root));
     let posts = Post::filter(in_thread)
         .includes(Post::author)
@@ -451,7 +451,7 @@ pub async fn s09(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 10 likers_preview: the three newest likes per post, `limit_per` (D1022).
 
-pub async fn s10(db: &Db) -> Value {
+pub async fn s10(_db: &Db) -> Value {
     let rows = Like::filter(Like::post_id.in_list([pid(1), pid(2), pid(6)]))
         .includes(Like::user)
         .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
@@ -475,7 +475,7 @@ pub async fn s10(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 11 hashtag_feed.
 
-pub async fn s11(db: &Db) -> Value {
+pub async fn s11(_db: &Db) -> Value {
     let name = "#RUST".trim_start_matches('#').to_ascii_lowercase();
     let posts = Post::filter(Post::hashtags.any(Hashtag::name.eq(name)) & vis_full(7))
         .includes(Post::author)
@@ -519,7 +519,7 @@ pub async fn s12(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 13 unread_counts.
 
-pub async fn s13(db: &Db) -> Value {
+pub async fn s13(_db: &Db) -> Value {
     let rows: Vec<(Id<User>, i64)> = Notification::filter(
         Notification::read_at.is_null()
             & Notification::recipient_id.in_list([uid(1), uid(2), uid(3)]),
@@ -568,7 +568,7 @@ pub async fn s14(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 15 blocked_visibility.
 
-pub async fn s15(db: &Db) -> Value {
+pub async fn s15(_db: &Db) -> Value {
     let mut m = serde_json::Map::new();
     for id in [1i64, 6, 10, 4, 8, 7, 9] {
         let ok = Post::filter(Post::id.eq(pid(id)) & vis_full(2))
@@ -583,7 +583,7 @@ pub async fn s15(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 16 username_prefix_search.
 
-pub async fn s16(db: &Db) -> Value {
+pub async fn s16(_db: &Db) -> Value {
     let mut m = Vec::new();
     for prefix in ["bob_", "BOB", "a_", "zz"] {
         let rows: Vec<String> = User::filter(
@@ -677,7 +677,7 @@ pub async fn s18(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 19 who_to_follow_counts.
 
-pub async fn s19(db: &Db) -> Value {
+pub async fn s19(_db: &Db) -> Value {
     // The recount is the database's: the counter column against the live count of accepted
     // follows, per user (`related_count_where`, D1021).
     let popular = User::filter(User::followers_count.ge(100) & User::suspended_at.is_null());
@@ -696,7 +696,7 @@ pub async fn s19(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 20 conversation_participants.
 
-pub async fn s20(db: &Db) -> Value {
+pub async fn s20(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> =
         Post::filter((Post::id.eq(pid(1)) | Post::root_id.eq(pid(1))) & Post::deleted_at.is_null())
             .joins(Post::author)
@@ -717,7 +717,7 @@ pub async fn s20(db: &Db) -> Value {
 // 21 bulk_profile_fetch.
 
 pub async fn s21(db: &Db) -> Value {
-    async fn count_ids(db: &Db, ids: Vec<i64>) -> i64 {
+    async fn count_ids(_db: &Db, ids: Vec<i64>) -> i64 {
         let mut n = 0i64;
         for chunk in ids.chunks(30_000) {
             n += User::filter(User::id.in_list(chunk.iter().map(|&i| uid(i))))

@@ -50,12 +50,12 @@ fn oids(v: &[Order]) -> Vec<i64> {
     v.iter().map(|o| o.id.into_inner()).collect()
 }
 
-async fn orders(db: &Db, q: Query<Order, Order>) -> Vec<i64> {
+async fn orders(_db: &Db, q: Query<Order, Order>) -> Vec<i64> {
     oids(&q.order(Order::id).all().await.unwrap())
 }
 
 /// RP01: IN subquery.
-async fn rp01(db: &Db) -> Value {
+async fn rp01(_db: &Db) -> Value {
     let big = Order::filter(Order::total.gt(200)).select(Order::customer_id);
     let rows = Customer::filter(Customer::id.in_query(big))
         .order(Customer::id)
@@ -66,7 +66,7 @@ async fn rp01(db: &Db) -> Value {
 }
 
 /// RP02: NOT IN subquery.
-async fn rp02(db: &Db) -> Value {
+async fn rp02(_db: &Db) -> Value {
     let rows =
         Customer::filter(Customer::id.not_in_query(Order::query().select(Order::customer_id)))
             .order(Customer::id)
@@ -77,7 +77,7 @@ async fn rp02(db: &Db) -> Value {
 }
 
 /// RP03: EXISTS and NOT EXISTS.
-async fn rp03(db: &Db) -> Value {
+async fn rp03(_db: &Db) -> Value {
     let shipped = || {
         Order::query()
             .correlate::<Customer>()
@@ -97,7 +97,7 @@ async fn rp03(db: &Db) -> Value {
 }
 
 /// RP04: read orders from a subquery.
-async fn rp04(db: &Db) -> Value {
+async fn rp04(_db: &Db) -> Value {
     let q = || {
         Order::filter(Order::status.eq(Status::Paid))
             .from_query(Order::filter(Order::total.gt(100)))
@@ -157,7 +157,7 @@ async fn rp07(db: &Db) -> Value {
 }
 
 /// RP08: distinct and count distinct.
-async fn rp08(db: &Db) -> Value {
+async fn rp08(_db: &Db) -> Value {
     let custs: Vec<Id<Customer>> = Order::filter(Order::status.eq(Status::Paid))
         .distinct()
         .select(Order::customer_id)
@@ -177,7 +177,7 @@ async fn rp08(db: &Db) -> Value {
 }
 
 /// RP09: group by customer having.
-async fn rp09(db: &Db) -> Value {
+async fn rp09(_db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, i64, Option<i64>)> = Order::query()
         .group(Order::customer_id)
         .having(sum(Order::total).gt(400) & count().ge(3))
@@ -193,7 +193,7 @@ async fn rp09(db: &Db) -> Value {
 }
 
 /// RP10: aggregates per status; item revenue through a join.
-async fn rp10(db: &Db) -> Value {
+async fn rp10(_db: &Db) -> Value {
     let per: Vec<(Status, Option<i32>, Option<i32>, Option<i64>)> = Order::query()
         .group(Order::status)
         .select((
@@ -276,7 +276,7 @@ async fn rp12(db: &Db) -> Value {
 }
 
 /// RP13: pluck through a join.
-async fn rp13(db: &Db) -> Value {
+async fn rp13(_db: &Db) -> Value {
     let rows: Vec<(String, Id<Order>, i32)> = Order::filter(Order::total.ge(120))
         .joins(Order::customer)
         .order((Customer::name.asc(), Order::id.asc()))
@@ -291,7 +291,7 @@ async fn rp13(db: &Db) -> Value {
 }
 
 /// RP14: revenue per region (two joins, group, having).
-async fn rp14(db: &Db) -> Value {
+async fn rp14(_db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i64)> = Customer::query()
         .joins(Customer::orders)
         .joins(Order::items)
@@ -313,7 +313,7 @@ async fn rp14(db: &Db) -> Value {
 }
 
 /// RP15: IN over a grouped subquery, combined with or.
-async fn rp15(db: &Db) -> Value {
+async fn rp15(_db: &Db) -> Value {
     let busy = Order::query()
         .group(Order::customer_id)
         .having(count().ge(3))
@@ -325,7 +325,7 @@ async fn rp15(db: &Db) -> Value {
 }
 
 /// RP16: pagination, first/last, tallies.
-async fn rp16(db: &Db) -> Value {
+async fn rp16(_db: &Db) -> Value {
     let page = oids(
         &Order::query()
             .order((Order::total.desc(), Order::id.asc()))

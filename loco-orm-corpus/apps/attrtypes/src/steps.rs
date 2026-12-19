@@ -30,11 +30,11 @@ fn iid(n: i64) -> Id<Item> {
     Id::from(n)
 }
 
-async fn find(n: i64, db: &Db) -> Item {
+async fn find(n: i64, _db: &Db) -> Item {
     Item::find(iid(n)).await.unwrap()
 }
 
-async fn raw_text(id: i64, col: &str, db: &Db) -> Option<String> {
+async fn raw_text(id: i64, col: &str, _db: &Db) -> Option<String> {
     let row: (Option<String>,) = raw::query(&format!(
         "SELECT CAST({col} AS TEXT) FROM items WHERE id = {id}"
     ))
@@ -120,7 +120,7 @@ async fn t04(db: &Db) -> Value {
     })
 }
 
-async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
+async fn ids(q: Query<Item>, _db: &Db) -> Vec<i64> {
     q.order(Item::id)
         .ids()
         .await
@@ -241,7 +241,7 @@ async fn t11(_db: &Db) -> Value {
 
 /// T12 a virtual attribute named in where is a column that is not there: the database refuses the statement
 /// (Rails `StatementInvalid`).
-async fn t12(db: &Db) -> Value {
+async fn t12(_db: &Db) -> Value {
     match Item::filter(Item::note.eq("x")).all().await {
         Ok(_) => json!("no error"),
         Err(_) => json!("statement_invalid"),
@@ -249,7 +249,7 @@ async fn t12(db: &Db) -> Value {
 }
 
 /// T13 plucked expressions typed by the attribute of the same name.
-async fn t13(db: &Db) -> Value {
+async fn t13(_db: &Db) -> Value {
     let doubled = || as_db::<CentsAttr, _>(Item::price) * 2;
     let cents: Vec<Attr<CentsAttr>> = Item::query()
         .order(Item::id)
@@ -280,7 +280,7 @@ async fn t13(db: &Db) -> Value {
 }
 
 /// T14 a select alias typed by an attribute of its name.
-async fn t14(db: &Db) -> Value {
+async fn t14(_db: &Db) -> Value {
     let (price, note): (Attr<CentsAttr>, String) = Item::query()
         .order(Item::id)
         .select((

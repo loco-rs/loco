@@ -26,7 +26,7 @@ fn ids(rows: Vec<Id<Doc>>) -> Vec<i64> {
 }
 
 /// A01 `kind = 'pro'`.
-async fn a01(db: &Db) -> Value {
+async fn a01(_db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "kind").eq("pro"))
         .order(Doc::id)
@@ -38,7 +38,7 @@ async fn a01(db: &Db) -> Value {
 }
 
 /// A02 NULL is never equal.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let ne: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "kind").ne("pro"))
         .order(Doc::id)
@@ -50,7 +50,7 @@ async fn a02(db: &Db) -> Value {
 }
 
 /// A03 order by the text of a key.
-async fn a03(db: &Db) -> Value {
+async fn a03(_db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .order((json_text(Doc::meta, "rank").asc(), Doc::id.asc()))
         .select(Doc::id)
@@ -61,7 +61,7 @@ async fn a03(db: &Db) -> Value {
 }
 
 /// A04 a key with a dot is one key.
-async fn a04(db: &Db) -> Value {
+async fn a04(_db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "a.b").eq("dot"))
         .order(Doc::id)
@@ -73,7 +73,7 @@ async fn a04(db: &Db) -> Value {
 }
 
 /// A05 `kind IS NULL`.
-async fn a05(db: &Db) -> Value {
+async fn a05(_db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "kind").is_null())
         .order(Doc::id)
@@ -85,7 +85,7 @@ async fn a05(db: &Db) -> Value {
 }
 
 /// A06 scalars out of a json column: a number written `1e2` and a duplicate key.
-async fn a06(db: &Db) -> Value {
+async fn a06(_db: &Db) -> Value {
     let number: Vec<Option<f64>> = Doc::filter(Doc::meta.number_at(&["n"]).is_not_null())
         .select(Doc::meta.number_at(&["n"]))
         .all()

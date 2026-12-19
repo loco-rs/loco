@@ -26,7 +26,7 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 /// R01 computed columns read back.
-async fn r01(db: &Db) -> Value {
+async fn r01(_db: &Db) -> Value {
     let rows: Vec<(String, i32, String)> = Book::query()
         .order(Book::id.asc())
         .limit(4)
@@ -38,7 +38,7 @@ async fn r01(db: &Db) -> Value {
 }
 
 /// R02 pluck over a join, qualified names.
-async fn r02(db: &Db) -> Value {
+async fn r02(_db: &Db) -> Value {
     let rows: Vec<(String, String)> = Book::query()
         .joins(Book::author)
         .filter(Author::country.eq("us"))
@@ -51,7 +51,7 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// R03 pick.
-async fn r03(db: &Db) -> Value {
+async fn r03(_db: &Db) -> Value {
     let one: Option<String> = Book::filter(Book::genre.eq("sci"))
         .order(Book::id.asc())
         .select(Book::title)
@@ -73,7 +73,7 @@ async fn r03(db: &Db) -> Value {
 }
 
 /// R04 ids over a join: duplicated, then distinct.
-async fn r04(db: &Db) -> Value {
+async fn r04(_db: &Db) -> Value {
     let dup: Vec<i64> = Author::query()
         .joins(Author::books)
         .order(Author::id.asc())
@@ -97,7 +97,7 @@ async fn r04(db: &Db) -> Value {
 }
 
 /// R05 distinct pluck.
-async fn r05(db: &Db) -> Value {
+async fn r05(_db: &Db) -> Value {
     let genres: Vec<String> = Book::query()
         .distinct()
         .order(Book::genre.asc())
@@ -138,7 +138,7 @@ async fn r06(db: &Db) -> Value {
 }
 
 /// R07 select and count.
-async fn r07(db: &Db) -> Value {
+async fn r07(_db: &Db) -> Value {
     let all = Book::query().count().await.unwrap();
     let genres: i64 = Book::query()
         .select(count_distinct(Book::genre))

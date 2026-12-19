@@ -92,7 +92,7 @@ fn whole(x: Option<f64>) -> Option<i64> {
 }
 
 /// E01 `row_number` over each stream agrees with the stored `seq`; events per stream.
-async fn e01(db: &Db) -> Value {
+async fn e01(_db: &Db) -> Value {
     let rows: Vec<(Id<Event>, i32, i64)> = Event::query()
         .select((Event::id, Event::seq, row_number().over(per_stream!())))
         .order(Event::id)
@@ -116,7 +116,7 @@ async fn e01(db: &Db) -> Value {
 }
 
 /// E02 running balance of streams 1 and 2: `sum(signed amount) OVER (PARTITION BY stream ORDER BY seq)`.
-async fn e02(db: &Db) -> Value {
+async fn e02(_db: &Db) -> Value {
     let mut out = serde_json::Map::new();
     for s in [1_i64, 2] {
         let rows: Vec<(i32, Option<f64>)> = Event::filter(Event::stream_id.eq(Id::new(s)))
@@ -138,7 +138,7 @@ async fn e02(db: &Db) -> Value {
 
 /// Rebuild every stream's snapshot from the log: balance by `sum` over the events, version by the
 /// newest event (`row_number() = 1` in a derived table). Returns the streams that changed.
-async fn rebuild(db: &Db) -> Value {
+async fn rebuild(_db: &Db) -> Value {
     let totals: Vec<(Id<Stream>, Option<f64>)> = Event::query()
         .group(Event::stream_id)
         .select((Event::stream_id, sum(signed!())))
@@ -216,7 +216,7 @@ async fn e03(db: &Db) -> Value {
 
 /// E04 gaps between consecutive events (`lag` + `seconds_between`), the kind two events back
 /// (`lag_by`) and the next seq with a default (`lead_or`).
-async fn e04(db: &Db) -> Value {
+async fn e04(_db: &Db) -> Value {
     let rows: Vec<(i32, Option<i64>, Option<String>, i32)> =
         Event::filter(Event::stream_id.eq(Id::new(2)))
             .select((
@@ -239,7 +239,7 @@ async fn e04(db: &Db) -> Value {
 }
 
 /// E05 causation chain upward from an event: a recursive CTE over `caused_by`.
-async fn e05(db: &Db) -> Value {
+async fn e05(_db: &Db) -> Value {
     let mut out = serde_json::Map::new();
     for target in [18_i64, 8, 3] {
         let rows: Vec<Chain> = Query::<Chain>::recursive_cte(
@@ -275,7 +275,7 @@ async fn e05(db: &Db) -> Value {
 }
 
 /// E06 everything a root event set in motion: recursive CTE downward, grouped by root.
-async fn e06(db: &Db) -> Value {
+async fn e06(_db: &Db) -> Value {
     let rows: Vec<(Id<Event>, i64, Option<i32>)> = Query::<Chain>::recursive_cte(
         Event::filter(Event::caused_by.is_null()).select((
             Event::id,
@@ -307,7 +307,7 @@ async fn e06(db: &Db) -> Value {
 }
 
 /// E07 time-bucketed aggregates: per day and per hour, with `FILTER` sums.
-async fn e07(db: &Db) -> Value {
+async fn e07(_db: &Db) -> Value {
     let days: Vec<(Timestamp, i64, Option<f64>, Option<f64>)> = Event::query()
         .group(date_trunc(TruncUnit::Day, Event::occurred_at))
         .select((
@@ -332,7 +332,7 @@ async fn e07(db: &Db) -> Value {
            "hours": hours.iter().map(|h| json!([ts(h.0), h.1])).collect::<Vec<_>>()})
 }
 
-async fn ids(q: Query<Event, Event, ()>, db: &Db) -> Vec<i64> {
+async fn ids(q: Query<Event, Event, ()>, _db: &Db) -> Vec<i64> {
     q.order(Event::id)
         .all()
         .await
@@ -366,7 +366,7 @@ async fn e08(db: &Db) -> Value {
 }
 
 /// E09 first and last event kind per stream: `first_value`/`last_value` over the whole partition.
-async fn e09(db: &Db) -> Value {
+async fn e09(_db: &Db) -> Value {
     let whole = || {
         per_stream!().frame(Frame::rows(
             Bound::UnboundedPreceding,
@@ -466,7 +466,7 @@ async fn e11(db: &Db) -> Value {
 }
 
 /// E12 quartiles of deposit amounts: `ntile(4)` over the amount, largest first.
-async fn e12(db: &Db) -> Value {
+async fn e12(_db: &Db) -> Value {
     let rows: Vec<(Id<Event>, i32)> = Event::filter(Event::kind.eq("deposited"))
         .select((
             Event::id,
@@ -483,7 +483,7 @@ async fn e12(db: &Db) -> Value {
 }
 
 /// E13 `dense_rank` of each event's amount within its actor, ties share a rank.
-async fn e13(db: &Db) -> Value {
+async fn e13(_db: &Db) -> Value {
     let rows: Vec<(String, Id<Event>, i64)> = Event::query()
         .select((
             Event::actor,
@@ -506,7 +506,7 @@ async fn e13(db: &Db) -> Value {
 }
 
 /// E14 the log is append-only: UPDATE and DELETE are refused, nothing changes.
-async fn e14(db: &Db) -> Value {
+async fn e14(_db: &Db) -> Value {
     let before = Event::query().count().await.unwrap();
     let upd = Event::filter(Event::id.eq(Id::new(1)))
         .change()

@@ -31,7 +31,7 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 }
 
 /// A01 create and update through the alias names: the columns are written.
-async fn a01(db: &Db) -> Value {
+async fn a01(_db: &Db) -> Value {
     let a = Article::new()
         .set(Article::heading, "Hello")
         .set(Article::blurb, "b")
@@ -55,7 +55,7 @@ async fn a01(db: &Db) -> Value {
 }
 
 /// A02 conditions, order, pluck, group and select with the alias.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let by_heading = Article::filter(Article::heading.eq("Alpha"))
         .order(Article::id)
         .ids()
@@ -96,7 +96,7 @@ async fn a02(db: &Db) -> Value {
 }
 
 /// A03 aggregates, exists and find_by with the alias.
-async fn a03(db: &Db) -> Value {
+async fn a03(_db: &Db) -> Value {
     let total: Option<i64> = Article::query()
         .select(sum(Article::reads))
         .one()
@@ -124,7 +124,7 @@ async fn a03(db: &Db) -> Value {
 }
 
 /// A04 bulk write through the alias.
-async fn a04(db: &Db) -> Value {
+async fn a04(_db: &Db) -> Value {
     let n = Article::filter(Article::heading.eq("Delta"))
         .change()
         .set(Article::blurb, "changed")
@@ -143,7 +143,7 @@ async fn a05(_db: &Db) -> Value {
 
 /// A06 errors are keyed by the column the rule is on (Rails keys by the name the rule was written
 /// with, so the Ruby side writes the rule on the column too).
-async fn a06(db: &Db) -> Value {
+async fn a06(_db: &Db) -> Value {
     let e = Article::new()
         .set(Article::heading, "")
         .create()
@@ -166,7 +166,7 @@ async fn a06(db: &Db) -> Value {
 }
 
 /// A07 dirty tracking through the alias: the same column, so the same answers.
-async fn a07(db: &Db) -> Value {
+async fn a07(_db: &Db) -> Value {
     let a = Article::find(Id::new(1)).await.unwrap();
     let ch = a.clone().change().set(Article::heading, "Bye");
     let before = ch.will_save_change_to(Article::heading);
@@ -190,7 +190,7 @@ async fn a07(db: &Db) -> Value {
 }
 
 /// A08 serialization carries the columns, not the alias names.
-async fn a08(db: &Db) -> Value {
+async fn a08(_db: &Db) -> Value {
     let a = Article::find(Id::new(2)).await.unwrap();
     let all = loco_orm::Serializable::new(&a).to_json().unwrap();
     let only = loco_orm::Serializable::new(&a)

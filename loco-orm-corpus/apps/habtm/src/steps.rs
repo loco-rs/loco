@@ -66,7 +66,7 @@ async fn courses_of(db: &Db, s: i64) -> Vec<String> {
         .unwrap()
 }
 
-async fn links(db: &Db) -> Vec<(i64, i64)> {
+async fn links(_db: &Db) -> Vec<(i64, i64)> {
     let mut v: Vec<(i64, i64)> = Link::query()
         .all()
         .await
@@ -305,7 +305,7 @@ async fn hb14(db: &Db) -> Value {
 }
 
 /// HB15: joins and grouping over habtm.
-async fn hb15(db: &Db) -> Value {
+async fn hb15(_db: &Db) -> Value {
     let per: Vec<(String, i64)> = Student::query()
         .joins(Student::courses)
         .group(Student::name)

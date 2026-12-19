@@ -18,7 +18,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("M05", |db| Box::pin(m05(db))),
 ];
 
-async fn counters(db: &Db) -> (Value, Value) {
+async fn counters(_db: &Db) -> (Value, Value) {
     let posts: Vec<(Id<Post>, i32, i32)> = Post::query()
         .order(Post::id)
         .select((Post::id, Post::taggings_count, Post::tags_total))

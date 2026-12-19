@@ -34,7 +34,7 @@ fn bkey(b: &Book) -> Value {
     json!([b.author_id, b.id])
 }
 
-async fn orders(q: Query<Order>, db: &Db) -> Vec<Value> {
+async fn orders(q: Query<Order>, _db: &Db) -> Vec<Value> {
     q.order((Order::shop_id, Order::id))
         .all()
         .await
@@ -48,7 +48,7 @@ fn pairs(rows: Vec<(i64, i64)>) -> Vec<Value> {
     rows.into_iter().map(|(a, b)| json!([a, b])).collect()
 }
 
-async fn books(q: Query<Book>, db: &Db) -> Vec<Value> {
+async fn books(q: Query<Book>, _db: &Db) -> Vec<Value> {
     q.order((Book::author_id, Book::id))
         .all()
         .await
@@ -59,13 +59,13 @@ async fn books(q: Query<Book>, db: &Db) -> Vec<Value> {
 }
 
 /// C01 find by a composite key.
-async fn c01(db: &Db) -> Value {
+async fn c01(_db: &Db) -> Value {
     let o = Order::find((1, 2)).await.unwrap();
     json!({"id": [o.shop_id, o.id], "status": o.status, "total": o.total})
 }
 
 /// C02 find with an array of keys: request order; a missing one raises.
-async fn c02(db: &Db) -> Value {
+async fn c02(_db: &Db) -> Value {
     let rows = Order::query()
         .find_many([(1, 1), (2, 2), (1, 3)])
         .await
@@ -86,7 +86,7 @@ async fn c03(db: &Db) -> Value {
 }
 
 /// C04 id, to_param and key of a composite-key record; ids.
-async fn c04(db: &Db) -> Value {
+async fn c04(_db: &Db) -> Value {
     let o = Order::find((2, 1)).await.unwrap();
     let ids = Order::query()
         .order((Order::shop_id, Order::id))
@@ -102,7 +102,7 @@ async fn c04(db: &Db) -> Value {
 }
 
 /// C05 first and last order by every key column.
-async fn c05(db: &Db) -> Value {
+async fn c05(_db: &Db) -> Value {
     let first = Order::query().first().await.unwrap().unwrap();
     let last = Order::query().last().await.unwrap().unwrap();
     let first2: Vec<Order> = Order::query().first_n(2).await.unwrap();
@@ -121,7 +121,7 @@ async fn c06(db: &Db) -> Value {
 }
 
 /// C07 belongs_to over a composite foreign key.
-async fn c07(db: &Db) -> Value {
+async fn c07(_db: &Db) -> Value {
     let b = Book::find((11, 1)).await.unwrap();
     let order = b.related(Book::order).first().await.unwrap().unwrap();
     let last = Book::find((13, 1)).await.unwrap();
@@ -130,7 +130,7 @@ async fn c07(db: &Db) -> Value {
 }
 
 /// C08 preloading over a composite foreign key.
-async fn c08(db: &Db) -> Value {
+async fn c08(_db: &Db) -> Value {
     let rows = Order::query()
         .includes(Order::books)
         .order((Order::shop_id, Order::id))
@@ -148,7 +148,7 @@ async fn c08(db: &Db) -> Value {
 }
 
 /// C09 joins over a composite foreign key.
-async fn c09(db: &Db) -> Value {
+async fn c09(_db: &Db) -> Value {
     let joined_orders: Vec<(i64, i64)> = Order::query()
         .joins(Order::books)
         .filter(Book::title.eq("C"))
@@ -169,7 +169,7 @@ async fn c09(db: &Db) -> Value {
 }
 
 /// C10 update by key.
-async fn c10(db: &Db) -> Value {
+async fn c10(_db: &Db) -> Value {
     let o = Order::find((1, 3)).await.unwrap();
     o.change()
         .set(Order::status, "paid")
@@ -185,7 +185,7 @@ async fn c10(db: &Db) -> Value {
 }
 
 /// C11 update_all by tuple; reload.
-async fn c11(db: &Db) -> Value {
+async fn c11(_db: &Db) -> Value {
     let n = Order::query()
         .filter_keys([(2, 1)])
         .change()
@@ -198,7 +198,7 @@ async fn c11(db: &Db) -> Value {
 }
 
 /// C12 reload after an outside change.
-async fn c12(db: &Db) -> Value {
+async fn c12(_db: &Db) -> Value {
     let o = Order::find((3, 1)).await.unwrap();
     Order::query()
         .filter(Order::shop_id.eq(3) & Order::id.eq(1))
@@ -212,7 +212,7 @@ async fn c12(db: &Db) -> Value {
 }
 
 /// C13 destroy by key.
-async fn c13(db: &Db) -> Value {
+async fn c13(_db: &Db) -> Value {
     Book::find((13, 1)).await.unwrap().destroy().await.unwrap();
     json!({
         "exists": Book::query().contains((13, 1)).await.unwrap(),
@@ -221,7 +221,7 @@ async fn c13(db: &Db) -> Value {
 }
 
 /// C14 dependent delete follows the composite foreign key.
-async fn c14(db: &Db) -> Value {
+async fn c14(_db: &Db) -> Value {
     Order::find((1, 1)).await.unwrap().destroy().await.unwrap();
     json!({
         "order": Order::query().contains((1, 1)).await.unwrap(),
@@ -241,7 +241,7 @@ macro_rules! order_row {
 }
 
 /// C15 insert_all: duplicates are skipped.
-async fn c15(db: &Db) -> Value {
+async fn c15(_db: &Db) -> Value {
     Order::upsert_all([
         order_row!(4, 1, "new", 1),
         order_row!(4, 2, "new", 2),
@@ -262,7 +262,7 @@ async fn c15(db: &Db) -> Value {
 }
 
 /// C16 upsert_all by the composite key.
-async fn c16(db: &Db) -> Value {
+async fn c16(_db: &Db) -> Value {
     Order::upsert_all([order_row!(1, 2, "refunded", 0), order_row!(5, 1, "new", 5)])
         .on_conflict((Order::shop_id, Order::id))
         .update_all_columns()
@@ -279,7 +279,7 @@ async fn c16(db: &Db) -> Value {
 }
 
 /// C17 query_constraints: the row is addressed by (shop_id, id).
-async fn c17(db: &Db) -> Value {
+async fn c17(_db: &Db) -> Value {
     let item = Item::find(Id::from(1)).await.unwrap();
     Item::filter(Item::id.eq(Id::from(1)))
         .change()
@@ -297,7 +297,7 @@ async fn c17(db: &Db) -> Value {
 }
 
 /// C18 exists?, count, grouped count.
-async fn c18(db: &Db) -> Value {
+async fn c18(_db: &Db) -> Value {
     let by_shop: Vec<(i64, i64)> = Order::query()
         .group(Order::shop_id)
         .order(Order::shop_id)

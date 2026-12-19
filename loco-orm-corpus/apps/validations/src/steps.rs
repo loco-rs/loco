@@ -118,12 +118,12 @@ impl S {
         self.ctx = Some(c);
         self
     }
-    async fn create(self, db: &Db) -> Result<User, Error> {
+    async fn create(self, _db: &Db) -> Result<User, Error> {
         let c = self.ctx;
         let _ = c;
         mk!(self).create().await
     }
-    async fn validate_with(self, db: &Db) -> Result<(), Error> {
+    async fn validate_with(self, _db: &Db) -> Result<(), Error> {
         match self.ctx {
             Some(c) => mk!(self).context(c).validate_with().await,
             None => mk!(self).validate_with().await,
@@ -131,7 +131,7 @@ impl S {
     }
 }
 
-async fn users(db: &Db) -> i64 {
+async fn users(_db: &Db) -> i64 {
     User::query().count().await.unwrap()
 }
 
@@ -275,7 +275,7 @@ async fn vl13(db: &Db) -> Value {
 }
 
 /// VL14: required belongs_to and has_many presence.
-async fn vl14(db: &Db) -> Value {
+async fn vl14(_db: &Db) -> Value {
     let no_org = outcome(
         &Member::new()
             .set(Member::name, "m")
