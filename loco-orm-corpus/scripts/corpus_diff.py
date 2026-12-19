@@ -321,7 +321,7 @@ def main_pg(a, app_dir, exe, steps, wd):
         lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
         loco, rc1, e1 = lines([exe, "run", lurl, *steps])
         ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
-                            env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+                            env={**{k: v for k, v in os.environ.items() if k != "DATABASE_URL"}, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
         un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
         racy, mask = RACY.get(a.app, (set(), {}))
         mask = mask if racy & set(steps or [s for s in loco]) else {}
@@ -477,7 +477,7 @@ def _main():
         dst_c.close()
     loco, rc1, e1 = lines([exe, "run", loco_db, *steps])
     ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_db, *steps],
-                        env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+                        env={**{k: v for k, v in os.environ.items() if k != "DATABASE_URL"}, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
     bad = 0
     for s in sorted(set(loco) | set(ar)):
         why = _exp(a.app, s)

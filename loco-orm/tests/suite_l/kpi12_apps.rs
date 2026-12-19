@@ -175,7 +175,16 @@ fn every_corpus_app() {
                 let mut result = diff(app, url);
                 if known.is_none() && matches!(result, Err(Failure::Differs(_))) {
                     let first = match &result {
-                        Err(Failure::Differs(t)) => t.lines().next().unwrap_or("").to_string(),
+                        // Every DIFF line of the first attempt, so a race that passes on retry stays visible.
+                        Err(Failure::Differs(t)) => {
+                            let diffs: Vec<&str> =
+                                t.lines().filter(|l| l.contains("DIFF")).take(5).collect();
+                            if diffs.is_empty() {
+                                t.lines().next().unwrap_or("").to_string()
+                            } else {
+                                diffs.join(" | ")
+                            }
+                        }
                         _ => String::new(),
                     };
                     result = diff(app, url);
@@ -215,6 +224,12 @@ fn every_corpus_app() {
     retried.sort();
     for r in &retried {
         eprintln!("kpi12_apps: RETRIED {r}");
+    }
+    if !retried.is_empty() {
+        eprintln!(
+            "kpi12_apps: {} run(s) passed or failed only after a retry (app dialect: first-attempt diff); a race is hiding if they matched",
+            retried.len()
+        );
     }
     eprintln!(
         "kpi12_apps: dialects {}; {} apps, {} runs, {} known-failing still failing, {} retried, {} XPASS",
