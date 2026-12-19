@@ -709,8 +709,16 @@ async fn associations__has_many_through_associations__test_destroy_all() {
 async fn associations__has_many_through_associations__test_clear_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = WPost::find(1).on(&tx).await.unwrap();
-    post.assoc(WPost::people).clear().on(&tx).await.unwrap();
+    let (post, sql) = capture(async {
+        let post = WPost::find(1).on(&tx).await.unwrap();
+        post.related(WPost::people).all().on(&tx).await.unwrap();
+        post
+    })
+    .await;
+    check("L815", &sql.statements.len());
+    let (cleared, sql) = capture(post.assoc(WPost::people).clear().on(&tx)).await;
+    cleared.unwrap();
+    check("L817", &sql.statements.len());
     let people = post.related(WPost::people).all().on(&tx).await;
     check("L825", &relation("Person", &people));
 }
