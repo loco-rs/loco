@@ -49,7 +49,7 @@ The model file looks like this — the struct is the schema as Rust sees it, so 
 use super::users::User;
 use loco_rs::prelude::*;
 
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 #[belongs_to(user: User)]
 pub struct Post {
@@ -58,10 +58,10 @@ pub struct Post {
     #[validate(presence)]
     pub title: String,
     pub content: Option<String>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
 }
 ```
+
+`timestamps` stands for the `created_at` and `updated_at` columns the migration made: the model fills them in on create and update, and you read them as `post.created_at`.
 
 ## 2. Read the field syntax
 
@@ -103,9 +103,46 @@ Removing columns follows the mirror-image naming convention, `Remove<Columns>Fro
 $ cargo loco generate migration RemoveViewsFromPosts views:int
 ```
 
-Expect a few test failures right after adding a field: a generated app's tests snapshot whole models (`assert_debug_snapshot!(user)`), so an added column changes their output. Re-accept the snapshots in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
+A test that snapshots a whole model (`assert_debug_snapshot!(user)`) changes its output when a column is added; the generated tests snapshot only the fields they check for that reason. If one of your own does, re-accept it in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
 
-## 4. Generate without timestamps (optional)
+## 4. Link two models many-to-many
+
+A post has many tags and a tag has many posts. Generate the second model and a join table (the migration name `CreateJoinTable<A>And<B>` makes the generator write it):
+
+```sh
+$ cargo loco generate model tags name:string^
+$ cargo loco generate migration CreateJoinTablePostsAndTags
+$ cargo loco db migrate
+```
+
+The join table is `posts_tags` (both table names, sorted), with `post_id` and `tag_id` columns and no model of its own. Declare the relation on both models:
+
+```rust
+// src/models/posts.rs
+#[has_and_belongs_to_many(tags: crate::models::tags::Tag, join_table = "posts_tags")]
+pub struct Post { /* .. */ }
+
+// src/models/tags.rs
+#[has_and_belongs_to_many(posts: crate::models::posts::Post, join_table = "posts_tags")]
+pub struct Tag { /* .. */ }
+```
+
+Then link, read and unlink through the post:
+
+```rust
+post.assoc(Post::tags).push(&tag, &ctx.db).await?;      // one join row
+let tags = post.related(Post::tags).order(Tag::name).all(&ctx.db).await?;
+let tagged = Post::query()
+    .joins(Post::tags)
+    .filter(Tag::name.eq("rust"))
+    .all(&ctx.db)
+    .await?;
+post.assoc(Post::tags).delete(&tag, &ctx.db).await?;    // removes the join row only
+```
+
+Destroying a post or a tag deletes its own join rows. loco-orm's guide (`loco-orm/docs/guide/associations-loading.md`) covers the rest: `has_many .. through` a join model, preloading, and counter caches.
+
+## 5. Generate without timestamps (optional)
 
 By default every table generated through the DSL gets `created_at`/`updated_at` columns. To opt out, pass `--without-tz` to `model`, `migration`, or `scaffold`:
 
@@ -117,7 +154,7 @@ $ cargo loco generate model posts title:string! content:text --without-tz
 The flag is <code>--without-tz</code>, not <code>--without-timestamps</code> — an older spelling that no longer works.
 </div>
 
-## 5. Verify
+## 6. Verify
 
 Confirm the migration applied:
 

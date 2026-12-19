@@ -1357,6 +1357,19 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         if let Some(db) = cur.__as_db() {
             return self.__in_save_saved(db).await;
         }
+        // An open transaction: its own (lazy) savepoint block, so a save that writes nothing
+        // sends nothing (Rails `assert_no_queries { ship.save! }`).
+        match cur.__tx_ref() {
+            Some(crate::exec::TxRef::Tx(tx)) => {
+                cur.__dirty_cache();
+                return self.__in_save_saved(tx).await;
+            }
+            Some(crate::exec::TxRef::Savepoint(sp)) => {
+                cur.__dirty_cache();
+                return self.__in_save_saved(sp).await;
+            }
+            None => {}
+        }
         if let Some(sp) = cur.__savepoint().await? {
             let saved = self.__in_save_saved(&sp).await;
             if saved.is_ok() {

@@ -146,7 +146,7 @@ In a few minutes, without writing a line of Rust yourself, you:
 
 - Installed the Loco CLI.
 - Generated a new app with an explicit, reproducible `loco new` command.
-- Started it and hit two built-in endpoints (`/api`, `/_ping`).
+- Started it and hit the built-in `/_ping` endpoint.
 - Generated a complete CRUD API for a `posts` resource and exercised it with `curl`.
 
 ## Next

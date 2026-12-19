@@ -56,7 +56,7 @@ In practice this means: if you `?`-propagate an `std::io::Error`, a failed query
 
 The one exception is an ORM error (`Orm`, or `Model` wrapping one): a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, and a model validation failure gets the same response as `Validation`. Every other ORM error is still a 500.
 
-The full variant → status table, including `Validation` (→ 400, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
+The full variant → status table, including `Validation` (→ 422 by default, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
 
 ## 3. Return an arbitrary status: `Error::CustomError`
 
