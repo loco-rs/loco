@@ -532,10 +532,7 @@ fn fail(index: usize, error: impl std::fmt::Display) -> Error {
     Error::decode(index, error.to_string())
 }
 
-fn text(row: &SRow, index: usize) -> Result<Option<String>> {
-    Ok(row.str_at(index)?.map(Cow::into_owned))
-}
-
+#[inline]
 pub(super) fn get_i64(row: &SRow, index: usize) -> Result<Option<i64>> {
     row.i64_at(index)
 }
@@ -546,19 +543,12 @@ pub(super) fn get_key(row: &SRow, index: usize) -> Result<Option<Bind>> {
     let Some(name) = row.kind_at(index)? else {
         return Ok(None);
     };
+    let null = || fail(index, "a key column read as NULL");
     Ok(Some(match &*name {
-        "TEXT" => Bind::Text(
-            get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
-        ),
-        "REAL" | "FLOAT" | "DOUBLE" => {
-            Bind::F64(get_f64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
-        }
-        "BLOB" => Bind::Bytes(
-            get_bytes(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
-        ),
-        _ => {
-            Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
-        }
+        "TEXT" => Bind::Text(get_string(row, index)?.ok_or_else(null)?),
+        "REAL" | "FLOAT" | "DOUBLE" => Bind::F64(get_f64(row, index)?.ok_or_else(null)?),
+        "BLOB" => Bind::Bytes(get_bytes(row, index)?.ok_or_else(null)?),
+        _ => Bind::I64(get_i64(row, index)?.ok_or_else(null)?),
     }))
 }
 
@@ -584,6 +574,7 @@ pub(super) fn get_i32(row: &SRow, index: usize) -> Result<Option<i32>> {
     }
 }
 
+#[inline]
 pub(super) fn get_f64(row: &SRow, index: usize) -> Result<Option<f64>> {
     row.f64_at(index)
 }
@@ -594,17 +585,13 @@ pub(super) fn get_f32(row: &SRow, index: usize) -> Result<Option<f32>> {
     Ok(get_f64(row, index)?.map(|v| v as f32))
 }
 
+#[inline]
 pub(super) fn get_string(row: &SRow, index: usize) -> Result<Option<String>> {
-    text(row, index)
+    Ok(row.str_at(index)?.map(Cow::into_owned))
 }
 
 pub(super) fn get_bytes(row: &SRow, index: usize) -> Result<Option<Vec<u8>>> {
     row.bytes_at(index)
-}
-
-/// The text of a cell, borrowed from the row (no allocation).
-fn text_ref(row: &SRow, index: usize) -> Result<Option<Cow<'_, str>>> {
-    row.str_at(index)
 }
 
 /// Fixed-offset parser for `YYYY-MM-DD[ T]HH:MM:SS[.f{1,9}]` with nothing trailing: the shape
@@ -703,8 +690,9 @@ fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
         .map_err(|()| fail(index, format!("`{value}` is not a timestamp")))
 }
 
+#[inline]
 pub(super) fn get_timestamp(row: &SRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
-    match text_ref(row, index)? {
+    match row.str_at(index)? {
         None => Ok(None),
         Some(value) => {
             let value = &*value;
@@ -726,14 +714,14 @@ pub(super) fn get_timestamp(row: &SRow, index: usize, local: bool) -> Result<Opt
 }
 
 pub(super) fn get_naive_datetime(row: &SRow, index: usize) -> Result<Option<NaiveDateTime>> {
-    match text_ref(row, index)? {
+    match row.str_at(index)? {
         None => Ok(None),
         Some(value) => Ok(Some(parse_naive(index, &value)?)),
     }
 }
 
 pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
-    match text(row, index)? {
+    match get_string(row, index)? {
         None => Ok(None),
         Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
             .map(Some)
@@ -775,7 +763,7 @@ pub(super) const fn get_array_dims(
 }
 
 pub(super) fn get_time(row: &SRow, index: usize) -> Result<Option<Time>> {
-    match text(row, index)? {
+    match get_string(row, index)? {
         None => Ok(None),
         // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
         Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
@@ -788,7 +776,7 @@ pub(super) fn get_time(row: &SRow, index: usize) -> Result<Option<Time>> {
 }
 
 pub(super) fn get_uuid(row: &SRow, index: usize) -> Result<Option<Uuid>> {
-    match text(row, index)? {
+    match get_string(row, index)? {
         None => Ok(None),
         Some(value) => Uuid::parse_str(&value)
             .map(Some)
@@ -848,7 +836,7 @@ pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
                 .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
         }
     }
-    match text(row, index)? {
+    match get_string(row, index)? {
         None => Ok(None),
         Some(value) => Decimal::from_str(&value)
             .or_else(|_| Decimal::from_scientific(&value))
@@ -865,7 +853,7 @@ pub(super) fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
 }
 
 pub(super) fn get_json(row: &SRow, index: usize) -> Result<Option<serde_json::Value>> {
-    match text(row, index)? {
+    match get_string(row, index)? {
         None => Ok(None),
         Some(value) => serde_json::from_str(&value)
             .map(Some)
@@ -1032,16 +1020,23 @@ pub(crate) struct DirectRow {
 }
 
 impl DirectRow {
+    #[inline(always)]
     fn cell(&self, index: usize) -> Result<CellRef<'_>> {
         let width = self.rows.width();
         if index >= width {
-            return Err(fail(
-                index,
-                format!("column index {index} out of bounds (len {width})"),
-            ));
+            return Err(out_of_bounds(index, width));
         }
         Ok(self.rows.get(self.at * width + index))
     }
+}
+
+#[cold]
+#[inline(never)]
+fn out_of_bounds(index: usize, width: usize) -> Error {
+    fail(
+        index,
+        format!("column index {index} out of bounds (len {width})"),
+    )
 }
 
 /// SQLite's integer prefix of a text (`sqlite3Atoi64`): blanks, a sign, digits; 0 when none.
@@ -1181,6 +1176,7 @@ impl SRow {
     }
 
     /// `sqlite3_value_int64`: what the cell reads as an integer, whatever it holds.
+    #[inline]
     fn i64_at(&self, index: usize) -> Result<Option<i64>> {
         match self {
             Self::Sqlx(row) => row
@@ -1198,6 +1194,7 @@ impl SRow {
     }
 
     /// `sqlite3_value_double`.
+    #[inline]
     fn f64_at(&self, index: usize) -> Result<Option<f64>> {
         match self {
             Self::Sqlx(row) => row
@@ -1215,6 +1212,7 @@ impl SRow {
     }
 
     /// `sqlite3_value_text`: the cell as text (borrowed when it is text).
+    #[inline]
     fn str_at(&self, index: usize) -> Result<Option<Cow<'_, str>>> {
         match self {
             Self::Sqlx(row) => row

@@ -50,6 +50,21 @@ pub struct ColumnInfo {
 
 pub use crate::types::EncryptedColumn;
 
+/// Where the column `name` is in `columns`: one source for every model, not a closure per model.
+#[inline]
+pub(crate) fn column_index(columns: &[ColumnInfo], name: &str) -> Option<usize> {
+    columns.iter().position(|c| c.name == name)
+}
+
+/// The column `name` of `columns` (see [`column_index`]).
+#[inline]
+pub(crate) fn column_info(
+    columns: &'static [ColumnInfo],
+    name: &str,
+) -> Option<&'static ColumnInfo> {
+    columns.iter().find(|c| c.name == name)
+}
+
 /// A struct that maps to one table.
 #[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -447,11 +462,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// composite key ([`Keyed::query_constraints_list`]).
     #[must_use]
     fn declared_query_constraints() -> Option<&'static [&'static str]> {
-        if Self::CONSTRAINTS.is_empty() {
-            None
-        } else {
-            Some(Self::CONSTRAINTS)
-        }
+        (!Self::CONSTRAINTS.is_empty()).then_some(Self::CONSTRAINTS)
     }
 
     /// This record's address when the model declares `query_constraints`: each constraint
@@ -796,10 +807,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn becomes<T: Model>(&self) -> Result<T> {
         let binds = self.__binds();
         T::__from_named(&|name| {
-            Self::COLUMNS
-                .iter()
-                .position(|c| c.name == name)
-                .and_then(|at| binds.get(at).cloned())
+            crate::model::column_index(Self::COLUMNS, name).and_then(|at| binds.get(at).cloned())
         })
     }
 
@@ -814,10 +822,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             {
                 return Some(value.clone());
             }
-            Self::COLUMNS
-                .iter()
-                .position(|c| c.name == name)
-                .and_then(|at| binds.get(at).cloned())
+            crate::model::column_index(Self::COLUMNS, name).and_then(|at| binds.get(at).cloned())
         })
     }
 
@@ -1215,7 +1220,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// Load every row and delete each through its own `delete`, hooks and `dependent:`
     /// relations included (Rails `Post.destroy_all`); answers the deleted records. One
-    /// `DELETE` with no hooks is `Post::query().all_rows().delete_all(db)`.
+    /// `DELETE` with no hooks is `Post::query().all_rows().delete_all().on(&db)`.
     fn destroy_all<E>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
     where
         Self: Record + Writable,
@@ -1536,9 +1541,7 @@ impl<'a, M: Model> Draft<'a, M> {
             DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 None => false,
                 Some((_, Node::Bind(bind))) => {
-                    let stored = M::COLUMNS
-                        .iter()
-                        .position(|c| c.name == name)
+                    let stored = crate::model::column_index(M::COLUMNS, name)
                         .and_then(|at| self.record.and_then(|r| r.__bind_at(at)));
                     !stored
                         .as_ref()
@@ -1554,7 +1557,7 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __effective(&self, name: &str) -> Option<Bind> {
-        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+        let Some(at) = crate::model::column_index(M::COLUMNS, name) else {
             // A `#[transient]` attribute has no column and no stored value: only what the write
             // sets (D2102).
             return self.bind_of(name).cloned();
@@ -2566,7 +2569,7 @@ pub trait Record: Keyed {
     }
 
     /// Write the columns `changes` sets and return the stored row (Rails
-    /// `post.update(title: ..)`): `post.update(PostChanges { title: Some(..), ..Default::default() }, db)`.
+    /// `post.update(title: ..)`): `post.update(PostChanges { title: Some(..), ..Default::default() }).on(&db)`.
     /// Validations, callbacks, `updated_at` and the lock version work as for [`change`](Self::change).
     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
@@ -2602,7 +2605,7 @@ pub trait Record: Keyed {
 
     /// Rails `increment(:views, by)`: a changeset that sets the column to the record's value
     /// plus `by` (NULL counts as 0), written by `update`, with its validation and hooks:
-    /// `post.increment(Post::views, 1)?.update(db)` is `post.increment(:views).save`.
+    /// `post.increment(Post::views, 1)?.update().on(&db)` is `post.increment(:views).save`.
     ///
     /// # Errors
     /// `Error::Configuration` when the sum does not fit the column.
@@ -2873,7 +2876,7 @@ pub trait Record: Keyed {
         }
     }
 
-    /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at, &db)`
+    /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at).on(&db)`
     /// or a tuple of columns. They all get the same clock reading.
     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
@@ -3216,7 +3219,7 @@ pub trait SoftDelete: Record {
 #[doc(hidden)]
 #[must_use]
 pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
-    let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+    let at = crate::model::column_index(M::COLUMNS, name)?;
     row.__bind_at(at)
 }
 

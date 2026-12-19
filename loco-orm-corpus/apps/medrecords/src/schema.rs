@@ -215,7 +215,7 @@ impl Callbacks for Visit {
             })
             .before_save(|draft| {
                 // Rails: `throw :abort if status_was == "completed" && status == "scheduled"`
-                let was = draft.record().map(|r| r.status.clone());
+                let was = draft.record().map(|r| r.status);
                 if draft.get(Self::status) == Some(Status::Scheduled)
                     && was == Some(Status::Completed)
                 {

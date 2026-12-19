@@ -294,7 +294,7 @@ pub(crate) fn diff<M: Model>(
 ) -> Vec<AttributeChange<M>> {
     let mut out: Vec<AttributeChange<M>> = Vec::new();
     for (name, now) in pairs {
-        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+        let Some(at) = crate::model::column_index(M::COLUMNS, name) else {
             continue;
         };
         let Some(was) = stored.get(at) else { continue };
@@ -581,7 +581,7 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
             out.push(AttributeChange::new(real, bind.clone(), Some(bind.clone())));
             continue;
         }
-        let Some(column) = M::COLUMNS.iter().find(|c| c.name == *name) else {
+        let Some(column) = crate::model::column_info(M::COLUMNS, name) else {
             continue;
         };
         out.retain(|c| c.column.name != *name);

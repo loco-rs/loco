@@ -65,7 +65,7 @@ impl<M: Model> Unsaved<M> {
             .collect();
         let extra = M::ATTRIBUTES
             .iter()
-            .filter(|a| !M::COLUMNS.iter().any(|c| c.name == **a))
+            .filter(|a| crate::model::column_index(M::COLUMNS, a).is_none())
             .map(|a| {
                 let set = values
                     .iter()

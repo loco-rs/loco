@@ -271,10 +271,10 @@ async fn p09(_db: &Db) -> Value {
 async fn p10(_db: &Db) -> Value {
     let check = |input: Option<&str>| -> (bool, Vec<String>) {
         let mut e = ValidationErrors::new();
-        if let Some(t) = input {
-            if Opt::from_label(t).is_none() {
-                e.add_kind(Gadget::opt, ErrorKind::Inclusion);
-            }
+        if let Some(t) = input
+            && Opt::from_label(t).is_none()
+        {
+            e.add_kind(Gadget::opt, ErrorKind::Inclusion);
         }
         (e.is_empty(), e.full_messages())
     };

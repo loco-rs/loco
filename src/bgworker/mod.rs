@@ -168,11 +168,13 @@ where
     })
 }
 
-/// What a queued job runs inside of: the app's database as the one loco-orm
+/// What a queued job runs inside of: the app's clock as the one
+/// [`crate::clock::now`] reads, and the app's database as the one loco-orm
 /// statements use when none is named (`loco_orm::Current`), once boot has
-/// given the queue one ([`Queue::scope_jobs_to`]).
+/// given the queue them ([`Queue::scope_jobs_to`]).
 #[derive(Clone, Default)]
 pub(crate) struct JobScope {
+    clock: Option<crate::clock::Clock>,
     #[cfg(loco_db)]
     db: Option<loco_orm::Db>,
 }
@@ -180,10 +182,18 @@ pub(crate) struct JobScope {
 impl JobScope {
     async fn run<F: std::future::Future>(&self, make: impl FnOnce() -> F) -> F::Output {
         #[cfg(loco_db)]
-        if let Some(db) = &self.db {
-            return db.scope_with(make).await;
+        let run = async {
+            match &self.db {
+                Some(db) => db.scope_with(make).await,
+                None => make().await,
+            }
+        };
+        #[cfg(not(loco_db))]
+        let run = make();
+        match &self.clock {
+            Some(clock) => clock.scope(run).await,
+            None => run.await,
         }
-        make().await
     }
 }
 
@@ -566,48 +576,39 @@ impl QueueProvider for NoopQueue {
 /// [`Queue::empty`]'s no-op).
 pub struct Queue(
     Arc<dyn QueueProvider>,
-    /// The database jobs registered from now on run scoped to.
-    #[cfg(loco_db)]
-    std::sync::OnceLock<loco_orm::Db>,
+    /// The clock and database jobs registered from now on run scoped to.
+    std::sync::OnceLock<JobScope>,
 );
 
 impl Queue {
     /// Wraps a third-party (or built-in) [`QueueProvider`] as a [`Queue`].
     #[must_use]
     pub fn from_provider(provider: Arc<dyn QueueProvider>) -> Self {
-        Self(
-            provider,
-            #[cfg(loco_db)]
-            std::sync::OnceLock::new(),
-        )
+        Self(provider, std::sync::OnceLock::new())
     }
 
     /// A [`Queue`] with no configured provider. Replaces the old
     /// `Queue::None` enum variant.
     #[must_use]
     pub fn empty() -> Self {
-        Self(
-            Arc::new(NoopQueue),
-            #[cfg(loco_db)]
-            std::sync::OnceLock::new(),
-        )
+        Self(Arc::new(NoopQueue), std::sync::OnceLock::new())
     }
 
-    /// Runs every job of a worker registered from now on with `db` as the
-    /// database loco-orm statements use when none is named. Boot calls it
-    /// with the app's database before any worker registers; only the first
-    /// call counts.
-    #[cfg(loco_db)]
-    pub(crate) fn scope_jobs_to(&self, db: &loco_orm::Db) {
-        let _ = self.1.set(db.clone());
+    /// Runs every job of a worker registered from now on with `ctx`'s clock
+    /// as the one [`crate::clock::now`] reads and `ctx`'s database as the one
+    /// loco-orm statements use when none is named. Boot calls it before any
+    /// worker registers; only the first call counts.
+    pub(crate) fn scope_jobs_to(&self, ctx: &AppContext) {
+        let _ = self.1.set(JobScope {
+            clock: Some(ctx.clock.clone()),
+            #[cfg(loco_db)]
+            db: Some(ctx.db.clone()),
+        });
     }
 
     /// What a job registered now runs inside of.
     pub(crate) fn job_scope(&self) -> JobScope {
-        JobScope {
-            #[cfg(loco_db)]
-            db: self.1.get().cloned(),
-        }
+        self.1.get().cloned().unwrap_or_default()
     }
 
     /// Add a job to the queue.

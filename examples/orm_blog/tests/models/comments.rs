@@ -19,13 +19,13 @@ async fn counter_cache_and_touch_follow_the_comments() {
     ctx.clock.travel(chrono::Duration::hours(2));
     let one = Comment::add(&post, &bob, "one", db).await.unwrap();
     Comment::add(&post, &bob, "two", db).await.unwrap();
-    let after = Post::find(post.id, db).await.unwrap();
+    let after = Post::find(post.id).on(db).await.unwrap();
     assert_eq!(after.comments_count, 2);
     assert!(after.updated_at > post.updated_at, "touch moved the post");
     assert!(!one.approved);
 
-    one.destroy(db).await.unwrap();
-    assert_eq!(Post::find(post.id, db).await.unwrap().comments_count, 1);
+    one.destroy().on(db).await.unwrap();
+    assert_eq!(Post::find(post.id).on(db).await.unwrap().comments_count, 1);
     ctx.clock.travel_back();
 }
 
@@ -39,7 +39,8 @@ async fn approve_flips_the_flag() {
     let comment = Comment::add(&post, &ada, "x", db).await.unwrap();
     assert!(comment.approve(db).await.unwrap().approved);
     let approved = Comment::filter(Comment::approved.eq(true))
-        .count(db)
+        .count()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(approved, 1);

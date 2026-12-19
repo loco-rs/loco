@@ -92,7 +92,7 @@ impl<'a> Generator<'a> {
     }
 
     /// `NewPost`: one public field per insertable column, the plain-struct form of the create
-    /// shape (`Post::create(NewPost { title, ..Default::default() }, db)`). A column the insert
+    /// shape (`Post::create(NewPost { title, ..Default::default() }).on(&db)`). A column the insert
     /// needs is `T`; a nullable, defaulted, generated or `#[param(skip)]` one is `Option<T>`.
     pub(crate) fn new_struct(&self) -> Tokens {
         let krate = &self.krate;
@@ -166,7 +166,7 @@ impl<'a> Generator<'a> {
         }
         let de = self.de_impl(&name, &reads, &de_bounds);
         quote! {
-            /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }, db)`,
+            /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }).on(&db)`,
             /// or deserialized from request params. `validate` checks the model's rules without the database.
             /// A `None` field is left out of the `INSERT`: the column's database default applies,
             /// or NULL where it has none.
@@ -236,7 +236,7 @@ impl<'a> Generator<'a> {
     }
 
     /// `PostChanges`: one `Option` per settable column, the plain-struct form of an update
-    /// (`post.update(PostChanges { title: Some(..), ..Default::default() }, db)`). `None` leaves
+    /// (`post.update(PostChanges { title: Some(..), ..Default::default() }).on(&db)`). `None` leaves
     /// the column alone; a nullable column is `Option<Option<T>>`, so `Some(None)` writes NULL.
     pub(crate) fn changes_struct(&self) -> Tokens {
         let krate = &self.krate;
@@ -275,7 +275,7 @@ impl<'a> Generator<'a> {
         }
         let de = self.de_impl(&name, &reads, &bounds);
         quote! {
-            /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }, db)`,
+            /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }).on(&db)`,
             /// or deserialized from PATCH params. A `None` field is left as it is.
             #[allow(dead_code)]
             #[derive(::core::default::Default)]

@@ -34,11 +34,11 @@ async fn counters(_db: &Db) -> (Value, Value) {
     (
         json!(posts
             .into_iter()
-            .map(|(i, a, b)| json!([i64::from(*i.get()), a, b]))
+            .map(|(i, a, b)| json!([*i.get(), a, b]))
             .collect::<Vec<_>>()),
         json!(tags
             .into_iter()
-            .map(|(i, a)| json!([i64::from(*i.get()), a]))
+            .map(|(i, a)| json!([*i.get(), a]))
             .collect::<Vec<_>>()),
     )
 }

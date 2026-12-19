@@ -6,10 +6,10 @@ use std::sync::atomic::AtomicBool;
 
 use loco_orm::coded::Coded;
 use loco_orm::prelude::*;
-use loco_orm::{AsText, Key, Serialized};
+use loco_orm::{AsText, Serialized};
 use serde_json::{json, Value};
 
-use crate::schema::{Csv, Map, Options, Profile, Raw, Settings, Yaml};
+use crate::schema::{Map, Profile, Raw};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -23,10 +23,6 @@ macro_rules! steps {
 }
 
 steps! { "V01" => v01, "V02" => v02, "V03" => v03, "V04" => v04, "V05" => v05, "V06" => v06, "V07" => v07, "V08" => v08 }
-
-/// `store_accessor :settings, :color, :homepage`: one `Key` each, declared once.
-const COLOR: Key<Profile, Settings, Option<String>> =
-    Key::text_json(Profile::settings, |s| s.color.clone());
 
 async fn named(_db: &Db, name: &str) -> Profile {
     Profile::filter(Profile::name.eq(name))
@@ -44,11 +40,6 @@ async fn raw(_db: &Db, id: Id<Profile>) -> Raw {
         .into_iter()
         .find(|r| r.id.get() == id.get())
         .unwrap()
-}
-
-fn parsed(text: &Option<String>) -> Value {
-    text.as_deref()
-        .map_or(Value::Null, |t| serde_json::from_str(t).unwrap())
 }
 
 /// V01 a nested JSON document: written compact, in key order, read back as the same value.

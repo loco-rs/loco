@@ -212,6 +212,19 @@ impl From<loco_orm::Error> for Error {
     }
 }
 
+/// A `db.transaction_with(..)` block can return `loco_rs::Result`: a database error carried
+/// inside is what `TxOptions::retry` looks at, and any other error never re-runs the block.
+#[cfg(loco_db)]
+impl loco_orm::AsDbError for Error {
+    fn as_db_error(&self) -> Option<&loco_orm::Error> {
+        match self {
+            Self::Orm(err) => Some(err),
+            Self::Model(err) => err.as_db_error(),
+            _ => None,
+        }
+    }
+}
+
 impl Error {
     pub fn wrap(err: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self::Any(Box::new(err)) //.bt()
@@ -650,5 +663,49 @@ mod or_err_tests {
     fn lazy_message_on_failure() {
         let err = None::<u8>.or_err_with(|| format!("id {}", 3)).unwrap_err();
         assert_eq!(err.to_string(), "id 3");
+    }
+}
+
+#[cfg(all(test, loco_db))]
+mod as_db_error_tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+
+    use loco_orm::{Retry, TxOptions};
+
+    use super::Error;
+
+    async fn runs(fail_with: fn() -> Error) -> (u32, crate::Result<u32>) {
+        let db = loco_orm::Db::connect("sqlite::memory:").await.unwrap();
+        let runs = AtomicU32::new(0);
+        let options = TxOptions::new()
+            .retry(Retry::times(3).backoff(Duration::ZERO, Duration::from_millis(1)));
+        let out = db
+            .transaction_with(options, async |_tx| -> crate::Result<u32> {
+                if runs.fetch_add(1, Ordering::SeqCst) == 0 {
+                    return Err(fail_with());
+                }
+                Ok(7)
+            })
+            .await;
+        (runs.load(Ordering::SeqCst), out)
+    }
+
+    #[tokio::test]
+    async fn a_wrapped_retryable_database_error_reruns_the_block() {
+        let (n, out) = runs(|| loco_orm::Error::SerializationFailure.into()).await;
+        assert_eq!(n, 2);
+        assert_eq!(out.unwrap(), 7);
+        let (n, out) =
+            runs(|| crate::model::ModelError::from(loco_orm::Error::Deadlock).into()).await;
+        assert_eq!(n, 2);
+        assert_eq!(out.unwrap(), 7);
+    }
+
+    #[tokio::test]
+    async fn an_app_error_ends_the_block_without_a_rerun() {
+        let (n, out) = runs(|| Error::Message("out of stock".into())).await;
+        assert_eq!(n, 1);
+        assert!(matches!(out, Err(Error::Message(m)) if m == "out of stock"));
     }
 }

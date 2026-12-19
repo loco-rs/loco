@@ -15,8 +15,9 @@ pub const ALL: &[(&str, Step)] = &[
     ("D03", |db| Box::pin(d03(db))),
 ];
 
+type CallChain = (String, Vec<String>, Vec<(String, String)>);
 /// `t.string("s").limit(20).default("x")` -> (`string`, [`"s"`], [(`limit`, `20`), (`default`, `"x"`)]).
-fn call_chain(line: &str) -> Option<(String, Vec<String>, Vec<(String, String)>)> {
+fn call_chain(line: &str) -> Option<CallChain> {
     let line = line.trim().trim_end_matches(';');
     let rest = line
         .strip_prefix("t.")
@@ -282,9 +283,9 @@ fn finish_fk(tables: &mut Map<String, Value>, fk: Map<String, Value>) {
     if let Some(t) = tables.get_mut(&table).and_then(Value::as_object_mut) {
         let mut entry = fk.clone();
         entry.remove("table");
-        t.get_mut("fks")
-            .and_then(Value::as_array_mut)
-            .map(|a| a.push(Value::Object(entry)));
+        if let Some(a) = t.get_mut("fks").and_then(Value::as_array_mut) {
+            a.push(Value::Object(entry));
+        }
     }
 }
 

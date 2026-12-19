@@ -36,7 +36,8 @@ impl Change for Op {
     }
 }
 
-static APPLIED: std::sync::Mutex<Vec<(i64, fn(&mut Schema))>> = std::sync::Mutex::new(Vec::new());
+type AppliedMigration = (i64, fn(&mut Schema));
+static APPLIED: std::sync::Mutex<Vec<AppliedMigration>> = std::sync::Mutex::new(Vec::new());
 
 /// Run `f` as the next migration. The list is every migration so far, baseline first, as an app's is: the
 /// ones already applied are skipped, and the catalog the Migrator replays knows the tables they made.

@@ -13,7 +13,7 @@ use crate::{
 
 #[debug_handler]
 async fn index(State(ctx): State<AppContext>) -> Result<Response> {
-    let tags = Tag::query().order(Tag::name).all(&ctx.db).await?;
+    let tags = Tag::query().order(Tag::name).all().on(&ctx.db).await?;
     format::json(tags.iter().map(TagDto::from).collect::<Vec<_>>())
 }
 
